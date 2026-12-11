@@ -41,6 +41,8 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 .bits span,.vhide[style*="repeat(32"]>*{font-size:clamp(7px,1.8vw,12px)!important}
 /* the lesson video frame: 16:9 at least, taller when its text needs the room */
 .vbox{display:grid}.vbox::before{content:"";grid-area:1/1;padding-top:56.25%}.vbox>.vf{position:relative!important;inset:auto!important;grid-area:1/1;padding-bottom:4.5rem!important}   /* 72px, in rem so the fluid sizing leaves it alone: the bar is 54px */
+/* lesson content: as wide as the window allows, up to a comfortable reading width, centred beside the lesson list */
+.lmain>*{width:100%;max-width:max(880px,min(70vw,1280px));margin-left:auto;margin-right:auto;box-sizing:border-box}
 
 html,body{background:var(--vf6f8f7)}</style>
 </head>
@@ -63,12 +65,12 @@ html,body{background:var(--vf6f8f7)}</style>
 </header>
 <script>(function(){function fit(){var hs=document.querySelectorAll('[data-pf-header]');for(var i=0;i<hs.length;i++){var h=hs[i],n=h.querySelector('[data-pf-nav]');h.classList.remove('pf-compact');if(h.scrollWidth>h.clientWidth+1||n.scrollWidth>n.clientWidth+1)h.classList.add('pf-compact');else h.classList.remove('pf-open')}}window.pfHeaderFit=fit;fit();var t;addEventListener('resize',function(){cancelAnimationFrame(t);t=requestAnimationFrame(fit)});addEventListener('load',fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit)})()</script>
 <section style="background: var(--vffffff); border-bottom: 1px solid var(--vdce4e0)">
-<div class="pf-pad" style="max-width: 1312px; margin: 0 auto; padding: 22px clamp(16px, 1.739vw + 9.74px, 32px) clamp(17px, 1.848vw + 10.35px, 34px); display: flex; flex-direction: column; gap: 22px">
+<div class="pf-pad" style="max-width: clamp(1312px, 86vw, 1758px); margin: 0 auto; padding: 22px clamp(16px, 1.739vw + 9.74px, 32px) clamp(17px, 1.848vw + 10.35px, 34px); display: flex; flex-direction: column; gap: 22px">
 <nav class="crumb" aria-label="Breadcrumb"><a href="/courses/">Courses</a><span aria-hidden="true">›</span><a href="/courses/lpc1768/">LPC1768 from the registers up</a><span aria-hidden="true">›</span><span aria-current="page" style="color: var(--v10201a)">Module 3: Interrupts: NVIC and EINT</span></nav>
 <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: clamp(12px, 1.304vw + 7.3px, 24px) clamp(16px, 1.739vw + 9.74px, 32px)">
 <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
 <span data-mchip="3" style="display: flex; flex-wrap: wrap; gap: 6px"><span class="tag">Module 3 of 10</span><span class="chip" style="background: var(--vf7ebe1); color: var(--v8a4a1c)"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"></rect><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"></path></svg>Paid</span></span>
-<h1 class="hd" style="font-size: clamp(25px, 1.63vw + 19.13px, 40px); letter-spacing: -.8px">Interrupts: NVIC and EINT</h1>
+<h1 class="hd" style="font-size: clamp(25px, 1.63vw + 19.13px, 46px); letter-spacing: -.8px">Interrupts: NVIC and EINT</h1>
 <p style="margin: 0; color: var(--v4b5b55); font-size: 17px; line-height: 1.6; max-width: 720px">Priorities, EINT0 to EINT3, GPIO interrupts and a handler that clears its flag.</p>
 <span style="display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 14px; color: var(--v33453e)"><span>5 videos</span><span>2 labs</span><span>1 h 36 min</span></span>
 
@@ -82,12 +84,12 @@ html,body{background:var(--vf6f8f7)}</style>
 </div>
 </section>
 
-<main class="pf-pad" style="max-width: 1312px; margin: 0 auto; padding: clamp(24px, 2.609vw + 14.61px, 48px) clamp(16px, 1.739vw + 9.74px, 32px) clamp(32px, 3.478vw + 19.48px, 64px); display: flex; flex-wrap: wrap; align-items: stretch; gap: clamp(16px, 1.739vw + 9.74px, 32px)">
+<main class="pf-pad" style="max-width: clamp(1312px, 86vw, 1758px); margin: 0 auto; padding: clamp(24px, 2.609vw + 14.61px, 48px) clamp(16px, 1.739vw + 9.74px, 32px) clamp(32px, 3.478vw + 19.48px, 64px); display: flex; flex-wrap: wrap; align-items: stretch; gap: clamp(16px, 1.739vw + 9.74px, 32px)">
 <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
 <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
 <div style="display: flex; flex-direction: column; gap: 12px; max-width: 680px">
 <span class="kick"><span style="width: 28px; height: 2px; background: var(--v0e6b4f)"></span>Module lessons</span>
-<h2 class="hd" style="font-size: clamp(22px, 1.522vw + 16.52px, 36px); letter-spacing: -.8px; line-height: 1.15; color: var(--v0a4f3b)">Learn Interrupts: NVIC and EINT, step by step.</h2>
+<h2 class="hd" style="font-size: clamp(22px, 1.522vw + 16.52px, 41px); letter-spacing: -.8px; line-height: 1.15; color: var(--v0a4f3b)">Learn Interrupts: NVIC and EINT, step by step.</h2>
 <p style="margin: 0; font-size: 16px; line-height: 1.6; color: var(--v4b5b55)">Open a step to see its videos and labs. Finish the steps in order for the best results.</p>
 </div>
 <button type="button" data-acc-all class="btn" style="height: 38px; border: 1px solid var(--vb9dccb); background: var(--vffffff); color: var(--v0a4f3b); cursor: pointer">Expand all</button>
@@ -173,7 +175,7 @@ html,body{background:var(--vf6f8f7)}</style>
 </aside>
 </main>
 
-<footer style="background: var(--vffffff); border-top: 1px solid var(--vdce4e0)"><div class="pf-pad" style="max-width: 1312px; margin: 0 auto; padding: clamp(12px, 1.304vw + 7.3px, 24px) clamp(16px, 1.739vw + 9.74px, 32px); display: flex; flex-wrap: wrap; gap: clamp(12px, 1.304vw + 7.3px, 24px); color: var(--v4b5b55); font-size: 14px"><span style="font-family: Archivo, sans-serif; font-weight: 800; color: var(--v10201a)">PinForge</span><a href="/courses/" style="color: var(--v4b5b55); text-decoration: none">Courses</a><a href="/simulator/new/" style="color: var(--v4b5b55); text-decoration: none">Simulator</a><a href="/community/" style="color: var(--v4b5b55); text-decoration: none">Community</a><a href="/reference/" style="color: var(--v4b5b55); text-decoration: none">Reference</a><span style="margin-left: auto">© 2026 PinForge</span></div></footer>
+<footer style="background: var(--vffffff); border-top: 1px solid var(--vdce4e0)"><div class="pf-pad" style="max-width: clamp(1312px, 86vw, 1758px); margin: 0 auto; padding: clamp(12px, 1.304vw + 7.3px, 24px) clamp(16px, 1.739vw + 9.74px, 32px); display: flex; flex-wrap: wrap; gap: clamp(12px, 1.304vw + 7.3px, 24px); color: var(--v4b5b55); font-size: 14px"><span style="font-family: Archivo, sans-serif; font-weight: 800; color: var(--v10201a)">PinForge</span><a href="/courses/" style="color: var(--v4b5b55); text-decoration: none">Courses</a><a href="/simulator/new/" style="color: var(--v4b5b55); text-decoration: none">Simulator</a><a href="/community/" style="color: var(--v4b5b55); text-decoration: none">Community</a><a href="/reference/" style="color: var(--v4b5b55); text-decoration: none">Reference</a><span style="margin-left: auto">© 2026 PinForge</span></div></footer>
 
 </div>
 </div>

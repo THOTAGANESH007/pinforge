@@ -141,7 +141,7 @@ let pass = 0, fail = 0; const ck = (n, c, d) => { if (c) { pass++; console.log('
     for (const p of ['/', '/courses/', '/courses/lpc1768/', '/courses/lpc1768/gpio/', '/courses/lpc1768/gpio/2-4/', '/courses/lpc1768/gpio/2-7/', '/community/', '/reference/', '/simulator/new/']) {
       const x = await rs.newPage(); await x.goto(U(p));
       for (let w = 320; w <= 1600; w += 40) {
-        await x.setViewportSize({ width: w, height: 800 }); await x.waitForTimeout(40);
+        await x.setViewportSize({ width: w, height: 800 }); await x.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
         const r = await x.evaluate(() => { const se = document.scrollingElement, cw = se.clientWidth, h = document.querySelector('[data-pf-header]'), o = {};
           if (se.scrollWidth > cw + 1) o.sideways = se.scrollWidth;
           if ([...document.querySelectorAll('.pf-body *')].some(e => { if (e.closest('[style*="overflow"], pre, .pf-tw, .pf-panel, [data-pf-nav]')) return false; const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0 && q.right > cw + 2 && getComputedStyle(e).position !== 'fixed'; })) o.sticksOut = true;
@@ -165,6 +165,26 @@ let pass = 0, fail = 0; const ck = (n, c, d) => { if (c) { pass++; console.log('
       await x.setViewportSize({ width: 1400, height: 800 }); await x.waitForTimeout(100);
       const side = await x.evaluate(() => { const m = document.querySelector('main.lmain').getBoundingClientRect(), s = document.querySelector('aside.lside').getBoundingClientRect(); return s.right <= m.left + 1 && Math.abs(s.top - m.top) < 2; });
       ck('lesson page: the lesson comes before its lesson list when they stack, the list sits on the left when both fit', first && side, { first, side });
+      await x.close(); }
+    { // big screens: page content grows instead of staying a fixed strip; the shared "Start free" button is styled on every page
+      const x = await rs.newPage(); const wide = {};
+      for (const w of [1366, 1920, 2560]) { await x.setViewportSize({ width: w, height: 1000 }); await x.goto(U('/community/'));
+        wide[w] = await x.evaluate(() => Math.round(document.querySelector('h1').closest('div[style*="max-width"]').getBoundingClientRect().width)); }
+      ck('big screens: the page width grows from a laptop to a 1920 and a 2560 screen', wide[1920] > wide[1366] + 200 && wide[2560] > wide[1920] + 50, wide);
+      const bg = {}; for (const p of ['/', '/community/', '/reference/']) { await x.goto(U(p)); bg[p] = await x.evaluate(() => getComputedStyle(document.querySelector('[data-pf-header] .pf-start')).backgroundColor); }
+      ck('header: "Start free" is a filled button on Home, Community and Reference', Object.values(bg).every(c => c && c !== 'rgba(0, 0, 0, 0)' && c === bg['/']), bg);
+      await x.setViewportSize({ width: 1920, height: 1000 }); await x.goto(U('/reference/'));
+      const ref = await x.evaluate(() => { const r = e => e.getBoundingClientRect(), m = r(document.querySelector('main')), a = r(document.querySelector('main article')); return { gapL: Math.round(a.left - m.left), gapR: Math.round(m.right - a.right) }; });
+      ck('reference: on a wide screen the article sits in the middle of its column', Math.abs(ref.gapL - ref.gapR) < 4, ref);
+      // the new-project dialog fits short laptop windows (1366x768 screens give about 657 px), keeping its buttons in view
+      const pick = {}; for (const [w, h] of [[1366, 768], [1366, 657], [1280, 600], [390, 844], [844, 390]]) { await x.setViewportSize({ width: w, height: h }); await x.goto(U('/simulator/new/'));
+        pick[w + 'x' + h] = await x.evaluate(() => { const d = document.querySelector('.pf-dlg'), dr = d.getBoundingClientRect(), btn = [...d.querySelectorAll('button,a')].find(e => /Create project/.test(e.textContent)), br = btn.getBoundingClientRect();
+          const imgs = [...d.querySelectorAll('.im')].map(im => { const a = im.getBoundingClientRect(), i = im.querySelector('img'); if (!i) return true; const c = i.getBoundingClientRect(); return c.top >= a.top - 1 && c.bottom <= a.bottom + 1; });
+          return { page: document.scrollingElement.scrollHeight - innerHeight, btn: br.top >= dr.top && br.bottom <= Math.min(dr.bottom, innerHeight) + 0.5, pics: imgs.every(Boolean), inner: d.scrollHeight - d.clientHeight }; }); }
+      ck('new project: no page scroll at any size, "Create project" always in view, board pictures inside their boxes', Object.values(pick).every(v => v.page <= 0 && v.btn && v.pics) && pick['1366x768'].inner === 0, pick);
+      await x.setViewportSize({ width: 1366, height: 657 }); await x.goto(U('/simulator/'));
+      const sim = await x.evaluate(() => ({ page: document.scrollingElement.scrollHeight - innerHeight, dock: Math.round(document.querySelector('#dock').getBoundingClientRect().height) }));
+      ck('simulator: a 1366x768 laptop window has no page scroll and the bottom panel takes under a quarter of it', sim.page <= 0 && sim.dock <= 657 * 0.25, sim);
       await x.close(); }
     await rs.close();
   } finally { await b.close(); srv.kill(); }

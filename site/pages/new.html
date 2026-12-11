@@ -1,7 +1,7 @@
 <!-- title: New project · PinForge -->
 <!-- css: picker -->
 <!-- bg: var(--vffffff) -->
-<div class="pf-page" style="min-height: 100vh; position: relative; overflow: hidden; padding: 56px 12px 40px; box-sizing: border-box; background: var(--vffffff); color: var(--v10201a); font-family: Inter, system-ui, sans-serif; font-size: 15px">
+<div class="pf-page" style="min-height: 100vh; position: relative; overflow: hidden; padding: var(--pt) 12px var(--pb); box-sizing: border-box; background: var(--vffffff); color: var(--v10201a); font-family: Inter, system-ui, sans-serif; font-size: 15px">
 
 <div aria-hidden="true" style="position: absolute; inset: 0">
 <div style="height: 68px; display: flex; align-items: center; gap: 28px; padding: 0 32px; border-bottom: 1px solid var(--vdce4e0)"><span style="font-family: Archivo, sans-serif; font-weight: 800; font-size: 21px">PinForge</span><span style="color: var(--v33453e)">Courses</span><span style="color: var(--v33453e)">Simulator</span><span style="color: var(--v33453e)">Community</span><span style="color: var(--v33453e)">Reference</span></div>
@@ -25,7 +25,7 @@
 <div class="pf-boards" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px" role="radiogroup" aria-label="Controller">
 <button type="button" class="bc" role="radio" data-board="bluepill" aria-checked="true" style="border: 2px solid var(--v0e6b4f); box-shadow: 0 0 0 4px var(--ve3f1eb); position: relative">
 <span data-selmark style="position: absolute; right: 12px; top: 12px; width: 26px; height: 26px; border-radius: 50%; background: var(--v0e6b4f); display: inline-flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke-width="2.4" aria-hidden="true" style="stroke: var(--vffffff)"><path d="M3 8.5l3.2 3L13 4.5"></path></svg></span>
-<span class="im"><img src="/assets/img/board-bluepill.png" alt="STM32 Blue Pill board" style="height: 250px; transform: rotate(-90deg)"></span>
+<span class="im"><img src="/assets/img/board-bluepill.png" alt="STM32 Blue Pill board" style="height: calc(var(--imh) * 1.89); transform: rotate(-90deg)"></span>
 <span style="padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px">
 <span style="display: flex; align-items: baseline; justify-content: space-between"><b style="font-size: 17px">STM32 Blue Pill</b><span style="font-size: 12.5px; color: var(--v0a4f3b); font-weight: 600">35 labs</span></span>
 <span style="font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: var(--v33453e)">STM32F103C8</span>
@@ -36,7 +36,7 @@
 </span>
 </button>
 <button type="button" class="bc" role="radio" data-board="lpc1768" aria-checked="false" style="position: relative">
-<span class="im"><img src="/assets/img/board-lpc1768.png" alt="LPC1768 development board" style="width: 192px"></span>
+<span class="im"><img src="/assets/img/board-lpc1768.png" alt="LPC1768 development board" style="height: calc(var(--imh) - 4px)"></span>
 <span style="padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px">
 <span style="display: flex; align-items: baseline; justify-content: space-between"><b style="font-size: 17px">NXP LPC1768</b><span style="font-size: 12.5px; color: var(--v0a4f3b); font-weight: 600">26 labs</span></span>
 <span style="font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: var(--v33453e)">LPC1768FBD100</span>

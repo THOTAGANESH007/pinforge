@@ -6,3 +6,12 @@ button,input,select{font:inherit;color:inherit}
 .bc{border:1px solid var(--vdce4e0);border-radius:14px;background:var(--vffffff);display:flex;flex-direction:column;overflow:hidden;cursor:pointer;color:var(--v10201a);text-align:left;padding:0}
 .im{height:132px;display:flex;align-items:center;justify-content:center;background-color:var(--vf1f5f3);background-image:radial-gradient(var(--vcfdad4) 1px,transparent 1.2px);background-size:14px 14px;border-bottom:1px solid var(--vdce4e0)}
 .sp{display:flex;gap:10px;font-size:13px;line-height:19px}.sp span:first-child{flex:0 0 78px;color:var(--v4b5b55)}
+
+/* fit the window's height too: margins, gaps and board pictures shrink on short screens (rem keeps the build's width scaling off) */
+.pf-page{--pt:clamp(12px,10vh - 2.5rem,3.5rem);--pb:clamp(12px,8vh - 2rem,2.5rem)}
+.pf-dlg{max-width:max(60rem,min(84vw,73.75rem))!important;max-height:calc(100vh - var(--pt) - var(--pb));max-height:calc(100dvh - var(--pt) - var(--pb));overflow:auto;overscroll-behavior:contain;gap:clamp(10px,4vh - .75rem,1.25rem)!important}
+.pf-boards{--imh:clamp(3.75rem,30vh - 6.875rem,8.25rem)}.im{height:var(--imh)}
+/* the Cancel / Create row stays in view when the dialog has to scroll inside itself */
+.pf-dlg{--dpx:clamp(15px,1.63vw + 9.13px,1.875rem);--dpb:clamp(12px,1.304vw + 7.3px,1.5rem);padding-bottom:0!important}
+.pf-dlg>:last-child{position:sticky;bottom:0;z-index:1;margin:0 calc(-1 * var(--dpx));padding:12px var(--dpx) var(--dpb);background:var(--vffffff);border-top:1px solid var(--vdce4e0);flex-wrap:wrap;justify-content:flex-end}
+.pf-dlg>:last-child>span{flex:1 1 15rem!important}

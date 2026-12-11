@@ -39,18 +39,30 @@ html,body{background:var(--vffffff)}</style>
 <div style="flex: 1"></div>
 <button type="button" data-pf-toggle="" aria-label="Switch theme" style="width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--bd); border-radius: 8px; background: var(--sf); color: var(--tx); box-sizing: border-box; cursor: pointer; padding: 0"><svg class="pf-moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M13.2 9.6A5.5 5.5 0 0 1 6.4 2.8 5.5 5.5 0 1 0 13.2 9.6z"></path></svg><svg class="pf-sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3"></circle><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M3.4 12.6l1.3-1.3M11.3 4.7l1.3-1.3"></path></svg></button>
 <a class="pf-hx" href="#" style="color: var(--v33453e); text-decoration: none; font-weight: 500; padding: 0 12px; white-space: nowrap">Log in</a>
-<a class="pf-hx btn bp" href="/simulator/new/" style="height: 40px; font-size: 14px">Start free</a>
+<a class="pf-hx pf-start" href="/simulator/new/">Start free</a>
 <button type="button" class="pf-menu" data-pf-menu aria-expanded="false" aria-controls="pf-panel" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5h12M3 9h12M3 13h12"/></svg></button>
 <nav class="pf-panel" id="pf-panel" aria-label="Menu"><a href="/courses/">Courses</a><a href="/simulator/new/">Simulator</a><a href="/community/">Community</a><a href="/reference/" aria-current="page">Reference</a><a href="#">Log in</a><a class="pf-cta" href="/simulator/new/">Start free</a></nav>
 </header>
 <script>(function(){function fit(){var hs=document.querySelectorAll('[data-pf-header]');for(var i=0;i<hs.length;i++){var h=hs[i],n=h.querySelector('[data-pf-nav]');h.classList.remove('pf-compact');if(h.scrollWidth>h.clientWidth+1||n.scrollWidth>n.clientWidth+1)h.classList.add('pf-compact');else h.classList.remove('pf-open')}}window.pfHeaderFit=fit;fit();var t;addEventListener('resize',function(){cancelAnimationFrame(t);t=requestAnimationFrame(fit)});addEventListener('load',fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit)})()</script>
 
-<div style="display: flex; flex-direction: row-reverse; flex-wrap: wrap; max-width: 1440px; margin: 0 auto">
+<div style="display: flex; flex-direction: row-reverse; flex-wrap: wrap; max-width: clamp(1440px, 86vw, 1930px); margin: 0 auto">
 
-<main style="flex: 999 1 500px; min-width: 0; padding: clamp(14px, 1.522vw + 8.52px, 28px) clamp(24px, 2.609vw + 14.61px, 48px) clamp(32px, 3.478vw + 19.48px, 64px); box-sizing: border-box">
-<article style="max-width: 800px; display: flex; flex-direction: column; gap: 20px">
+<div style="flex: 999 1 500px; min-width: 0; display: flex; flex-direction: row-reverse; flex-wrap: wrap; justify-content: flex-end">
+<aside style="flex: 1 1 200px; max-width: 260px; padding: clamp(16px, 1.739vw + 9.74px, 32px) clamp(12px, 1.304vw + 7.3px, 24px); box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; font-size: 14px" aria-label="On this page">
+<b style="font-size: 13px; color: var(--v10201a)">On this page</b>
+<a href="#" style="color: var(--v0e6b4f); text-decoration: none; font-weight: 600">Overview</a>
+<a href="#sim" style="color: var(--v33453e); text-decoration: none">What PinForge simulates</a>
+<a href="#pins" style="color: var(--v33453e); text-decoration: none">Pins and their functions</a>
+<a href="#ex" style="color: var(--v33453e); text-decoration: none">Example: blink PC13</a>
+<b style="font-size: 13px; color: var(--v10201a); margin-top: 18px">ST documents</b>
+<a href="#" style="text-decoration: none">Datasheet DS5319 (STM32F103x8/xB)</a>
+<a href="#" style="text-decoration: none">Reference manual RM0008</a>
+<a href="#" style="text-decoration: none">Programming manual PM0056 (Cortex-M3)</a>
+</aside>
+<main style="flex: 999 1 460px; min-width: 0; padding: clamp(14px, 1.522vw + 8.52px, 28px) clamp(24px, 2.609vw + 14.61px, 48px) clamp(32px, 3.478vw + 19.48px, 64px); box-sizing: border-box">
+<article style="max-width: max(800px, min(52vw, 960px)); margin: 0 auto; display: flex; flex-direction: column; gap: 20px">
 <div style="font-size: 13.5px; color: var(--v4b5b55)">Reference › Boards › <span style="color: var(--v10201a)">STM32 Blue Pill</span></div>
-<h1 style="margin: 0; font-family: Archivo, sans-serif; font-weight: 800; font-size: clamp(24px, 1.522vw + 18.52px, 38px); letter-spacing: -.7px">STM32 Blue Pill (STM32F103C8)</h1>
+<h1 style="margin: 0; font-family: Archivo, sans-serif; font-weight: 800; font-size: clamp(24px, 1.522vw + 18.52px, 44px); letter-spacing: -.7px">STM32 Blue Pill (STM32F103C8)</h1>
 <p style="margin: 0; font-size: 17px; line-height: 1.65; color: var(--v33453e)">The low-cost STM32F103C8 board used in many university labs. In PinForge it starts on the 8 MHz internal oscillator, exactly like the real chip after reset, and runs the same binary you would flash.</p>
 
 <div style="display: flex; flex-wrap: wrap; gap: clamp(12px, 1.304vw + 7.3px, 24px); align-items: stretch">
@@ -116,6 +128,7 @@ html,body{background:var(--vffffff)}</style>
 </div>
 </article>
 </main>
+</div>
 <aside style="flex: 1 1 248px; padding: 22px 16px clamp(20px, 2.174vw + 12.17px, 40px) clamp(12px, 1.304vw + 7.3px, 24px); border-right: 1px solid var(--ve6ece9); box-sizing: border-box; columns: 200px; column-gap: clamp(12px, 1.304vw + 7.3px, 24px)" aria-label="Documentation">
 <div style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 10px; border: 1px solid var(--vc5d3cc); border-radius: 8px; background: var(--vf6f8f7)"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke-width="1.5" aria-hidden="true" style="stroke: var(--v4b5b55)"><circle cx="7" cy="7" r="4.2"></circle><path d="M10.2 10.2l3.6 3.6"></path></svg><label for="ds" style="position: absolute; left: -9999px">Search the docs</label><input id="ds" type="text" placeholder="Search the docs" style="flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-size: 14px"></div>
 <div class="sg">GETTING STARTED</div>
@@ -128,18 +141,6 @@ html,body{background:var(--vffffff)}</style>
 <a class="sl" href="#">LED and resistor</a><a class="sl" href="#">LCD 16×2 (HD44780)</a><a class="sl" href="#">OLED 128×64 (SSD1306)</a><a class="sl" href="#">BME280</a><a class="sl" href="#">All 41 parts →</a>
 <div class="sg">INSTRUMENTS</div>
 <a class="sl" href="#">Logic analyzer</a><a class="sl" href="#">Oscilloscope</a><a class="sl" href="#">I²C monitor</a>
-</aside>
-
-<aside style="flex: 1 1 220px; max-width: 240px; padding: clamp(16px, 1.739vw + 9.74px, 32px) clamp(12px, 1.304vw + 7.3px, 24px); box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; font-size: 14px" aria-label="On this page">
-<b style="font-size: 13px; color: var(--v10201a)">On this page</b>
-<a href="#" style="color: var(--v0e6b4f); text-decoration: none; font-weight: 600">Overview</a>
-<a href="#sim" style="color: var(--v33453e); text-decoration: none">What PinForge simulates</a>
-<a href="#pins" style="color: var(--v33453e); text-decoration: none">Pins and their functions</a>
-<a href="#ex" style="color: var(--v33453e); text-decoration: none">Example: blink PC13</a>
-<b style="font-size: 13px; color: var(--v10201a); margin-top: 18px">ST documents</b>
-<a href="#" style="text-decoration: none">Datasheet DS5319 (STM32F103x8/xB)</a>
-<a href="#" style="text-decoration: none">Reference manual RM0008</a>
-<a href="#" style="text-decoration: none">Programming manual PM0056 (Cortex-M3)</a>
 </aside>
 </div>
 </div>

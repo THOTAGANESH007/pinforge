@@ -18,10 +18,13 @@ const FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link 
 const THEME_JS = "<script>(function(){var t;try{t=localStorage.getItem('pf-theme')}catch(e){}if(t!=='light'&&t!=='dark')t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-pf-theme',t)})()</script>";
 // ---------- fluid sizing: no layout is written for a particular screen. Big type, padding and gaps scale with the window width between a
 // floor (on a narrow phone) and the designed size (on a wide screen), so every page adapts to whatever it is shown on.
-const lerp = (N, lo) => { const k = (N - lo) / (1280 - 360), b = lo - k * 360; return `clamp(${lo}px, ${+(k * 100).toFixed(3)}vw + ${+b.toFixed(2)}px, ${N}px)`; };
+// lo px on a 360 px wide screen, N px at 1280 px, then on growing at the same rate up to hi (default N)
+const lerp = (N, lo, hi = N) => { const k = (N - lo) / (1280 - 360), b = lo - k * 360; return `clamp(${lo}px, ${+(k * 100).toFixed(3)}vw + ${+b.toFixed(2)}px, ${hi}px)`; };
 function fluid(css) {
   return css
-    .replace(/(font-size\s*:\s*)(\d+(?:\.\d+)?)px/g, (m, a, n) => +n >= 26 ? a + lerp(+n, Math.max(22, Math.round(n * 0.62))) : m)
+    .replace(/(font-size\s*:\s*)(\d+(?:\.\d+)?)px/g, (m, a, n) => +n >= 26 ? a + lerp(+n, Math.max(22, Math.round(n * 0.62)), Math.round(n * 1.15)) : m)
+    // page-wide containers grow with big screens instead of staying a fixed strip in the middle
+    .replace(/(max-width\s*:\s*)(\d+)px/g, (m, a, n) => +n >= 1200 ? `${a}clamp(${n}px, 86vw, ${Math.round(n * 1.34)}px)` : m)
     .replace(/((?:padding(?:-(?:top|right|bottom|left|inline|block))?|(?:row-|column-)?gap)\s*:\s*)([^;"}!]+)/g,
       (m, a, v) => a + v.replace(/(^|[\s,(])(\d+)px/g, (x, p, n) => +n >= 24 ? p + lerp(+n, Math.max(12, Math.round(n / 2))) : x));
 }
@@ -33,7 +36,7 @@ const HEADER_FIT_JS = "<script>(function(){function fit(){var hs=document.queryS
 function siteHeader(active, variant) {
   const links = NAV.map(([k, href, label]) => `<a class="nl" href="${href}"${k === active ? ' aria-current="page" style="color: var(--v10201a); box-shadow: inset 0 -3px 0 var(--v0e6b4f)"' : ''}>${label}</a>`).join('\n');
   const extras = variant === 'learn' ? HEADER_LEARN.replace('<a href="#" style="', '<a href="#" class="pf-hx" style="')
-    : `<a class="pf-hx" href="#" style="color: var(--v33453e); text-decoration: none; font-weight: 500; padding: 0 12px; white-space: nowrap">Log in</a>\n<a class="pf-hx btn bp" href="/simulator/new/" style="height: 40px; font-size: 14px">Start free</a>`;
+    : `<a class="pf-hx" href="#" style="color: var(--v33453e); text-decoration: none; font-weight: 500; padding: 0 12px; white-space: nowrap">Log in</a>\n<a class="pf-hx pf-start" href="/simulator/new/">Start free</a>`;
   const panel = NAV.map(([k, href, label]) => `<a href="${href}"${k === active ? ' aria-current="page"' : ''}>${label}</a>`).join('') +
     (variant === 'learn' ? '<a href="#">My learning</a>' : '<a href="#">Log in</a><a class="pf-cta" href="/simulator/new/">Start free</a>');
   return `<header data-pf-header>
@@ -237,7 +240,7 @@ ${started ? bar('course:' + c.slug, c.lessons, '{d} of {t} done', 'display: none
 <div role="group" aria-label="Course type" style="display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 9px; background: var(--veef3f0); align-self: flex-start; max-width: 100%; box-sizing: border-box">
 ${tabs}
 </div>
-<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 20px">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px">
 
 ${cards}
 </div>

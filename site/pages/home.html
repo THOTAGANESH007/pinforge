@@ -44,7 +44,7 @@
 
 <section style="max-width: 1312px; margin: 0 auto; padding: 64px 32px 24px; display: flex; flex-direction: column; gap: 24px" aria-labelledby="ctl">
 <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px"><h2 id="ctl" style="margin: 0; font-family: Archivo, sans-serif; font-size: 30px; letter-spacing: -.4px">The boards you use in class, simulated</h2><span style="color: var(--v4b5b55)">61 ready-made labs · 40+ parts · logic analyzer and oscilloscope built in</span></div>
-<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 20px">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px">
 <div class="card" style="flex-direction: row; align-items: center; gap: 18px; padding: 18px 22px"><div style="width: 120px; height: 120px; flex: 0 0 120px; display: flex; align-items: center; justify-content: center"><img src="/assets/img/board-bluepill.png" alt="STM32 Blue Pill board" style="height: 116px; transform: rotate(-90deg)"></div><div style="display: flex; flex-direction: column; gap: 4px"><b style="font-size: 17px">STM32 Blue Pill</b><span style="color: var(--v4b5b55); font-size: 14px; line-height: 1.5">STM32F103C8 · Cortex-M3 · 72 MHz · 64 KB flash</span><span class="bf" style="align-self: flex-start; background: var(--ve3f1eb); color: var(--v0a4f3b); margin-top: 4px">35 labs</span></div></div>
 <div class="card" style="flex-direction: row; align-items: center; gap: 18px; padding: 18px 22px"><div style="width: 120px; height: 120px; flex: 0 0 120px; display: flex; align-items: center; justify-content: center"><img src="/assets/img/board-lpc1768.png" alt="LPC1768 development board" style="width: 118px"></div><div style="display: flex; flex-direction: column; gap: 4px"><b style="font-size: 17px">NXP LPC1768</b><span style="color: var(--v4b5b55); font-size: 14px; line-height: 1.5">Cortex-M3 · 100 MHz · 512 KB flash · DMA, SPI, DAC</span><span class="bf" style="align-self: flex-start; background: var(--ve3f1eb); color: var(--v0a4f3b); margin-top: 4px">26 labs</span></div></div>
 <div class="card" style="flex-direction: row; align-items: center; gap: 18px; padding: 18px 22px; border-style: dashed; background: var(--vfbfcfb)"><div style="width: 120px; height: 120px; flex: 0 0 120px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: var(--veef3f0)"><svg width="48" height="48" viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true" style="stroke: var(--v7d918a)"><rect x="4" y="4" width="8" height="8" rx="1"></rect><path d="M6 2v2M10 2v2M6 12v2M10 12v2M2 6h2M2 10h2M12 6h2M12 10h2"></path></svg></div><div style="display: flex; flex-direction: column; gap: 4px"><b style="font-size: 17px">STM32 Black Pill</b><span style="color: var(--v4b5b55); font-size: 14px; line-height: 1.5">STM32F411CE · Cortex-M4F · 100 MHz · 512 KB flash</span><span class="bf" style="align-self: flex-start; background: var(--vf7ebe1); color: var(--v8a4a1c); margin-top: 4px">Coming soon</span></div></div>
@@ -53,7 +53,7 @@
 
 <section style="max-width: 1312px; margin: 0 auto; padding: 56px 32px 24px; display: flex; flex-direction: column; gap: 28px" aria-labelledby="how">
 <div style="display: flex; flex-direction: column; gap: 8px"><span style="color: var(--va45a24); font-weight: 600; font-size: 14px">How a lesson works</span><h2 id="how" style="margin: 0; font-family: Archivo, sans-serif; font-size: 30px; letter-spacing: -.4px">Read it, build it, check it, in one window</h2></div>
-<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 20px">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px">
 <div class="card" style="padding: 22px; gap: 14px">
 <span style="font-family: Archivo, sans-serif; font-weight: 800; font-size: 15px; color: var(--va45a24)">01 · Read</span>
 <div style="border: 1px solid var(--vdce4e0); border-radius: 10px; padding: 14px; background: var(--vfbfcfb); display: flex; flex-direction: column; gap: 10px">
@@ -82,14 +82,14 @@
 
 <section style="max-width: 1312px; margin: 0 auto; padding: 56px 32px 24px; display: flex; flex-direction: column; gap: 24px" aria-labelledby="fc">
 <div style="display: flex; align-items: baseline; justify-content: space-between"><h2 id="fc" style="margin: 0; font-family: Archivo, sans-serif; font-size: 30px; letter-spacing: -.4px">Start with a course</h2><a href="/courses/" style="font-weight: 600">All courses →</a></div>
-<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 20px">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px">
 {{homeCourses}}
 </div>
 </section>
 
 <section style="max-width: 1312px; margin: 0 auto; padding: 56px 32px 72px; display: flex; flex-direction: column; gap: 24px" aria-labelledby="cm">
 <div style="display: flex; align-items: baseline; justify-content: space-between"><h2 id="cm" style="margin: 0; font-family: Archivo, sans-serif; font-size: 30px; letter-spacing: -.4px">Made by students</h2><a href="/community/" style="font-weight: 600">Explore projects →</a></div>
-<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 20px">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px">
 <a href="/community/" class="card"><div class="th" style="height: 170px"><img src="/assets/img/ex-hcsr04-distance.svg" alt="HC-SR04 sensor on a Blue Pill" style="max-height: 156px"></div><div style="padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 6px"><b style="font-size: 16px">Parking distance alarm</b><span style="color: var(--v4b5b55); font-size: 13.5px">by arjun.dev · Blue Pill · TIM2, USART1</span></div></a>
 <a href="/community/" class="card"><div class="th" style="height: 170px"><img src="/assets/img/ex-lpc-spi-tft.png" alt="LPC1768 driving a TFT with colour bars and the word PINFORGE" style="max-height: 156px"></div><div style="padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 6px"><b style="font-size: 16px">TFT test pattern over SPI</b><span style="color: var(--v4b5b55); font-size: 13.5px">by meera_k · LPC1768 · SSP0, ST7735</span></div></a>
 <a href="/community/" class="card"><div class="th" style="height: 170px"><img src="/assets/img/ex-ds3231-lcd-clock.svg" alt="DS3231 clock on an I2C LCD" style="max-height: 156px; max-width: 92%"></div><div style="padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 6px"><b style="font-size: 16px">Desk clock with a DS3231</b><span style="color: var(--v4b5b55); font-size: 13.5px">by lab-ece-3 · Blue Pill · I2C1, PCF8574</span></div></a>

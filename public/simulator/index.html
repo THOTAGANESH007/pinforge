@@ -62,7 +62,7 @@ button,select,input{font:inherit;color:inherit}
 #insp{flex:0 1 auto;overflow-y:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 12px;background:var(--pn);border-top:1px solid var(--bd);color:var(--mu);font-size:12px;min-height:42px}
 #insp b{color:var(--tx)}#insp select,#insp input[type=number]{background:var(--pn);border:1px solid var(--bd2);border-radius:6px;padding:3px 6px}
 #insp button{background:var(--ib);border:0;border-radius:6px;padding:5px 10px;cursor:pointer}#insp button:disabled{opacity:.4;cursor:not-allowed}#insp button.sw{width:20px;height:20px;padding:0;border:2px solid var(--bd2);border-radius:99px}
-#dock{flex:0 1 auto;min-height:38px;height:min(230px,30vh);display:flex;flex-direction:column;background:var(--dock);border-top:1px solid var(--bd)}#dock.min{height:38px}
+#dock{flex:0 1 auto;min-height:38px;height:clamp(120px,24vh,280px);display:flex;flex-direction:column;background:var(--dock);border-top:1px solid var(--bd)}#dock.min{height:38px}
 #dtabs{display:flex;align-items:center;background:var(--pn);border-bottom:1px solid var(--bd);flex:none;overflow-x:auto}
 #dock.min #dp{display:none}#dp{flex:1;min-height:0;position:relative}
 .dpane{display:none;position:absolute;inset:0;overflow:auto}.dpane.a{display:flex;flex-direction:column}

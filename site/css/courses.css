@@ -29,3 +29,5 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 .bits span,.vhide[style*="repeat(32"]>*{font-size:clamp(7px,1.8vw,12px)!important}
 /* the lesson video frame: 16:9 at least, taller when its text needs the room */
 .vbox{display:grid}.vbox::before{content:"";grid-area:1/1;padding-top:56.25%}.vbox>.vf{position:relative!important;inset:auto!important;grid-area:1/1;padding-bottom:4.5rem!important}   /* 72px, in rem so the fluid sizing leaves it alone: the bar is 54px */
+/* lesson content: as wide as the window allows, up to a comfortable reading width, centred beside the lesson list */
+.lmain>*{width:100%;max-width:max(880px,min(70vw,1280px));margin-left:auto;margin-right:auto;box-sizing:border-box}

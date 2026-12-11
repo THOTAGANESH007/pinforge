@@ -39,3 +39,5 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
 .pf-compact [data-pf-nav],.pf-compact .pf-hx{display:none!important}
 .pf-compact .pf-menu{display:inline-flex}
 .pf-compact.pf-open .pf-panel{display:flex}
+
+.pf-start{height:40px;display:inline-flex;align-items:center;padding:0 18px;border-radius:9px;font-weight:600;font-size:14px;text-decoration:none;white-space:nowrap;box-sizing:border-box;background:var(--accf,var(--v0e6b4f));color:var(--onaccf,var(--vffffff))}

@@ -18,16 +18,25 @@ button,input,select{font:inherit;color:inherit}
 .im{height:132px;display:flex;align-items:center;justify-content:center;background-color:var(--vf1f5f3);background-image:radial-gradient(var(--vcfdad4) 1px,transparent 1.2px);background-size:14px 14px;border-bottom:1px solid var(--vdce4e0)}
 .sp{display:flex;gap:10px;font-size:13px;line-height:19px}.sp span:first-child{flex:0 0 78px;color:var(--v4b5b55)}
 
+/* fit the window's height too: margins, gaps and board pictures shrink on short screens (rem keeps the build's width scaling off) */
+.pf-page{--pt:clamp(12px,10vh - 2.5rem,3.5rem);--pb:clamp(12px,8vh - 2rem,2.5rem)}
+.pf-dlg{max-width:max(60rem,min(84vw,73.75rem))!important;max-height:calc(100vh - var(--pt) - var(--pb));max-height:calc(100dvh - var(--pt) - var(--pb));overflow:auto;overscroll-behavior:contain;gap:clamp(10px,4vh - .75rem,1.25rem)!important}
+.pf-boards{--imh:clamp(3.75rem,30vh - 6.875rem,8.25rem)}.im{height:var(--imh)}
+/* the Cancel / Create row stays in view when the dialog has to scroll inside itself */
+.pf-dlg{--dpx:clamp(15px,1.63vw + 9.13px,1.875rem);--dpb:clamp(12px,1.304vw + 7.3px,1.5rem);padding-bottom:0!important}
+.pf-dlg>:last-child{position:sticky;bottom:0;z-index:1;margin:0 calc(-1 * var(--dpx));padding:12px var(--dpx) var(--dpb);background:var(--vffffff);border-top:1px solid var(--vdce4e0);flex-wrap:wrap;justify-content:flex-end}
+.pf-dlg>:last-child>span{flex:1 1 15rem!important}
+
 html,body{background:var(--vffffff)}</style>
 </head>
 <body>
 <div class="pf-body">
-<div class="pf-page" style="min-height: 100vh; position: relative; overflow: hidden; padding: clamp(28px, 3.043vw + 17.04px, 56px) 12px clamp(20px, 2.174vw + 12.17px, 40px); box-sizing: border-box; background: var(--vffffff); color: var(--v10201a); font-family: Inter, system-ui, sans-serif; font-size: 15px">
+<div class="pf-page" style="min-height: 100vh; position: relative; overflow: hidden; padding: var(--pt) 12px var(--pb); box-sizing: border-box; background: var(--vffffff); color: var(--v10201a); font-family: Inter, system-ui, sans-serif; font-size: 15px">
 
 <div aria-hidden="true" style="position: absolute; inset: 0">
 <div style="height: 68px; display: flex; align-items: center; gap: clamp(14px, 1.522vw + 8.52px, 28px); padding: 0 clamp(16px, 1.739vw + 9.74px, 32px); border-bottom: 1px solid var(--vdce4e0)"><span style="font-family: Archivo, sans-serif; font-weight: 800; font-size: 21px">PinForge</span><span style="color: var(--v33453e)">Courses</span><span style="color: var(--v33453e)">Simulator</span><span style="color: var(--v33453e)">Community</span><span style="color: var(--v33453e)">Reference</span></div>
-<div style="max-width: 1248px; margin: 0 auto; padding: clamp(36px, 3.913vw + 21.91px, 72px) 0; display: flex; gap: clamp(28px, 3.043vw + 17.04px, 56px)">
-<div style="flex: 0 0 560px; font-family: Archivo, sans-serif; font-weight: 800; font-size: clamp(33px, 2.283vw + 24.78px, 54px); line-height: 1.06">Learn microcontrollers on real firmware, right in your browser.</div>
+<div style="max-width: clamp(1248px, 86vw, 1672px); margin: 0 auto; padding: clamp(36px, 3.913vw + 21.91px, 72px) 0; display: flex; gap: clamp(28px, 3.043vw + 17.04px, 56px)">
+<div style="flex: 0 0 560px; font-family: Archivo, sans-serif; font-weight: 800; font-size: clamp(33px, 2.283vw + 24.78px, 62px); line-height: 1.06">Learn microcontrollers on real firmware, right in your browser.</div>
 <div style="flex: 1; height: 410px; border: 1px solid var(--vc9d6cf); border-radius: 14px; background: var(--vf4f7f5)"></div>
 </div>
 </div>
@@ -37,7 +46,7 @@ html,body{background:var(--vffffff)}</style>
 <div style="display: flex; align-items: flex-start; gap: 16px">
 <div style="flex: 1; display: flex; flex-direction: column; gap: 6px">
 <span style="color: var(--va45a24); font-weight: 600; font-size: 13.5px">New project · step 1 of 2</span>
-<h2 id="dt" style="margin: 0; font-family: Archivo, sans-serif; font-size: clamp(22px, 0.652vw + 19.65px, 28px); letter-spacing: -.4px">Choose a controller</h2>
+<h2 id="dt" style="margin: 0; font-family: Archivo, sans-serif; font-size: clamp(22px, 0.652vw + 19.65px, 32px); letter-spacing: -.4px">Choose a controller</h2>
 <span style="color: var(--v4b5b55); font-size: 14.5px">Your code is compiled for this chip, and the project opens with its board on the canvas.</span>
 </div>
 <a href="/" aria-label="Close" style="width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 9px; color: var(--v4b5b55)"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"></path></svg></a>
@@ -46,7 +55,7 @@ html,body{background:var(--vffffff)}</style>
 <div class="pf-boards" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px" role="radiogroup" aria-label="Controller">
 <button type="button" class="bc" role="radio" data-board="bluepill" aria-checked="true" style="border: 2px solid var(--v0e6b4f); box-shadow: 0 0 0 4px var(--ve3f1eb); position: relative">
 <span data-selmark style="position: absolute; right: 12px; top: 12px; width: 26px; height: 26px; border-radius: 50%; background: var(--v0e6b4f); display: inline-flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke-width="2.4" aria-hidden="true" style="stroke: var(--vffffff)"><path d="M3 8.5l3.2 3L13 4.5"></path></svg></span>
-<span class="im"><img src="/assets/img/board-bluepill.png" alt="STM32 Blue Pill board" style="height: 250px; transform: rotate(-90deg)"></span>
+<span class="im"><img src="/assets/img/board-bluepill.png" alt="STM32 Blue Pill board" style="height: calc(var(--imh) * 1.89); transform: rotate(-90deg)"></span>
 <span style="padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px">
 <span style="display: flex; align-items: baseline; justify-content: space-between"><b style="font-size: 17px">STM32 Blue Pill</b><span style="font-size: 12.5px; color: var(--v0a4f3b); font-weight: 600">35 labs</span></span>
 <span style="font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: var(--v33453e)">STM32F103C8</span>
@@ -57,7 +66,7 @@ html,body{background:var(--vffffff)}</style>
 </span>
 </button>
 <button type="button" class="bc" role="radio" data-board="lpc1768" aria-checked="false" style="position: relative">
-<span class="im"><img src="/assets/img/board-lpc1768.png" alt="LPC1768 development board" style="width: 192px"></span>
+<span class="im"><img src="/assets/img/board-lpc1768.png" alt="LPC1768 development board" style="height: calc(var(--imh) - 4px)"></span>
 <span style="padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px">
 <span style="display: flex; align-items: baseline; justify-content: space-between"><b style="font-size: 17px">NXP LPC1768</b><span style="font-size: 12.5px; color: var(--v0a4f3b); font-weight: 600">26 labs</span></span>
 <span style="font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: var(--v33453e)">LPC1768FBD100</span>
