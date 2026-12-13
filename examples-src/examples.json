@@ -2733,5 +2733,440 @@
       ]
     },
     "baud": 115200
+  },
+  {
+    "id": "lpc_relay",
+    "board": "lpc1768",
+    "title": "LPC1768 relay module: switches a lamp on and off every second (P0.4)",
+    "file": "lpc_relay.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "rly1",
+          "type": "relay",
+          "x": 200,
+          "y": 400,
+          "attrs": {
+            "trigger": "high",
+            "coil": "5V"
+          }
+        },
+        {
+          "id": "psu1",
+          "type": "psu5",
+          "x": 120,
+          "y": 560,
+          "attrs": {}
+        },
+        {
+          "id": "led1",
+          "type": "led",
+          "x": 440,
+          "y": 380,
+          "attrs": {
+            "color": "yellow"
+          }
+        },
+        {
+          "id": "res1",
+          "type": "res",
+          "x": 420,
+          "y": 520,
+          "attrs": {
+            "value": "220"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "psu1:5V",
+          "rly1:VCC",
+          "red"
+        ],
+        [
+          "psu1:GND",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "rly1:GND",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "rly1:IN",
+          "lpc1768:P0.4",
+          "orange"
+        ],
+        [
+          "rly1:COM",
+          "psu1:5V",
+          "red"
+        ],
+        [
+          "rly1:NO",
+          "led1:A",
+          "green"
+        ],
+        [
+          "led1:C",
+          "res1:1",
+          "green"
+        ],
+        [
+          "res1:2",
+          "lpc1768:GND.2",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_motor",
+    "board": "lpc1768",
+    "title": "LPC1768 DC motor on an L298N: PWM speed, forward / reverse, brake and coast",
+    "file": "lpc_motor.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "drv1",
+          "type": "l298n",
+          "x": 200,
+          "y": 400,
+          "attrs": {
+            "enA": "pin",
+            "enB": "jumper",
+            "reg": "on"
+          }
+        },
+        {
+          "id": "sup1",
+          "type": "dcsup",
+          "x": 480,
+          "y": 600,
+          "attrs": {
+            "volts": "7.4"
+          }
+        },
+        {
+          "id": "mot1",
+          "type": "dcmotor",
+          "x": 60,
+          "y": 560,
+          "attrs": {
+            "rated": "6",
+            "rpm": "200",
+            "vstart": "1"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "sup1:+",
+          "drv1:12V",
+          "red"
+        ],
+        [
+          "sup1:-",
+          "drv1:GND",
+          "black"
+        ],
+        [
+          "drv1:GND",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "drv1:ENA",
+          "lpc1768:P2.0",
+          "orange"
+        ],
+        [
+          "drv1:IN1",
+          "lpc1768:P0.0",
+          "yellow"
+        ],
+        [
+          "drv1:IN2",
+          "lpc1768:P0.1",
+          "blue"
+        ],
+        [
+          "drv1:OUT1",
+          "mot1:M1",
+          "red"
+        ],
+        [
+          "drv1:OUT2",
+          "mot1:M2",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_stepper",
+    "board": "lpc1768",
+    "title": "LPC1768 28BYJ-48 stepper + ULN2003: a quarter turn and back (P0.6-P0.9)",
+    "file": "lpc_stepper.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "stp1",
+          "type": "stepper",
+          "x": 200,
+          "y": 420,
+          "attrs": {}
+        },
+        {
+          "id": "psu1",
+          "type": "psu5",
+          "x": 520,
+          "y": 580,
+          "attrs": {}
+        }
+      ],
+      "wires": [
+        [
+          "stp1:IN1",
+          "lpc1768:P0.6",
+          "orange"
+        ],
+        [
+          "stp1:IN2",
+          "lpc1768:P0.7",
+          "yellow"
+        ],
+        [
+          "stp1:IN3",
+          "lpc1768:P0.8",
+          "green"
+        ],
+        [
+          "stp1:IN4",
+          "lpc1768:P0.9",
+          "blue"
+        ],
+        [
+          "stp1:VCC",
+          "psu1:5V",
+          "red"
+        ],
+        [
+          "stp1:GND",
+          "psu1:GND",
+          "black"
+        ],
+        [
+          "psu1:GND",
+          "lpc1768:GND.3",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "relay_module",
+    "title": "Relay module: switches a lamp on and off every second (PA1)",
+    "file": "relay_module.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "rly1",
+          "type": "relay",
+          "x": 380,
+          "y": 80,
+          "attrs": {
+            "trigger": "high",
+            "coil": "5V"
+          }
+        },
+        {
+          "id": "led1",
+          "type": "led",
+          "x": 620,
+          "y": 60,
+          "attrs": {
+            "color": "yellow"
+          }
+        },
+        {
+          "id": "res1",
+          "type": "res",
+          "x": 600,
+          "y": 200,
+          "attrs": {
+            "value": "220"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "rly1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "rly1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "rly1:IN",
+          "bluepill:PA1",
+          "orange"
+        ],
+        [
+          "rly1:COM",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "rly1:NO",
+          "led1:A",
+          "green"
+        ],
+        [
+          "led1:C",
+          "res1:1",
+          "green"
+        ],
+        [
+          "res1:2",
+          "bluepill:GND.2",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "motor_l298n",
+    "title": "DC motor on an L298N: PWM speed (TIM2), forward / reverse, brake and coast",
+    "file": "motor_l298n.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "drv1",
+          "type": "l298n",
+          "x": 380,
+          "y": 80,
+          "attrs": {
+            "enA": "pin",
+            "enB": "jumper",
+            "reg": "on"
+          }
+        },
+        {
+          "id": "sup1",
+          "type": "dcsup",
+          "x": 400,
+          "y": 340,
+          "attrs": {
+            "volts": "7.4"
+          }
+        },
+        {
+          "id": "mot1",
+          "type": "dcmotor",
+          "x": 270,
+          "y": 240,
+          "attrs": {
+            "rated": "6",
+            "rpm": "200",
+            "vstart": "1"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "sup1:+",
+          "drv1:12V",
+          "red"
+        ],
+        [
+          "sup1:-",
+          "drv1:GND",
+          "black"
+        ],
+        [
+          "drv1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "drv1:ENA",
+          "bluepill:PA0",
+          "orange"
+        ],
+        [
+          "drv1:IN1",
+          "bluepill:PA1",
+          "yellow"
+        ],
+        [
+          "drv1:IN2",
+          "bluepill:PA2",
+          "blue"
+        ],
+        [
+          "drv1:OUT1",
+          "mot1:M1",
+          "red"
+        ],
+        [
+          "drv1:OUT2",
+          "mot1:M2",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "stepper_28byj48",
+    "title": "28BYJ-48 stepper + ULN2003: a quarter turn and back (PB12-PB15)",
+    "file": "stepper_28byj48.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "stp1",
+          "type": "stepper",
+          "x": 380,
+          "y": 100,
+          "attrs": {}
+        }
+      ],
+      "wires": [
+        [
+          "stp1:IN1",
+          "bluepill:PB12",
+          "orange"
+        ],
+        [
+          "stp1:IN2",
+          "bluepill:PB13",
+          "yellow"
+        ],
+        [
+          "stp1:IN3",
+          "bluepill:PB14",
+          "green"
+        ],
+        [
+          "stp1:IN4",
+          "bluepill:PB15",
+          "blue"
+        ],
+        [
+          "stp1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "stp1:GND",
+          "bluepill:GND.1",
+          "black"
+        ]
+      ]
+    }
   }
 ]

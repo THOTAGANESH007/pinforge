@@ -21,7 +21,7 @@ const con=T=>T.ev('$("con").textContent');
  ck('pin geometry is on the 20 px grid with outward wire directions',g.p[0]==80&&g.p[1]==300&&g.d[1]==1&&g2.p[0]==140&&g2.p[1]==60&&g2.d[1]==-1,JSON.stringify([g,g2]));
  ck('static board artwork is on the canvas, viewBox adapted',T.ev('$("cvb").innerHTML.length')>30000&&/LPC/.test(T.ev('$("cvb").innerHTML'))&&T.ev('cv.getAttribute("viewBox")')=='0 0 760 600');
  ck('pin tooltips list the alternate functions (P0.2 = TXD0 / AD0.7)',/P0\.2 · GPIO \/ TXD0 \/ AD0\.7/.test(T.ev('cv.innerHTML')));
- ck('examples list shows the twenty-nine LPC examples; the first one is loaded with its circuit',J(T,'[...$("ex").options].map(o=>o.textContent)').length==29&&T.ev('FW.name')=='lpc_start.bin'&&T.ev('wires.length')==4&&T.ev('parts.length')==2);
+ ck('examples list shows the thirty-two LPC examples; the first one is loaded with its circuit',J(T,'[...$("ex").options].map(o=>o.textContent)').length==32&&T.ev('FW.name')=='lpc_start.bin'&&T.ev('wires.length')==4&&T.ev('parts.length')==2);
  ck('flash size follows the board: a 512 KB image at address 0',T.ev('image().length')==524288&&T.ev('BRD.flashBase')==0);
  T.ev('$("q").value="";menu()');const menuTxt=T.ev('$("pl").textContent');
  ck('parts menu offers GPIO, ADC, I2C parts and the servo (PWM1 is modelled)',/Potentiometer/.test(menuTxt)&&/Servo/.test(menuTxt)&&/OLED|SSD1306/.test(menuTxt)&&/LED/.test(menuTxt)&&/Keypad/.test(menuTxt),menuTxt.slice(0,120));
