@@ -26,8 +26,12 @@ function DacLpc17(T,c){
  return{name:'dac',regions:[[c.base,c.base+0x1000]],
   rd(a){const o=a-c.base;if(!gate('read'))return 0;return o==0?d.out:o==4?(d.ctrl|(d.req?1:0)):o==8?d.cnt:0},
   wr(a,n,v){const o=a-c.base;if(!gate('written'))return;
+   // A byte / halfword write reaches the register copied into every lane (APB peripherals have no byte enables). Evidence: NXP's driver library sends
+   // DAC data by DMA as bytes (GPDMA_LUTPerWid: DAC = byte) and its DAC/DMA example, tested on boards, sweeps AOUT over the full range, which needs
+   // the byte to reach VALUE (bits 15:6). Not checked on our board yet (tests/hw-validation line D90).
+   if(n==1)v=((v&255)*0x01010101)>>>0;else if(n==2)v=((v&0xFFFF)*0x10001)>>>0;
    if(o==0){const w=v&0x1FFC0;d.req=false;
-    if(T.pinMode(0,26)!==2)T.diag('dacpull','P0.26 is the DAC output but its pull resistor is enabled: set its PINMODE bits to 10 (neither pull-up nor pull-down) or the level is wrong.');
+    if(T.pinMode(0,26)!==2)T.diag('dacpull','P0.26 is the DAC output but its pull resistor (about 50 kOhm) is enabled: it loads the output a little. The manual\'s advice: PINMODE bits 10 (neither pull-up nor pull-down).',true);   // a note: NXP\'s examples leave it on
     const o=d.out;if((d.ctrl&6)==6)d.pre=w;else{d.out=w;d.pre=w}changed(o);T.level()}
    else if(o==4){const was=d.ctrl;d.ctrl=v&0xE;if((d.ctrl&4)&&!(was&4)){d.val=d.cnt;d.acc=0}T.level()}
    else if(o==8){d.cnt=v&0xFFFF}},

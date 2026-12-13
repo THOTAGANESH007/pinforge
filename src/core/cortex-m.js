@@ -20,50 +20,88 @@
      flashAlias                     optional: address that also maps the start of flash (boot alias)
      ramBase, ramSize               main RAM
      ramBanks                       optional extra RAM banks [{base,size}] (e.g. LPC1768 AHB SRAM)
+     ramSeed, ramZero               power-on RAM pattern seed; ramZero (or T.ramZero = true before reset) = all zeros instead (reference tests)
      periphRanges                   optional extra peripheral windows below 0x40000000 [[lo,hi]] (e.g. LPC1768 GPIO at 0x2009C000)
      prioBits                       implemented NVIC priority bits (default 4; LPC1768 has 5)
-     cpuid                          value of the CPUID register
+     irqCount                       number of interrupt lines (ICTR; LPC1768 35)
+     cpuid                          value of the CPUID register (its variant field also sets the CCR.STKALIGN reset value: r2 parts reset it to 1)
+     periphBusErr                   optional: an access to the peripheral space that no module answers is a bus error (default: reads 0)
+     unmodelled                     optional [[lo, hi, name]]: peripherals that exist on the chip but are not simulated (reported once)
+
+   The chip may set hooks: T.diag(key, msg, note), T.chipReset(bit, kind), T.onSleep() -> mode, T.onWake(), T.wakeOk(exc), T.dpdWake().
+   Exceptions follow ARMv7-M: faults (MemManage / BusFault / UsageFault, escalation to HardFault, lockup) are taken by the program's own
+   handlers with CFSR / HFSR / BFAR / MMFAR set, instead of stopping the simulation; T.fault(msg) still stops it (simulator limits only).
    ============================================================================================ */
 function CortexM(host,cfg){
  const T=this;T.host=host||{};T.cfg=cfg;
- T.r=new Int32Array(16);T.N=T.Z=T.C=T.V=0;T.it=0;T.ipsr=0;T.primask=0;T.cy=0;T.halted=null;
+ T.r=new Int32Array(16);T.N=T.Z=T.C=T.V=T.Q=0;T.it=0;T.ipsr=0;T.primask=0;T.cy=0;T.halted=null;
  const FB=cfg.flashBase>>>0,FS=cfg.flashSize,AL=cfg.flashAlias==null?-1:cfg.flashAlias>>>0,RB=cfg.ramBase>>>0,RS=cfg.ramSize;
  T.flash=new Uint8Array(FS);T.ram=new Uint8Array(RS);
  T.banks=(cfg.ramBanks||[]).map(b=>({base:b.base>>>0,size:b.size,data:new Uint8Array(b.size)}));
  T.pmask=(0xFF<<(8-(cfg.prioBits||4)))&0xFF;T.hiP=(cfg.periphRanges||[]).map(([lo,hi])=>[lo>>>0,hi>>>0]);
  T.pend=[];T.nvEn=[0,0,0];T.nvPend=[0,0,0];T.ipr=new Uint8Array(96);T.shp=new Uint8Array(12);T.act=[];
+ // banked stack pointers and special registers (r13 is the stack pointer in use: PSP in thread mode with CONTROL.SPSEL = 1, otherwise MSP)
+ T.msp=0;T.psp=0;T.control=0;T.basepri=0;T.faultmask=0;T.tbit=1;T.excl=null;T.event=0;T.sleeping=null;T.locked=false;T.lp=null;T.inExec=false;
+ const STKRESET=(((cfg.cpuid||0x411FC231)>>>20)&15)>=2?0x200:0;   // CCR.STKALIGN resets to 1 on Cortex-M3 r2p0 and later, 0 on r1
+ T.scb={vtor:0,prigroup:0,scr:0,ccr:STKRESET,shcsr:0,cfsr:0,hfsr:0,dfsr:0,mmfar:0,bfar:0,afsr:0};
  T.st={ctrl:0,load:0,val:0,flag:0,acc:0};
- T.evq=[];T.sched=function(at,f){const q=T.evq;let i=q.length;while(i>0&&q[i-1].at>at)i--;q.splice(i,0,{at,f})};
+ T.evq=[];T.sched=function(at,f,ext){const q=T.evq;let i=q.length;while(i>0&&q[i-1].at>at)i--;q.splice(i,0,{at,f,ext:!!ext})};
+ T.schedExt=(at,f)=>T.sched(at,f,true);   // for the parts outside the chip: their events survive an internal chip reset
  T.runEv=function(){const q=T.evq;while(q.length&&q[0].at<=T.cy){const e=q.shift();e.f()}};
  // ---- peripherals
  T.periph=[];T.regions=[];T.postHooks=[];T.tickers=[];T.levelers=[];
  T.attach=function(m){T.periph.push(m);for(const[lo,hi]of m.regions||[])T.regions.push({lo:lo>>>0,hi:hi>>>0,m});
   if(m.post)T.postHooks.push(m.post);if(m.tick)T.tickers.push(m.tick);if(m.level)T.levelers.push(m.level);return m};
- T.reset=function(){T.r.fill(0);T.N=T.Z=T.C=T.V=0;T.it=0;T.ipsr=0;T.halted=null;T.cy=0;T.pend=[];T.act=[];T.ipr.fill(0);T.shp.fill(0);
-  T.r[13]=T.rd32(FB)|0;T.r[15]=T.rd32(FB+4)&~1;T.r[14]=-1;
-  T.st={ctrl:0,load:0,val:0,flag:0,acc:0};T.ram.fill(0);T.banks.forEach(b=>b.data.fill(0));
-  T.nvEn=[0,0,0];T.nvPend=[0,0,0];T.evq=[];
-  for(const m of T.periph)if(m.reset)m.reset();
+ // kind: 'por' (power-on, the default) or an internal reset such as 'wdt': an internal reset keeps the time line (T.cy), RAM, the pin changes the
+ // external parts have scheduled (schedExt) and whatever a peripheral keeps for that kind (the RTC keeps everything); see T.chipReset
+ // Power-on: SRAM holds whatever its cells settle to, not zeros. A correct program never sees this (the C startup code copies .data and clears
+ // .bss; locals are written before they are read), but one that reads a variable it never set gets garbage, as on a board. The pattern is
+ // seeded (cfg.ramSeed), so every run of the same program sees the same values. cfg.ramZero keeps the old all-zero start (reference tests).
+ T.ramSeed=(cfg.ramSeed||0x5EED1234)>>>0;
+ T.ramZero=!!cfg.ramZero;
+ const ramNoise=(a,seed)=>{if(T.ramZero){a.fill(0);return}let s=(seed>>>0)||1;for(let i=0;i<a.length;i+=4){s^=s<<13;s^=s>>>17;s^=s<<5;a[i]=s;a[i+1]=s>>>8;a[i+2]=s>>>16;a[i+3]=s>>>24}};
+ T.reset=function(kind){kind=kind||'por';const por=kind=='por';T.resetKind=kind;T.resetReq=null;
+  T.r.fill(0);T.N=T.Z=T.C=T.V=T.Q=0;T.it=0;T.ipsr=0;T.primask=0;T.halted=null;if(por)T.cy=0;T.pend=[];T.act=[];T.ipr.fill(0);T.shp.fill(0);
+  T.control=0;T.basepri=0;T.faultmask=0;T.excl=null;T.event=0;T.sleeping=null;T.locked=false;T.lp=null;T.inExec=false;T.pendImp=false;
+  T.scb={vtor:0,prigroup:0,scr:0,ccr:STKRESET,shcsr:0,cfsr:0,hfsr:0,dfsr:0,mmfar:0,bfar:0,afsr:0};
+  T.msp=(T.rd32(FB)&~3)|0;T.psp=0;T.r[13]=T.msp;const rv=T.rd32(FB+4);T.r[15]=rv&~1;T.tbit=rv&1;T.r[14]=-1;
+  T.st={ctrl:0,load:0,val:0,flag:0,acc:0};if(por||kind=='dpd'){ramNoise(T.ram,T.ramSeed);T.banks.forEach((b,i)=>ramNoise(b.data,T.ramSeed+i+1))}   // deep power-down cuts the power to RAM too
+  T.nvEn=[0,0,0];T.nvPend=[0,0,0];T.evq=por?[]:T.evq.filter(e=>e.ext);
+  for(const m of T.periph)if(m.reset)m.reset(kind);
   for(const f of T.postHooks)f()};
  T.load=function(bytes,addr){T.flash.fill(0xFF);for(let i=0;i<bytes.length;i++){const a=(addr==null?FB:addr)+i-FB;if(a>=0&&a<FS)T.flash[a]=bytes[i]}};
  // ---- memory bus
  const rdMem=(m,o,n)=>n==4?(m[o]|m[o+1]<<8|m[o+2]<<16|m[o+3]<<24)>>>0:n==2?m[o]|m[o+1]<<8:m[o];
  const wrMem=(m,o,n,v)=>{m[o]=v;if(n>1){m[o+1]=v>>8;if(n>2){m[o+2]=v>>16;m[o+3]=v>>24}}};
 const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return false};
- T.rd=function(a,n){a>>>=0;
+ // UsageFault UNALIGNED: LDM / STM / LDRD / STRD / LDREX / STREX always (T.alignAll), LDR / STR / LDRH / STRH only with CCR.UNALIGN_TRP
+ const unal=(a,n)=>{if(T.inExec&&n>1&&(a&(n-1))&&(T.alignAll||(T.scb.ccr&8)))T.usage(24,'an unaligned '+n+'-byte access to 0x'+a.toString(16).toUpperCase()+(T.alignAll?' by an instruction that needs word alignment (LDM, STM, LDRD, STRD, LDREX, STREX)':' with CCR.UNALIGN_TRP set'))};
+ T.alignAll=false;
+ T.rd=function(a,n){a>>>=0;if(n>1&&(a&(n-1)))unal(a,n);
   if((a-RB)>>>0<RS)return rdMem(T.ram,a-RB,n);
   if((a-FB)>>>0<FS)return rdMem(T.flash,a-FB,n);
   if(AL>=0&&(a-AL)>>>0<FS)return rdMem(T.flash,a-AL,n);
   for(const b of T.banks)if((a-b.base)>>>0<b.size)return rdMem(b.data,a-b.base,n);
   if(a>=0x40000000||inHi(a))return T.prd(a,n);
-  T.fault('Bus fault: read from 0x'+a.toString(16));return 0};
- T.wr=function(a,n,v){a>>>=0;
+  return T.berr(a,false,n)};
+ T.wr=function(a,n,v){a>>>=0;if(n>1&&(a&(n-1)))unal(a,n);
   if((a-RB)>>>0<RS){wrMem(T.ram,a-RB,n,v);return}
   for(const b of T.banks)if((a-b.base)>>>0<b.size){wrMem(b.data,a-b.base,n,v);return}
   if(a>=0x40000000||inHi(a)){T.pwr(a,n,n==1?v&255:n==2?v&0xFFFF:v>>>0);return}
   if((a-FB)>>>0<FS||(AL>=0&&(a-AL)>>>0<FS))return;
-  T.fault('Bus fault: write to 0x'+a.toString(16))};
- T.rd32=a=>T.rd(a,4);T.fault=m=>{if(!T.halted)T.halted=m};
+  T.berr(a,true,n)};
+ T.rd32=a=>T.rd(a,4);T.fault=m=>{if(!T.halted)T.halted=m};   // stops the simulation: only for what the simulator cannot do
+ // A bus error (nothing answers the address, or a peripheral refuses the access). Outside an instruction (a debugger view, a test) it does
+ // nothing. During an instruction: a read is a precise BusFault (BFAR valid, the instruction is abandoned); a write goes through the write
+ // buffer, so it is an imprecise BusFault that comes a little later (no BFAR), as on the Cortex-M3. T.quiet: stacking, vector fetch.
+ const FLT={};T.flt=null;T.quiet=false;T.qerr=false;
+ const hx8=v=>'0x'+(v>>>0).toString(16).toUpperCase().padStart(8,'0');
+ T.berr=function(a,w,n){if(T.quiet){T.qerr=true;return 0}if(!T.inExec)return 0;
+  if(w&&!(a>=0xE0000000&&a<0xE0100000)){T.scb.cfsr|=1<<10;T.pendImp=true;T.fltNote='write to '+hx8(a);return 0}   // the Private Peripheral Bus (SCS...) is strongly ordered: precise
+  T.flt={kind:5,bits:(1<<9)|(1<<15),addr:a>>>0,what:(w?'write to ':'read from ')+hx8(a)+(a>=0xE000E000&&a<0xE000F000&&unpriv()?' by unprivileged code (CONTROL.nPRIV = 1)':'')};throw FLT};
+ T.usage=function(bit,what){T.flt={kind:6,bits:1<<bit,what};throw FLT};
+ T.rdQ=a=>{T.quiet=true;T.qerr=false;let v=0;try{v=T.rd(a,4)}finally{T.quiet=false}return v};
+ T.wrQ=(a,v)=>{T.quiet=true;T.qerr=false;try{T.wr(a,4,v)}finally{T.quiet=false}return!T.qerr};
  // bus-master access for a block that moves data on its own (DMA): the same memory map as rd / wr, but an address that nothing answers, the System Control Space (the core's private bus)
  // or a write to flash is reported through T.merr (true after the call) instead of halting the CPU: the master gets an error response, like an AHB master on real silicon.
  T.merr=false;
@@ -81,12 +119,17 @@ const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return
   T.merr=true};
  // peripheral window (0x4000_0000 and up): the System Control Space is the core's own, everything else is routed to attached modules
  T.prd=function(a,n){
-  if(a>=0xE000E000&&a<0xE000F000)return scsRd(a,n);
+  if(a>=0xE000E000&&a<0xE000F000){if(unpriv()&&T.inExec)return T.berr(a,false,n);return scsRd(a,n)}
   for(const g of T.regions)if(a>=g.lo&&a<g.hi)return g.m.rd(a,n);
-  return 0};
+  return noPeriph(a,false,n)};
  T.pwr=function(a,n,v){
-  if(a>=0xE000E000&&a<0xE000F000){scsWr(a,n,v);return}
-  for(const g of T.regions)if(a>=g.lo&&a<g.hi){g.m.wr(a,n,v);return}};
+  if(a>=0xE000E000&&a<0xE000F000){if(unpriv()&&T.inExec&&!(a==0xE000EF00&&(T.scb.ccr&2)))return T.berr(a,true,n);scsWr(a,n,v);return}
+  for(const g of T.regions)if(a>=g.lo&&a<g.hi){g.m.wr(a,n,v);return}
+  noPeriph(a,true,n)};
+ const unpriv=()=>T.ipsr==0&&(T.control&1)!=0;
+ // nothing answers: a peripheral of the chip that is not simulated is reported (and reads 0); the rest of the space is a bus error if the chip says so
+ const noPeriph=(a,w,n)=>{for(const u of cfg.unmodelled||[])if(a>=u[0]&&a<u[1]){if(T.diag)T.diag('nomodel'+u[2],u[2]+' (at '+hx8(u[0])+') exists on this chip but PinForge does not simulate it yet: its registers read 0 and writes are ignored.');return 0}
+  if(cfg.periphBusErr&&a<0xE0000000)return T.berr(a,w,n);return 0};
  // ---- System Control Space: SysTick, NVIC, SCB subset
  const scsRd=(a,n)=>{
   if(a>=0xE000E010&&a<=0xE000E01C){const s=T.st;if(a==0xE000E010){const v=s.ctrl|(s.flag<<16);s.flag=0;return v}if(a==0xE000E014)return s.load;if(a==0xE000E018)return s.val;return 0}
@@ -94,7 +137,27 @@ const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return
   if(a>=0xE000ED18&&a<0xE000ED24){let v=0;for(let i=0;i<n;i++)v|=T.shp[a-0xE000ED18+i]<<(8*i);return v>>>0}
   if(a>=0xE000E100&&a<0xE000E10C)return T.nvEn[(a-0xE000E100)>>2];
   if(a>=0xE000E200&&a<0xE000E20C)return T.nvPend[(a-0xE000E200)>>2];
-  if(a==0xE000ED00)return T.cfg.cpuid||0x411FC231;
+  if(a>=0xE000E300&&a<0xE000E30C){const w=(a-0xE000E300)>>2;let v=0;for(const e of T.act)if(e>=16&&((e-16)>>5)==w)v|=1<<((e-16)&31);return v>>>0}   // IABR: active
+  if(a>=0xE000E280&&a<0xE000E28C)return T.nvPend[(a-0xE000E280)>>2];
+  if(a>=0xE000E180&&a<0xE000E18C)return T.nvEn[(a-0xE000E180)>>2];
+  if(a==0xE000E004)return Math.max(0,Math.ceil((T.cfg.irqCount||T.ipr.length)/32)-1);   // ICTR: interrupt lines in groups of 32
+  const B=T.scb;
+  if(a>=0xE000ED28&&a<0xE000ED2C)return(B.cfsr>>>(8*(a-0xE000ED28)))>>>0&(n==1?0xFF:n==2?0xFFFF:0xFFFFFFFF);   // CFSR, or MMFSR / BFSR / UFSR as bytes
+  switch(a){
+   case 0xE000ED00:return T.cfg.cpuid||0x411FC231;
+   case 0xE000ED04:{const b=T.best(true),pend=e=>T.pend.includes(e);let isr=0;for(let w=0;w<3;w++)if(T.nvPend[w])isr=1;
+    return((pend(2)?1<<31:0)|(pend(14)?1<<28:0)|(pend(15)?1<<26:0)|(isr<<22)|((b?b[0]:0)<<12)|((T.act.length<=1)?1<<11:0)|T.ipsr)>>>0}
+   case 0xE000ED08:return B.vtor;
+   case 0xE000ED0C:return(0xFA050000|(B.prigroup<<8))>>>0;
+   case 0xE000ED10:return B.scr;case 0xE000ED14:return B.ccr;
+   case 0xE000ED24:{const act=e=>T.act.includes(e),pend=e=>T.pend.includes(e);
+    return(B.shcsr&0x70000)|(act(4)?1:0)|(act(5)?2:0)|(act(6)?8:0)|(act(11)?0x80:0)|(act(12)?0x100:0)|(act(14)?0x400:0)|(act(15)?0x800:0)|(pend(6)?0x1000:0)|(pend(4)?0x2000:0)|(pend(5)?0x4000:0)|(pend(11)?0x8000:0)}
+   case 0xE000ED2C:return B.hfsr;case 0xE000ED30:return B.dfsr;case 0xE000ED34:return B.mmfar;case 0xE000ED38:return B.bfar;case 0xE000ED3C:return B.afsr;
+  }
+  // ID registers (Cortex-M3 Technical Reference Manual; board-check lines R15-R27 compare them with a real chip)
+  const ID={0xE000ED40:0x30,0xE000ED44:0x200,0xE000ED48:0x100000,0xE000ED4C:0,0xE000ED50:0x00100030,0xE000ED54:0,0xE000ED58:0x01000000,0xE000ED5C:0,
+   0xE000ED60:0x01141110,0xE000ED64:0x02111000,0xE000ED68:0x21112231,0xE000ED6C:0x01111110,0xE000ED70:0x01310132};
+  if(a in ID)return ID[a];
   return 0};
  const scsWr=(a,n,v)=>{
   if(a>=0xE000E010&&a<=0xE000E01C){const s=T.st;if(a==0xE000E010)s.ctrl=v&7;else if(a==0xE000E014)s.load=v&0xFFFFFF;else if(a==0xE000E018){s.val=0;s.flag=0}return}
@@ -104,25 +167,99 @@ const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return
   if(a>=0xE000E180&&a<0xE000E18C){T.nvEn[(a-0xE000E180)>>2]&=~v;return}
   if(a>=0xE000E200&&a<0xE000E20C){T.nvPend[(a-0xE000E200)>>2]|=v;return}
   if(a>=0xE000E280&&a<0xE000E28C){T.nvPend[(a-0xE000E280)>>2]&=~v;return}
-  if(a==0xE000ED04){if(v&(1<<28))T.raise(14);return}};
+  if(a==0xE000EF00){const n=v&511;if(n<T.ipr.length){T.nvPend[n>>5]|=1<<(n&31);sevOnPend()}return}   // STIR: software trigger
+  const B=T.scb;
+  if(a>=0xE000ED28&&a<0xE000ED2C){B.cfsr=(B.cfsr&~((v<<(8*(a-0xE000ED28)))>>>0))>>>0;return}   // write 1 to clear
+  switch(a){
+   case 0xE000ED04:if(v&(1<<31))T.raise(2);if(v&(1<<28))T.raise(14);if(v&(1<<27))unpend(14);if(v&(1<<26))T.raise(15);if(v&(1<<25))unpend(15);return;
+   case 0xE000ED08:B.vtor=v&0x3FFFFF80;return;
+   case 0xE000ED0C:if((v>>>16)!=0x05FA){if(T.diag)T.diag('aircrkey','SCB->AIRCR was written without the key 0x05FA in bits 31:16: the write is ignored (NVIC_SystemReset() and NVIC_SetPriorityGrouping() add it).');return}
+    B.prigroup=(v>>8)&7;if(v&4){if(T.chipReset)T.chipReset(0,'sys');else T.resetReq='sys'}   // SYSRESETREQ: a system reset, done between instructions
+    if(v&3&&T.diag)T.diag('aircrdbg','SCB->AIRCR VECTRESET / VECTCLRACTIVE are for a debugger only (the Cortex-M3 manual: UNPREDICTABLE otherwise): ignored. Use SYSRESETREQ (bit 2), as NVIC_SystemReset() does.');return;
+   case 0xE000ED10:B.scr=v&0x16;return;
+   case 0xE000ED14:B.ccr=v&0x31B;return;
+   case 0xE000ED24:B.shcsr=(B.shcsr&~0x70000)|(v&0x70000);return;
+   case 0xE000ED2C:B.hfsr&=~v;return;case 0xE000ED30:B.dfsr&=~v;return;case 0xE000ED34:B.mmfar=v>>>0;return;case 0xE000ED38:B.bfar=v>>>0;return;case 0xE000ED3C:B.afsr&=~v;return;
+  }};
  // ---- pending / NVIC
  T.prio=function(e){if(e==1)return-3;if(e==2)return-2;if(e==3)return-1;return e<16?T.shp[e-4]&T.pmask:T.ipr[e-16]&T.pmask};
+ // AIRCR.PRIGROUP splits a priority into the group (pre-emption) part and the subpriority: only the group part decides pre-emption
+ T.grp=p=>p<0?p:p&((0xFF<<(T.scb.prigroup+1))&0xFF);
+ // execution priority: the most urgent active exception, BASEPRI, PRIMASK (0) and FAULTMASK (-1); 256 = thread mode, nothing masked
+ T.execPrio=function(noPrimask){let p=256;for(const e of T.act){const g=T.grp(T.prio(e));if(g<p)p=g}
+  if(T.basepri){const b=T.grp(T.basepri&T.pmask);if(b<p)p=b}if(T.primask&&!noPrimask&&p>0)p=0;if(T.faultmask&&p>-1)p=-1;return p};
+ // the most urgent pending exception as [number, priority]: system exceptions in T.pend, interrupts pending AND enabled in the NVIC.
+ // Order: priority (group first, then subpriority: the same as comparing the whole value), then the lower exception number.
+ T.best=function(){let be=0,bp=1e9;for(const e of T.pend){const p=T.prio(e);if(p<bp||(p==bp&&e<be)){bp=p;be=e}}
+  for(let w=0;w<3;w++){let m=(T.nvPend[w]&T.nvEn[w])>>>0;while(m){const b=31-Math.clz32(m&-m);m=(m&~(1<<b))>>>0;const e=16+w*32+b,p=T.prio(e);if(p<bp||(p==bp&&e<be)){bp=p;be=e}}}
+  return be?[be,bp]:null};
  T.level=function(){for(const f of T.levelers)f()};
- T.raise=function(exc){if(!T.pend.includes(exc))T.pend.push(exc)};
+ const sevOnPend=()=>{if(T.scb.scr&16)T.event=1};
+ const unpend=e=>{const i=T.pend.indexOf(e);if(i>=0)T.pend.splice(i,1)};
+ T.raise=function(exc){if(!T.pend.includes(exc)){T.pend.push(exc);sevOnPend()}};
  T.irq=function(n){if(T.act.indexOf(16+n)>=0)return;   // a handler is running: a still-asserted level line re-pends on exception return (exret calls T.level), not meanwhile
-  const w=n>>5,b=1<<(n&31);T.nvPend[w]|=b;};
- T.checkIrq=function(){for(let w=0;w<3;w++){const m=(T.nvPend[w]&T.nvEn[w])>>>0;if(m){const b=31-Math.clz32(m&-m);T.nvPend[w]&=~(1<<b);T.raise(16+w*32+b)}}};
+  const w=n>>5,b=1<<(n&31);if(!(T.nvPend[w]&b))sevOnPend();T.nvPend[w]|=b};
+ T.checkIrq=function(){};   // kept for callers: pending interrupts now stay in the NVIC (ISPR shows them) until they are taken
  // ---- time
+ // In Deep-sleep / Power-down (T.lp) the clocks stop: SysTick and the peripherals stand still, except a module whose runsIn(lp) says it runs on
  T.adv=function(c){T.cy+=c;if(T.evq.length&&T.evq[0].at<=T.cy)T.runEv();const s=T.st;
+  if(T.lp){for(const m of T.periph)if(m.tick&&m.runsIn&&m.runsIn(T.lp))m.tick(c);return}
   if(s.ctrl&1){s.acc+=c;const div=(s.ctrl&4)?1:8;while(s.acc>=div){s.acc-=div;if(s.val==0)s.val=s.load;else{s.val--;if(s.val==0){s.flag=1;if(s.ctrl&2)T.raise(15)}}}}
   for(const f of T.tickers)f(c)};
  // ---- exceptions
-T.xpsr=()=>((T.N<<31)|(T.Z<<30)|(T.C<<29)|(T.V<<28)|(1<<24)|((T.it&3)<<25)|((T.it>>2)<<10)|T.ipsr)>>>0;
-T.setx=function(x){T.N=x>>>31;T.Z=(x>>>30)&1;T.C=(x>>>29)&1;T.V=(x>>>28)&1;T.it=((x>>>25)&3)|(((x>>>10)&0x3F)<<2);T.ipsr=x&0x1FF};
-T.enter=function(exc){let sp=T.r[13];sp-=32;const f=[T.r[0],T.r[1],T.r[2],T.r[3],T.r[12],T.r[14],T.r[15],T.xpsr()];for(let i=0;i<8;i++)T.wr(sp+i*4,4,f[i]);
- T.r[13]=sp;T.r[14]=-7;T.act.push(exc);T.ipsr=exc;T.it=0;T.r[15]=T.rd32(exc*4)&~1;T.adv(12)};
-T.exret=function(){let sp=T.r[13];const f=[];for(let i=0;i<8;i++)f.push(T.rd32(sp+i*4)|0);T.r[13]=sp+32;T.r[0]=f[0];T.r[1]=f[1];T.r[2]=f[2];T.r[3]=f[3];T.r[12]=f[4];T.r[14]=f[5];T.r[15]=f[6]&~1;T.setx(f[7]>>>0);T.act.pop();T.adv(12);T.level()};
-T.bx=function(a){if((a>>>0)>=0xFFFFFFF0)T.exret();else T.r[15]=a&~1};
+T.xpsr=()=>((T.N<<31)|(T.Z<<30)|(T.C<<29)|(T.V<<28)|(T.Q<<27)|(T.tbit<<24)|((T.it&3)<<25)|((T.it>>2)<<10)|T.ipsr)>>>0;
+T.setx=function(x){T.N=x>>>31;T.Z=(x>>>30)&1;T.C=(x>>>29)&1;T.V=(x>>>28)&1;T.Q=(x>>>27)&1;T.it=((x>>>25)&3)|(((x>>>10)&0x3F)<<2);T.ipsr=x&0x1FF;T.tbit=(x>>>24)&1};
+// ---- stack pointers
+const useP=()=>T.ipsr==0&&(T.control&2)!=0;
+T.spOut=()=>{if(useP())T.psp=T.r[13];else T.msp=T.r[13]};
+T.spIn=()=>{T.r[13]=useP()?T.psp:T.msp};
+T.getSP=w=>{T.spOut();return w?T.psp:T.msp};
+T.setSP=(w,v)=>{T.spOut();if(w)T.psp=(v&~3)|0;else T.msp=(v&~3)|0;T.spIn()};
+// ---- exception entry (ARMv7-M PushStack + ExceptionTaken). ret: the address stacked as the return address
+const lockup=why=>{T.locked=true;T.r[15]=-2;if(T.diag)T.diag('lockup','The core locked up: '+why+'. On a Cortex-M3 it stops executing until a reset (the watchdog, if it runs, resets the chip).')};
+T.enter=function(exc,ret){if(ret===undefined)ret=T.r[15];
+ const thread=T.ipsr==0,psp=useP(),B=T.scb;let sp=T.r[13]>>>0;
+ const pad=(B.ccr&0x200)&&(sp&4)?1:0,fp=((sp-32)&~(pad?4:0))>>>0;   // CCR.STKALIGN: the frame starts on an 8-byte boundary, xPSR bit 9 records the padding
+ const f=[T.r[0],T.r[1],T.r[2],T.r[3],T.r[12],T.r[14],ret,(T.xpsr()&~0x200)|(pad<<9)];let stkerr=false;
+ for(let i=0;i<8;i++)if(!T.wrQ(fp+i*4,f[i]))stkerr=true;
+ T.r[13]=fp|0;T.spOut();
+ T.r[14]=thread?(psp?-3:-7):-15;   // EXC_RETURN 0xFFFFFFFD / 0xFFFFFFF9 / 0xFFFFFFF1
+ T.ipsr=exc;T.control&=~2;T.spIn();T.act.push(exc);unpend(exc);T.it=0;T.excl=null;
+ const v=T.rdQ((B.vtor+exc*4)>>>0);
+ if(T.qerr){if(exc==3){lockup('the HardFault vector could not be read');return}B.hfsr|=2;T.act.pop();T.ipsr=0;T.enter(3,ret);return}   // HFSR.VECTTBL
+ T.r[15]=v&~1;T.tbit=v&1;
+ if(stkerr){B.cfsr|=1<<12;T.raise(5);if(T.diag)T.diag('stkerr','The exception stack frame could not be written at '+hx8(fp)+' (the stack pointer points where there is no memory): BFSR.STKERR, a BusFault follows.')}
+ T.adv(12)};
+// ---- exception return: EXC_RETURN loaded into the PC in handler mode (BX, POP / LDM, LDR)
+T.exret=function(er){er>>>=0;const B=T.scb,others=T.act.length-1,toThread=er!=0xFFFFFFF1,psp=er==0xFFFFFFFD;
+ if((er!=0xFFFFFFF1&&er!=0xFFFFFFF9&&er!=0xFFFFFFFD)||(!toThread&&others==0)||(toThread&&others>0&&!(B.ccr&1)))T.usage(18,'an exception return with EXC_RETURN '+hx8(er)+' that does not fit the active exceptions');
+ T.spOut();const done=T.act.pop();if(done!=2)T.faultmask=0;T.ipsr=0;if(toThread)T.control=(T.control&~2)|(psp?2:0);   // FAULTMASK clears on return from any handler but NMI
+ let sp=(psp?T.psp:T.msp)>>>0;const f=[];let bad=false;for(let i=0;i<8;i++){f.push(T.rdQ(sp+i*4)|0);if(T.qerr)bad=true}
+ sp=(sp+32+((f[7]>>>9)&1?4:0))>>>0;if(psp)T.psp=sp|0;else T.msp=sp|0;
+ T.r[0]=f[0];T.r[1]=f[1];T.r[2]=f[2];T.r[3]=f[3];T.r[12]=f[4];T.r[14]=f[5];T.r[15]=f[6]&~1;T.setx(f[7]>>>0);
+ if(!toThread&&T.ipsr==0)T.ipsr=T.act.length?T.act[T.act.length-1]:0;   // a frame that does not hold the IPSR it should: keep the mode consistent
+ if(toThread)T.ipsr=0;T.spIn();T.excl=null;T.adv(12);T.level();
+ if(bad){B.cfsr|=1<<11;T.raise(5)}
+ if(toThread&&!T.act.length&&(B.scr&2))T.sleep('wfi')};   // SCR.SLEEPONEXIT: back to sleep instead of to the thread code
+// BX, BLX, POP {pc}, LDR pc, LDM {pc}: interworking branch (bit 0 = Thumb state; 0 means INVSTATE on the next instruction); an EXC_RETURN in handler mode
+T.bx=function(a){if(T.ipsr&&(a>>>0)>=0xF0000000){T.exret(a);return}T.r[15]=a&~1;T.tbit=a&1};
+T.bw=function(a){T.r[15]=a&~1};   // ADD / MOV to the PC: a plain branch
+// ---- faults: a configurable fault is taken if it is enabled (SHCSR) and can pre-empt, otherwise it escalates to HardFault (HFSR.FORCED);
+// a fault that cannot pre-empt even as HardFault (in NMI / HardFault, or FAULTMASK) locks the core up. ret: the faulting instruction.
+const FNAME={4:'MemManage',5:'BusFault',6:'UsageFault'};
+T.takeFault=function(kind,bits,ret,what,addr){const B=T.scb;
+ B.cfsr|=bits;if(bits&(1<<15))B.bfar=addr>>>0;if(bits&(1<<7))B.mmfar=addr>>>0;
+ let e=kind;if(e!=3&&!(B.shcsr&(1<<(12+e))&&T.grp(T.prio(e))<T.execPrio()))e=3;
+ if(e==3&&T.execPrio()<=-1){lockup((FNAME[kind]||'HardFault')+' ('+what+') inside a handler that runs at priority -1 or above');return}
+ if(e==3&&kind!=3)B.hfsr|=1<<30;
+ if(T.diag)T.diag('flt'+kind+'_'+(ret>>>0),(e==3?'HardFault':FNAME[e])+': '+what+' by the instruction at '+hx8(ret)+(e==3&&kind!=3?' ('+FNAME[kind]+' is not enabled in SHCSR, so it escalates)':'')+
+  ': CFSR '+hx8(B.cfsr)+', HFSR '+hx8(B.hfsr)+(bits&(1<<15)?', BFAR '+hx8(B.bfar):'')+'. The program\'s '+(e==3?'HardFault':FNAME[e])+'_Handler runs now, as on a board.');
+ unpend(e);T.enter(e,ret)};
+// ---- sleep (WFI / WFE / SLEEPONEXIT); the chip decides the mode (Sleep, Deep-sleep, Power-down...) through T.onSleep
+T.sleep=function(kind){T.sleeping=kind;T.lp=null;if(T.onSleep){const m=T.onSleep();T.lp=m&&m!='sleep'?m:null}};
+const wakes=()=>{const b=T.best();if(b&&T.wakeOk&&!T.wakeOk(b[0]))return false;
+ if(T.sleeping=='wfe'&&T.event){T.event=0;return true}
+ return!!b&&T.grp(b[1])<T.execPrio(T.sleeping=='wfi')};   // WFI also wakes for an interrupt that PRIMASK holds off (it is then not taken)
 // ---- ALU helpers
 const cond=c=>{switch(c){case 0:return T.Z;case 1:return!T.Z;case 2:return T.C;case 3:return!T.C;case 4:return T.N;case 5:return!T.N;case 6:return T.V;case 7:return!T.V;case 8:return T.C&&!T.Z;case 9:return!T.C||T.Z;case 10:return T.N==T.V;case 11:return T.N!=T.V;case 12:return!T.Z&&T.N==T.V;case 13:return T.Z||T.N!=T.V;default:return 1}};
 const nz=v=>{T.N=v>>>31;T.Z=v==0?1:0;return v};
@@ -132,22 +269,37 @@ const shift=(v,ty,n,ci)=>{sc=ci;v|=0;if(n==0)return v;switch(ty){case 0:if(n>32)
 const rrx=(v,ci)=>{sc=v&1;return(v>>>1)|(ci<<31)};
 const sx=(v,b)=>(v<<(32-b))>>(32-b);
 const expand=(i,i3,i8)=>{const x=(i<<11)|(i3<<8)|i8;if((x>>10)==0){switch((x>>8)&3){case 0:return i8;case 1:return(i8<<16)|i8;case 2:return(i8<<24)|(i8<<8);default:return i8*0x01010101|0}}const u=0x80|(x&0x7F),r=x>>7;sc=(((u>>>r)|(u<<(32-r)))>>>31)&1;return((u>>>r)|(u<<(32-r)))|0};
-T.un=function(h,h2,a){T.fault('Unimplemented instruction 0x'+h.toString(16)+(h2>=0?' 0x'+h2.toString(16):'')+' at 0x'+a.toString(16))};
+T.un=function(h,h2,a){T.usage(16,'the instruction 0x'+h.toString(16).toUpperCase()+(h2>=0?' 0x'+h2.toString(16).toUpperCase().padStart(4,'0'):'')+' is undefined on the Cortex-M3 (if your compiler made it, PinForge may not support it yet: please report it)')};
 // ---- step
+const IDLE=4;   // cycles per step while the core sleeps or is locked up: the same cost as a busy-wait loop, and wake-up is that exact
 T.step=function(){
  if(T.halted)return 0;
- if(T.nvPend[0]|T.nvPend[1]|T.nvPend[2])T.checkIrq();
- if(T.pend.length){let bi=0,bp=1e9;for(let i=0;i<T.pend.length;i++){const e=T.pend[i],p=T.prio(e);if(p<bp||(p==bp&&e<T.pend[bi])){bp=p;bi=i}}
-  const cur=T.act.length?T.prio(T.act[T.act.length-1]):256;
-  if(bp<cur&&(!T.primask||bp<0)){const e=T.pend.splice(bi,1)[0];T.enter(e);return 12}}
- const r=T.r,pc=r[15]>>>0,h=T.rd(pc,2);let c=1;
+ if(T.resetReq){T.reset(T.resetReq);return 1}   // requested inside an instruction (watchdog time-out, SYSRESETREQ): done between instructions
+ if(T.locked||T.lp=='dpd'){if(T.lp=='dpd'&&T.dpdWake&&T.dpdWake()){T.reset('dpd');return 1}T.adv(IDLE);return IDLE}
+ if(T.pendImp){T.pendImp=false;T.raise(5);if(T.diag)T.diag('impr','BusFault (imprecise): a '+T.fltNote+' got an error response (BFSR.IMPRECISERR). The Cortex-M3 reports a failed write a few instructions later, without the address.')}
+ if(T.sleeping){if(!wakes()){T.adv(IDLE);return IDLE}T.sleeping=null;const lp=T.lp;T.lp=null;if(T.onWake)T.onWake(lp)}
+ if(T.pend.length||T.nvPend[0]|T.nvPend[1]|T.nvPend[2]){const b=T.best();
+  if(b&&T.grp(b[1])<T.execPrio()){const e=b[0];if(e>=16)T.nvPend[(e-16)>>5]&=~(1<<((e-16)&31));
+   if(e==5&&!(T.scb.shcsr&(1<<17))){unpend(5);T.takeFault(5,0,T.r[15],'a bus error ('+(T.fltNote||'stacking')+')');return 12}   // a pending BusFault that is not enabled escalates when it comes
+   T.enter(e);return 12}}
+ const r=T.r,pc=r[15]>>>0;
+ if(!T.tbit){T.takeFault(6,1<<17,pc,'execution with the Thumb bit (EPSR.T) clear: a branch to an even address or a vector without bit 0');return 12}
+ if((pc>=0x40000000&&pc<0x60000000)||pc>=0xE0000000){T.takeFault(4,1,pc,'an instruction fetch from '+hx8(pc)+', which is execute-never memory (peripherals / system)');return 12}
+ const h=T.rdQ(pc)&0xFFFF;if(T.qerr){T.takeFault(5,1<<8,pc,'an instruction fetch from '+hx8(pc)+' where there is no memory');return 12}
+ let c=1;
  const big=(h>>11)>=0x1D;let h2=-1;if(big)h2=T.rd(pc+2,2);
  const size=big?4:2,pc4=pc+4;
  if(T.it&0xF){const cc=T.it>>4;let ok=cond(cc);
   const adv=()=>{T.it=(T.it&7)==0?0:((T.it&0xE0)|((T.it<<1)&0x1F))};
   if(!ok){r[15]=pc+size;adv();T.adv(1);return 1}
-  const inIT=true;try{c=T.exec(h,h2,pc,pc4,size,inIT)}finally{}if((h&0xFF00)!=0xBF00||(h&0xF)==0)adv();T.adv(c);return c}
- c=T.exec(h,h2,pc,pc4,size,false);T.adv(c);return c};
+  const it0=T.it;c=run(h,h2,pc,pc4,size,true);if(c<0){T.it=it0;return 12}if((h&0xFF00)!=0xBF00||(h&0xF)==0)adv();T.adv(c);post();return c}
+ c=run(h,h2,pc,pc4,size,false);if(c<0)return 12;T.adv(c);post();return c};
+// runs one instruction; a fault inside it (T.flt) abandons it: the PC goes back to it and the fault is taken (returns -1)
+const run=(h,h2,pc,pc4,size,inIT)=>{T.inExec=true;try{return T.exec(h,h2,pc,pc4,size,inIT)}catch(x){if(x!==FLT)throw x;T.inExec=false;const f=T.flt;T.flt=null;T.r[15]=pc|0;
+  if(f.kind==3){if(f.dbg){T.scb.hfsr|=1<<31;T.scb.dfsr|=2}T.takeFault(3,0,pc,f.what);return-1}
+  T.takeFault(f.kind,f.bits,pc,f.what,f.addr);return-1}finally{T.inExec=false}};
+// after an instruction: an SVC is taken at once (or escalates to HardFault if it cannot pre-empt)
+const post=()=>{if(T.svcReq){T.svcReq=false;const ret=T.r[15];if(T.grp(T.prio(11))<T.execPrio())T.enter(11,ret);else{T.scb.hfsr|=1<<30;T.takeFault(3,0,ret,'SVC while its priority cannot pre-empt (in a handler of the same or higher priority, or with PRIMASK set)')}}};
 T.exec=function(h,h2,pc,pc4,size,inIT){const r=T.r,S=!inIT;let c=1;r[15]=pc+size;
  const rg=n=>n==15?(pc4|0):r[n];
  const ldst=(L,n,sg,a,rt)=>{if(L){let v=T.rd(a,n);if(sg)v=n==1?sx(v,8):sx(v,16);if(rt==15){T.bx(v|0)}else r[rt]=v|0;c=2}else{T.wr(a,n,r[rt]);c=2}};
@@ -162,7 +314,7 @@ T.exec=function(h,h2,pc,pc4,size,inIT){const r=T.r,S=!inIT;let c=1;r[15]=pc+size
     case 5:r[rd]=awc(a,b,T.C,S);break;case 6:r[rd]=awc(a,~b,T.C,S);break;case 7:v=shift(a,3,b&255,T.C);if(S){T.C=sc;nz(v)}r[rd]=v;break;case 8:nz(a&b);break;case 9:r[rd]=awc(0,~b,1,S);break;case 10:awc(a,~b,1,true);break;case 11:awc(a,b,0,true);break;
     case 12:v=a|b;if(S)nz(v);r[rd]=v;break;case 13:v=Math.imul(a,b);if(S)nz(v);r[rd]=v;break;case 14:v=a&~b;if(S)nz(v);r[rd]=v;break;default:v=~b;if(S)nz(v);r[rd]=v}return 1}
   if((h>>10)==0x11){const op=(h>>8)&3,rm=(h>>3)&15;if(op==3){const t2=r[rm];if(h&0x80)r[14]=(pc+2)|1;T.bx(t2);return 3}const rd=(h&7)|((h>>4)&8);
-   if(op==0){const v=rg(rd)+rg(rm)|0;if(rd==15)T.bx(v);else r[rd]=v;return rd==15?3:1}if(op==1){awc(rg(rd),~rg(rm),1,true);return 1}const v=rg(rm);if(rd==15)T.bx(v);else r[rd]=v;return rd==15?3:1}
+   if(op==0){const v=rg(rd)+rg(rm)|0;if(rd==15)T.bw(v);else if(rd==13)T.r[13]=v&~3;else r[rd]=v;return rd==15?3:1}if(op==1){awc(rg(rd),~rg(rm),1,true);return 1}const v=rg(rm);if(rd==15)T.bw(v);else if(rd==13)r[13]=v&~3;else r[rd]=v;return rd==15?3:1}
   if(t==9){r[(h>>8)&7]=T.rd32(((pc4&~3)+((h&255)<<2))>>>0)|0;return 2}
   if((h>>12)==5){const o=(h>>9)&7,rm=(h>>6)&7,rn=(h>>3)&7,rt=h&7,a=(r[rn]+r[rm])>>>0;switch(o){case 0:ldst(0,4,0,a,rt);break;case 1:ldst(0,2,0,a,rt);break;case 2:ldst(0,1,0,a,rt);break;case 3:ldst(1,1,1,a,rt);break;case 4:ldst(1,4,0,a,rt);break;case 5:ldst(1,2,0,a,rt);break;case 6:ldst(1,1,0,a,rt);break;default:ldst(1,2,1,a,rt)}return 2}
   if((h>>13)==3){const B=(h>>12)&1,L=(h>>11)&1,im=(h>>6)&31,rn=(h>>3)&7,rt=h&7;ldst(L,B?1:4,0,(r[rn]+(B?im:im<<2))>>>0,rt);return 2}
@@ -173,26 +325,32 @@ T.exec=function(h,h2,pc,pc4,size,inIT){const r=T.r,S=!inIT;let c=1;r[15]=pc+size
    if((h&0xFF00)==0xB000){const i=(h&127)<<2;r[13]=(h&0x80)?r[13]-i:r[13]+i;return 1}
    if((h&0xF500)==0xB100){const rn=h&7,off=(((h>>9)&1)<<6)|(((h>>3)&31)<<1),nzf=(h>>11)&1;if((r[rn]==0)!=!!nzf){r[15]=(pc4+off)|0;return 3}return 1}
    if((h&0xFF00)==0xB200){const rm=(h>>3)&7,rd=h&7,op=(h>>6)&3,v=r[rm];r[rd]=op==0?sx(v,16):op==1?sx(v,8):op==2?v&0xFFFF:v&0xFF;return 1}
-   if((h&0xFE00)==0xB400){let sp=r[13];const n=bc(h&255)+((h>>8)&1);sp-=n*4;let a=sp>>>0;for(let i=0;i<8;i++)if((h>>i)&1){T.wr(a,4,r[i]);a+=4}if(h&0x100)T.wr(a,4,r[14]);r[13]=sp;return 1+n}
-   if((h&0xFE00)==0xBC00){let a=r[13]>>>0;for(let i=0;i<8;i++)if((h>>i)&1){r[i]=T.rd32(a)|0;a+=4}let pcset=null;if(h&0x100){pcset=T.rd32(a)|0;a+=4}r[13]=a|0;if(pcset!==null){T.bx(pcset);return 4+bc(h&255)}return 1+bc(h&255)}
+   if((h&0xFE00)==0xB400){T.alignAll=true;let sp=r[13];const n=bc(h&255)+((h>>8)&1);sp-=n*4;let a=sp>>>0;for(let i=0;i<8;i++)if((h>>i)&1){T.wr(a,4,r[i]);a+=4}if(h&0x100)T.wr(a,4,r[14]);r[13]=sp;T.alignAll=false;return 1+n}
+   if((h&0xFE00)==0xBC00){T.alignAll=true;let a=r[13]>>>0;for(let i=0;i<8;i++)if((h>>i)&1){r[i]=T.rd32(a)|0;a+=4}let pcset=null;if(h&0x100){pcset=T.rd32(a)|0;a+=4}r[13]=a|0;T.alignAll=false;if(pcset!==null){T.bx(pcset);return 4+bc(h&255)}return 1+bc(h&255)}
    if((h&0xFF00)==0xBA00){const rm=(h>>3)&7,rd=h&7,v=r[rm],op=(h>>6)&3;r[rd]=op==0?((v&255)<<24|(v&0xFF00)<<8|(v>>>8)&0xFF00|v>>>24)|0:op==1?(((v&0xFF00FF00)>>>8)|((v&0x00FF00FF)<<8))|0:sx(((v&255)<<8)|((v>>>8)&255),16);return 1}
-   if((h&0xFF00)==0xBE00){T.fault('BKPT');return 1}
-   if((h&0xFF00)==0xBF00){const m=h&15;if(m){T.it=(((h>>4)&15)<<4)|m;return 1}return 1}
-   if((h&0xFFE8)==0xB660){T.primask=(h&0x10)?1:0;return 1}
+   if((h&0xFF00)==0xBE00){T.flt={kind:3,dbg:1,what:'BKPT #'+(h&255)+' with no debugger attached (HFSR.DEBUGEVT, DFSR.BKPT)'};throw FLT}
+   if((h&0xFF00)==0xBF00){const m=h&15;if(m){T.it=(((h>>4)&15)<<4)|m;return 1}hint((h>>4)&15);return 1}
+   if((h&0xFFEC)==0xB660){cps((h>>4)&1,h&3);return 1}
    T.un(h,-1,pc);return 1}
-  if((h>>12)==12){const L=(h>>11)&1,rn=(h>>8)&7;let a=r[rn]>>>0;for(let i=0;i<8;i++)if((h>>i)&1){if(L)r[i]=T.rd32(a)|0;else T.wr(a,4,r[i]);a+=4}if(!L||!((h>>rn)&1))r[rn]=a|0;return 1+bc(h&255)}
-  if((h>>12)==13){const cc=(h>>8)&15;if(cc==15){T.raise(11);return 1}if(cc==14){T.un(h,-1,pc);return 1}if(cond(cc)){r[15]=(pc4+(sx(h&255,8)<<1))|0;return 3}return 1}
+  if((h>>12)==12){const L=(h>>11)&1,rn=(h>>8)&7;let a=r[rn]>>>0;T.alignAll=true;const v=[];for(let i=0;i<8;i++)if((h>>i)&1){if(L)v.push([i,T.rd32(a)|0]);else T.wr(a,4,r[i]);a+=4}T.alignAll=false;for(const[i,x]of v)r[i]=x;if(!L||!((h>>rn)&1))r[rn]=a|0;return 1+bc(h&255)}
+  if((h>>12)==13){const cc=(h>>8)&15;if(cc==15){T.svcReq=true;return 1}if(cc==14){T.usage(16,'UDF #'+(h&255)+' (permanently undefined)');return 1}if(cond(cc)){r[15]=(pc4+(sx(h&255,8)<<1))|0;return 3}return 1}
   if((h>>11)==0x1C){r[15]=(pc4+(sx(h&0x7FF,11)<<1))|0;return 3}
   T.un(h,-1,pc);return 1}
  // ---- 32-bit
  const rn=h&15,rd=(h2>>8)&15,rm=h2&15,hi=h>>11;
+ if((h&0xEC00)==0xEC00)T.usage(19,'a coprocessor instruction (0x'+h.toString(16).toUpperCase()+'): the Cortex-M3 has no coprocessors (UFSR.NOCP)');
  if(hi==0x1D){
   if((h>>9)==0x74&&!(h&0x40)&&(((h>>7)&3)==1||((h>>7)&3)==2)){const L=(h>>4)&1,W=(h>>5)&1,db=((h>>7)&3)==2,list=h2&0xFFFF,n=bc16(list);let a=r[rn]>>>0;if(db)a=(a-n*4)>>>0;const start=a;
-   for(let i=0;i<16;i++)if((list>>i)&1){if(L){const v=T.rd32(a)|0;if(i==15)T.bx(v);else r[i]=v}else T.wr(a,4,rg(i));a+=4}
-   if(W){r[rn]=db?start|0:a|0}return 2+n}
+   T.alignAll=true;const got=[];for(let i=0;i<16;i++)if((list>>i)&1){if(L)got.push([i,T.rd32(a)|0]);else T.wr(a,4,rg(i));a+=4}T.alignAll=false;
+   if(W&&!(L&&((list>>rn)&1)))r[rn]=db?start|0:a|0;let pcv=null;for(const[i,v]of got){if(i==15)pcv=v;else r[i]=v}if(pcv!==null)T.bx(pcv);return 2+n}
   if((h>>9)==0x74&&(h&0x40)&&(((h>>8)&1)||((h>>5)&1))){const P=(h>>8)&1,U=(h>>7)&1,W=(h>>5)&1,L=(h>>4)&1,t1=(h2>>12)&15,t2=(h2>>8)&15,im=(h2&255)<<2,b=rn==15?(pc4&~3):r[rn],off=(U?b+im:b-im)|0,ad=(P?off:b)>>>0;
-   if(L){r[t1]=T.rd32(ad)|0;r[t2]=T.rd32(ad+4)|0}else{T.wr(ad,4,r[t1]);T.wr(ad+4,4,r[t2])}if(W)r[rn]=off;return 3}
-  if(h==0xE8D0&&(h2&0xFFE0)==0xF000){const tb=h2&0x10?2:1,base=rn==15?pc4:r[rn]>>>0,idx=r[rm]>>>0,off=T.rd(base+idx*tb,tb);r[15]=(pc4+off*2)|0;return 4}
+   T.alignAll=true;if(L){const v1=T.rd32(ad)|0,v2=T.rd32(ad+4)|0;r[t1]=v1;r[t2]=v2}else{T.wr(ad,4,r[t1]);T.wr(ad+4,4,r[t2])}T.alignAll=false;if(W)r[rn]=off;return 3}
+  // exclusives: LDREX / STREX (word, byte, halfword) with the local monitor; CLREX and every exception entry / return clear it
+  if((h&0xFFF0)==0xE850&&(h2&0x0F00)==0x0F00){const a=(r[rn]+((h2&255)<<2))>>>0;T.alignAll=true;const v=T.rd32(a)|0;T.alignAll=false;r[(h2>>12)&15]=v;T.excl={a,n:4};return 2}
+  if((h&0xFFF0)==0xE840){const a=(r[rn]+((h2&255)<<2))>>>0,rdx=(h2>>8)&15;if(T.excl&&T.excl.a==a&&T.excl.n==4){T.alignAll=true;T.wr(a,4,r[(h2>>12)&15]);T.alignAll=false;r[rdx]=0}else r[rdx]=1;T.excl=null;return 2}
+  if((h&0xFFF0)==0xE8D0&&((h2&0xFF)==0x4F||(h2&0xFF)==0x5F)){const n=(h2&0x10)?2:1,a=r[rn]>>>0;T.alignAll=true;const v=T.rd(a,n);T.alignAll=false;r[(h2>>12)&15]=v;T.excl={a,n};return 2}
+  if((h&0xFFF0)==0xE8C0&&((h2&0xF0)==0x40||(h2&0xF0)==0x50)){const n=(h2&0x10)?2:1,a=r[rn]>>>0,rdx=h2&15;if(T.excl&&T.excl.a==a&&T.excl.n==n){T.alignAll=true;T.wr(a,n,r[(h2>>12)&15]);T.alignAll=false;r[rdx]=0}else r[rdx]=1;T.excl=null;return 2}
+  if((h&0xFFF0)==0xE8D0&&(h2&0xFFE0)==0xF000){const tb=h2&0x10?2:1,base=rn==15?pc4:r[rn]>>>0,idx=r[rm]>>>0,off=T.rd(base+idx*tb,tb);r[15]=(pc4+off*2)|0;return 4}
   if((h&0xFE00)==0xEA00){const op=(h>>5)&15,s=(h>>4)&1,imm=((h2>>12)&7)<<2|((h2>>6)&3),ty=(h2>>4)&3;let v;
    let b=r[rm];sc=T.C;if(ty==3&&imm==0&&true){}
    const sh=ty==3&&imm==0?rrx(b,T.C):shift(b,ty,imm==0&&ty!=0?32:imm,T.C);const C2=(imm==0&&ty==0)?T.C:sc,a=rg(rn),SS=s&&S?1:s;const setf=s&&!inIT||(s&&inIT&&false);
@@ -215,12 +373,20 @@ T.exec=function(h,h2,pc,pc4,size,inIT){const r=T.r,S=!inIT;let c=1;r[15]=pc+size
     case 20:{const lsb=((h2>>12)&7)<<2|((h2>>6)&3),w=(h2&31)+1;r[rd]=sx((r[rn]>>>lsb)&(w>=32?-1:((1<<w)-1)),w);break}
     case 28:{const lsb=((h2>>12)&7)<<2|((h2>>6)&3),w=(h2&31)+1;r[rd]=(r[rn]>>>lsb)&(w>=32?-1:((1<<w)-1));break}
     case 22:{const lsb=((h2>>12)&7)<<2|((h2>>6)&3),msb=h2&31,w=msb-lsb+1,mk=(w>=32?-1:((1<<w)-1))<<lsb,v=rn==15?0:r[rn];r[rd]=(r[rd]&~mk)|((v<<lsb)&mk);break}
+    case 16:case 18:case 24:case 26:{   // SSAT / USAT (SSAT16 / USAT16 do not exist on the Cortex-M3)
+     const sh=(h>>5)&1,amt=((h2>>12)&7)<<2|((h2>>6)&3);if(sh&&amt==0){T.un(h,h2,pc);break}
+     const x=sh?r[rn]>>amt:r[rn]<<amt;let v=x;
+     if(op<24){const n=(h2&31)+1,mx=n>=32?2147483647:(1<<(n-1))-1,mn=n>=32?-2147483648:-(1<<(n-1));if(x>mx){v=mx;T.Q=1}else if(x<mn){v=mn;T.Q=1}}
+     else{const n=h2&31,mx=n>=32?4294967295:(2**n)-1;if(x<0){v=0;T.Q=1}else if(x>mx){v=mx;T.Q=1}}
+     r[rd]=v|0;break}
     default:T.un(h,h2,pc)}return 1}
   // branches & misc
-  if((h2&0xD000)==0x8000){if((h&0x3C0)==0x3C0){// misc control
-     if(h==0xF3EF){const sy=h2&255;r[rd]=sy==0x10?T.primask:sy==8||sy==9?r[13]:sy==0?T.xpsr()&0xF8000000:sy==5?T.ipsr:sy==0x14?0:0;return 2}
-     if((h&0xFFF0)==0xF380){const sy=h2&255;if(sy==0x10)T.primask=r[rn]&1;else if(sy==8)r[13]=r[rn];return 2}
-     if(h==0xF3BF)return 1;T.un(h,h2,pc);return 1}
+  if((h2&0xD000)==0x8000){if((h&0x380)==0x380){// misc control (op[5:3] = 111): MSR, hints, barriers / CLREX, MRS
+     if((h&0xFFE0)==0xF3E0){r[rd]=mrs(h2&255);return 2}
+     if((h&0xFFE0)==0xF380){msr(h2&255,(h2>>10)&3,r[rn]);return 2}
+     if(h==0xF3AF){if(h2&0xFF00^0x8000)T.un(h,h2,pc);hint(h2&255);return 1}
+     if(h==0xF3BF){const o=(h2>>4)&15;if(o==2)T.excl=null;else if(o<4||o>6)T.un(h,h2,pc);return 1}   // CLREX; DSB, DMB, ISB (nothing to wait for here)
+     T.un(h,h2,pc);return 1}
    const cc=(h>>6)&15;if(cond(cc)){const s=(h>>10)&1,j1=(h2>>13)&1,j2=(h2>>11)&1,im=(s<<20)|(j2<<19)|(j1<<18)|((h&0x3F)<<12)|((h2&0x7FF)<<1);r[15]=(pc4+sx(im,21))|0;return 3}return 1}
   if((h2&0xD000)==0x9000||(h2&0xD000)==0xD000){const s=(h>>10)&1,j1=(h2>>13)&1,j2=(h2>>11)&1,i1=(j1^s)?0:1,i2=(j2^s)?0:1,im=(s<<24)|(i1<<23)|(i2<<22)|((h&0x3FF)<<12)|((h2&0x7FF)<<1);
    if(h2&0x4000)r[14]=(pc+4)|1;r[15]=(pc4+sx(im,25))|0;return 4}
@@ -228,19 +394,23 @@ T.exec=function(h,h2,pc,pc4,size,inIT){const r=T.r,S=!inIT;let c=1;r[15]=pc+size
  // 0x1F: load/store, data proc register, multiply, divide
  {
   if((h&0xFE00)==0xF800||(h&0xFE00)==0xF900){
-   const sz=(h>>5)&3,L=(h>>4)&1,sg=(h>>8)&1;let rt=(h2>>12)&15,a;
+   const sz=(h>>5)&3,L=(h>>4)&1,sg=(h>>8)&1;let rt=(h2>>12)&15,a,wb=null;
    if(sz==3){T.un(h,h2,pc);return 1}
    if(L&&rn==15){const i=(h2&0xFFF),u=(h>>7)&1;a=((pc4&~3)+(u?i:-i))>>>0}
    else if((h>>7)&1){a=(r[rn]+(h2&0xFFF))>>>0}
-   else if(h2&0x800){const P=(h2>>10)&1,U=(h2>>9)&1,W=(h2>>8)&1,i=h2&255,b=r[rn],off=U?i:-i;a=(P?b+off:b)>>>0;if(W||!P)r[rn]=b+off|0;}
+   else if(h2&0x800){const P=(h2>>10)&1,U=(h2>>9)&1,W=(h2>>8)&1,i=h2&255,b=r[rn],off=U?i:-i;a=(P?b+off:b)>>>0;if(W||!P)wb=b+off|0;}
    else{const sh=(h2>>4)&3;a=(r[rn]+(r[rm]<<sh))>>>0}
    const n=sz==0?1:sz==1?2:4;
-   if(L){let v=T.rd(a,n);if(sg)v=sx(v,n*8);if(rt==15)T.bx(v|0);else r[rt]=v|0;return 2}
-   T.wr(a,n,r[rt]);return 2}
+   if(L&&rt==15&&n<4)return 1;   // PLD / PLI (and the unallocated halfword forms): memory hints, nothing to do here
+   if(L){let v=T.rd(a,n);if(sg)v=sx(v,n*8);if(wb!==null)r[rn]=wb;if(rt==15)T.bx(v|0);else r[rt]=v|0;return 2}
+   T.wr(a,n,r[rt]);if(wb!==null)r[rn]=wb;return 2}
   if((h&0xFF80)==0xFB00&&(h2&0xF0)==0){const ra=(h2>>12)&15;if(ra==15)r[rd]=Math.imul(r[rn],r[rm]);else r[rd]=(r[ra]+Math.imul(r[rn],r[rm]))|0;return 1}
   if((h&0xFF80)==0xFB00&&(h2&0xF0)==0x10){const ra=(h2>>12)&15;r[rd]=(r[ra]-Math.imul(r[rn],r[rm]))|0;return 1}
-  if((h&0xFFF0)==0xFB90&&(h2&0xF0F0)==0xF0F0){const b=r[rm];r[rd]=b==0?0:(r[rn]==-2147483648&&b==-1?-2147483648:(r[rn]/b)|0);return 8}
-  if((h&0xFFF0)==0xFBB0&&(h2&0xF0F0)==0xF0F0){const b=r[rm]>>>0;r[rd]=b==0?0:((r[rn]>>>0)/b)>>>0|0;return 8}
+  if((h&0xFFF0)==0xFB90&&(h2&0xF0F0)==0xF0F0){const b=r[rm];if(b==0&&(T.scb.ccr&16))T.usage(25,'SDIV by zero with CCR.DIV_0_TRP set');r[rd]=b==0?0:(r[rn]==-2147483648&&b==-1?-2147483648:(r[rn]/b)|0);return 8}
+  if((h&0xFFF0)==0xFBB0&&(h2&0xF0F0)==0xF0F0){const b=r[rm]>>>0;if(b==0&&(T.scb.ccr&16))T.usage(25,'UDIV by zero with CCR.DIV_0_TRP set');r[rd]=b==0?0:((r[rn]>>>0)/b)>>>0|0;return 8}
+  if(((h&0xFFF0)==0xFBE0||(h&0xFFF0)==0xFBC0)&&(h2&0xF0)==0){const sg=(h&0xFFF0)==0xFBC0,lo=(h2>>12)&15,hi2=rd;   // UMLAL / SMLAL
+   const acc=(BigInt(r[hi2]>>>0)<<32n)|BigInt(r[lo]>>>0),p=sg?BigInt(r[rn])*BigInt(r[rm]):BigInt(r[rn]>>>0)*BigInt(r[rm]>>>0),t=BigInt.asUintN(64,acc+p);
+   r[lo]=Number(BigInt.asIntN(32,t));r[hi2]=Number(BigInt.asIntN(32,t>>32n));return 4}
   if((h&0xFFF0)==0xFBA0||(h&0xFFF0)==0xFB80){const sg=(h&0xFFF0)==0xFB80,lo=(h2>>12)&15,hi2=rd;let p=sg?BigInt(r[rn])*BigInt(r[rm]):BigInt(r[rn]>>>0)*BigInt(r[rm]>>>0);r[lo]=Number(BigInt.asIntN(32,p));r[hi2]=Number(BigInt.asIntN(32,p>>32n));return 3}
   if((h&0xFF80)==0xFA00&&(h2&0xF0F0)==0xF000){const ty=(h>>5)&3,s=(h>>4)&1,v=shift(r[rn],ty,r[rm]&255,T.C);if(s){T.C=sc;nz(v|0)}r[rd]=v;return 1}
   if((h&0xFF80)==0xFA00&&(h2&0xF0C0)==0xF080){const op=(h>>4)&7,v=r[rm],ro=((h2>>4)&3)*8,x=ro?((v>>>ro)|(v<<(32-ro))):v,a=(h&0xF)==15?0:r[rn];
@@ -254,4 +424,15 @@ T.exec=function(h,h2,pc,pc4,size,inIT){const r=T.r,S=!inIT;let c=1;r[15]=pc+size
   T.un(h,h2,pc);return 1}
 };
 const bc=x=>{let n=0;while(x){n+=x&1;x>>=1}return n},bc16=bc;
+// ---- special registers (MRS / MSR, CPS) and hints
+function mrs(sy){switch(sy){case 0:case 1:case 2:case 3:return((T.xpsr()&0xF8000000)|(sy&1?T.ipsr:0))|0;case 5:case 7:return T.ipsr;case 6:return 0;   // the EPSR reads as 0
+ case 8:return T.getSP(0);case 9:return T.getSP(1);case 16:return T.primask;case 17:case 18:return T.basepri;case 19:return T.faultmask;case 20:return T.control&3}return 0}
+function msr(sy,mask,v){if(sy<4){if(mask&2){T.N=v>>>31;T.Z=(v>>>30)&1;T.C=(v>>>29)&1;T.V=(v>>>28)&1;T.Q=(v>>>27)&1}return}
+ if(T.ipsr==0&&(T.control&1))return;   // unprivileged: the write is ignored
+ switch(sy){case 8:T.setSP(0,v);break;case 9:T.setSP(1,v);break;case 16:T.primask=v&1;break;case 17:T.basepri=v&T.pmask;break;
+  case 18:{const b=v&T.pmask;if(b&&(!T.basepri||b<T.basepri))T.basepri=b;break}   // BASEPRI_MAX only raises the priority
+  case 19:if(!(v&1))T.faultmask=0;else if(T.execPrio()>-1)T.faultmask=1;break;   // set only below priority -1 (not in NMI / HardFault); clearing always works here (board line R29 checks it)
+  case 20:T.spOut();T.control=(T.control&2&(T.ipsr?~0:0))|(v&1)|(T.ipsr?T.control&2:v&2);T.spIn();break}}   // SPSEL can only change in thread mode
+function cps(dis,fi){if(T.ipsr==0&&(T.control&1))return;if(fi&2)T.primask=dis;if((fi&1)&&(!dis||T.execPrio()>-1))T.faultmask=dis}
+function hint(op){if(op==2){if(T.event)T.event=0;else T.sleep('wfe')}else if(op==3)T.sleep('wfi');else if(op==4)T.event=1}   // 0 NOP, 1 YIELD, 2 WFE, 3 WFI, 4 SEV
 }

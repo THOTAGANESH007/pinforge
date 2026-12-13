@@ -2,10 +2,12 @@
    AD0CR: SEL[7:0], CLKDIV[15:8], BURST[16], PDN[21], START[26:24].  One conversion takes 65 ADC clocks, ADC clock = PCLK / (CLKDIV + 1) (13 MHz maximum).
    Modelled: software start (START = 001 written while PDN = 1), burst mode over the selected channels (lowest to highest, repeated), AD0DRn / AD0GDR with DONE and OVERRUN,
    AD0STAT, AD0INTEN (reset 0x100 = global DONE), the ADC interrupt, power gating by PCONP and PCLKSEL0, and the PINSEL check (a pin that is not switched to its AD0.n function reads 0).
+   The pin's pull resistor (PINMODE) loads the source: see sample(). An input with nothing connected reads the pull level, or arbitrary values without a pull.
    Not modelled: hardware start sources (START = 010 to 111: EINT0, CAP0.1, MAT0.1 ...), AD0TRM effects.  The voltage comes from host.analog(channel) as a 12-bit count of 0-3.3 V.
    cfg: {base, irq, on:quiet=>bool, pbit, div:()=>PCLK divider, pins:[[port,pin,function] per channel]} */
 function AdcLpc17(T,c){
- const a=T.adc={cr:0,inten:0x100,res:new Uint16Array(8),done:new Uint8Array(8),over:new Uint8Array(8),gres:0,gchn:0,gdone:0,gover:0,trm:0,busy:false,gen:0};
+ const a=T.adc={cr:0,inten:0x100,res:new Uint16Array(8),done:new Uint8Array(8),over:new Uint8Array(8),gres:0,gchn:0,gdone:0,gover:0,trm:0,busy:false,gen:0,rep:new Uint16Array(8),ns:0x9E3779B9};
+ const RPULL=50000;   // the pull-up / pull-down as a resistor: the LPC176x data sheet gives about 50 uA of pull current (3.3 V / 50 uA = 66 kOhm; 50 kOhm here)
  const sel=()=>a.cr&255,clkdiv=()=>(a.cr>>8)&255,burst=()=>(a.cr>>16)&1,pdn=()=>(a.cr>>21)&1,start=()=>(a.cr>>24)&7;
  const cycles=()=>65*(clkdiv()+1)*c.div();
  const lowest=m=>{for(let i=0;i<8;i++)if((m>>i)&1)return i;return -1};
@@ -14,8 +16,13 @@ function AdcLpc17(T,c){
  const doneBits=()=>{let v=0;for(let i=0;i<8;i++)v|=a.done[i]<<i;return v};
  const sample=ch=>{const[p,i,f]=c.pins[ch];
   if(T.pinFn(p,i)!==f){T.diag('adcpin'+ch,'AD0.'+ch+' was converted but P'+p+'.'+i+' is not switched to its ADC function in PINSEL (function '+f+'): the input is disconnected and reads 0');return 0}
-  if(T.pinMode(p,i)!==2)T.diag('adcpull'+ch,'P'+p+'.'+i+' is an ADC input with its pull resistor enabled: set its PINMODE bits to 10 (neither pull-up nor pull-down) or the reading is wrong');
-  return T.host.analog?(T.host.analog(ch)&0xFFF):0};
+  const m=T.pinMode(p,i),v=T.host.analog?(T.host.analog(ch)&0xFFF):0,rs=T.host.analogR?T.host.analogR(ch):0;
+  if(m!==2)T.diag('adcpull'+ch,'P'+p+'.'+i+' is an ADC input with its pull resistor enabled (about 50 kOhm): with a high-impedance source it shifts the reading. The manual\'s advice: PINMODE bits 10 (neither pull-up nor pull-down).',true);   // a note: NXP\'s own examples leave the pull-up on and work with a pot
+  // The pin's pull resistor stays connected in ADC mode. With the source resistance rs of what drives the pin (host.analogR; 0 = stiff) the pin
+  // settles at v + (pull level - v) x rs / (rs + RPULL). Nothing connected: a pull-up reads 4095, a pull-down 0, the repeater keeps the level it
+  // last had (starts low here), and no pull reads whatever charge the input picks up (arbitrary values, seeded: the same on every run).
+  if(rs===Infinity){if(m===0)return 4095;if(m===3)return 0;if(m===1)return a.rep[ch];a.ns=(a.ns*1103515245+12345)>>>0;return(a.ns>>>16)&0xFFF}
+  const k=rs>0?rs/(rs+RPULL):0,o=m===0?v+(4095-v)*k:m===3?v-v*k:v;a.rep[ch]=o>=2048?4095:0;return Math.max(0,Math.min(4095,Math.round(o)))};
  const finish=ch=>{a.busy=false;
   if(a.done[ch])a.over[ch]=1;a.res[ch]=sample(ch);a.done[ch]=1;
   if(a.gdone)a.gover=1;a.gres=a.res[ch];a.gchn=ch;a.gdone=1;
@@ -48,5 +55,5 @@ function AdcLpc17(T,c){
   wr(x,n,v){if(!c.on())return;const o=x-c.base;
    if(o==0){a.cr=v&0x0F3FFFFF;a.gdone=0;a.gover=0;control();T.level()}
    else if(o==0xC){a.inten=v&0x1FF;T.level()}else if(o==0x34)a.trm=v},
-  reset(){a.cr=0;a.inten=0x100;a.res.fill(0);a.done.fill(0);a.over.fill(0);a.gres=a.gchn=a.gdone=a.gover=0;a.trm=0;a.busy=false;a.gen++},
+  reset(){a.cr=0;a.inten=0x100;a.rep.fill(0);a.ns=0x9E3779B9;a.res.fill(0);a.done.fill(0);a.over.fill(0);a.gres=a.gchn=a.gdone=a.gover=0;a.trm=0;a.busy=false;a.gen++},
   level(){if(c.on(true)&&adint())T.irq(c.irq)}}}

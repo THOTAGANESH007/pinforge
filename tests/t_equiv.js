@@ -4,6 +4,12 @@ const fs=require('fs'),path=require('path');
 // The frozen reference (tests/ref/cm3_ref.js) is never edited. Two intentional corrections since it was frozen are applied to it here, so that this test keeps proving that nothing ELSE changed:
 //  1. a level-sensitive interrupt is not re-pended while its own handler runs (see mk() below);
 //  2. the 16-bit shift-by-immediate instructions no longer change the carry flag inside an IT block (found with libgcc soft-float comparisons).
+//  3. (12 Dec 2026) the STM32 USART became realistic (transmit timing, clock / pin / overrun checks): the new emulator gets the frozen old USART
+//     (tests/ref/usart_v1_legacy.js) for this comparison; the new USART has its own tests.
+//  4. (12 Dec 2026) RAM now powers on with a seeded random pattern, as real SRAM does; the frozen reference starts with zeros, so the new
+//     emulator is set to start with zeros too (M.ramZero) for this comparison. tests/e2e_ram.js checks the random start.
+//  5. (13 Dec 2026) WFI / WFE now put the core to sleep until an interrupt (the frozen reference treated them as NOP), so the new emulator's
+//     T.sleep is switched off for this comparison; tests/t_core_exc.js checks sleep.
 const REF=(()=>{let src=fs.readFileSync(path.join(__dirname,'ref/cm3_ref.js'),'utf8');
  const bad="if(im)T.C=sc}else if(t==1){v=shift(r[rm],1,im||32,T.C);T.C=sc}else{v=shift(r[rm],2,im||32,T.C);T.C=sc}",good="if(im&&S)T.C=sc}else if(t==1){v=shift(r[rm],1,im||32,T.C);if(S)T.C=sc}else{v=shift(r[rm],2,im||32,T.C);if(S)T.C=sc}";
  if(!src.includes(bad))throw new Error('reference changed: IT-flag patch does not apply');
@@ -20,6 +26,8 @@ function mk(C){const log=[],B=mockBus(),h=B.host;let lvl=0;
  // The one intentional behaviour change since the frozen reference: a level-sensitive interrupt is not re-pended while its own handler runs (it re-pends on exception return).
  // The oracle gets the same guard so that this test keeps proving that nothing else changed.
  if(C===REF){const oi=M.irq;M.irq=function(n){if(M.act.indexOf(16+n)>=0)return;return oi.call(M,n)}}
+ if(C===NEW){const {UsartV1Legacy}=require('./ref/usart_v1_legacy.js'),cur=M.periph.find(m=>m.name=='usart'),L=UsartV1Legacy(M,{base:[0x40013800,0x40004400,0x40004800],irq:[37,38,39]});
+  M.periph[M.periph.indexOf(cur)]=L;for(const g of M.regions)if(g.m===cur)g.m=L;M.levelers[M.levelers.indexOf(cur.level)]=L.level;M.ramZero=true;M.sleep=function(){}}
  return{M,log}}
 function lock(name,bin,steps){const a=mk(REF),b=mk(NEW);for(const x of[a,b]){x.M.load(bin);x.M.reset()}
  for(let s=0;s<steps;s++){

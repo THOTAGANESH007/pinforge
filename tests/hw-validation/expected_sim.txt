@@ -182,6 +182,132 @@ Z7 cycles from the DR write until SR.RNE reads 1 = 3663
 Z8 two back-to-back frames: cycles until SSEL0 first goes high (end of frame 1; about 3600 if SSEL pulses high between frames, about 7200 if it stays low; 0 = never) = 7232
 Z9 two back-to-back frames: cycles until SSEL0 falls again (start of frame 2; 0 = it never fell again, SSEL stayed low between the frames) = 0
 Z10 two back-to-back frames: cycles until SSEL0 is high again (end of frame 2; 0 = not measured because SSEL never fell) = 0
+C0 P1.26 / P1.27 / P1.28 read with pull-up (bits 0, 2, 4) and pull-down (bits 1, 3, 5): 21 = all three free = 21
+C1 Timer0 counter mode (CTCR = 1) with no edges: TC after 4000 cycles (0 = PCLK does not count) = 0
+C2 CTCR = 1 (rising edges of CAP0.0 = P1.26): TC after 10 pulses = 10
+C3 CTCR = 2 (falling edges): TC after 10 pulses = 10
+C4 CTCR = 3 (both edges): TC after 10 pulses = 20
+C5 CTCR = 1 with PR = 1: TC after 10 pulses (5 = the prescaler divides the edges, 10 = it is bypassed) = 5
+C6 Timer0 IR after a rising edge on CAP0.1 = P1.27 with CCR = 0x28 (0x20 = capture 1 flag only) = 0x00000020
+C7 CR1 minus TC read just before the pull-up was switched on, PCLK = CCLK (reported: the input delay) = 26
+C8 CR1 unchanged by the falling edge (CCR has no falling bit for CAP0.1): 1 = unchanged = 1
+C9 CR0 after a rising edge with the timer stopped (TCR = 0, TC = 1234): 1234 = it still captures, 0 = no capture = 1234
+C10 Timer0 IR after that edge (0x10 = capture 0 flag) = 0x00000010
+C11 PWM1 counter mode (CTCR = 1, PCAP1.0 = P1.28): TC after 5 pulses (5 = every edge counts, 4 = the first one is lost) = 5
+A0 RTC_AUX at entry (16 = RTC_OSCF: the RTC oscillator was off, e.g. first power or no battery; reported) = 16
+A1 RTC CCR at entry (reported) = 1
+A17 RTC_AUX after writing 1 to RTC_OSCF = 0
+A2 cycles from CCR = 1 (divider released) to the first second (a full second = about 4000000; reported) = 3999994
+A3 cycles of the next second (internal RC against the crystal; reported) = 3999970
+A4 CTIME0 after 2024-02-28 23:59:58 + 2 s (Thu 00:00:00 = 0x04000000) = 0x04000000
+A5 CTIME1 (2024-02-29 = 0x07E8021D) = 0x07E8021D
+A6 CTIME2 (day of year 60) = 60
+A7 ILR after 58 -> 59 with CIIR = IMMIN only (0 = no flag for a plain second) = 0
+A8 ILR after 59 -> 0, the minute counts (1 = RTCCIF) = 1
+A9 ILR one second before / at the alarm (AMR compares SEC only; 2 = RTCALF only at the alarm: value = before * 16 + at) = 2
+A10 NVIC pending bit of the RTC interrupt (17) with it disabled in the NVIC = 1
+A11 ILR after writing 3 = 0
+A12 SEC unchanged during 1.5 s with CTCRST = 1 (1 = unchanged) = 1
+A13 cycles from releasing CTCRST to the next second (a full second = about 4000000; reported) = 3999994
+A14 SEC advance in 6.5 s, CALVAL = 2 forward (model: 8 = an extra second every CALVAL + 1 = 3 s, as NXP's driver) = 8
+A15 SEC advance in 6.5 s, CALVAL = 2 backward (model: 4 = a second skipped every 3 s) = 4
+A16 SEC advance in 6.5 s, CALVAL = 2 with CCALEN = 1 (calibration off: 6) = 6
+A18 GPREG0 read back = 0x12345678
+H1 WDMOD at entry = 0
+H2 WDTC at entry = 255
+H3 WDTV at entry = 255
+H4 WDCLKSEL at entry = 0
+H5 WDTC after writing 0x10 (minimum 0xFF) = 255
+H6 WDTV 20000 cycles after WDEN without a feed (255 = not counting yet) = 255
+H7 WDTV 4000 cycles after the feed (1000 - 4000 / 16 = 750) = 750
+H8 cycles from the feed to WDTOF ((1000 + 1) x 16 = 16016) = 16038
+H9 WDMOD after the time-out (13 = WDEN + WDTOF + WDINT) = 13
+H10 NVIC pending bit of the WDT interrupt (0) with it disabled in the NVIC = 1
+H11 WDTV just after the time-out (model: starts again from WDTC = 1000) = 1000
+H12 WDMOD after writing 0 (9: WDEN set-only, WDTOF cleared, WDINT read-only) = 9
+H13 WDMOD after a feed error (0xAA, then a WDTV read; model: 13 = an immediate time-out) = 13
+H14 WDCLKSEL after locking (WDLOCK) and writing 0 = 0x80000001
+A19 ILR when the alarm second starts, then 100 us later (value = first * 16 + later; 51 = both flags at once, as the model) = 51
+D90 DACR after a byte write of 0x5A (0x00005A40 = copied into every byte lane: VALUE 0x169, BIAS 0; 0x00000040 = only bits 7:0) = 0x00005A40
+F1 UART2, FIFOs off: LSR right after the 1st THR write (model 0x20) = 0x00000020
+F2 UART2, FIFOs off: LSR right after the 2nd THR write (model 0x00) = 0x00000000
+F3 UART2, FIFOs off: LSR right after the 3rd THR write (model 0x00, the byte is lost) = 0x00000000
+F4 UART2, FIFOs off: cycles from the 3rd write until TEMT (model about 2 frames) = 7685
+F5 UART2, FIFOs on: cycles from 3 writes until TEMT (model 3 frames) = 11539
+K1 AD0.0 (P0.23) with the pull-up, open pin (model 4095) = 4095
+K2 AD0.0 with the pull-down, open pin (model 0) = 0
+K3 AD0.0 without a pull, open pin (model: arbitrary) = 715
+K4 AD0.0 without a pull, again (model: arbitrary) = 1140
+B1 CPUID (model 0x412FC230: Cortex-M3 r2p0) = 0x412FC230
+B2 CCR (model 0x200: STKALIGN = 1 on r2) = 0x00000200
+B3 AIRCR (model 0xFA050000) = 0xFA050000
+B4 ICTR (model 1: 33-64 interrupt lines) = 1
+B5 ID_PFR0 = 0x00000030
+B6 ID_PFR1 = 0x00000200
+B7 ID_DFR0 = 0x00100000
+B8 ID_AFR0 = 0x00000000
+B9 ID_MMFR0 = 0x00100030
+B10 ID_MMFR1 = 0x00000000
+B11 ID_MMFR2 = 0x01000000
+B12 ID_MMFR3 = 0x00000000
+B13 ID_ISAR0 = 0x01141110
+B14 ID_ISAR1 = 0x02111000
+B15 ID_ISAR2 = 0x21112231
+B16 ID_ISAR3 = 0x01111110
+B17 ID_ISAR4 = 0x01310132
+B18 FAULTMASK set by MSR, then MSR 0: value*10 + after (model 10: MSR can clear it) = 10
+B19 read from 0x40014000 (a reserved APB0 slot): faults? (model 1) = 1
+B20   its CFSR and BFAR valid (model 0x8200) = 0x00008200
+B21 read from 0x60000000: CFSR (model 0x8200, BFAR 0x60000000) = 0x00008200
+B22   BFAR = 0x60000000
+B23 write to 0x60000000: CFSR (model 0x400: IMPRECISERR, the write buffer) = 0x00000400
+B24 LDRD from an address that is not word aligned: CFSR (model 0x1000000: UNALIGNED, always) = 0x01000000
+B25 SDIV by zero with DIV_0_TRP: CFSR (model 0x2000000) = 0x02000000
+B26 SDIV by zero without the trap gives (model 0) = 0
+B27 STIR with PRIMASK: pending*100 + VECTPENDING-16 (model 131) = 131
+B28 PCON after a WFI woken by SysTick (model 0x100: SMFLAG) = 0x00000100
+J1 RIT after power-up: RICOMPVAL (model 0xFFFFFFFF) = 0xFFFFFFFF
+J2 RIMASK, RICTRL (model 0x0000000C: mask 0, RITEN | RITENBR) = 0x0000000C
+J3 RIT period with RITENCLR, RICOMPVAL 999: CPU cycles between two flags (model 1000 PCLK) = 3995
+J4   RICOUNTER right after the flag (model: just past 0) = 3
+J5 RIMASK 0xFF, RICOMPVAL 0x1234: RICOUNTER when the flag is seen (model a little after 0x1200) = 0x00001203
+J6 without RITENCLR: flag*10 + counter went past the match (model 11) = 11
+J10 SPI0 reset values: S0SPCR, S0SPSR, S0SPCCR as bytes (model 0) = 0x00000000
+J11 cycles from an S0SPDR write to SPIF, 8 bits at S0SPCCR 8 (model 8 x 8 PCLK + polling) = 270
+J12 S0SPINT after that transfer with SPIE = 0 (model 0: set only when SPIE = 1) = 0x00000000
+J15 S0SPDR with MISO open, pull-up on P0.17 (model 0xFF) = 0x000000FF
+J13 S0SPSR after a write collision (model 0xC0: SPIF | WCOL) = 0x000000C0
+J14 S0SPSR after a read overrun (model 0xA0: SPIF | ROVR) = 0x000000A0
+J16 mode fault with SSEL low: S0SPSR << 8 | S0SPCR (model 0x1000: MODF, MSTR cleared) = 0x00001000
+L1 UART1 after reset: MSR | MCR << 8 | RS485CTRL << 16 | ADRMATCH << 24 (model 0; MSR 0 means the unselected modem inputs read inactive) = 0x00000000
+L2   RS485DLY | FIFOLVL << 8, FIFOLVL read as 32 bits (model 0; FIFOLVL is not in the manual any more) = 0x00000000
+L3 loopback: FIFOLVL after 3 bytes came back (model 0x003: RX bits 3:0, TX bits 11:8) = 0x00000003
+L4   the 3 bytes (model 0x434241) = 0x00434241
+L5 loopback, MCR = 0x1F: MCR | MSR << 8 | MSR again << 16 (model 0xF0FB1C: DTR / RTS read 0 in loopback) = 0x00F0FB1C
+L6   MCR back to 0x10: MSR (model 0x0F: three deltas and trailing-edge RI) = 0x0000000F
+L7 modem interrupt (IER bit 3) from DTR -> DSR: IIR | MSR << 8 | IIR after the MSR read << 16 (model 0xC122C0) = 0x00C122C0
+L8 FIFOLVL right after writing 17 bytes (model 0xF00: TX level shows 15 or 16 as 0xF) = 0x00000F00
+L9   after all came back: FIFOLVL | LSR bits seen while waiting << 16 (model 0x63000F: RX 0xF, the 17th overran) = 0x0063000F
+L10 auto-CTS in loopback with RTS = 0 (CTS inactive): LSR | FIFOLVL << 8 after 3 frame times (model 0x10000: waits in the TX FIFO; 0x20 in LSR = it waits in the shift register) = 0x00010000
+L11   MCR = 0x92 (RTS -> CTS active): LSR | RBR << 8 (model 0x5861) = 0x00005861
+L12 auto-RTS, RX FIFO empty: MCR | MCR in loopback << 8 (model 0x5042: bit 1 shows RTS1 active; loopback reads 0) = 0x00005042
+L13 NMM, receiver off, bit 9 = 1 without a parity error: LSR | RBR << 8 (model 0x4261: kept as an address; 0x60 = addresses are found by the parity error only) = 0x00004261
+L14   receiver on, bit 9 = 0 (data): LSR | RBR << 8 (model 0x1161) = 0x00001161
+L15 AAD, ADRMATCH 0x42, sending 0x41 then 0x42 with bit 9 = 1: RS485CTRL | LSR << 8 | RBR << 16 (model 0x426105) = 0x00426105
+L16   then 0x43 (another address): RS485CTRL | LSR << 8 (model 0x6007: receiver turned off, byte not kept) = 0x00006007
+L17 RS485CTRL = 0x02 without multidrop: LSR after a byte (model 0x60: RXDIS stops the receiver in every mode) = 0x00000060
+L18 MCR = 3 then 0: DTR1 (P0.20) | RTS1 (P0.22) << 1, then the same after MCR = 0 << 2 (model 0xC) = 0x0000000C
+L19 RS-485 direction control on RTS1: pin before | right after a THR write << 1 | after the frame << 2 (model 0x5) = 0x00000005
+L20   with OINV: the same three (model 0x2) = 0x00000002
+L21   SEL = 1, on DTR1 (P0.20): the same three (model 0x5) = 0x00000005
+N1 CANSLEEPCLR | CANWAKEFLAGS << 8 (model 0) = 0x00000000
+N2 IRCTRIM (not in UM10360; model 0xA0, taken from the LPC23xx; the chip probably holds its factory trim) = 0x000000A0
+N3 USBIntSt (model 0x80000000; table 192 says USB_NEED_CLK, bit 8, resets to 1) = 0x80000000
+N4 CLKOUTCFG at reset (model 0) = 0x00000000
+N5   after writing 0x132 (IRC / 4, enabled; model 0x332: CLKOUT_ACT reads 1) = 0x00000332
+N6   after writing 0x032 (disabled; model 0x032) = 0x00000032
+N7 I2CPADCFG at reset | after writing 0xF << 8 (model 0xF00) = 0x00000F00
+N8 I2DATA_BUFFER of I2C0 | I2C1 << 8 | I2C2 << 16 (model 0; the I2C blocks are not used before this line) = 0x00000000
 D1 PCONP bit 29 (PCGPDMA) at entry (the GPDMA is off after reset) = 0x00000000
 D2 DMACIntStat after power-up = 0x00000000
 D3 DMACRawIntTCStat = 0x00000000
@@ -279,4 +405,21 @@ D99 GPDMA register read with PCONP bit 29 cleared (model: reads 0, writes ignore
 xy
 U4 LSR right after two THR writes = 0x00000000
 U5 LSR when idle = 0x00000060
+(watchdog reset in about 1 s; the board starts again and prints the last lines)
+
+H20 RSID after the watchdog reset (4 = WDTR only; the causes were cleared before) = 4
+H21 WDMOD after the reset (4 = WDTOF kept, the rest cleared) = 4
+H22 WDTC after the reset = 255
+H23 WDTV after the reset = 255
+H24 WDCLKSEL after the reset (WDLOCK cleared) = 0x00000000
+H25 RTC GPREG0 kept through the reset = 0x12345678
+H26 RTC CCR kept (1 = still running) = 1
+H27 RTC still counting: a second passes within 1.5 s (1 = yes) = 1
+H28 AHB SRAM kept through the reset = 0x5A5A1234
+B29 PCON after Deep-sleep woken by the watchdog interrupt (model 0x200: DSFLAG) = 0x00000200
+B30 PLL0STAT after it (model 0: PLL0 turned off; it was on before) = 0x00000000
+B31 watchdog interrupts taken (model 1) = 1
+
+B33 RSID after NVIC_SystemReset (the causes were cleared before; UM10360 has no bit for it: model 0) = 0
+B34 AHB SRAM kept through the system reset (model 0x5A5A5678) = 0x5A5A5678
 END

@@ -15,7 +15,7 @@ const post = (url, body) => new Promise((res, rej) => { const u = new URL(url), 
     const j = await post(base + '/api/compile', { code: src, opt: 'Os', target: e.board || 'stm32f103' });
     if (!j.ok) { console.error('FAILED', e.id, '\n' + j.log); process.exit(1); }
     console.log('built', e.id, j.size, 'bytes' + (j.log ? '\n' + j.log : ''));
-    const entry = { id: e.id, title: e.title, src, b64: j.bin, circuit: e.circuit }, i = exs.findIndex(x => x.id === e.id); if (e.board) entry.board = e.board;
+    const entry = { id: e.id, title: e.title, src, b64: j.bin, circuit: e.circuit }, i = exs.findIndex(x => x.id === e.id); if (e.board) entry.board = e.board; if (e.baud) entry.baud = e.baud;   // the rate its program uses: the Serial Monitor is set to it when the example is loaded
     if (i >= 0) exs[i] = entry; else if (e.board) exs.push(entry); else { const at = exs.findIndex(x => x.id === 'servo_sweep'); exs.splice(at >= 0 ? at + 1 + meta.indexOf(e) : exs.length, 0, entry); }
   }
   html = html.replace(m[0], () => 'const EXS=' + JSON.stringify(exs) + ';');

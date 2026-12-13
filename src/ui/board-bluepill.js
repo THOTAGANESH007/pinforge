@@ -7,7 +7,7 @@ BOARDS.bluepill=(()=>{
  return{id:'bluepill',name:'STM32 Blue Pill',...p,svg:bluepillSvg,bg:'',vb:'0 0 760 520',
   ports:3,npins:16,gpio:/^P[A-C]\d+$/,pn:(p,i)=>'P'+'ABC'[p]+i,parse:l=>{const m=/^P([A-C])(\d+)$/.exec(l);return m?['ABC'.indexOf(m[1]),+m[2]]:null},
   utx:['PA9','PA2','PB10'],create:h=>new CM3(h),target:'stm32f103',flashBase:0x08000000,flashSize:65536,vecOk:(sp,rv)=>sp>=0x20000000&&sp<=0x20005000&&rv>=0x08000000&&rv<0x08010000,
-  status:'STM32F103C8 · 8 MHz',serialName:'USART1',diagType:'board-stm32-bluepill',noParts:new Set(),noI2C:false,noSPI:true,i2c0:1,
+  status:'STM32F103C8 · 8 MHz',serialName:'USART1',baud:115200,diagType:'board-stm32-bluepill',noParts:new Set(),noI2C:false,noSPI:true,i2c0:1,
   i2cPins:k=>k==0?((M&&(M.afio.mapr&2))?['PB8','PB9']:['PB6','PB7']):['PB10','PB11'],adcPin:ch=>ch<8?'PA'+ch:ch==8?'PB0':ch==9?'PB1':null}})();
 function bluepillSvg(){const s13=S.PC13,on13=s13&&s13.m=='OUTPUT'&&!s13.o;
  let h=`<rect x="36" y="30" width="168" height="440" rx="8" fill="#1b4fa3" stroke="#0e2f66" stroke-width="2"/><rect x="96" y="6" width="48" height="30" rx="3" fill="#c8ccd2"/><rect x="104" y="6" width="32" height="12" fill="#8a8f98"/>

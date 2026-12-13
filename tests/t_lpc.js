@@ -37,6 +37,8 @@ const hex=v=>'0x'+(v>>>0).toString(16);
 // ---------------- clocking / PLL0
 {const h=boot('t_clk'),M=h.M;run(M,5e6,()=>M.res(1)==1);
  ok('PLL0: firmware reaches the end',M.res(1)===1&&!M.halted,M.halted);
+ ok('  waiting for SCS.OSCSTAT before CLKSRCSEL = 1: nothing reported about the oscillator',!h.diag.some(d=>/OSCSTAT/.test(d)));
+ {const w=boot('t_clk_nowait');run(w.M,5e6,()=>w.M.res(1)==1);ok('CLKSRCSEL = 1 without waiting for SCS.OSCSTAT: reported (UM10360: "not ready to be used as a clock source")',w.diag.some(d=>/while it is still starting \(SCS.OSCSTAT = 0\).*wait for SCS.OSCSTAT/.test(d)),w.diag.join('|'));}
  ok('PLL0: 12 MHz x 50 / 3 x 2 = 400 MHz, /4 -> CCLK = 100 MHz',M.sysclk()===100e6,M.sysclk());
  ok('PLL0STAT before connect = M-1, N-1, enabled, locked',M.res(2)===0x05020031,hex(M.res(2)));
  ok('PLL0STAT after connect adds PLLC0_STAT',M.res(0)===0x07020031,hex(M.res(0)));
@@ -80,9 +82,13 @@ const hex=v=>'0x'+(v>>>0).toString(16);
  ok('UART0: serial monitor receives the bytes',h.ser.join()==='72,105');
  ok('UART0: LSR with byte queued behind a busy shifter has THRE=0, TEMT=0',M.res(10)===0,hex(M.res(10)));
  ok('UART0: LSR after the frame has THRE=1, TEMT=1',M.res(11)===0x60,hex(M.res(11)));
- const n=boot('t_uart_nopin');run(n.M,200000,()=>n.M.res(11)!==0);
+ const n=boot('t_uart_nopin');run(n.M,200000,()=>n.M.res(15)===1);   // res[15] = 1 at the end (RAM starts random: wait for the program, not for a non-zero word)
  ok('UART0: with TXD0 not selected in PINSEL nothing leaves the chip and it is reported',n.tx.length===0&&n.diag.some(d=>/TXD0/.test(d)),n.diag.join('|'));
  n.M.rxByte(0,0x41);ok('UART0: with RXD0 not selected received bytes are lost and reported',n.M.uart[0].rx.length===0&&n.diag.some(d=>/RXD0/.test(d)));
+ {const f=boot('t_uart_nofifo');run(f.M,200000,()=>f.M.res(15)===1);
+  ok('UART0 with FCR bit 0 = 0 (FIFOs off, "must not be used", UM10360 table 278): reported, naming FCR = 7',f.diag.some(d=>/FIFOs switched off.*must not be used.*FCR = 7/.test(d)),f.diag.join('|'));
+  ok('  the bytes still go out through a 1-byte buffer (what the chip does is a board line)',f.ser.join()==='72,105',f.ser.join());}
+ ok('  with FCR = 7 nothing is said about the FIFOs',!h.diag.some(d=>/FIFOs switched off/.test(d)));
  const t=boot('t_uart_tx');run(t.M,400000);
  ok('UART0: interrupt-driven transmit sends "OK" via THRE interrupts then stops',t.tx.map(x=>String.fromCharCode(x.c)).join('')==='OK'&&t.M.uart[0].ier===1&&!t.M.halted,t.tx.map(x=>x.c)+' ier='+t.M.uart[0].ier);
  const r=boot('t_uart_rx');run(r.M,20000,()=>r.M.res(15)===1);r.M.rxByte(0,0x41);run(r.M,r.M.cy+4000);r.M.rxByte(0,0x42);run(r.M,r.M.cy+4000);
@@ -167,4 +173,158 @@ const hex=v=>'0x'+(v>>>0).toString(16);
   const dd=(p,i)=>h.pd.filter(x=>x.p==p&&x.i==i).map(x=>x.d);
   ok('PWM1 duty reported to the host: 250/999, later 500/999 on P2.0 and 1 on P2.2 (the period is MR0 ticks)',dd(2,0).some(d=>Math.abs(d-250/999)<1e-9)&&dd(2,0).some(d=>Math.abs(d-500/999)<1e-9)&&dd(2,2).includes(1),JSON.stringify(dd(2,0))+JSON.stringify(dd(2,2)));
   {let hi=0,n=0;const e=M.cy+16000;while(M.cy<e){M.step();hi+=M.rd(0x2009C054,4)&1;n++}ok('FIOPIN of a pin driven by PWM1 shows the PWM level (about 50 % high after the duty change)',Math.abs(hi/n-0.5)<0.06,hi/n)}}
+// ---------------- capture inputs and counter mode (Timer0-3, PWM1). CCLK 4 MHz, PCLK 1 MHz: one tick = 4 CPU cycles
+{const near=(x,a,t)=>Math.abs(x-a)<=t;
+ // firmware: the interrupt handler stores CR0 on both edges of the capture pin
+ for(const [name,pin,label] of [['t_cap','1.18','Timer1 CAP1.0 on P1.18'],['t_cap_pwm','1.28','PWM1 PCAP1.0 on P1.28']]){
+  const h=boot(name),M=h.M;h.pin[pin]=0;run(M,2e5,()=>M.res(0)==1);
+  const set=v=>{h.pin[pin]=v;M.setPin()},c0=M.cy+400;
+  run(M,c0);set(1);run(M,c0+4000);set(0);run(M,c0+6000);set(1);run(M,c0+12000);
+  const n=M.res(1),cr=[2,3,4].map(i=>M.res(i));
+  ok(label+': a capture on every edge, 1000 µs high then 500 µs low measured from CR0 (±1 tick)',n===3&&near(cr[1]-cr[0],1000,1)&&near(cr[2]-cr[1],500,1),n+' captures: '+cr.join());
+  ok(label+': the handler sees the capture interrupt flag (IR bit 4) and clearing it stops more interrupts',(M.res(10)&0x10)!==0&&M.res(1)===3,hex(M.res(10)));
+ }
+ // direct register programming on an idle chip
+ const T0=0x40004000,T1=0x40008000,T2=0x40090000,PWM=0x40018000,PINSEL3=0x4002C00C,PINSEL4=0x4002C010;
+ const chip=()=>{const h=boot('t_idle');run(h.M,h.M.cy+2000);return h};
+ const pulse=(h,pin,n,w=40)=>{for(let k=0;k<n;k++){h.pin[pin]=1;h.M.setPin();run(h.M,h.M.cy+w);h.pin[pin]=0;h.M.setPin();run(h.M,h.M.cy+w)}};
+ {const h=chip(),M=h.M;h.pin['1.26']=0;h.pin['1.27']=0;
+  M.wr(PINSEL3,4,M.rd(PINSEL3,4)|3<<20|3<<22);                 // P1.26 = CAP0.0, P1.27 = CAP0.1
+  M.wr(T0+0x70,4,1);M.wr(T0+0x18,4,5);M.wr(T0+0x14,4,1);M.wr(T0+4,4,1);   // count rising edges of CAP0.0, flag at TC = 5
+  run(M,M.cy+20000);ok('Timer0 counter mode: no edges, no counting (PCLK does not clock it)',M.rd(T0+8,4)===0,M.rd(T0+8,4));
+  pulse(h,'1.26',4);ok('Timer0 counter mode (CTCR = 1): TC counts rising edges on CAP0.0 (4 pulses = 4)',M.rd(T0+8,4)===4&&!(M.rd(T0,4)&1),M.rd(T0+8,4));
+  pulse(h,'1.26',3);ok('Timer0 counter mode: the MR0 match flag is set when the count reaches MR0 = 5',M.rd(T0+8,4)===7&&(M.rd(T0,4)&1)===1,M.rd(T0+8,4)+' IR '+M.rd(T0,4));
+  M.wr(T0+0x28,4,1<<3);h.pin['1.27']=1;M.setPin();const c1=M.rd(T0+0x30,4);pulse(h,'1.26',2);h.pin['1.27']=0;M.setPin();
+  ok('Timer0: CAP0.1 still captures (rising edge only) while CAP0.0 clocks the counter',c1===7&&M.rd(T0+0x30,4)===7&&M.rd(T0+8,4)===9,c1+' '+M.rd(T0+0x30,4)+' TC '+M.rd(T0+8,4));
+  M.wr(T0+4,4,2);M.wr(T0+4,4,1);M.wr(T0+0x70,4,3);pulse(h,'1.26',3);ok('Timer0 counter mode CTCR = 3: both edges count (3 pulses = 6)',M.rd(T0+8,4)===6,M.rd(T0+8,4));
+  M.wr(T0+4,4,2);M.wr(T0+4,4,1);M.wr(T0+0x70,4,2);h.pin['1.26']=1;M.setPin();run(M,M.cy+40);ok('Timer0 counter mode CTCR = 2: a rising edge does not count, the falling one does',M.rd(T0+8,4)===0&&(h.pin['1.26']=0,M.setPin(),M.rd(T0+8,4)===1),M.rd(T0+8,4));
+  M.wr(T0+4,4,2);M.wr(T0+4,4,1);M.wr(T0+0x70,4,1);M.wr(T0+0xC,4,1);pulse(h,'1.26',6);ok('Timer0 counter mode with PR = 1: the prescaler divides the edges (6 pulses = 3) [model choice, check on a board: C lines]',M.rd(T0+8,4)===3,M.rd(T0+8,4));
+  M.wr(T0+0x28,4,1);M.wr(T0+0x70,4,1);ok('Timer0: CCR bits set on the input that clocks the counter are reported',h.diag.some(d=>/CAP0\.0 \(CTCR\), so the 3 CCR bits/.test(d)),h.diag.join('|'));
+  M.wr(T0+0x70,4,0xD);ok('Timer0: a reserved CTCR input (bits 3:2 = 3) is reported',h.diag.some(d=>/bits 3:2 = 3 is reserved/.test(d)));
+ }
+ {const h=chip(),M=h.M;h.pin['1.18']=0;
+  M.wr(T1+0x28,4,1);M.wr(T1+4,4,1);run(M,M.cy+2000);h.pin['1.18']=1;M.setPin();
+  ok('Timer1: no capture while P1.18 is a GPIO pin (PINSEL selects CAP1.0)',M.rd(T1+0x2C,4)===0,M.rd(T1+0x2C,4));
+  h.pin['1.18']=0;M.setPin();M.wr(PINSEL3,4,M.rd(PINSEL3,4)|3<<4);run(M,M.cy+400);const tc=M.rd(T1+8,4);h.pin['1.18']=1;M.setPin();
+  ok('Timer1: after selecting CAP1.0 a rising edge copies TC into CR0 (no interrupt flag without CCR bit 2)',near(M.rd(T1+0x2C,4),tc,1)&&!(M.rd(T1,4)&0x10),M.rd(T1+0x2C,4)+' vs '+tc);
+  M.wr(T1+0x2C,4,123);ok('Timer1: CR0 is read-only',M.rd(T1+0x2C,4)!==123);
+  M.wr(T1+0x28,4,6);M.wr(T1+4,4,0);M.wr(T1+8,4,1234);h.pin['1.18']=0;M.setPin();
+  ok('Timer1 stopped (TCR = 0): a falling edge still captures the frozen TC and sets IR bit 4 [model choice, check on a board: C lines]',M.rd(T1+0x2C,4)===1234&&(M.rd(T1,4)&0x10)!==0,M.rd(T1+0x2C,4)+' IR '+M.rd(T1,4));
+  M.wr(T1,4,0x10);ok('Timer1: writing 1 to IR bit 4 clears the capture flag',!(M.rd(T1,4)&0x10));
+ }
+ {const h=chip(),M=h.M;h.pin['0.4']=1;
+  M.wr(0x4002C000,4,M.rd(0x4002C000,4)|3<<8);                 // P0.4 = CAP2.0; Timer2 is not powered after reset
+  h.pin['0.4']=0;M.setPin();ok('Timer2 unpowered: an edge on CAP2.0 is not seen',M.tmr[2].cr[0]===0&&M.tmr[2].ir===0);
+  M.wr(0x400FC0C4,4,M.rd(0x400FC0C4,4)|1<<22);M.wr(T2+0x28,4,7);M.wr(T2+4,4,1);run(M,M.cy+800);
+  ok('Timer2 after power-on: no capture from the level the pin already had',M.rd(T2,4)===0&&M.rd(T2+0x2C,4)===0,M.rd(T2,4));
+  h.pin['0.4']=1;M.setPin();ok('Timer2: then the next edge captures and flags',(M.rd(T2,4)&0x10)!==0&&M.rd(T2+0x2C,4)>0,M.rd(T2+0x2C,4));
+ }
+ {const h=chip(),M=h.M;h.pin['2.6']=0;h.pin['1.29']=0;
+  M.wr(PINSEL4,4,M.rd(PINSEL4,4)|1<<12);M.wr(PINSEL3,4,M.rd(PINSEL3,4)|2<<26);   // P2.6 = PCAP1.0 (function 1), P1.29 = PCAP1.1
+  M.wr(PWM+0x70,4,1);M.wr(PWM+0x28,4,3<<3);M.wr(PWM+4,4,1);pulse(h,'2.6',5);
+  ok('PWM1 counter mode: TC counts rising edges on PCAP1.0 at P2.6 (5 pulses = 5)',M.rd(PWM+8,4)===5,M.rd(PWM+8,4));
+  h.pin['1.29']=1;M.setPin();pulse(h,'2.6',2);h.pin['1.29']=0;M.setPin();
+  ok('PWM1: PCAP1.1 on P1.29 captures TC into CR1 on both edges',M.rd(PWM+0x30,4)===7,M.rd(PWM+0x30,4));
+ }
+}
+// ---------------- watchdog (CCLK 4 MHz; IRC 4 MHz: one WDT count = 4 cycles; PCLK_WDT = 1 MHz: one count = 16 cycles)
+{const near=(x,a,t)=>Math.abs(x-a)<=t,W=0x40000000;
+ const chip=()=>{const h=boot('t_idle');run(h.M,h.M.cy+2000);h.resets=[];const r0=h.M.reset;h.M.reset=function(k){h.resets.push([k,h.M.cy]);return r0.call(h.M,k)};return h};
+ const feed=M=>{M.wr(W+8,1,0xAA);M.wr(W+8,1,0x55)};
+ {const h=chip(),M=h.M;
+  ok('WDT reset values: WDMOD 0, WDTC 0xFF, WDTV 0xFF, WDCLKSEL 0',M.rd(W,1)===0&&M.rd(W+4,4)===0xFF&&M.rd(W+0xC,4)===0xFF&&M.rd(W+0x10,4)===0);
+  M.wr(W+4,4,0x10);ok('WDT: WDTC below 0xFF gives 0xFF, with a warning',M.rd(W+4,4)===0xFF&&h.diag.some(d=>/below the minimum/.test(d)));
+  M.wr(W,1,1);M.wr(W+4,4,1000);run(M,M.cy+10000);ok('WDT: WDEN alone does not start the counter (WDTV stays until the first feed)',M.rd(W+0xC,4)===0xFF);
+  feed(M);ok('WDT: a feed loads WDTV from WDTC',M.rd(W+0xC,4)===1000);
+  run(M,M.cy+2000);const v1=M.rd(W+0xC,4);ok('WDT on the internal RC: one count per 4 WDCLK (2000 cycles = 500 counts)',near(v1,500,2),v1);
+  run(M,M.cy+3000);const md=M.rd(W,1),v2=M.rd(W+0xC,4);
+  ok('WDT interrupt mode: the time-out sets WDTOF and WDINT (WDMOD = 0x0D) and requests IRQ 0',md===0x0D&&(M.nvPend[0]&1)===1&&h.resets.length===0,hex(md));
+  ok('WDT interrupt mode: the counter starts again from WDTC after the time-out [check on a board: H lines]',near(v2,1000-(3000-(501*4))/4,3),v2);
+  M.wr(W,1,0);ok('WDT: writing 0 to WDMOD clears only WDTOF (WDEN is set-only, WDINT read-only): 0x09',M.rd(W,1)===0x09,hex(M.rd(W,1)));
+  feed(M);M.wr(W+8,1,0xAA);M.rd(W+0xC,4);
+  ok('WDT feed error (0xAA, then a WDTV read): an immediate time-out, WDTOF set again, with a warning',M.rd(W,1)===0x0D&&h.diag.some(d=>/feed error/.test(d)),hex(M.rd(W,1)));
+  M.wr(W+0x10,4,1);feed(M);run(M,M.cy+1600);ok('WDT on PCLK (WDCLKSEL = 1, 1 MHz): 1600 cycles = 100 counts',near(M.rd(W+0xC,4),900,2),M.rd(W+0xC,4));
+  M.wr(W+0x10,4,2);feed(M);run(M,M.cy+48828);ok('WDT on the RTC oscillator (WDCLKSEL = 2, 32.768 kHz): 48828 cycles = 100 counts',near(M.rd(W+0xC,4),900,2),M.rd(W+0xC,4));
+  M.wr(W+0x10,4,0x80000001);M.wr(W+0x10,4,0);ok('WDT: WDLOCK (WDCLKSEL bit 31) freezes the clock choice',M.rd(W+0x10,4)===0x80000001,hex(M.rd(W+0x10,4)));
+  M.wr(W+4,4,0xFF);M.wr(W,1,2);M.sc.rsid=1;const cf=M.cy;feed(M);run(M,M.cy+5000,()=>h.resets.length>0);
+  ok('WDT reset mode: (255 + 1) counts x 16 cycles after the feed the chip resets (internal reset, not a power-on)',h.resets.length===1&&h.resets[0][0]==='wdt'&&near(h.resets[0][1]-cf,4096,8),JSON.stringify(h.resets)+' '+(h.resets[0]&&h.resets[0][1]-cf));
+  ok('WDT reset: RSID = POR | WDTR (5), WDMOD = WDTOF only (4), WDTC back to 0xFF, the cycle count goes on',M.rd(0x400FC180,4)===5&&M.rd(W,1)===4&&M.rd(W+4,4)===0xFF&&M.cy>cf,M.rd(0x400FC180,4)+' '+M.rd(W,1));
+  ok('WDT reset: a message says the watchdog reset the chip',h.diag.some(d=>/watchdog timed out and reset the chip/.test(d)));
+  M.reset();ok('power-on reset clears WDTOF and RSID becomes POR only',M.rd(W,1)===0&&M.rd(0x400FC180,4)===1);
+ }
+ {const h=chip(),M=h.M;M.wr(W,1,0);M.wr(W+8,1,0xAA);M.rd(W+0xC,4);M.wr(W+0x10,4,3);
+  ok('WDT: feed errors are ignored before the watchdog runs; a reserved clock (WDCLKSEL = 3) is reported',M.rd(W,1)===0&&!h.diag.some(d=>/feed error/.test(d))&&h.diag.some(d=>/WDCLKSEL bits 1:0 = 3 is reserved/.test(d)));}
+ {const h=boot('t_wdt'),M=h.M,res=[];const r0=M.reset;M.reset=function(k){res.push([k,M.cy]);return r0.call(M,k)};
+  let lf=0;const w0=M.wr;M.wr=function(a,n,v){if(a===W+8&&(v&255)===0x55)lf=M.cy;return w0.call(M,a,n,v)};
+  run(M,M.cy+400000,()=>M.res(0)===2);
+  ok('WDT firmware: 20 feeds about 2000 cycles apart keep it alive, then one reset (WDTC + 1) x 16 cycles after the last feed',res.filter(r=>r[0]==='wdt').length===1&&near(res.find(r=>r[0]==='wdt')[1]-lf,4096,12),JSON.stringify(res)+' last feed '+lf);
+  ok('WDT firmware after the reset: RSID 5, WDMOD 4, RTC GPREG0 kept (1), RAM kept (0x5A5A1234), WDTC 0xFF',M.res(0)===2&&M.res(4)===5&&M.res(5)===4&&M.res(6)===1&&M.res(7)===0x5A5A1234&&M.res(8)===0xFF,[4,5,6,7,8].map(i=>hex(M.res(i))).join());}
+ {const h=boot('t_wdt_irq'),M=h.M;run(M,M.cy+60000);
+  ok('WDT interrupt firmware: the handler runs once with WDMOD = 0x0D, then disables the IRQ (WDINT cannot be cleared); no reset',M.res(0)===1&&M.res(2)===1&&M.res(3)===0x0D,M.res(2)+' '+hex(M.res(3)));}
+ {const h=boot('t_wdt_storm'),M=h.M;run(M,M.cy+60000);
+  ok('WDT interrupt firmware without disabling: the handler is entered again and again (as the manual warns)',M.res(2)>100,M.res(2));}
+}
+// ---------------- RTC (CCLK 4 MHz: one second = 4,000,000 cycles)
+{const R=0x40024000,S=4e6,chip=()=>{const h=boot('t_idle');run(h.M,h.M.cy+2000);return h};
+ const set=(M,y,mo,d,dow,doy,hh,mm,ss)=>{M.wr(R+0x3C,2,y);M.wr(R+0x38,1,mo);M.wr(R+0x2C,1,d);M.wr(R+0x30,1,dow);M.wr(R+0x34,2,doy);M.wr(R+0x28,1,hh);M.wr(R+0x24,1,mm);M.wr(R+0x20,1,ss)};
+ const t=M=>({c0:M.rd(R+0x14,4),c1:M.rd(R+0x18,4),c2:M.rd(R+0x1C,4)});
+ {const h=chip(),M=h.M;
+  const pw={ccr:M.rd(R+8,1),c0:M.rd(R+0x14,4),c1:M.rd(R+0x18,4),al:M.rd(R+0x60,1)|M.rd(R+0x64,1)<<8,cal:M.rd(R+0x40,4),gp:M.rd(R+0x44,4)};
+  ok('RTC after power-on (UM10360 tables 508-521): ILR, CIIR, AMR, CTCRST, RTC_AUXEN = 0 and RTC_OSCF = 1',M.rd(R+0,1)===0&&M.rd(R+0xC,1)===0&&M.rd(R+0x10,1)===0&&!(pw.ccr&2)&&M.rd(R+0x58,1)===0&&M.rd(R+0x5C,1)===0x10,JSON.stringify(pw));
+  ok('  the registers without a reset value (time, alarm, CALIBRATION, GPREG) hold arbitrary values, not zeros',pw.c0!==0&&pw.c1!==0&&pw.al!==0&&pw.cal!==0&&pw.gp!==0,JSON.stringify(pw));
+  M.wr(R+8,1,0);M.wr(R+0x40,4,0);   // as a correct program does: stop it and clear CALIBRATION before setting the time
+  run(M,M.cy+1.6*S);M.rd(R+0x14,4);ok('RTC: reading the time while it is stopped for long is reported (set CCR bit 0)',h.diag.some(d=>/RTC is not running/.test(d)));
+  M.wr(R+8,1,2);set(M,2024,2,28,3,59,23,59,58);M.wr(R+8,1,1);const t0=M.cy;   // CTCRST while setting: the divider may hold a part second from power-on
+  run(M,t0+S-50);const a=M.rd(R+0x20,1);run(M,t0+S+50);const b=M.rd(R+0x20,1);
+  ok('RTC: with the divider reset (CTCRST) while setting, the first second comes 1 s after CLKEN (58 until then, 59 after)',a===58&&b===59,a+' '+b);
+  run(M,t0+2*S+50);const x=t(M);
+  ok('RTC: 2024-02-28 23:59:59 + 1 s = Thu 2024-02-29 00:00:00, day of year 60 (leap year), CTIME0/1/2 packed as in the manual',x.c0===(4<<24)>>>0&&x.c1===(29|2<<8|2024<<16)&&x.c2===60,JSON.stringify(x));
+  set(M,2023,2,28,2,59,23,59,59);run(M,t0+3*S+50);ok('RTC: 2023-02-28 23:59:59 + 1 s = 2023-03-01, day 60 (not a leap year)',M.rd(R+0x38,1)===3&&M.rd(R+0x2C,1)===1&&M.rd(R+0x34,2)===60);
+  set(M,2023,12,31,0,365,23,59,59);run(M,t0+4*S+50);ok('RTC: 2023-12-31 23:59:59 + 1 s = 2024-01-01, day 1, Monday',M.rd(R+0x3C,2)===2024&&M.rd(R+0x38,1)===1&&M.rd(R+0x2C,1)===1&&M.rd(R+0x34,2)===1&&M.rd(R+0x30,1)===1);
+  M.wr(R+0xC,1,2);M.wr(R,1,3);M.wr(R+0x20,1,58);run(M,t0+5*S+50);const i1=M.rd(R,1);run(M,t0+6*S+50);const i2=M.rd(R,1);
+  ok('RTC: CIIR = IMMIN sets ILR bit 0 only when the minute counts (not on the seconds before)',i1===0&&i2===1,i1+' '+i2);
+  M.wr(R,1,1);M.wr(R+0xC,1,0);M.wr(R+0x60,1,(M.rd(R+0x20,1)+2)%60);M.wr(R+0x10,1,0xFE);run(M,t0+7*S+50);const j1=M.rd(R,1);run(M,t0+8*S+50);
+  ok('RTC alarm (AMR compares SEC only): ILR bit 1 when SEC reaches ALSEC, and the RTC IRQ (17) is requested',j1===0&&M.rd(R,1)===2&&((M.nvPend[0]>>>17)&1)===1,j1+' '+M.rd(R,1));
+  M.wr(R,1,2);ok('RTC: writing 1 to an ILR bit clears it',M.rd(R,1)===0);
+  M.wr(R+8,1,3);const s0=M.rd(R+0x20,1);run(M,M.cy+2.5*S);const s1=M.rd(R+0x20,1);M.wr(R+8,1,1);const tr=M.cy;run(M,tr+S-50);const s2=M.rd(R+0x20,1);run(M,tr+S+50);
+  ok('RTC: CTCRST (CCR bit 1) stops the seconds; after release the next second is a full second later [check on a board: A lines]',s1===s0&&s2===s0&&M.rd(R+0x20,1)===(s0+1)%60,[s0,s1,s2,M.rd(R+0x20,1)].join());
+  const adv=(cal,ccr)=>{M.wr(R+0x40,4,cal);M.wr(R+8,1,2);M.wr(R+0x20,1,0);M.wr(R+0x24,1,0);M.wr(R+8,1,ccr);run(M,M.cy+6*S+50);M.wr(R+8,1,0);return M.rd(R+0x20,1)};
+  const fw=adv(2,1),bw=adv(2|1<<17,1),off=adv(2,0x11);
+  ok('RTC calibration CALVAL = 2 over 6 s: every CALVAL + 1 = 3 s forward adds a second (8), backward skips one (4), CCALEN = 1 turns it off (6) [as NXP\'s driver library; check on a board: A lines]',fw===8&&bw===4&&off===6,[fw,bw,off].join());
+  M.wr(R+0x20,1,60);ok('RTC: a value out of range (SEC = 60) is reported',h.diag.some(d=>/RTC SEC = 60 is out of range/.test(d)));
+  M.wr(R+0x40,4,0);M.wr(R+8,1,2);M.wr(R+0x20,1,0);M.wr(R+8,1,1);M.wr(0x400FC0C4,4,M.rd(0x400FC0C4,4)&~(1<<9));M.wr(R+0x20,1,30);run(M,M.cy+2*S);M.wr(0x400FC0C4,4,M.rd(0x400FC0C4,4)|1<<9);
+  ok('RTC with PCONP bit 9 = 0: register writes are ignored (with a warning) but the time keeps counting',M.rd(R+0x20,1)===2&&h.diag.some(d=>/RTC was accessed while its power bit PCONP\[9\]/.test(d)),M.rd(R+0x20,1));
+  M.wr(R+0x44,4,0xABCD);const sec=M.rd(R+0x20,1);M.chipReset(4,'wdt');M.step();run(M,M.cy+S);
+  ok('RTC through a chip reset: GPREG0, CCR and the time are kept and it keeps counting',M.resetKind==='wdt'&&M.rd(R+0x44,4)===0xABCD&&M.rd(R+8,1)===1&&M.rd(R+0x20,1)===sec+1,M.rd(R+0x20,1)+' vs '+sec);
+  M.wr(R+0x5C,1,0x10);ok('RTC: writing 1 to RTC_AUX bit 4 clears RTC_OSCF',M.rd(R+0x5C,1)===0);
+  M.reset();ok('RTC: a power-on (new simulation) brings back the power-on state (the same arbitrary values: seeded), RTC_OSCF 1',M.rd(R+0x44,4)===pw.gp&&M.rd(R+0x40,4)===pw.cal&&M.rd(R+8,1)===pw.ccr&&M.rd(R+0x5C,1)===0x10,M.rd(R+0x44,4)+' vs '+pw.gp);
+  {const Z=chip().M;Z.ramZero=true;Z.reset();ok('RTC: ramZero (reference tests only) powers it on with zeros',Z.rd(R+0x44,4)===0&&Z.rd(R+0x14,4)===0&&Z.rd(R+8,1)===0)}
+ }
+ {const h=boot('t_rtc17'),M=h.M;run(M,M.cy+4.2*S,()=>M.res(0)===1&&M.res(1)>=4);
+  ok('RTC firmware (CMSIS byte registers, interrupt every second): the handler sees each second, CTIME0/1/2 = Thu 2024-02-29 00:00:00, day 60',M.res(1)>=4&&M.res(3)===0x04000000&&M.res(4)===(29|2<<8|2024<<16)&&M.res(5)===60,[1,3,4,5].map(i=>hex(M.res(i))).join());
+  ok('RTC firmware: one alarm at SEC = 1, together with that second\'s flag (ILR = 3)',M.res(2)===1&&M.res(6)===1&&M.res(7)===3,[2,6,7].map(i=>M.res(i)).join());}
+}
+// ---------------- table branches (found by running NXP's driver-library examples: TBB with PC as base halted the simulator)
+{const h=boot('t_tbb'),M=h.M;run(M,M.cy+200000,()=>M.res(0)===1);
+ ok('TBB [PC, Rm] and TBH [PC, Rm, LSL #1] (switch statements compiled to jump tables) run and give the same results as on a PC',!M.halted&&M.res(0)===1&&M.res(1)===13808&&M.res(2)===4274358123,(M.halted||'')+' '+M.res(1)+' '+M.res(2));}
+// ---------------- PLL1 (the USB PLL): NXP's CMSIS SystemInit waits for its lock bit
+{const h=boot('t_idle'),M=h.M,SC=0x400FC000;run(M,M.cy+2000);
+ const feed1=()=>{M.wr(SC+0xAC,4,0xAA);M.wr(SC+0xAC,4,0x55)};
+ M.wr(SC+0x1A0,4,0x20);run(M,M.cy+4000);M.wr(SC+0xA4,4,0x23);feed1();M.wr(SC+0xA0,4,1);feed1();
+ const s0=M.rd(SC+0xA8,4);run(M,M.cy+400);const s1=M.rd(SC+0xA8,4);M.wr(SC+0xA0,4,3);feed1();
+ ok('PLL1: PLL1CFG / PLL1CON take effect with the feed, PLL1STAT shows MSEL/PSEL and PLLE1, PLOCK1 after about 50 us, then PLLC1',s0===(0x23|1<<8)&&s1===(0x23|1<<8|1<<10)&&M.rd(SC+0xA8,4)===(0x23|3<<8|1<<10),[s0,s1,M.rd(SC+0xA8,4)].map(hex).join());
+ M.wr(SC+0xA0,4,0);feed1();ok('PLL1: disabling it clears the lock',M.rd(SC+0xA8,4)===0x23);
+ M.wr(SC+0xA4,4,0x2B);feed1();M.wr(SC+0xA0,4,1);feed1();run(M,M.cy+400);
+ ok('PLL1 out of range (Fcco 576 MHz) never locks, with a warning',!(M.rd(SC+0xA8,4)&1<<10)&&h.diag.some(d=>/PLL1 is configured for Fcco = 576/.test(d)),h.diag.join('|'));
+ const h2=boot('t_idle'),M2=h2.M;run(M2,M2.cy+2000);M2.wr(SC+0xA4,4,0x23);M2.wr(SC+0xAC,4,0xAA);M2.wr(SC+0xAC,4,0x55);M2.wr(SC+0xA0,4,1);M2.wr(SC+0xAC,4,0xAA);M2.wr(SC+0xAC,4,0x55);run(M2,M2.cy+400);
+ ok('PLL1 without the main oscillator never locks, with a warning',!(M2.rd(SC+0xA8,4)&1<<10)&&h2.diag.some(d=>/main oscillator is not running/.test(d)));}
+// ---- GPIO byte and halfword access (UM10360 tables 104-110: FIOxDIR0-3, FIOxDIRL/H ... each changes only its own lane). Found by tools/lpc-coverage.
+{const h=boot('t_idle'),M=h.M,G=0x2009C040,x=v=>(v>>>0).toString(16);run(M,M.cy+2000);
+ M.wr(G+1,1,0x5A);ok('GPIO: FIO2DIR1 (byte) = 0x5A sets bits 8-15 only: FIO2DIR = 0x5A00, FIO2DIR1 reads 0x5A, FIO2DIRH reads 0',M.rd(G,4)===0x5A00&&M.rd(G+1,1)===0x5A&&M.rd(G+2,2)===0,x(M.rd(G,4)));
+ M.wr(G+2,2,0x1234);ok('  FIO2DIRH (halfword) = 0x1234 keeps the low half: FIO2DIR = 0x12345A00',M.rd(G,4)===0x12345A00,x(M.rd(G,4)));
+ M.wr(G,4,0xFFFFFFFF);M.wr(G+0x19,1,0x81);ok('  FIO2SET1 = 0x81 sets P2.8 and P2.15 only (latch 0x8100)',M.rd(G+0x18,4)===0x8100,x(M.rd(G+0x18,4)));
+ M.wr(G+0x1D,1,0x80);ok('  FIO2CLR1 = 0x80 clears P2.15 only (latch 0x100)',M.rd(G+0x18,4)===0x100,x(M.rd(G+0x18,4)));
+ M.wr(G+0x16,2,0xFFFF);ok('  FIO2PINH = 0xFFFF drives P2.16-P2.31 high and keeps the low half (latch 0xFFFF0100)',M.rd(G+0x18,4)===0xFFFF0100,x(M.rd(G+0x18,4)));
+ M.wr(G+0x10,4,0x00FF0000);M.wr(G+0x16,2,0);ok('  with FIO2MASK bits 16-23 set, FIO2PINH = 0 changes only P2.24-P2.31 (latch 0x00FF0100)',M.rd(G+0x18,4)===0x00FF0100,x(M.rd(G+0x18,4)));
+ M.wr(G+0x13,1,0xF0);ok('  FIO2MASK3 = 0xF0 changes only the top byte of the mask (0xF0FF0000)',M.rd(G+0x10,4)===0xF0FF0000,x(M.rd(G+0x10,4)));}
 console.log(F?'FAIL LPC1768: '+F+' checks failed':'PASS all '+P+' LPC1768 checks');process.exit(F?1:0);

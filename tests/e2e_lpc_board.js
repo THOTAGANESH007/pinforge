@@ -21,7 +21,7 @@ const con=T=>T.ev('$("con").textContent');
  ck('pin geometry is on the 20 px grid with outward wire directions',g.p[0]==80&&g.p[1]==300&&g.d[1]==1&&g2.p[0]==140&&g2.p[1]==60&&g2.d[1]==-1,JSON.stringify([g,g2]));
  ck('static board artwork is on the canvas, viewBox adapted',T.ev('$("cvb").innerHTML.length')>30000&&/LPC/.test(T.ev('$("cvb").innerHTML'))&&T.ev('cv.getAttribute("viewBox")')=='0 0 760 600');
  ck('pin tooltips list the alternate functions (P0.2 = TXD0 / AD0.7)',/P0\.2 · GPIO \/ TXD0 \/ AD0\.7/.test(T.ev('cv.innerHTML')));
- ck('examples list shows the twenty-six LPC examples; the first one is loaded with its circuit',J(T,'[...$("ex").options].map(o=>o.textContent)').length==26&&T.ev('FW.name')=='lpc_start.bin'&&T.ev('wires.length')==4&&T.ev('parts.length')==2);
+ ck('examples list shows the twenty-nine LPC examples; the first one is loaded with its circuit',J(T,'[...$("ex").options].map(o=>o.textContent)').length==29&&T.ev('FW.name')=='lpc_start.bin'&&T.ev('wires.length')==4&&T.ev('parts.length')==2);
  ck('flash size follows the board: a 512 KB image at address 0',T.ev('image().length')==524288&&T.ev('BRD.flashBase')==0);
  T.ev('$("q").value="";menu()');const menuTxt=T.ev('$("pl").textContent');
  ck('parts menu offers GPIO, ADC, I2C parts and the servo (PWM1 is modelled)',/Potentiometer/.test(menuTxt)&&/Servo/.test(menuTxt)&&/OLED|SSD1306/.test(menuTxt)&&/LED/.test(menuTxt)&&/Keypad/.test(menuTxt),menuTxt.slice(0,120));
@@ -75,6 +75,24 @@ const con=T=>T.ev('$("con").textContent');
  // ---- LED bar
  start(T,'lpc_knight');let sums=[];for(let k=1;k<=12;k++){upto(T,0.17*k);sums.push(T.ev('[...Array(10).keys()].reduce((n,i)=>n+(S["P2."+i]&&S["P2."+i].o?1:0),0)'))}
  ck('lpc_knight: exactly one of the ten bar LEDs is lit at any sampled time',sums.every(s=>s==1),sums);
+ T.ev('stopSim()');
+ // ---- RTC: the date and time every second, rollover into the new year, midnight alarm
+ start(T,'lpc_rtc');upto(T,0.2);
+ ck('lpc_rtc: a power-on finds the RTC not valid (RTC_OSCF) and sets the time',/RTC time set/.test(con(T))&&!/⚠/.test(con(T)),con(T).slice(0,120));
+ upto(T,1.1);ck('  one line per second: Thu 2026-12-31 23:59:51 after the first second',/Thu 2026-12-31 23:59:51\n/.test(con(T))&&!/23:59:52/.test(con(T)),con(T).slice(-80));
+ upto(T,10.2);const rl=con(T).split('\n').filter(l=>/^\w{3} \d{4}-/.test(l));
+ ck('  ten lines later: Fri 2027-01-01 00:00:00, then the midnight alarm',/Fri 2027-01-01 00:00:00\n\*\*\* ALARM: midnight/.test(con(T))&&rl.length==10,rl.length+' '+con(T).slice(-120));
+ const led1=T.ev('S["P2.0"].o');upto(T,11.2);ck('  the LED on P2.0 toggles every second',T.ev('S["P2.0"].o')!==led1);
+ T.ev('stopSim()');
+ // ---- watchdog: feeding keeps it alive; the button makes the program hang and the watchdog resets the chip
+ start(T,'lpc_wdt');upto(T,2.5);
+ ck('lpc_wdt: first start is a power-on, boot count 1, and 2.5 s of feeding cause no reset',/start number 1, reset cause: power-on/.test(con(T))&&!/start number 2/.test(con(T)),con(T).slice(0,160));
+ T.ev('part("btn1").down=true;ver++');upto(T,2.7);T.ev('part("btn1").down=false;ver++');
+ ck('  pressing the button: the program says it hangs now',/the program hangs now/.test(con(T)));
+ upto(T,3.2);ck('  no reset 0.7 s after the press (the time-out is 1 s after the last feed, at most 250 ms before the press)',!/start number 2/.test(con(T)));
+ upto(T,4.0);const cw=con(T);
+ ck('  about 1 s later the watchdog resets the chip: start number 2 (GPREG0 kept), reset cause WATCHDOG, with a note in the Serial Monitor',/⚠ The watchdog timed out and reset the chip/.test(cw)&&/start number 2, reset cause: WATCHDOG/.test(cw),cw.slice(-260));
+ upto(T,6.5);ck('  after the reset it runs and feeds again (no third start)',!/start number 3/.test(con(T))&&T.ev('simT')>6.4&&!T.ev('M.halted'),con(T).slice(-100));
  T.ev('stopSim()');
  // ---- diagram import/export, build target, load a binary
  const dg=J(T,'toDiagram()');ck('diagram.json export names the LPC board part',dg.parts[0].type=='board-lpc1768'&&dg.parts[0].id=='lpc1768'&&dg.connections.every(c=>/lpc1768:|^[a-z]+\d:/.test(c[0])));

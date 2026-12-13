@@ -6,7 +6,7 @@ typedef struct { volatile uint32_t FIODIR, RESERVED0[3], FIOMASK, FIOPIN, FIOSET
 typedef struct { volatile uint32_t PINSEL0, PINSEL1, PINSEL2, PINSEL3, PINSEL4, PINSEL5, PINSEL6, PINSEL7, PINSEL8, PINSEL9, PINSEL10, RESERVED0[5],
   PINMODE0, PINMODE1, PINMODE2, PINMODE3, PINMODE4, PINMODE5, PINMODE6, PINMODE7, PINMODE8, PINMODE9, PINMODE_OD0, PINMODE_OD1, PINMODE_OD2, PINMODE_OD3, PINMODE_OD4, I2CPADCFG; } LPC_PINCON_TypeDef;
 typedef struct { volatile uint32_t FLASHCFG, RESERVED0[31], PLL0CON, PLL0CFG, PLL0STAT, PLL0FEED, RESERVED1[4], PLL1CON, PLL1CFG, PLL1STAT, PLL1FEED, RESERVED2[4],
-  PCON, PCONP, RESERVED3[15], CCLKCFG, USBCLKCFG, CLKSRCSEL, RESERVED4[12], EXTINT, RESERVED5, EXTMODE, EXTPOLAR, RESERVED6[12], RSID, RESERVED7[7], SCS, RESERVED8, PCLKSEL0, PCLKSEL1, RESERVED9[4], USBIntSt, DMAREQSEL, CLKOUTCFG; } LPC_SC_TypeDef;
+  PCON, PCONP, RESERVED3[15], CCLKCFG, USBCLKCFG, CLKSRCSEL, CANSLEEPCLR, CANWAKEFLAGS, RESERVED4[10], EXTINT, RESERVED5, EXTMODE, EXTPOLAR, RESERVED6[12], RSID, RESERVED7[7], SCS, IRCTRIM, PCLKSEL0, PCLKSEL1, RESERVED9[4], USBIntSt, DMAREQSEL, CLKOUTCFG; } LPC_SC_TypeDef;
 typedef struct { volatile uint32_t IR, TCR, TC, PR, PC, MCR, MR0, MR1, MR2, MR3, CCR, CR0, CR1, RESERVED0[2], EMR, RESERVED1[12], CTCR; } LPC_TIM_TypeDef;
 typedef struct { volatile uint32_t IR, TCR, TC, PR, PC, MCR, MR0, MR1, MR2, MR3, CCR, CR0, CR1, CR2, CR3, RESERVED0, MR4, MR5, MR6, PCR, LER, RESERVED1[7], CTCR; } LPC_PWM_TypeDef;
 typedef struct {
@@ -19,8 +19,29 @@ typedef struct {
   volatile uint32_t ACR;
   volatile uint8_t ICR; uint8_t RESERVED4[3];
   volatile uint8_t FDR; uint8_t RESERVED5[7];
-  volatile uint8_t TER;
+  volatile uint8_t TER; uint8_t RESERVED6[39];
+  volatile const uint8_t FIFOLVL;        /* removed from UM10360 in rev 2: not documented any more (the simulator warns) */
 } LPC_UART_TypeDef;
+typedef LPC_UART_TypeDef LPC_UART0_TypeDef;
+typedef struct {                         /* UART1: modem lines and RS-485 (UM10360 chapter 15); same layout as NXP's LPC17xx.h */
+  union { volatile uint8_t RBR; volatile uint8_t THR; volatile uint8_t DLL; uint32_t RESERVED0; };
+  union { volatile uint8_t DLM; volatile uint32_t IER; };
+  union { volatile uint32_t IIR; volatile uint8_t FCR; };
+  volatile uint8_t LCR; uint8_t RESERVED1[3];
+  volatile uint8_t MCR; uint8_t RESERVED2[3];
+  volatile uint8_t LSR; uint8_t RESERVED3[3];
+  volatile const uint8_t MSR; uint8_t RESERVED4[3];
+  volatile uint8_t SCR; uint8_t RESERVED5[3];
+  volatile uint32_t ACR; uint32_t RESERVED6;
+  volatile uint32_t FDR; uint32_t RESERVED7;
+  volatile uint8_t TER; uint8_t RESERVED8[27];
+  volatile uint8_t RS485CTRL; uint8_t RESERVED9[3];
+  volatile uint8_t ADRMATCH; uint8_t RESERVED10[3];
+  volatile uint8_t RS485DLY; uint8_t RESERVED11[3];
+  volatile const uint8_t FIFOLVL;
+} LPC_UART1_TypeDef;
+typedef struct { volatile uint32_t SPCR; volatile const uint32_t SPSR; volatile uint32_t SPDR, SPCCR; uint32_t RESERVED0[3]; volatile uint32_t SPINT; } LPC_SPI_TypeDef;   /* legacy SPI0 (UM10360 ch. 17) */
+typedef struct { volatile uint32_t RICOMPVAL, RIMASK; volatile uint8_t RICTRL; uint8_t RESERVED0[3]; volatile uint32_t RICOUNTER; } LPC_RIT_TypeDef;                  /* repetitive interrupt timer (ch. 22) */
 typedef struct { volatile uint32_t IntStatus, IO0IntStatR, IO0IntStatF, IO0IntClr, IO0IntEnR, IO0IntEnF, RESERVED0[3], IO2IntStatR, IO2IntStatF, IO2IntClr, IO2IntEnR, IO2IntEnF; } LPC_GPIOINT_TypeDef;
 typedef struct { volatile uint32_t ADCR, ADGDR, RESERVED0, ADINTEN, ADDR0, ADDR1, ADDR2, ADDR3, ADDR4, ADDR5, ADDR6, ADDR7, ADSTAT, ADTRM; } LPC_ADC_TypeDef;
 typedef struct { volatile uint32_t I2CONSET, I2STAT, I2DAT, I2ADR0, I2SCLH, I2SCLL, I2CONCLR, MMCTRL, I2ADR1, I2ADR2, I2ADR3, I2DATA_BUFFER, I2MASK0, I2MASK1, I2MASK2, I2MASK3; } LPC_I2C_TypeDef;
@@ -31,6 +52,21 @@ typedef struct { volatile uint32_t DMACIntStat, DMACIntTCStat, DMACIntTCClear, D
 typedef struct { volatile uint32_t DMACCSrcAddr, DMACCDestAddr, DMACCLLI, DMACCControl, DMACCConfig; } LPC_GPDMACH_TypeDef;
 typedef struct { uint32_t SrcAddr, DestAddr, LLI, Control; } DMA_LLI_Type;   /* one linked list item: the DMAC loads these four words when TransferSize reaches 0 (must be word aligned) */
 typedef struct { volatile uint32_t DACR, DACCTRL, DACCNTVAL; } LPC_DAC_TypeDef;
+/* RTC and watchdog: byte / halfword registers, same layout and names as NXP's CMSIS LPC17xx.h */
+typedef struct {
+  volatile uint8_t ILR; uint8_t RESERVED0[7]; volatile uint8_t CCR; uint8_t RESERVED1[3]; volatile uint8_t CIIR; uint8_t RESERVED2[3];
+  volatile uint8_t AMR; uint8_t RESERVED3[3]; volatile const uint32_t CTIME0, CTIME1, CTIME2;
+  volatile uint8_t SEC; uint8_t RESERVED4[3]; volatile uint8_t MIN; uint8_t RESERVED5[3]; volatile uint8_t HOUR; uint8_t RESERVED6[3];
+  volatile uint8_t DOM; uint8_t RESERVED7[3]; volatile uint8_t DOW; uint8_t RESERVED8[3]; volatile uint16_t DOY; uint16_t RESERVED9;
+  volatile uint8_t MONTH; uint8_t RESERVED10[3]; volatile uint16_t YEAR; uint16_t RESERVED11;
+  volatile uint32_t CALIBRATION, GPREG0, GPREG1, GPREG2, GPREG3, GPREG4;
+  volatile uint8_t RTC_AUXEN; uint8_t RESERVED12[3]; volatile uint8_t RTC_AUX; uint8_t RESERVED13[3];
+  volatile uint8_t ALSEC; uint8_t RESERVED14[3]; volatile uint8_t ALMIN; uint8_t RESERVED15[3]; volatile uint8_t ALHOUR; uint8_t RESERVED16[3];
+  volatile uint8_t ALDOM; uint8_t RESERVED17[3]; volatile uint8_t ALDOW; uint8_t RESERVED18[3]; volatile uint16_t ALDOY; uint16_t RESERVED19;
+  volatile uint8_t ALMON; uint8_t RESERVED20[3]; volatile uint16_t ALYEAR; uint16_t RESERVED21;
+} LPC_RTC_TypeDef;
+typedef struct { volatile uint8_t WDMOD; uint8_t RESERVED0[3]; volatile uint32_t WDTC; volatile uint8_t WDFEED; uint8_t RESERVED1[3];
+  volatile const uint32_t WDTV; volatile uint32_t WDCLKSEL; } LPC_WDT_TypeDef;
 
 #define LPC_GPIO0   ((LPC_GPIO_TypeDef *)0x2009C000)
 #define LPC_GPIO1   ((LPC_GPIO_TypeDef *)0x2009C020)
@@ -62,13 +98,18 @@ typedef struct { volatile uint32_t DACR, DACCTRL, DACCNTVAL; } LPC_DAC_TypeDef;
 #define LPC_SSP0    ((LPC_SSP_TypeDef *)0x40088000)
 #define LPC_SSP1    ((LPC_SSP_TypeDef *)0x40030000)
 #define LPC_UART0   ((LPC_UART_TypeDef *)0x4000C000)
-#define LPC_UART1   ((LPC_UART_TypeDef *)0x40010000)
+#define LPC_UART1   ((LPC_UART1_TypeDef *)0x40010000)
+#define LPC_SPI     ((LPC_SPI_TypeDef *)0x40020000)
+#define LPC_RIT     ((LPC_RIT_TypeDef *)0x400B0000)
 #define LPC_UART2   ((LPC_UART_TypeDef *)0x40098000)
 #define LPC_UART3   ((LPC_UART_TypeDef *)0x4009C000)
 #define SysTick     ((SysTick_TypeDef *)0xE000E010)
+#define LPC_RTC     ((LPC_RTC_TypeDef *)0x40024000)
+#define LPC_WDT     ((LPC_WDT_TypeDef *)0x40000000)
 
 /* IRQ numbers */
-typedef enum { WDT_IRQn = 0, TIMER0_IRQn, TIMER1_IRQn, TIMER2_IRQn, TIMER3_IRQn, UART0_IRQn, UART1_IRQn, UART2_IRQn, UART3_IRQn, PWM1_IRQn,
+typedef enum { NonMaskableInt_IRQn = -14, MemoryManagement_IRQn = -12, BusFault_IRQn = -11, UsageFault_IRQn = -10, SVCall_IRQn = -5, DebugMonitor_IRQn = -4,
+  PendSV_IRQn = -2, SysTick_IRQn = -1, WDT_IRQn = 0, TIMER0_IRQn, TIMER1_IRQn, TIMER2_IRQn, TIMER3_IRQn, UART0_IRQn, UART1_IRQn, UART2_IRQn, UART3_IRQn, PWM1_IRQn,
   I2C0_IRQn, I2C1_IRQn, I2C2_IRQn, SPI_IRQn, SSP0_IRQn, SSP1_IRQn, PLL0_IRQn, RTC_IRQn, EINT0_IRQn, EINT1_IRQn, EINT2_IRQn, EINT3_IRQn, ADC_IRQn,
   BOD_IRQn, USB_IRQn, CAN_IRQn, DMA_IRQn, I2S_IRQn, ENET_IRQn, RIT_IRQn, MCPWM_IRQn, QEI_IRQn, PLL1_IRQn, USBActivity_IRQn, CANActivity_IRQn } IRQn_Type;
 
@@ -89,6 +130,7 @@ typedef enum { WDT_IRQn = 0, TIMER0_IRQn, TIMER1_IRQn, TIMER2_IRQn, TIMER3_IRQn,
 #define PCONP_PCTIM3 (1u<<23)
 #define PCONP_PCUART2 (1u<<24)
 #define PCONP_PCUART3 (1u<<25)
+#define PCONP_PCRTC (1u<<9)
 /* SCS / PLL0 bits */
 #define SCS_OSCEN (1u<<5)
 #define SCS_OSCSTAT (1u<<6)
@@ -190,10 +232,94 @@ typedef enum { WDT_IRQn = 0, TIMER0_IRQn, TIMER1_IRQn, TIMER2_IRQn, TIMER3_IRQn,
 #define LSR_TEMT (1u<<6)
 #define LCR_DLAB (1u<<7)
 
-static inline void NVIC_EnableIRQ(IRQn_Type n) { *(volatile uint32_t *)(0xE000E100 + 4 * ((unsigned)n >> 5)) = 1u << ((unsigned)n & 31); }
-static inline void NVIC_DisableIRQ(IRQn_Type n) { *(volatile uint32_t *)(0xE000E180 + 4 * ((unsigned)n >> 5)) = 1u << ((unsigned)n & 31); }
-static inline void NVIC_SetPriority(IRQn_Type n, uint32_t p) { *(volatile uint8_t *)(0xE000E400 + (unsigned)n) = (uint8_t)(p << 3); }   /* 5 implemented bits */
+/* ---- Cortex-M3 core (the names and layout of CMSIS core_cm3.h) ---- */
+typedef struct { volatile uint32_t ISER[8]; uint32_t RESERVED0[24]; volatile uint32_t ICER[8]; uint32_t RSERVED1[24]; volatile uint32_t ISPR[8]; uint32_t RESERVED2[24];
+  volatile uint32_t ICPR[8]; uint32_t RESERVED3[24]; volatile uint32_t IABR[8]; uint32_t RESERVED4[56]; volatile uint8_t IP[240]; uint32_t RESERVED5[644];
+  volatile uint32_t STIR; } NVIC_Type;
+typedef struct { volatile const uint32_t CPUID; volatile uint32_t ICSR, VTOR, AIRCR, SCR, CCR; volatile uint8_t SHP[12]; volatile uint32_t SHCSR, CFSR, HFSR, DFSR,
+  MMFAR, BFAR, AFSR; volatile const uint32_t PFR[2], DFR, ADR, MMFR[4], ISAR[5]; } SCB_Type;
+#define NVIC ((NVIC_Type *)0xE000E100)
+#define SCB  ((SCB_Type *)0xE000ED00)
+#define SCB_ICSR_NMIPENDSET (1u<<31)
+#define SCB_ICSR_PENDSVSET  (1u<<28)
+#define SCB_ICSR_PENDSVCLR  (1u<<27)
+#define SCB_ICSR_PENDSTSET  (1u<<26)
+#define SCB_ICSR_PENDSTCLR  (1u<<25)
+#define SCB_ICSR_ISRPENDING (1u<<22)
+#define SCB_ICSR_VECTPENDING_Pos 12
+#define SCB_ICSR_RETTOBASE  (1u<<11)
+#define SCB_ICSR_VECTACTIVE_Msk 0x1FFu
+#define SCB_AIRCR_VECTKEY   (0x05FAu<<16)
+#define SCB_AIRCR_PRIGROUP_Pos 8
+#define SCB_AIRCR_SYSRESETREQ (1u<<2)
+#define SCB_SCR_SEVONPEND   (1u<<4)
+#define SCB_SCR_SLEEPDEEP   (1u<<2)
+#define SCB_SCR_SLEEPONEXIT (1u<<1)
+#define SCB_CCR_STKALIGN    (1u<<9)
+#define SCB_CCR_BFHFNMIGN   (1u<<8)
+#define SCB_CCR_DIV_0_TRP   (1u<<4)
+#define SCB_CCR_UNALIGN_TRP (1u<<3)
+#define SCB_CCR_USERSETMPEND (1u<<1)
+#define SCB_SHCSR_USGFAULTENA (1u<<18)
+#define SCB_SHCSR_BUSFAULTENA (1u<<17)
+#define SCB_SHCSR_MEMFAULTENA (1u<<16)
+#define SCB_CFSR_IACCVIOL   (1u<<0)
+#define SCB_CFSR_DACCVIOL   (1u<<1)
+#define SCB_CFSR_MMARVALID  (1u<<7)
+#define SCB_CFSR_IBUSERR    (1u<<8)
+#define SCB_CFSR_PRECISERR  (1u<<9)
+#define SCB_CFSR_IMPRECISERR (1u<<10)
+#define SCB_CFSR_UNSTKERR   (1u<<11)
+#define SCB_CFSR_STKERR     (1u<<12)
+#define SCB_CFSR_BFARVALID  (1u<<15)
+#define SCB_CFSR_UNDEFINSTR (1u<<16)
+#define SCB_CFSR_INVSTATE   (1u<<17)
+#define SCB_CFSR_INVPC      (1u<<18)
+#define SCB_CFSR_NOCP       (1u<<19)
+#define SCB_CFSR_UNALIGNED  (1u<<24)
+#define SCB_CFSR_DIVBYZERO  (1u<<25)
+#define SCB_HFSR_DEBUGEVT   (1u<<31)
+#define SCB_HFSR_FORCED     (1u<<30)
+#define SCB_HFSR_VECTTBL    (1u<<1)
+#define __NVIC_PRIO_BITS 5
+static inline void __enable_irq(void)  { __asm volatile("cpsie i" ::: "memory"); }
 static inline void __disable_irq(void) { __asm volatile("cpsid i" ::: "memory"); }
-static inline void __enable_irq(void) { __asm volatile("cpsie i" ::: "memory"); }
+static inline void __enable_fault_irq(void)  { __asm volatile("cpsie f" ::: "memory"); }
+static inline void __disable_fault_irq(void) { __asm volatile("cpsid f" ::: "memory"); }
+static inline void __NOP(void) { __asm volatile("nop"); }
 static inline void __WFI(void) { __asm volatile("wfi"); }
+static inline void __WFE(void) { __asm volatile("wfe"); }
+static inline void __SEV(void) { __asm volatile("sev"); }
+static inline void __DSB(void) { __asm volatile("dsb" ::: "memory"); }
+static inline void __ISB(void) { __asm volatile("isb" ::: "memory"); }
+static inline void __DMB(void) { __asm volatile("dmb" ::: "memory"); }
+static inline void __CLREX(void) { __asm volatile("clrex" ::: "memory"); }
+static inline uint32_t __get_PRIMASK(void) { uint32_t r; __asm volatile("mrs %0, primask" : "=r"(r)); return r; }
+static inline void __set_PRIMASK(uint32_t v) { __asm volatile("msr primask, %0" :: "r"(v) : "memory"); }
+static inline uint32_t __get_BASEPRI(void) { uint32_t r; __asm volatile("mrs %0, basepri" : "=r"(r)); return r; }
+static inline void __set_BASEPRI(uint32_t v) { __asm volatile("msr basepri, %0" :: "r"(v) : "memory"); }
+static inline void __set_BASEPRI_MAX(uint32_t v) { __asm volatile("msr basepri_max, %0" :: "r"(v) : "memory"); }
+static inline uint32_t __get_FAULTMASK(void) { uint32_t r; __asm volatile("mrs %0, faultmask" : "=r"(r)); return r; }
+static inline void __set_FAULTMASK(uint32_t v) { __asm volatile("msr faultmask, %0" :: "r"(v) : "memory"); }
+static inline uint32_t __get_CONTROL(void) { uint32_t r; __asm volatile("mrs %0, control" : "=r"(r)); return r; }
+static inline void __set_CONTROL(uint32_t v) { __asm volatile("msr control, %0\n isb" :: "r"(v) : "memory"); }
+static inline uint32_t __get_PSP(void) { uint32_t r; __asm volatile("mrs %0, psp" : "=r"(r)); return r; }
+static inline void __set_PSP(uint32_t v) { __asm volatile("msr psp, %0" :: "r"(v)); }
+static inline uint32_t __get_MSP(void) { uint32_t r; __asm volatile("mrs %0, msp" : "=r"(r)); return r; }
+static inline void __set_MSP(uint32_t v) { __asm volatile("msr msp, %0" :: "r"(v)); }
+static inline uint32_t __get_IPSR(void) { uint32_t r; __asm volatile("mrs %0, ipsr" : "=r"(r)); return r; }
+static inline uint32_t __LDREXW(volatile uint32_t *a) { uint32_t r; __asm volatile("ldrex %0, [%1]" : "=r"(r) : "r"(a) : "memory"); return r; }
+static inline uint32_t __STREXW(uint32_t v, volatile uint32_t *a) { uint32_t r; __asm volatile("strex %0, %2, [%1]" : "=&r"(r) : "r"(a), "r"(v) : "memory"); return r; }
+static inline void NVIC_EnableIRQ(IRQn_Type n)  { NVIC->ISER[(unsigned)n >> 5] = 1u << ((unsigned)n & 31); }
+static inline void NVIC_DisableIRQ(IRQn_Type n) { NVIC->ICER[(unsigned)n >> 5] = 1u << ((unsigned)n & 31); }
+static inline uint32_t NVIC_GetPendingIRQ(IRQn_Type n) { return (NVIC->ISPR[(unsigned)n >> 5] >> ((unsigned)n & 31)) & 1u; }
+static inline void NVIC_SetPendingIRQ(IRQn_Type n)   { NVIC->ISPR[(unsigned)n >> 5] = 1u << ((unsigned)n & 31); }
+static inline void NVIC_ClearPendingIRQ(IRQn_Type n) { NVIC->ICPR[(unsigned)n >> 5] = 1u << ((unsigned)n & 31); }
+static inline uint32_t NVIC_GetActive(IRQn_Type n)   { return (NVIC->IABR[(unsigned)n >> 5] >> ((unsigned)n & 31)) & 1u; }
+/* priorities: 5 implemented bits (the top bits of each priority byte); system exceptions (negative numbers) use SCB->SHP */
+static inline void NVIC_SetPriority(IRQn_Type n, uint32_t p) { if ((int)n < 0) SCB->SHP[((unsigned)n & 0xF) - 4] = (uint8_t)(p << 3); else NVIC->IP[n] = (uint8_t)(p << 3); }
+static inline uint32_t NVIC_GetPriority(IRQn_Type n) { return ((int)n < 0 ? SCB->SHP[((unsigned)n & 0xF) - 4] : NVIC->IP[n]) >> 3; }
+static inline void NVIC_SetPriorityGrouping(uint32_t g) { SCB->AIRCR = SCB_AIRCR_VECTKEY | ((g & 7u) << 8) | (SCB->AIRCR & ~(0xFFFF0700u)); }
+static inline uint32_t NVIC_GetPriorityGrouping(void) { return (SCB->AIRCR >> 8) & 7u; }
+static inline void NVIC_SystemReset(void) { __DSB(); SCB->AIRCR = SCB_AIRCR_VECTKEY | (SCB->AIRCR & 0x700u) | SCB_AIRCR_SYSRESETREQ; __DSB(); for (;;) { } }
 #endif

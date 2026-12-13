@@ -7,7 +7,8 @@ function dmaDraw(){if(dockT!='dma')return;const el=$('dmamon');if(!el)return;
  if(!M||BRD.id!='lpc1768'){el.textContent=BRD.id=='lpc1768'?'Not running. Press Run to see the DMA controller.':'The GPDMA controller belongs to the LPC1768 board.';return}
  const g=M.dma,sc=M.sc,pw=((sc.pconp>>29)&1)!=0,nv=(M.nvEn[0]>>>26)&1;let t='GPDMA   power (PCONP[29]) '+(pw?'on':'OFF: registers read 0')+'   controller (DMACConfig.E) '+(g.en?'on':'OFF: no channel transfers')+'   NVIC IRQ 26 '+(nv?'enabled':'disabled')+'\n';
  const hx8=v=>'0x'+(v>>>0).toString(16).padStart(2,'0');
- t+='        IntTCStat '+hx8(M.rd(0x50004004,4))+'  IntErrStat '+hx8(M.rd(0x5000400C,4))+'  RawTC '+hx8(g.rawTC)+'  RawErr '+hx8(g.rawErr)+'  EnbldChns '+hx8(M.rd(0x5000401C,4))+'  DMAREQSEL '+hx8(sc.dmareqsel)+'\n\n';
+ const rd=a=>pw?M.rd(a,4):0;   // unpowered, the registers read 0 (and reading them here must not trigger the chip's "unpowered" warning)
+ t+='        IntTCStat '+hx8(rd(0x50004004))+'  IntErrStat '+hx8(rd(0x5000400C))+'  RawTC '+hx8(g.rawTC)+'  RawErr '+hx8(g.rawErr)+'  EnbldChns '+hx8(rd(0x5000401C))+'  DMAREQSEL '+hx8(sc.dmareqsel)+'\n\n';
  const KIND=['mem -> mem','mem -> periph','periph -> mem','periph -> periph','periph -> periph (dest ctl)','mem -> periph (periph ctl)','periph -> mem (periph ctl)','periph -> periph (src ctl)'];let any=false;
  for(let i=0;i<8;i++){const h=g.ch[i],f=(h.cfg>>11)&7,k=f==0?'mm':(f==1||f==5)?'mp':(f==2||f==6)?'pm':'pp',sp=(k=='pm'||k=='pp')?(h.cfg>>1)&31:-1,dp=(k=='mp'||k=='pp')?(h.cfg>>6)&31:-1;
   const used=h.en||h.src||h.dst||h.ctl||h.cfg||h.lli;if(!used)continue;any=true;

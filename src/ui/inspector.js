@@ -4,7 +4,7 @@ function bar(){const key=JSON.stringify(sel)+parts.length+wires.length+(sel&&sel
  else if(sel&&sel.k=='p'&&part(sel.id)){const t=part(sel.id),a=t.attrs||(t.attrs={});h=`<b>${t.id}</b><span>${D[t.type].t}</span>`;
   if(t.type=='led')h+=`<select data-a="color"${dis}>${Object.keys(LC).map(c=>`<option${a.color==c?' selected':''}>${c}</option>`).join('')}</select>`;
   if(t.type=='res')h+=`<input type="number" min="1" data-a="value" value="${a.value||220}" style="width:80px"${dis}> Ω`;
-  if(t.type=='btn')h+=`<select data-a="color"${dis}>${['green','red','blue','yellow','white','black'].map(c=>`<option${a.color==c?' selected':''}>${c}</option>`).join('')}</select>`;
+  if(t.type=='btn')h+=`<select data-a="color"${dis}>${['green','red','blue','yellow','white','black'].map(c=>`<option${a.color==c?' selected':''}>${c}</option>`).join('')}</select><span>bounce</span><select data-a="bounce"${dis} title="A real contact chatters for a few ms when pressed or released: debounce in your program"><option value="real"${a.bounce!='none'?' selected':''}>real (about 5 ms)</option><option value="none"${a.bounce=='none'?' selected':''}>none (ideal)</option></select>`;
   const selOpt=(k,arr)=>`<select data-a="${k}"${dis}>${arr.map(c=>`<option${a[k]==c?' selected':''}>${c}</option>`).join('')}</select>`;
   if(t.type=='seg7'||t.type=='seg4')h+=`<span>common</span>${selOpt('common',['cathode','anode'])}<span>colour</span>${selOpt('color',Object.keys(SEGC))}`;
   if(t.type=='rgb')h+=`<span>common</span>${selOpt('common',['cathode','anode'])}`;

@@ -24,17 +24,19 @@ const HOST={
   s.m=m;s.o=o;s.af=!!(q.mode&&q.cnf>=2);s.od=!!(q.mode&&q.cnf==3);if(s.od){s.m='OUTPUT';s.o=1}s.pd=!q.mode&&q.cnf==2&&!q.odr;if(m!='OUTPUT')s.pw=null;ver++;laSample();scSample();devStep(simNow());rdraw()},
  pwm(p,i,d){const n=pn(p,i),s=S[n];if(!s)return;s.pw=d;if(d===null){delete PWMON[n];s.pl=null}ver++;rdraw()},
  pwmEdge(p,i,v){const n=pn(p,i);PWMON[n]=1;if(S[n])S[n].pl=v;laRec(n,simNow(),v);ver++;devStep(simNow())},
- uartTx(k,c,brr){const n=UTX[k];if(!M||!brr||!S[n])return;const bit=brr/M.sysclk(),t=Math.max(simNow(),txEnd[k]);UARTON[n]=1;laRec(n,Math.max(0,t-bit),1);laRec(n,t,0);for(let b=0;b<8;b++)laRec(n,t+(1+b)*bit,(c>>b)&1);laRec(n,t+9*bit,1);txEnd[k]=t+10*bit},
+ uartTx(k,c,brr,fmt){if(!M||!brr)return;const n=UTX[k],bit=brr/M.sysclk(),t=Math.max(simNow(),txEnd[k]),f={...fmtOf(fmt),c},nb=fBits(f);termTx(k,c,t,bit,fmt);if(!S[n]){txEnd[k]=t+nb*bit;return}UARTON[n]=1;laRec(n,Math.max(0,t-bit),1);for(let b=0;b<=nb-f.sb;b++)laRec(n,t+b*bit,fBit(f,b));txEnd[k]=t+nb*bit},   // fmt: the chip's frame format (8N1 if not given)
  readPin(p,i,cnf,odr){if(lvv!==ver||(DRVP&&(M.cy>>9)!==drvC)){drvC=M.cy>>9;if(DRVP)NCv=-1;refreshLV()}const v=LV[p][i];return v==2?(cnf==2?odr:0):v},
  analog(ch){const n=BRD.adcPin(ch);return n?aread(n):0},
+ analogR(ch){const n=BRD.adcPin(ch);return n?ares(n):Infinity},   // source resistance (ohms) of what drives that ADC pin; Infinity = floating
  aout(){scSample()},                   // an analog output (the DAC) changed: a scope probe on that net records the new level
- serial(k,c){if(c==13)return;sbuf+=String.fromCharCode(c)}};
-function fwTick(){if(!M||!run)return;const w0=performance.now(),clk=M.sysclk(),want=clk*0.01;tickC0=M.cy;tickClk=clk;let n=0;M.setPin();
+ serial(){},   // shown through uartTx: the Serial Monitor samples the TX line at its own baud rate (terminal.js)
+ diag(m,note){if(note)return;const c=$('con');if(sbuf){c.textContent+=sbuf;sbuf=''}if(c.textContent&&!c.textContent.endsWith('\n'))c.textContent+='\n';log('⚠ '+m)}};   // the chip's notes on mistakes real silicon punishes (and events such as a watchdog reset)
+function fwTick(){if(!M||!run)return;const w0=performance.now(),clk=M.sysclk(),want=clk*0.01;tickC0=M.cy;tickClk=clk;let n=0;btnTick();M.setPin();
  while(M.cy-tickC0<want&&!M.halted){M.step();if(!(++n&1023)){M.setPin();if(performance.now()-w0>8)break}}
  const dc=M.cy-tickC0;simT+=dc/clk;tickC0=M.cy;devStep(simT);spd=spd*.9+0.1*Math.min(1,(dc/clk)/0.01);
- if(sbuf){const c=$('con');c.textContent+=sbuf;sbuf='';c.scrollTop=1e9}
+ termPoll(simNow());if(sbuf){const c=$('con');c.textContent+=sbuf;sbuf='';c.scrollTop=1e9}
  if(M.halted){log('CPU halted: '+M.halted);stopSim()}}
-function bootFw(){initS();devReset();$('con').textContent='';rx='';sbuf='';LA={};SC={};SCALIAS={};SCC={};SCS={};PWMON={};UARTON={};txEnd=[0,0,0];LAalias={};I2CON={};SPION={};SPLS={};LANAME={};I2CLOG.length=0;I2CDGL.length=0;I2CLS[0]={};I2CLS[1]={};I2CLS[2]={};I2CSEL=[null,null,null];I2CC={};I2CDG={};DRVP=parts.some(p=>I2CD[p.type]&&I2CD[p.type].drive&&!I2CD[p.type].evt);i2cMonLast='';
+function bootFw(){initS();devReset();btnReset();$('con').textContent='';rx='';sbuf='';termReset();LA={};SC={};SCALIAS={};SCC={};SCS={};PWMON={};UARTON={};txEnd=[0,0,0];LAalias={};I2CON={};SPION={};SPLS={};LANAME={};I2CLOG.length=0;I2CDGL.length=0;I2CLS[0]={};I2CLS[1]={};I2CLS[2]={};I2CSEL=[null,null,null];I2CC={};I2CDG={};DRVP=parts.some(p=>I2CD[p.type]&&I2CD[p.type].drive&&!I2CD[p.type].evt);i2cMonLast='';
  M=BRD.create(HOST);M.load(FW.bytes,BRD.flashBase);const sp=M.rd32(BRD.flashBase),rv=M.rd32(BRD.flashBase+4);
  if(!BRD.vecOk(sp,rv)){log('Invalid firmware: bad vector table (SP=0x'+sp.toString(16)+', reset=0x'+rv.toString(16)+')');M=null;return}
  simT=0;tickC0=0;spd=1;sel=sel&&sel.k=='p'?sel:null;run=true;M.reset();tickC0=M.cy;laSample();scSample();fwTimer=setInterval(fwTick,10);log('Running '+FW.name);setDock(dockT=='build'?'serial':dockT);chips();draw()}
@@ -42,6 +44,6 @@ function stopSim(){if(!run&&!M)return;clearInterval(fwTimer);run=false;M=null;pe
 $('bBuild').onclick=doBuild;$('bRun').onclick=doRun;$('bStop').onclick=()=>{if(run){stopSim();log('Simulation stopped.')}};
 function setFw(f){if(run)stopSim();FW=f;if(fileTab=='c')showFile('c');chips();$('stFlash').textContent='Flash '+(f.info?f.info.size:f.used||'–')+' / '+BRD.flashSize+' B'}
 fillEx();
-$('ex').onchange=()=>{const e=EXS[+$('ex').value];if(!e)return;if(e.circuit&&!run)applyCircuit(e.circuit);setFw({name:e.id+'.bin',bytes:b64(e.b64),src:e.src,dirty:false,used:b64(e.b64).length});blog('Prebuilt example — press Run, or edit and Build.',true)};
+$('ex').onchange=()=>{const e=EXS[+$('ex').value];if(!e)return;setBaud(e.baud||(BRD&&BRD.baud)||9600);setFmt(e.fmt||'8N1');if(e.circuit&&!run)applyCircuit(e.circuit);setFw({name:e.id+'.bin',bytes:b64(e.b64),src:e.src,dirty:false,used:b64(e.b64).length});blog('Prebuilt example — press Run, or edit and Build.',true)};
 $('ld').onclick=()=>$('fl').click();
 $('fl').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;try{const im=parseFw(new Uint8Array(await f.arrayBuffer()));const o=document.createElement('option');o.textContent='Loaded: '+f.name;o.value='file';$('ex').appendChild(o);$('ex').selectedIndex=$('ex').options.length-1;setFw({name:f.name,bytes:im,src:null,dirty:false,used:im.lastIndexOf?(()=>{let n=65536;while(n>0&&im[n-1]==0xFF)n--;return n})():0})}catch(e){blog('Could not load '+f.name+': '+e.message,true);setDock('build')}ev.target.value=''};

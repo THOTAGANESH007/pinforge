@@ -123,7 +123,8 @@
           "blue"
         ]
       ]
-    }
+    },
+    "baud": 115200
   },
   {
     "id": "mpu6050_read",
@@ -169,7 +170,8 @@
           "blue"
         ]
       ]
-    }
+    },
+    "baud": 115200
   },
   {
     "id": "bme280_oled",
@@ -242,7 +244,8 @@
           "blue"
         ]
       ]
-    }
+    },
+    "baud": 115200
   },
   {
     "id": "ds3231_lcd_clock",
@@ -393,7 +396,8 @@
           "red"
         ]
       ]
-    }
+    },
+    "baud": 115200
   },
   {
     "id": "lpc_start",
@@ -443,7 +447,8 @@
           "black"
         ]
       ]
-    }
+    },
+    "baud": 9600
   },
   {
     "id": "lpc_irq",
@@ -493,7 +498,91 @@
           "black"
         ]
       ]
-    }
+    },
+    "baud": 9600
+  },
+  {
+    "id": "lpc_rtc",
+    "board": "lpc1768",
+    "title": "LPC1768 RTC: date and time every second, midnight alarm (new-year rollover)",
+    "file": "lpc_rtc.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "led1",
+          "type": "led",
+          "x": 140,
+          "y": 380,
+          "attrs": {
+            "color": "red"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "led1:A",
+          "lpc1768:P2.0",
+          "green"
+        ],
+        [
+          "led1:C",
+          "lpc1768:GND.3",
+          "black"
+        ]
+      ]
+    },
+    "baud": 9600
+  },
+  {
+    "id": "lpc_wdt",
+    "board": "lpc1768",
+    "title": "LPC1768 watchdog: press the button to hang the program, the WDT resets it (reset cause + boot count)",
+    "file": "lpc_wdt.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "led1",
+          "type": "led",
+          "x": 140,
+          "y": 380,
+          "attrs": {
+            "color": "red"
+          }
+        },
+        {
+          "id": "btn1",
+          "type": "btn",
+          "x": 300,
+          "y": 380,
+          "attrs": {
+            "color": "green"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "led1:A",
+          "lpc1768:P2.0",
+          "green"
+        ],
+        [
+          "led1:C",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "btn1:1.l",
+          "lpc1768:P2.1",
+          "blue"
+        ],
+        [
+          "btn1:2.l",
+          "lpc1768:GND.3",
+          "black"
+        ]
+      ]
+    },
+    "baud": 9600
   },
   {
     "id": "lpc_pll100",
@@ -524,7 +613,8 @@
           "black"
         ]
       ]
-    }
+    },
+    "baud": 115200
   },
   {
     "id": "lpc_adc",
@@ -577,7 +667,8 @@
           "black"
         ]
       ]
-    }
+    },
+    "baud": 9600
   },
   {
     "id": "lpc_i2c_eeprom",
@@ -657,7 +748,8 @@
           "red"
         ]
       ]
-    }
+    },
+    "baud": 9600
   },
   {
     "id": "lpc_knight",
@@ -819,7 +911,8 @@
           "blue"
         ]
       ]
-    }
+    },
+    "baud": 115200
   },
   {
     "id": "dht11_read",
@@ -856,7 +949,8 @@
           "green"
         ]
       ]
-    }
+    },
+    "baud": 115200
   },
   {
     "id": "pir_motion",
@@ -892,7 +986,8 @@
           "green"
         ]
       ]
-    }
+    },
+    "baud": 115200
   },
   {
     "id": "analog_sensors",
@@ -952,7 +1047,8 @@
           "blue"
         ]
       ]
-    }
+    },
+    "baud": 115200
   },
   {
     "id": "lpc_hcsr04",
@@ -1006,7 +1102,63 @@
           "blue"
         ]
       ]
-    }
+    },
+    "baud": 9600
+  },
+  {
+    "id": "lpc_hcsr04_capture",
+    "board": "lpc1768",
+    "title": "LPC1768 HC-SR04 with Timer0 capture (CAP0.0 times the echo, 5 V supply part)",
+    "file": "lpc_hcsr04_capture.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "hc1",
+          "type": "hcsr04",
+          "x": 200,
+          "y": 395,
+          "attrs": {
+            "distance": "100",
+            "model": "HC-SR04"
+          }
+        },
+        {
+          "id": "psu1",
+          "type": "psu5",
+          "x": 470,
+          "y": 405,
+          "attrs": {}
+        }
+      ],
+      "wires": [
+        [
+          "psu1:5V",
+          "hc1:VCC",
+          "red"
+        ],
+        [
+          "psu1:GND",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "hc1:GND",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "hc1:TRIG",
+          "lpc1768:P1.27",
+          "green"
+        ],
+        [
+          "hc1:ECHO",
+          "lpc1768:P1.26",
+          "blue"
+        ]
+      ]
+    },
+    "baud": 9600
   },
   {
     "id": "lpc_dht11",
@@ -1044,7 +1196,8 @@
           "green"
         ]
       ]
-    }
+    },
+    "baud": 9600
   },
   {
     "id": "lpc_ldr_ntc",
@@ -1105,7 +1258,8 @@
           "blue"
         ]
       ]
-    }
+    },
+    "baud": 9600
   },
   {
     "id": "scope_demo",
@@ -1160,7 +1314,8 @@
           "black"
         ]
       ]
-    }
+    },
+    "baud": 9600
   },
   {
     "id": "cro_demo",
@@ -1200,7 +1355,8 @@
           "black"
         ]
       ]
-    }
+    },
+    "baud": 9600
   },
   {
     "id": "dht11_scope",
@@ -1266,7 +1422,8 @@
           "black"
         ]
       ]
-    }
+    },
+    "baud": 115200
   },
   {
     "id": "hcsr04_scope",
@@ -1342,7 +1499,8 @@
           "black"
         ]
       ]
-    }
+    },
+    "baud": 115200
   },
   {
     "id": "eeprom_scope",
@@ -1456,7 +1614,8 @@
           "black"
         ]
       ]
-    }
+    },
+    "baud": 115200
   },
   {
     "id": "lpc_scope",
@@ -1506,7 +1665,8 @@
           "black"
         ]
       ]
-    }
+    },
+    "baud": 9600
   },
   {
     "id": "lpc_servo",
@@ -1790,7 +1950,8 @@
           "orange"
         ]
       ]
-    }
+    },
+    "baud": 9600
   },
   {
     "id": "lpc_spi_max7219",
@@ -1954,7 +2115,8 @@
           "black"
         ]
       ]
-    }
+    },
+    "baud": 9600
   },
   {
     "id": "lpc_spi_sd",
@@ -2006,7 +2168,8 @@
           "blue"
         ]
       ]
-    }
+    },
+    "baud": 9600
   },
   {
     "id": "lpc_spi_tft",
@@ -2067,7 +2230,8 @@
           "purple"
         ]
       ]
-    }
+    },
+    "baud": 9600
   },
   {
     "id": "lpc_spi_matrix",
@@ -2135,7 +2299,8 @@
     "circuit": {
       "parts": [],
       "wires": []
-    }
+    },
+    "baud": 9600
   },
   {
     "id": "lpc_dma_lli",
@@ -2145,7 +2310,8 @@
     "circuit": {
       "parts": [],
       "wires": []
-    }
+    },
+    "baud": 9600
   },
   {
     "id": "lpc_dma_uart",
@@ -2155,7 +2321,8 @@
     "circuit": {
       "parts": [],
       "wires": []
-    }
+    },
+    "baud": 9600
   },
   {
     "id": "lpc_dma_adc",
@@ -2189,7 +2356,8 @@
           "black"
         ]
       ]
-    }
+    },
+    "baud": 9600
   },
   {
     "id": "lpc_dma_gpio",
@@ -2310,7 +2478,8 @@
           "black"
         ]
       ]
-    }
+    },
+    "baud": 9600
   },
   {
     "id": "lpc_dma_dac",
@@ -2351,7 +2520,8 @@
           "orange"
         ]
       ]
-    }
+    },
+    "baud": 9600
   },
   {
     "id": "lpc_dma_tft",
@@ -2412,6 +2582,156 @@
           "purple"
         ]
       ]
+    },
+    "baud": 9600
+  },
+  {
+    "id": "irq",
+    "title": "Interrupts: EXTI button + TIM2 timer + UART",
+    "file": "irq.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "btn1",
+          "type": "btn",
+          "x": 360,
+          "y": 100,
+          "attrs": {
+            "color": "green"
+          }
+        },
+        {
+          "id": "led1",
+          "type": "led",
+          "x": 360,
+          "y": 240,
+          "attrs": {
+            "color": "red"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "led1:A",
+          "bluepill:PA5",
+          "green"
+        ],
+        [
+          "led1:C",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "btn1:1.l",
+          "bluepill:PA0",
+          "blue"
+        ],
+        [
+          "btn1:2.l",
+          "bluepill:GND.2",
+          "black"
+        ]
+      ]
+    },
+    "baud": 115200
+  },
+  {
+    "id": "exti",
+    "title": "Button interrupt (EXTI0)",
+    "file": "exti.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "btn1",
+          "type": "btn",
+          "x": 360,
+          "y": 100,
+          "attrs": {
+            "color": "green"
+          }
+        },
+        {
+          "id": "led1",
+          "type": "led",
+          "x": 360,
+          "y": 240,
+          "attrs": {
+            "color": "red"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "led1:A",
+          "bluepill:PA5",
+          "green"
+        ],
+        [
+          "led1:C",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "btn1:1.l",
+          "bluepill:PA0",
+          "blue"
+        ],
+        [
+          "btn1:2.l",
+          "bluepill:GND.2",
+          "black"
+        ]
+      ]
     }
+  },
+  {
+    "id": "demo",
+    "title": "Register-level: blink + button + UART",
+    "file": "demo.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "btn1",
+          "type": "btn",
+          "x": 360,
+          "y": 100,
+          "attrs": {
+            "color": "green"
+          }
+        },
+        {
+          "id": "led1",
+          "type": "led",
+          "x": 360,
+          "y": 240,
+          "attrs": {
+            "color": "red"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "led1:A",
+          "bluepill:PA5",
+          "green"
+        ],
+        [
+          "led1:C",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "btn1:1.l",
+          "bluepill:PA0",
+          "blue"
+        ],
+        [
+          "btn1:2.l",
+          "bluepill:GND.2",
+          "black"
+        ]
+      ]
+    },
+    "baud": 115200
   }
 ]

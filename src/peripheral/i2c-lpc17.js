@@ -7,7 +7,9 @@
    Bit period = (I2SCLH + I2SCLL) x PCLK divider CPU cycles (plus rise time); START takes half a period, repeated START 1.5, a byte + ACK 9, STOP 1.
    Same host interface and physical-layer behaviour as the STM32F1 I2C (see i2c-v1.js): slaves through host.i2c(k, addr | write | read | stop, x, hz), pull-ups / arbitration /
    hang through host.i2cPhy, clock stretching, host.i2cLow (bus held low), host.i2cEv for the waveform and monitor.
-   Not modelled: slave mode (I2ADRn, general call), monitor mode, the data buffer register.
+   I2DATA_BUFFER (offset 0x2C) holds each byte that has been on the bus (address, sent or received data) once its 9th bit is done.
+   Rates above 400 kHz need Fast-mode Plus, which only I2C0 has, and only with SDADRV0 and SCLDRV0 set in I2CPADCFG (UM10360 19.4.1).
+   Not modelled: slave mode (I2ADRn, general call), monitor mode.
    cfg: {base:[..], irq:[..], pbit:[..], div:k=>PCLK divider, on:(k,quiet)=>bool} */
 function I2cLpc17(T,c){
  const AA=4,SI=8,STO=16,STA=32,EN=64;
@@ -22,7 +24,10 @@ function I2cLpc17(T,c){
   const firstOne=b=>{for(let i=7;i>=0;i--)if((b>>i)&1)return 7-i;return -1};
   const done=st=>{I.busy=false;I.stat=st;I.con|=SI;T.level()};
   const check=()=>{if(!I.sclh||!I.scll){diag('scl'+k,'I2SCLH / I2SCLL are 0: no SCL clock can be generated');return false}
-   const hz=T.cclk()/c.div(k)/(I.sclh+I.scll);if(hz>400e3)diag('rate'+k,'bit rate '+(hz/1e3|0)+' kHz is above the 400 kHz I2C maximum: raise I2SCLH + I2SCLL (bit rate = PCLK / (I2SCLH + I2SCLL))');return true};
+   const hz=T.cclk()/c.div(k)/(I.sclh+I.scll),pad=k==0&&T.i2cPad?T.i2cPad():0,fmp=k==0&&(pad&5)==5;
+   if(hz>1e6||(hz>400e3&&!fmp))diag('rate'+k,'bit rate '+(hz/1e3|0)+' kHz is above the '+(fmp?'1 MHz Fast-mode Plus':'400 kHz I2C')+' maximum: raise I2SCLH + I2SCLL (bit rate = PCLK / (I2SCLH + I2SCLL))'+(fmp?'':k==0?'. Up to 1 MHz is possible on I2C0 only with Fast-mode Plus pads: set SDADRV0 and SCLDRV0 in I2CPADCFG (= 0x05, UM10360 8.5.21)':'. Fast-mode Plus (up to 1 MHz) exists only on I2C0 (P0.27 / P0.28)'));
+   if(k==0&&(pad&0xA))diag('pad'+k,'I2CPADCFG has SDAI2C0 / SCLI2C0 set (bits 1 / 3): the I2C glitch filter and slew-rate control of P0.27 / P0.28 are off. UM10360 8.5.21 says that is for non-I2C use of these pins; for I2C leave them 0.');
+   return true};
   // a byte that cannot complete: SCL never rises (no pull-up) or arbitration is lost (SDA cannot be released high)
   const fail=(p,bits,c0,tb)=>{I.busy=true;
    if(p.f=='hang'){ev({ev:'hang',c0,tb});diag('hang'+k,'SCL cannot rise: no pull-up resistor on SCL, so the peripheral waits forever (the firmware hangs, like real hardware)');return true}
@@ -39,10 +44,10 @@ function I2cLpc17(T,c){
    at(rep?tb*1.5:tb/2,()=>{I.own=true;done(rep?0x10:0x08)})};
   const sendByte=(b,addr)=>{const tb=tbc(),c0=T.cy,p=phy(b,'tx');if(fail(p,b,c0,tb))return;I.busy=true;
    at(9*tb,()=>{const ack=p.f!='garble'&&host(addr?'addr':'write',b)!==false;
-    stretch(()=>{ev({ev:addr?'addr':'wr',c0,tb,a:b,b,ack});done(addr?((b&1)?(ack?0x40:0x48):(ack?0x18:0x20)):(ack?0x28:0x30))})})};
+    stretch(()=>{ev({ev:addr?'addr':'wr',c0,tb,a:b,b,ack});I.buf=b&255;done(addr?((b&1)?(ack?0x40:0x48):(ack?0x18:0x20)):(ack?0x28:0x30))})})};
   const recv=()=>{const tb=tbc(),c0=T.cy,p=phy(0xFF,'rx'),ackBit=(I.con&AA)?1:0;if(p.f=='hang'&&fail(p,0xFF,c0,tb))return;I.busy=true;
    at(9*tb,()=>{const b=p.f=='garble'?0xFF:host('read',ackBit)&255;
-    stretch(()=>{ev({ev:'rd',c0,tb,b,ack:ackBit});I.dat=b;done(ackBit?0x50:0x58)})})};
+    stretch(()=>{ev({ev:'rd',c0,tb,b,ack:ackBit});I.dat=b;I.buf=b;done(ackBit?0x50:0x58)})})};
   // run the next step when SI is clear and nothing is in progress
   I.go=()=>{if(I.busy||!(I.con&EN)||(I.con&SI))return;
    if(I.con&STO){stop();return}
@@ -50,13 +55,13 @@ function I2cLpc17(T,c){
    const s=I.stat;
    if(s==0x08||s==0x10)sendByte(I.dat&255,true);else if(s==0x18||s==0x28)sendByte(I.dat&255,false);else if(s==0x40||s==0x50)recv()};
   I.hw=()=>{I.ep++;I.busy=false;I.own=false;I.stat=0xF8};
-  I.init=()=>{I.con=0;I.dat=0;I.adr=[0,0,0,0];I.sclh=4;I.scll=4;I.mask=[0,0,0,0];I.mm=0;I.hw()};
+  I.init=()=>{I.con=0;I.dat=0;I.buf=0;I.adr=[0,0,0,0];I.sclh=4;I.scll=4;I.mask=[0,0,0,0];I.mm=0;I.hw()};
   I.init();return I};
  T.i2c=c.base.map((_,k)=>mk(k));
  const kOf=a=>c.base.findIndex(b=>a>=b&&a<b+0x1000);
  return{name:'i2c',regions:c.base.map(b=>[b,b+0x1000]),
   rd(a){const k=kOf(a);if(!c.on(k))return 0;const I=T.i2c[k],o=a-c.base[k];
-   if(o==0)return I.con;if(o==4)return I.stat;if(o==8)return I.dat;if(o==0xC)return I.adr[0];if(o==0x10)return I.sclh;if(o==0x14)return I.scll;if(o==0x1C)return I.mm;
+   if(o==0)return I.con;if(o==4)return I.stat;if(o==8)return I.dat;if(o==0xC)return I.adr[0];if(o==0x10)return I.sclh;if(o==0x14)return I.scll;if(o==0x1C)return I.mm;if(o==0x2C)return I.buf;
    if(o>=0x20&&o<=0x28)return I.adr[1+((o-0x20)>>2)];if(o>=0x30&&o<=0x3C)return I.mask[(o-0x30)>>2];return 0},
   wr(a,n,v){const k=kOf(a);if(!c.on(k))return;const I=T.i2c[k],o=a-c.base[k];
    if(o==0){const was=I.con&EN;I.con|=v&0x74;if((I.con&EN)&&!was)I.hw();I.go()}

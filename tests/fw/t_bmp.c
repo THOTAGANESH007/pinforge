@@ -15,7 +15,8 @@ int main(void) {
     sys_init(); i2c_init(400000);
     uint8_t a = 0x76; int id = rd8(a, 0xD0);
     if (id < 0) { a = 0x77; id = rd8(a, 0xD0); }
-    u_puts("ADDR="); u_hex(a, 2); u_puts(" ID="); u_hex((uint32_t)id, 2); u_puts(" STATUS_EARLY="); u_hex((uint32_t)rd8(a, 0xF3), 2); u_puts("\r\n");
+    int early = rd8(a, 0xF3);   /* read before printing: the NVM-copy bit only lasts ~2 ms, and printing a line takes about that long */
+    u_puts("ADDR="); u_hex(a, 2); u_puts(" ID="); u_hex((uint32_t)id, 2); u_puts(" STATUS_EARLY="); u_hex((uint32_t)early, 2); u_puts("\r\n");
     uint8_t c[26], reg = 0x88; reg_rd(a, &reg, 1, c, 24);
     T1 = (uint16_t)(c[0] | c[1] << 8); T2 = (int16_t)(c[2] | c[3] << 8); T3 = (int16_t)(c[4] | c[5] << 8); P1 = (uint16_t)(c[6] | c[7] << 8);
     P2 = (int16_t)(c[8] | c[9] << 8); P3 = (int16_t)(c[10] | c[11] << 8); P4 = (int16_t)(c[12] | c[13] << 8); P5 = (int16_t)(c[14] | c[15] << 8);

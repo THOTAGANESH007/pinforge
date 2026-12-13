@@ -12,6 +12,13 @@ const F1='#include "stm32f1.h"\nint main(void){RCC->APB2ENR|=RCC_APB2ENR_IOPCEN;
  try{for(let i=0;i<50;i++){try{await new Promise((r,j)=>http.get({port:PORT,path:'/api/health'},x=>{x.resume();x.on('end',r)}).on('error',j));break}catch(e){await new Promise(r=>setTimeout(r,100))}}
   let r=await post({code:LPC,opt:'Os',target:'lpc1768'});
   ok('server: LPC1768 program compiles',r.ok,r.log);
+  {const C=v=>'#include "lpc17xx.h"\nvolatile unsigned x;\nint main(void){'+v+'for(;;){}}\n';
+   const a=await post({code:C('x=__get_PRIMASK();__set_BASEPRI(4<<3);x+=__get_CONTROL();x+=__LDREXW(&x);x+=__STREXW(1,&x);__enable_fault_irq();__asm volatile("svc #3");if(x==99)NVIC_SystemReset();'),opt:'Os',target:'lpc1768'});
+   ok('server: the CMSIS core helpers of lpc17xx.h compile (MRS / MSR, LDREX / STREX, CPSIE f, SVC n, NVIC_SystemReset)',a.ok,a.log);
+   const b=await post({code:C('unsigned v;__asm volatile("mov %0, #1" : "=r"(v));x=v;'),opt:'Os',target:'lpc1768'});
+   ok('server: other inline assembly is still refused, also with operands',!b.ok&&/not on the allow list/.test(b.log||b.error||''),JSON.stringify(b).slice(0,200));
+   const d=await post({code:C('__asm volatile(".incbin \\"x\\"" : : : "memory");'),opt:'Os',target:'lpc1768'});
+   ok('server: assembler directives in inline assembly are refused',!d.ok,JSON.stringify(d).slice(0,200));}
   if(r.ok){const bin=Buffer.from(r.bin,'base64');ok('server: LPC1768 image has a valid boot checksum',valid(bin));ok('server: LPC1768 image vectors start at 0 with SP in local SRAM',bin.readUInt32LE(0)===0x10007FE0&&bin.readUInt32LE(4)>0&&bin.readUInt32LE(4)<0x1000);
    const ev=[];let M;const m=new LPC1768({gpio:(p,i,q)=>{if(p==1&&i==18&&q.mode==3)ev.push(q.odr)},readPin:()=>0});M=m;m.load(bin);m.reset();while(m.cy<200000&&!m.halted)m.step();
    ok('server: compiled LPC1768 firmware blinks P1.18 in the simulator',!m.halted&&ev.length>=6&&ev.slice(0,6).join()==='0,1,0,1,0,1',ev.slice(0,8)+' halted='+m.halted)}

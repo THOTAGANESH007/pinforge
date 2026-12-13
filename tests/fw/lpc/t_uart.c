@@ -13,7 +13,9 @@ int main(void){
   LPC_PINCON->PINSEL0 |= (1u << 4) | (1u << 6);     /* P0.2 = TXD0, P0.3 = RXD0 */
 #endif
   LPC_UART0->LCR = LCR_DLAB | 3; LPC_UART0->DLL = 6; LPC_UART0->DLM = 0; LPC_UART0->LCR = 3;
+#ifndef NOFIFO
   LPC_UART0->FCR = 7;
+#endif
 #ifdef POLL
   LPC_UART0->THR = 'H'; LPC_UART0->THR = 'i';
   res[10] = LPC_UART0->LSR;                           /* right after the writes: second byte waits in the FIFO */

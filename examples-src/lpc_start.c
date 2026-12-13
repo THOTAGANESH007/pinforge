@@ -23,16 +23,20 @@ int main(void) {
     SysTick->CTRL = 7;                                  /* CCLK, interrupt, enable */
     uart0_init();
     puts_("PinForge LPC1768: blink + button + UART0\r\n");
-    uint32_t next = 500, last = 0, presses = 0;
-    int led = 0, prev = 1;
+    uint32_t next = 500, last = 0, presses = 0, changed = 0;
+    int led = 0, stable = 1;                            /* the button's debounced level (1 = released) */
     for (;;) {
         if (ms >= next) {
             next += 500; led = !led;
             if (led) LPC_GPIO2->FIOSET = 1u << 0; else LPC_GPIO2->FIOCLR = 1u << 0;
         }
         int now = (LPC_GPIO2->FIOPIN >> 1) & 1;         /* P2.1 */
-        if (!now && prev) { presses++; puts_("button pressed, count = "); putu(presses); puts_("\r\n"); }
-        prev = now;
+        /* A real button bounces for a few ms when pressed or released: accept a new level only after it has held for 20 ms. */
+        if (now == stable) changed = ms;
+        else if (ms - changed >= 20) {
+            stable = now;
+            if (!now) { presses++; puts_("button pressed, count = "); putu(presses); puts_("\r\n"); }
+        }
         if (ms - last >= 2000) { last = ms; puts_("uptime "); putu(ms / 1000); puts_(" s\r\n"); }
     }
 }

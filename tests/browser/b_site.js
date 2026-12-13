@@ -93,7 +93,7 @@ let pass = 0, fail = 0; const ck = (n, c, d) => { if (c) { pass++; console.log('
     ck('new: Blue Pill picked first, examples are Blue Pill ones (34, no blank)', await pg.getAttribute('[data-board="bluepill"]', 'aria-checked') === 'true' && (await opts()).length === 34 && !(await opts()).includes('blank'), (await opts()).length);
     ck('new: default example is irq', await pg.$eval('[data-examples]', s => s.value) === 'irq');
     await pg.click('[data-board="lpc1768"]');
-    ck('new: picking LPC1768 lists the 26 LPC examples, lpc_start chosen', (await opts()).length === 26 && await pg.$eval('[data-examples]', s => s.value) === 'lpc_start', (await opts()).length);
+    ck('new: picking LPC1768 lists the 29 LPC examples, lpc_start chosen', (await opts()).length === 29 && await pg.$eval('[data-examples]', s => s.value) === 'lpc_start', (await opts()).length);
     await pg.fill('#pn', 'my blinky');
     await pg.click('[data-create]'); await pg.waitForURL(/simulator\/\?/);
     const q = new URL(pg.url()).searchParams;

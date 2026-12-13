@@ -11,6 +11,7 @@
 // Wrong mode or too fast a clock make the part ignore the frame and answer nothing useful (a real part returns garbage; the exact garbage depends on the part and is not modelled).
 let SPION={},SPLS={};
 const spiPinIds=k=>BRD.spiPins?BRD.spiPins(k):null;
+const spiNm=k=>k==2?'SPI':'SSP'+k;   // SPI port 2 is the LPC1768 legacy SPI; it does not drive SSEL (an input there)
 function regSpi(ty,sp){sp.nobus=1;sp.evt=1;I2CD[ty]=sp;D[ty]={t:sp.wk,i2c:0,spi:1,lblb:1,pins:sp.pins,box:sp.box};CAT.push([ty,sp.cat,sp.group||'SPI devices']);DEVDRAW[ty]=t=>sp.svg(t,devPower(t));DEVPOS[ty]=sp.pos||[420,140];
  DEVT[ty]=(p,st,t)=>spiTick(p,st,sp)}
 const spiTouch=()=>{ver++;if(M&&M.setPin)M.setPin();scSample();rdraw()};
@@ -30,15 +31,15 @@ function spiDevsOn(k){const pp=spiPinIds(k);if(!pp)return[];const key='sp'+k+Obj
 // SSEL rises one bit time after the last capture (HOST.spiEnd), and stays low between back-to-back words of a CPHA = 1 burst. The analyzer shows the synthesized edges, polling is switched off for these pins.
 const spiSet=(n,t,v)=>{t=Math.max(t,SPLS[n]||0);SPLS[n]=t;laRec(n,t,v)};
 const spiCT=c=>simT+(c-tickC0)/tickClk;
-function spiWave(k,o,pp,rx){if(o.frf!==0)return;const t0=spiCT(o.cy),tb=o.bc/tickClk,hb=tb/2,idle=o.cpol,nm={sck:'SCK',mosi:'MOSI',miso:'MISO',ssel:'SSEL'},ss=!!(S[pp.ssel]&&S[pp.ssel].af);
- ['sck','mosi','miso'].concat(ss?['ssel']:[]).forEach(r=>{SPION[pp[r]]=1;LANAME[pp[r]]=pp[r]+' · SSP'+k+' '+nm[r]});
+function spiWave(k,o,pp,rx){if(o.frf!==0)return;const t0=spiCT(o.cy),tb=o.bc/tickClk,hb=tb/2,idle=o.cpol,nm={sck:'SCK',mosi:'MOSI',miso:'MISO',ssel:'SSEL'},ss=k!=2&&!!(S[pp.ssel]&&S[pp.ssel].af);
+ ['sck','mosi','miso'].concat(ss?['ssel']:[]).forEach(r=>{SPION[pp[r]]=1;LANAME[pp[r]]=pp[r]+' · '+spiNm(k)+' '+nm[r]});
  if(!SPLS.init){SPLS.init=1;spiSet(pp.sck,Math.max(0,t0-1e-6),idle);if(ss)spiSet(pp.ssel,Math.max(0,t0-1e-6),1)}
  if(ss&&!o.cont)spiSet(pp.ssel,t0,0);
  for(let i=0;i<o.bits;i++){const sh=o.bits-1-i,mo=(o.out>>sh)&1,mi=(rx>>sh)&1,d=t0+hb+i*tb;
   if(o.cpha==0){spiSet(pp.mosi,d,mo);spiSet(pp.miso,i==0&&!o.cont?t0:d,mi);spiSet(pp.sck,t0+(i+1)*tb,idle^1);spiSet(pp.sck,t0+(i+1)*tb+hb,idle)}
   else{spiSet(pp.sck,d,idle^1);spiSet(pp.mosi,d,mo);spiSet(pp.miso,d,mi);spiSet(pp.sck,t0+(i+1)*tb,idle)}}}
 // SSEL is released one bit time after the last capture (or the burst ends)
-HOST.spiEnd=function(k,o){const pp=spiPinIds(k);if(pp&&S[pp.ssel]&&S[pp.ssel].af)spiSet(pp.ssel,spiCT(o.cy),1)};
+HOST.spiEnd=function(k,o){const pp=spiPinIds(k);if(k!=2&&pp&&S[pp.ssel]&&S[pp.ssel].af)spiSet(pp.ssel,spiCT(o.cy),1)};
 // the chip calls this when a master frame starts; the return value is what the bus presents on MISO (undefined: nobody drives it)
 HOST.spiXfer=function(k,o){const pp=spiPinIds(k);if(!pp||!M)return undefined;
  const hz=M.sysclk()/o.bc,mode=(o.cpol<<1)|o.cpha,f=netf(),end=o.cy+o.bits*o.bc;o.hz=hz;o.idleLv=()=>spiPull(pp.miso);   // idleLv: the level of an undriven MISO (for bits a part leaves high impedance)
@@ -46,17 +47,17 @@ HOST.spiXfer=function(k,o){const pp=spiPinIds(k);if(!pp||!M)return undefined;
  let rx=null,n=0;const hit=[];
  for(const p of spiDevsOn(k)){const d=I2CD[p.type],s=d.spi,st=devOf(p),pw=devPower(p);if(!pw.on)continue;
   if(s.cs){const v=spiLv(p,s.cs);if(v===null){swarn(st,'cs',p.id+' ('+d.name+'): its '+s.cs+' pin is not connected to anything, so the part never sees a chip select and ignores the bus');continue}if(v!==s.csActive){if(d.idleClk)d.idleClk(p,st,o);continue}}
-  if(s.mosi&&f(p.id+':'+s.mosi)!=f(BID+':'+pp.mosi)){swarn(st,'mosi',p.id+' ('+d.name+'): '+s.mosi+' is not connected to the MOSI pin of SSP'+k+' ('+pp.mosi+'), the part receives nothing');continue}
-  if(o.frf!==0){swarn(st,'frf',p.id+' ('+d.name+'): SSP'+k+' is set to the '+(o.frf==1?'TI synchronous serial':'Microwire')+' frame format; this part speaks SPI (CR0.FRF = 0) and ignores the frame');continue}
+  if(s.mosi&&f(p.id+':'+s.mosi)!=f(BID+':'+pp.mosi)){swarn(st,'mosi',p.id+' ('+d.name+'): '+s.mosi+' is not connected to the MOSI pin of '+spiNm(k)+' ('+pp.mosi+'), the part receives nothing');continue}
+  if(o.frf!==0){swarn(st,'frf',p.id+' ('+d.name+'): '+spiNm(k)+' is set to the '+(o.frf==1?'TI synchronous serial':'Microwire')+' frame format; this part speaks SPI (CR0.FRF = 0) and ignores the frame');continue}
   if(!s.modes.includes(mode)){swarn(st,'mode',p.id+' ('+d.name+'): SPI mode '+mode+' (CPOL = '+o.cpol+', CPHA = '+o.cpha+') is not supported, the part needs mode '+s.modes.join(' or ')+'. Set CR0.CPOL / CR0.CPHA; a real part returns garbage here');continue}
   const lim=s.maxHz?s.maxHz(p,pw.v):null;if(lim&&hz>lim*1.02){swarn(st,'hz',p.id+' ('+d.name+'): SCK runs at '+(hz/1e6).toFixed(2)+' MHz but the part allows at most '+(lim/1e6).toFixed(2)+' MHz at '+pw.v+' V: increase CPSDVSR / SCR. A real part returns garbage');continue}
   hit.push(p);
   if(s.miso&&f(p.id+':'+s.miso)==f(BID+':'+pp.miso)&&d.reply){const r=d.reply(p,st,o);if(r!=null){const w=r&((1<<o.bits)-1);rx=rx===null?w:(rx&w);n++}}}
- if(n>1)swarn(devOf({id:'spi'+k}),'mult','SSP'+k+': '+n+' selected parts drive MISO at the same time; on real hardware this is bus contention (each chip select must be unique and only one part may be selected)');
+ if(n>1)swarn(devOf({id:'spi'+k}),'mult',spiNm(k)+': '+n+' selected parts drive MISO at the same time; on real hardware this is bus contention (each chip select must be unique and only one part may be selected)');
  if(asw)spiWave(k,o,pp,rx===null?(spiPull(pp.miso)?(1<<o.bits)-1:0):rx);
  // the parts get the frame when its last bit has been clocked; deselecting before that cuts the frame
  hit.forEach(p=>{const d=I2CD[p.type],st=devOf(p);st.fr={end,cut:false};
-  if(d.recv)M.sched(end,()=>{const fr=st.fr;if(!fr||fr.end!==end)return;st.fr=null;if(fr.cut)return;d.recv(p,st,o.out&((1<<o.bits)-1),o);if(d.drives)spiTouch();else spiShow()})});
+  if(d.recv)(M.schedExt||M.sched)(end,()=>{const fr=st.fr;if(!fr||fr.end!==end)return;st.fr=null;if(fr.cut)return;d.recv(p,st,o.out&((1<<o.bits)-1),o);if(d.drives)spiTouch();else spiShow()})});
  return rx===null?undefined:rx};
 // level the chip sees on MISO when no part drives it (pull-up from PINMODE, or the circuit)
 const spiPull=n=>{const pi=BRD.parse(n);return pi?(HOST.readPin(pi[0],pi[1],2,1)?1:0):0};

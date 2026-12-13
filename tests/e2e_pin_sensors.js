@@ -87,6 +87,15 @@ const dist=T=>{const m=[...con(T).matchAll(/distance = (\d+)\.(\d) cm   \(echo (
  pick(T,'lpc_hcsr04');T.ev('wires=wires.filter(w=>!w.some(x=>x.startsWith("psu1:5V")))');T.ev('doRun()');T.ev('clearInterval(fwTimer)');upto(T,0.9);
  ck('  without the 5 V supply wired the board (3V3 only) cannot power it: ECHO just sits at the pin pull-up and the program never sees a pulse end',/echo never ended|no echo/.test(con(T))&&!dist(T),con(T).slice(-80));
  T.ev('stopSim()');
+ // the same sensor timed by the capture unit (Timer0 CAP0.0 on P1.26): CR0 at both edges, so the width is exact to the microsecond tick
+ start(T,'lpc_hcsr04_capture');upto(T,0.9);d=dist(T);const d1=d;
+ ck('LPC1768 HC-SR04 with Timer0 capture (ECHO on CAP0.0 = P1.26): 100 cm, echo 5831 us within 2 us',!!d&&Math.abs(d.cm-100)<=0.2&&Math.abs(d.us-5831)<=2,JSON.stringify(d)+con(T).slice(-80));
+ attr(T,'hc1','distance','30');upto(T,1.7);d=dist(T);ck('  30 cm = 1749 us within 2 us',!!d&&Math.abs(d.us-1749)<=2,JSON.stringify(d));
+ attr(T,'hc1','distance','450');upto(T,2.6);ck('  beyond 4 m: "out of range" (the 38 ms echo is still timed by the capture)',/out of range/.test(con(T)),con(T).slice(-80));
+ T.ev('stopSim()');
+ pick(T,'lpc_hcsr04_capture');T.ev('wires=wires.filter(w=>!w.some(x=>x.startsWith("psu1:5V")))');T.ev('doRun()');T.ev('clearInterval(fwTimer)');upto(T,0.9);
+ ck('  without the 5 V supply: no rising edge reaches CAP0.0, so "no echo"',/no echo/.test(con(T))&&!dist(T),con(T).slice(-80));
+ T.ev('stopSim()');
  start(T,'lpc_dht11');upto(T,2.3);
  ck('LPC1768 DHT11: open-drain line (FIODIR toggled), 24 C / 50 %',/DHT11: 24 C   50 % humidity/.test(con(T)),con(T));
  T.ev('stopSim()');

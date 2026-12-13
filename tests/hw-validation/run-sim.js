@@ -7,9 +7,9 @@ cp.execFileSync('arm-none-eabi-gcc',['-mcpu=cortex-m3','-mthumb','-Os','-Wall','
 cp.execFileSync('arm-none-eabi-objcopy',['-O','binary',elf,bin]);cp.execFileSync('node',[path.join(tc,'lpc-checksum.js'),bin],{stdio:'ignore'});
 fs.copyFileSync(bin,path.join(__dirname,'hw_validate.bin'));
 const {LPC1768}=new Function(fs.readFileSync(path.join(root,'public/simulator/index.html'),'utf8').match(/<script>\n([\s\S]*?)<\/script>/)[1]+';return {LPC1768}')();
-let text='';const diag=[];const M=new LPC1768({serial:(k,c)=>{if(k==0)text+=String.fromCharCode(c)},uartTx:()=>{},gpio:()=>{},readPin:(p,i,cnf,odr)=>cnf==2?odr:0,diag:m=>diag.push(m)});
+let text='';const diag=[];const M=new LPC1768({serial:(k,c)=>{if(k==0)text+=String.fromCharCode(c)},uartTx:()=>{},gpio:()=>{},readPin:(p,i,cnf,odr)=>cnf==2?odr:0,diag:m=>diag.push(m),analogR:()=>Infinity});   // no wiring: every ADC input is an open pin
 M.load(fs.readFileSync(bin));M.reset();
-while(M.cy<400e6&&!M.halted&&!/END\r\n$/.test(text))M.step();
+while(M.cy<1.5e9&&!M.halted&&!/END\r\n$/.test(text))M.step();
 if(M.halted){console.error('halted: '+M.halted);process.exit(1)}
 if(!/END\r\n$/.test(text)){console.error('firmware did not finish; output so far:\n'+text);process.exit(1)}
 fs.writeFileSync(path.join(__dirname,'expected_sim.txt'),text.replace(/\r/g,''));

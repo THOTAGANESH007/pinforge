@@ -4,7 +4,11 @@ int main(void){
 #ifndef NOFLASH
   LPC_SC->FLASHCFG = (4u << 12) | 0x3A;            /* 5 flash clocks: up to 100 MHz */
 #endif
+#ifdef NOOSCWAIT
+  LPC_SC->SCS = SCS_OSCEN;                                  /* the mistake: no wait for OSCSTAT */
+#else
   LPC_SC->SCS = SCS_OSCEN; while (!(LPC_SC->SCS & SCS_OSCSTAT));
+#endif
   LPC_SC->CLKSRCSEL = 1;                            /* main oscillator, 12 MHz */
   LPC_SC->PLL0CFG = 49u | (2u << 16);               /* M=50, N=3  ->  Fcco = 400 MHz */
   LPC_SC->PLL0FEED = 0xAA; LPC_SC->PLL0FEED = 0x55;

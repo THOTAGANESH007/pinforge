@@ -15,8 +15,12 @@
     "peripheral/adc-lpc17.js",
     "peripheral/i2c-lpc17.js",
     "peripheral/ssp-lpc17.js",
+    "peripheral/spi-lpc17.js",
+    "peripheral/rit-lpc17.js",
     "peripheral/dac-lpc17.js",
     "peripheral/gpdma-lpc17.js",
+    "peripheral/wdt-lpc17.js",
+    "peripheral/rtc-lpc17.js",
     "chip/lpc1768.js"
   ],
   "ui": [
@@ -34,6 +38,7 @@
     "ui/parts-menu.js",
     "ui/editor.js",
     "ui/layout.js",
+    "ui/terminal.js",
     "ui/firmware.js",
     "ui/dock-registers.js",
     "ui/dock-dma.js",

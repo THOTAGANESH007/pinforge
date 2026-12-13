@@ -2,12 +2,27 @@
 // They use the I2CD part framework (attributes, inspector, power check, drawing, pin drive) but have no I2C pins, so D[type].i2c is 0 and the bus code ignores them.
 // Pin changes are scheduled on the emulator's event queue (sAt) at exact CPU cycles: edge timing is cycle-accurate and nothing is polled ("evt" tells bootFw so).
 const usCy=us=>Math.max(1,Math.round(us*1e-6*M.sysclk()));
-function sAt(us,f){if(!M)return;M.sched(M.cy+usCy(us),()=>{f();ver++;if(M.setPin)M.setPin();scSample();rdraw()})}
+function sAt(us,f){if(!M)return;(M.schedExt||M.sched)(M.cy+usCy(us),()=>{f();ver++;if(M.setPin)M.setPin();scSample();rdraw()})}
+// ---- push-button contact bounce. A real button's contact chatters for a few milliseconds when it closes or opens, so a program that counts presses
+// without debouncing counts several per press, as on a board. t.down = what the user does; t.ct = the contact while running (the netlist uses it).
+// attrs.bounce: 'none' = an ideal contact. The pattern is seeded per button and press, so a run repeats exactly.
+const BOUNCE_MS=5;
+function btnClosed(t){return M&&run&&t.ct!==undefined?t.ct:!!t.down}
+function btnReset(){for(const t of parts)if(t.type=='btn'){t.ct=!!t.down;t.cdn=!!t.down;t.bg=(t.bg||0)+1;t.pc=0}}
+function btnTick(){if(!M)return;for(const t of parts){if(t.type!='btn'||!!t.down===t.cdn)continue;
+  const want=!!t.down,g=++t.bg;t.cdn=want;t.ct=want;ver++;
+  if(t.attrs&&t.attrs.bounce=='none')continue;
+  let s=0;for(const ch of t.id)s=(s*31+ch.charCodeAt(0))>>>0;s=(s+(++t.pc)*7919)>>>0;const rnd=()=>{s=(s*1103515245+12345)>>>0;return s/4294967296};
+  const span=(want?BOUNCE_MS:BOUNCE_MS/2)*1000,n=2+Math.floor(rnd()*4);   // closing bounces longer than opening
+  for(let i=0;i<n;i++){const at=span*(i+0.4+rnd()*0.5)/n,w=(20+rnd()*300)*(1-0.6*i/n);   // spikes back to the old state, shorter towards the end
+   sAt(at,()=>{if(t.bg===g)t.ct=!want});sAt(at+w,()=>{if(t.bg===g)t.ct=want})}}}
 // level of a net as set by the MCU and by other parts, WITHOUT the sensor's own drive (null = floating)
 const lvlMcu=node=>{const a=NC,b=NCv;NCv=-1;drvBusy=true;let v;try{v=lvl(node)}finally{drvBusy=false;NC=a;NCv=b}return v};
 const swarn=(st,k,msg)=>{const w=st.w||(st.w={});if(!w[k]){w[k]=1;log('⚠ '+msg)}};
 const msSince=(st,key)=>(M.cy-st[key])/M.sysclk()*1e3;
 function anOf(m){const i=m.lastIndexOf(':'),t=part(m.slice(0,i));if(!t)return null;const pin=m.slice(i+1);if(t.type=='pot'&&pin=='SIG')return t.val??2048;const s=I2CD[t.type];return s&&s.analog?s.analog(t,pin):null}
+function anROf(m){const i=m.lastIndexOf(':'),t=part(m.slice(0,i));if(!t)return null;const pin=m.slice(i+1);   // source resistance of an analog output, if known
+ if(t.type=='pot'&&pin=='SIG'){const x=(t.val??2048)/4095;return 10000*x*(1-x)}const s=I2CD[t.type];return s&&s.rs?s.rs(t,pin):null}
 function regSensor(ty,sp){sp.nobus=1;I2CD[ty]=sp;D[ty]={t:sp.wk,i2c:0,lblb:1,pins:sp.pins,box:sp.box};CAT.push([ty,sp.cat,sp.group||'Sensors']);DEVDRAW[ty]=t=>sp.svg(t,devPower(t));if(sp.tick)DEVT[ty]=(p,st,t)=>sp.tick(p,st,t);DEVPOS[ty]=sp.pos||[420,140]}
 const sensDark=pw=>pw.on?'':' opacity=".55"';
 
@@ -84,6 +99,7 @@ regSensor('pir',{name:'PIR motion sensor (HC-SR501)',vmin:4.5,vmax:20,evt:1,attr
 const ldrR=lux=>10000*Math.pow(10/Math.max(lux,0.1),0.7);
 regSensor('ldr',{name:'LDR light sensor module',vmin:3.0,vmax:5.5,evt:1,attrs:{lux:'500',threshold:'200'},
  analog(p,pin){if(pin!='AO')return null;const pw=devPower(p);if(!pw.on)return null;const v=pw.v*10000/(10000+ldrR(sv(p,'lux',500)));return clamp(Math.round(v/3.3*4095),0,4095)},
+ rs(p,pin){if(pin!='AO')return null;const R=ldrR(sv(p,'lux',500));return 10000*R/(10000+R)},   // the divider's output resistance
  drive:(p,st,pin)=>pin=='DO'&&devPower(p).on?(sv(p,'lux',500)>sv(p,'threshold',200)?0:1):null,
  ins:p=>numIn(p,'lux','light',0.1,100000,1,500,'lux')+numIn(p,'threshold','DO threshold',1,100000,1,200,'lux')+`<span>AO = VCC x 10k / (10k + R_LDR) with R_LDR = 10k x (10 / lux)^0.7: brighter gives a higher voltage. DO is low when the light is above the threshold, high when it is darker.</span>`,
  svg:(p,pw)=>svPcb(p.id,-14,-12,88,100,'#2a63b8','#1c4482')+svHole(-6,80)+svHole(66,80)
@@ -95,6 +111,7 @@ regSensor('ldr',{name:'LDR light sensor module',vmin:3.0,vmax:5.5,evt:1,attrs:{l
 const ntcR=T=>10000*Math.exp(3950*(1/(T+273.15)-1/298.15));
 regSensor('ntc',{name:'NTC temperature module',vmin:3.0,vmax:5.5,evt:1,attrs:{temperature:'24'},
  analog(p,pin){if(pin!='OUT')return null;const pw=devPower(p);if(!pw.on)return null;const R=ntcR(sv(p,'temperature',24)),v=pw.v*R/(R+10000);return clamp(Math.round(v/3.3*4095),0,4095)},
+ rs(p,pin){if(pin!='OUT')return null;const R=ntcR(sv(p,'temperature',24));return 10000*R/(10000+R)},
  ins:p=>numIn(p,'temperature','temperature',-40,125,.5,24,'°C')+`<span>10 k NTC, B = 3950: T = 1 / (ln(R / 10k) / 3950 + 1 / 298.15) - 273.15 with R = 10k x ADC / (full scale - ADC). 25 °C reads half of full scale.</span>`,
  svg:(p,pw)=>svPcb(p.id,-14,-12,68,82,'#2a63b8','#1c4482')+svHole(-6,62)+svHole(46,62)
   +`<ellipse cx="20" cy="33" rx="11" ry="13" fill="#1a1a1c" stroke="#555"/><path d="M14 44v10M26 44v10" stroke="#bbb" stroke-width="1.6"/><text x="20" y="64" fill="#e3edfb" font-size="6" text-anchor="middle" font-family="monospace">NTC 10k</text><g${sensDark(pw)}>`+['GND','VCC','OUT'].map((n,i)=>`<text x="${i*20}" y="14" fill="#e3edfb" font-size="5.5" text-anchor="middle" font-family="monospace">${n}</text>`).join('')+'</g>',

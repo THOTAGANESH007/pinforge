@@ -8,7 +8,8 @@ const out=n=>path.join(__dirname,'fw/out/'+n);
 let P=0,F=0;const ok=(name,cond,detail)=>{if(cond){P++;console.log('PASS '+name)}else{F++;console.log('FAIL '+name+(detail!==undefined?'  -> '+detail:''))}};
 function boot(name){const h={diag:[],gpio:[],pin:{},irq:[],ser:[],M:null};
  h.host={gpio:(p,i,q)=>h.gpio.push({p,i,q}),readPin:(p,i,cnf,odr)=>{const k=p+'.'+i;return k in h.pin?h.pin[k]:(cnf==2?odr:0)},diag:m=>h.diag.push(m),serial:(k,ch)=>h.ser.push([k,ch]),analog:ch=>h.an?h.an(ch):0};
- const M=new LPC1768(h.host);M.load(fs.readFileSync(out(name||'t_idle')+'.bin'));M.reset();h.M=M;
+ // RAM powers on with a random pattern (as real SRAM); these tests check that words the DMA must not touch are still 0, so they start from zeros
+ const M=new LPC1768(h.host);M.ramZero=true;M.load(fs.readFileSync(out(name||'t_idle')+'.bin'));M.reset();h.M=M;
  const oi=M.irq;M.irq=n=>{h.irq.push(n);return oi.call(M,n)};return h}
 const run=(M,max,stop)=>{while(M.cy<max&&!M.halted){M.step();if(stop&&stop())break}return M};
 const hex=v=>'0x'+(v>>>0).toString(16);

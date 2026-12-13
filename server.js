@@ -9,7 +9,12 @@ const PUB = path.join(__dirname, 'public'), TC = path.join(__dirname, 'toolchain
 const TMO = +process.env.COMPILE_TIMEOUT || 40000;
 const MAX_SRC = 32 * 1024, MAX_BUSY = 2, RATE = +process.env.RATE || 20; // compiles per minute per IP
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.c': 'text/plain; charset=utf-8' };
-const ASM_OK = new Set(['wfi', 'wfe', 'nop', 'sev', 'cpsid i', 'cpsie i', 'dmb', 'dsb', 'isb', 'bkpt', 'bkpt 0', 'svc 0', 'svc #0']);
+const ASM_OK = new Set(['wfi', 'wfe', 'nop', 'sev', 'cpsid i', 'cpsie i', 'dmb', 'dsb', 'isb', 'bkpt', 'bkpt 0', 'svc 0', 'svc #0',
+  // the CMSIS core helpers in toolchain/lpc17xx.h (__get_PRIMASK, __set_CONTROL, __LDREXW...): one instruction each, registers only
+  'cpsid f', 'cpsie f', 'clrex', 'nop.w', 'mrs %0, primask', 'msr primask, %0', 'mrs %0, basepri', 'msr basepri, %0', 'msr basepri_max, %0', 'mrs %0, faultmask',
+  'msr faultmask, %0', 'mrs %0, control', 'msr control, %0 isb', 'mrs %0, psp', 'msr psp, %0', 'mrs %0, msp', 'msr msp, %0', 'mrs %0, ipsr', 'ldrex %0, [%1]', 'strex %0, %2, [%1]']);
+// SVC, BKPT and UDF with a small immediate number
+const ASM_NUM = /^(svc|bkpt|udf) #?\d{1,3}$/;
 
 // Cheap checks on the raw text (the real include/asm checks run on the PREPROCESSED output below).
 function validateRaw(code) {
@@ -26,10 +31,11 @@ function validatePre(pre) {
   if (/incbin|\.include|\.file\b|\.incbin/i.test(pre)) return 'This construct is not allowed on the shared compile server.';
   for (const m of pre.matchAll(/\b(__asm__|__asm|asm)\b/g)) {
     const rest = pre.slice(m.index + m[0].length);
-    const mm = rest.match(/^\s*(?:volatile|__volatile__)?\s*\(\s*((?:"(?:[^"\\\n]|\\.)*"\s*)+)((?::\s*:\s*:\s*"memory"\s*)?)\)/);
-    if (!mm) return 'Inline assembly is limited to simple instructions: wfi, wfe, nop, sev, cpsid i, cpsie i, dmb, dsb, isb, bkpt, svc 0.';
+    // the instruction text comes first; operands (: "=r"(x) : "r"(y) : "memory") may follow: they are C expressions, the assembler never sees them
+    const mm = rest.match(/^\s*(?:volatile|__volatile__)?\s*\(\s*((?:"(?:[^"\\\n]|\\.)*"\s*)+)(:|\))/);
+    if (!mm) return 'Inline assembly is limited to simple instructions: wfi, wfe, nop, sev, cpsid i, cpsie i, dmb, dsb, isb, bkpt, svc 0, and the CMSIS helpers of lpc17xx.h.';
     const text = [...mm[1].matchAll(/"((?:[^"\\\n]|\\.)*)"/g)].map(x => x[1]).join('').replace(/\\n|\\t/g, ' ').trim().replace(/\s+/g, ' ').toLowerCase();
-    if (!ASM_OK.has(text)) return 'Inline assembly "' + text.slice(0, 30) + '" is not on the allow list (wfi, wfe, nop, sev, cpsid i, cpsie i, dmb, dsb, isb, bkpt, svc 0).';
+    if (!ASM_OK.has(text) && !ASM_NUM.test(text)) return 'Inline assembly "' + text.slice(0, 30) + '" is not on the allow list (wfi, wfe, nop, sev, cpsid i, cpsie i, dmb, dsb, isb, bkpt, svc n, and the CMSIS helpers of lpc17xx.h).';
   }
   return null;
 }

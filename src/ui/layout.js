@@ -13,5 +13,5 @@ function chips(){const m=$('chipMode'),b=$('chipBuild');m.className='chip'+(run?
 // ---------- build log / serial
 const log=t=>{const c=$('con');c.textContent+=t+'\n';c.scrollTop=1e9};
 const blog=(t,reset)=>{const b=$('blog');b.textContent=(reset?'':b.textContent+'\n')+t};
-function sendSerial(){const v=$('si').value;if(!v)return;rx+=v+'\n';$('si').value='';if(M&&run){for(const ch of v+'\n')M.rxByte(0,ch.charCodeAt(0));log('> '+v)}}
+function sendSerial(){const v=$('si').value;if(!v)return;rx+=v+'\n';$('si').value='';if(M&&run){log('> '+v);termSend(v+'\n')}}
 $('sb').onclick=sendSerial;$('si').addEventListener('keydown',e=>{if(e.key=='Enter')sendSerial()});

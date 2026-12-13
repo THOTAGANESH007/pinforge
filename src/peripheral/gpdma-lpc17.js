@@ -40,7 +40,7 @@ function GpdmaLpc17(T,c){
  const sw=h=>WID[(h.ctl>>18)&3],dw=h=>WID[(h.ctl>>21)&3];
  const cost=a=>a>=0x40000000&&a<0x50000000?COST_APB:(a>=0x50000000||(a>=0x2009C000&&a<0x2009C0A0))?COST_AHB:COST_MEM;
  const hx=v=>'0x'+(v>>>0).toString(16).toUpperCase();
- const diag=(key,msg)=>T.diag(key,msg);
+ const diag=(key,msg,note)=>T.diag(key,msg,note);
  const intTC=()=>{let v=0;for(let i=0;i<NCH;i++)if((g.ch[i].cfg>>15)&1)v|=1<<i;return g.rawTC&v};
  const intErr=()=>{let v=0;for(let i=0;i<NCH;i++)if((g.ch[i].cfg>>14)&1)v|=1<<i;return g.rawErr&v};
  const enabled=()=>{let v=0;for(let i=0;i<NCH;i++)if(g.ch[i].en)v|=1<<i;return v};
@@ -95,7 +95,7 @@ function GpdmaLpc17(T,c){
   T.sched(T.cy+Math.round(T.cclk()*0.05),()=>{if(!h.en||h.gen!==gen||h.units!==u0||!g.en||h.halt)return;
    if(ready(h))return;const sp=spOf(h),dp=dpOf(h);if(sp<0&&dp<0)return;
    const ln=sp>=0?sp:dp,s=L(ln);
-   diag('dmastall'+i,'DMA channel '+i+' has been enabled for 50 ms and has not moved anything: it waits for a request on line '+ln+' ('+(s?s.name:'no source on this line: I2S is not modelled')+') and none arrives. '+(s&&s.hint?s.hint:'Check the peripheral that is meant to make the request (and DMAREQSEL for lines 8-15).'))})};
+   diag('dmastall'+i,'DMA channel '+i+' has been enabled for 50 ms and has not moved anything: it waits for a request on line '+ln+' ('+(s?s.name:'no source on this line: I2S is not modelled')+') and none arrives. '+(s&&s.hint?s.hint:'Check the peripheral that is meant to make the request (and DMAREQSEL for lines 8-15).'),true)})};   // a note: a slow pace or a wait for input is often meant
  const enable=i=>{const h=g.ch[i],f=fc(h),k=kind(h),sp=spOf(h),dp=dpOf(h);
   if(h.stale)diag('dmarestart'+i,'DMA channel '+i+' was enabled again after it had been stopped in the middle of a transfer (E cleared) without writing SrcAddr, DestAddr, LLI and Control again. UM10360 Table 565: restarting a channel this way "has unpredictable effects, the channel must be fully re-initialized". The simulator continues from the registers; the chip may not. Program the channel again before setting E.');h.stale=false;
   h.err=null;h.en=true;h.halt=!!((h.cfg>>18)&1);h.lock=!!((h.cfg>>16)&1);h.gen++;h.fifo.length=0;h.units=0;h.beats=0;h.total=0;h.rem=h.ctl&0xFFF;h.size0=h.rem;h.since=T.cy;
@@ -108,7 +108,7 @@ function GpdmaLpc17(T,c){
   for(const p of [sp,dp])if(p>=0&&!L(p))diag('dmasrc'+i,'DMA channel '+i+': request line '+p+' has no source here'+(p==5||p==6?' (lines 5 and 6 are I2S, which is not modelled)':p>15?' (the lines are numbered 0-15)':'')+': the channel waits for a request that cannot come.');
   if(pctl(h))diag('dmaflow'+i,'DMA channel '+i+': TransferType (Config bits 13:11) = '+f+' is reserved on the LPC17xx (UM10360 Table 566: only 000-011 exist, the DMA controller is always the flow controller): the transfer never ends here and is undefined on the chip. Use 0 (memory to memory), 1 (memory to peripheral), 2 (peripheral to memory) or 3 (peripheral to peripheral).');
   else if(!(h.ctl&0xFFF))diag('dmazero'+i,'DMA channel '+i+' was enabled with TransferSize = 0: nothing is transferred.');
-  if(((h.cfg>>15)&1)&&!((h.ctl>>>31)&1))diag('dmaitc'+i,'DMA channel '+i+': the terminal count mask ITC is set but Control.I = 0, so this transfer never raises a terminal count interrupt.');
+  if(((h.cfg>>15)&1)&&!((h.ctl>>>31)&1))diag('dmaitc'+i,'DMA channel '+i+': the terminal count mask ITC is set but Control.I = 0, so this transfer never raises a terminal count interrupt.',true);
   if(!pctl(h)&&!(h.ctl&0xFFF)){h.en=false;h.cfg&=~1;return}
   watch(i);kick()};
  const disable=i=>{const h=g.ch[i];if(!pctl(h)&&h.rem>0)h.stale=true;h.en=false;h.gen++;h.fifo.length=0;h.lock=false;if(g.busy===i){/* the unit that was started is delivered; the completion is dropped */}};

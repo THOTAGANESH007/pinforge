@@ -67,7 +67,7 @@ const pull=(p,i)=>{const m=T.pinMode(p,i);return T.host.readPin?T.host.readPin(p
   if(!lb){
    if(!pinOk(c.sck,k))T.diag('ssp'+k+'sck','SSP'+k+' is sending but no SCK'+k+' pin is selected in PINSEL (e.g. '+pinNames(c.sck,k)+'): no clock appears on a pin.');
    if(!pinOk(c.mosi,k))T.diag('ssp'+k+'mosi','SSP'+k+' is sending but no MOSI'+k+' pin is selected in PINSEL (e.g. '+pinNames(c.mosi,k)+'): the data does not reach a pin.');
-   if(!pinOk(c.miso,k))T.diag('ssp'+k+'miso','SSP'+k+' is reading but no MISO'+k+' pin is selected in PINSEL (e.g. '+pinNames(c.miso,k)+'): the chip does not see the device.')}
+   if(!pinOk(c.miso,k))T.diag('ssp'+k+'miso','SSP'+k+' is reading but no MISO'+k+' pin is selected in PINSEL (e.g. '+pinNames(c.miso,k)+'): the chip does not see the device.',true)}
   const cpol=(s.cr0>>6)&1,cpha=(s.cr0>>7)&1,ctl=frf==2?raw&255:w;
   let inw;
   if(lb)inw=frf==2?w:w;

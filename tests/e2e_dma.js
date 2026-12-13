@@ -20,7 +20,7 @@ const sample=(T,tEnd)=>{for(let i=0;i<400000&&T.ev('simT')<tEnd&&!T.ev('M.halted
  ck('memcpy example: 1 KB copied by DMA and by the CPU, the data is identical, and the DMA is more than 3 times faster',!!m&&+m[1]>0&&+m[2]>3*+m[1],c.slice(-300));
  ck('memcpy example: the constant fill (SI = 0) is correct',/fill 1024 bytes with 0xA5A5A5A5: ok/.test(c));
  ck('memcpy example: a copy to an unmapped address is a bus error: the error interrupt fires, the channel is disabled, the CPU is not hurt',/bus error flagged, channel disabled/.test(c)&&!T.ev('M.halted'),c.slice(-200));
- ck('memcpy example: no page warnings',!/⚠/.test(c),c.slice(-300));
+ ck('memcpy example: the only page warning is the explanation of the bus error it shows on purpose',(c.match(/⚠/g)||[]).length==1&&/⚠ DMA channel 2: AHB bus error \(write to 0x60000000\)/.test(c),c.slice(-300));
  let t=tab();
  ck('DMA tab: shows the controller state, the channels, the burst size, and the channel that was stopped by a bus error',/power \(PCONP\[29\]\) on/.test(t)&&/controller \(DMACConfig\.E\) on/.test(t)&&/NVIC IRQ 26 enabled/.test(t)&&/CH0 /.test(t)&&/burst 16 x 4 byte/.test(t)&&/STOPPED by a bus error \(write to 0x60000000\)/.test(t),t.slice(0,700));
  ck('CPU registers tab: the GPDMA line is there',(()=>{T.ev('setDock("regs")');T.ev('regsDraw()');return/GPDMA  Config 0x00000001/.test(T.ev('$("regs").textContent'))})());
