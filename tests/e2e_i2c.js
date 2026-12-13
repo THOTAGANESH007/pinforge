@@ -4,7 +4,7 @@ async function boot(id,secs,opt={}){const T=await load();const {ev}=T;
  if(opt.bin){ // custom firmware + circuit
    const b64=fs.readFileSync(opt.bin).toString('base64');
    ev(`applyCircuit(${JSON.stringify(opt.circuit)});setFw({name:'t.bin',bytes:b64('${b64}'),src:null,dirty:false,used:1})`);
- }else{const idx=ev(`EXS.findIndex(e=>e.id=="${id}")`);ev(`$('ex').value=${idx};$('ex').onchange()`);
+ }else{const idx=ev(`EXS.findIndex(e=>e.id=="${id}")`);ev(`loadExample(${idx})`);
    if(opt.mutate)opt.mutate(ev)}
  ev('doRun()');ev('clearInterval(fwTimer)');
  for(let i=0;i<20000&&ev('simT')<secs&&!ev('M.halted');i++)ev('fwTick()');return T}

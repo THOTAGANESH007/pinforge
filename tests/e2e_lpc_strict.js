@@ -3,7 +3,7 @@ const {load}=require('./harness');const fs=require('fs'),path=require('path'),cp
 let fails=0,P=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '+x));if(c)P++;else fails++};
 const out=n=>path.join(__dirname,'fw/out/'+n);
 const sym=(n,name)=>{const m=cp.execSync('arm-none-eabi-nm '+out(n)+'.elf').toString().match(new RegExp('^([0-9a-f]+) \\w '+name+'$','m'));return parseInt(m[1],16)};
-const pick=(T,id)=>T.ev(`$('ex').value=EXS.findIndex(e=>e.id=="${id}");$('ex').onchange()`);
+const pick=(T,id)=>T.ev(`loadExample(EXS.findIndex(e=>e.id=="${id}"))`);
 const upto=(T,t)=>{for(let i=0;i<80000&&T.ev('simT')<t&&!T.ev('M.halted');i++)T.ev('fwTick()')};
 const loadBin=(T,f)=>{const b=fs.readFileSync(out(f)+'.bin');T.ev(`(()=>{const im=parseFw(b64("${b.toString('base64')}"));setFw({name:"${f}.bin",bytes:im,src:null,dirty:false,used:${b.length}})})()`)};
 (async()=>{

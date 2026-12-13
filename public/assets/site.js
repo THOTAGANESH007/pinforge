@@ -173,22 +173,10 @@
     if (DATA.courses) applyCourses(DATA.courses);
   }
 
-  // ---------- New project dialog ----------
+  // ---------- New project dialog: pick a board and a name; the project starts blank (examples are on the Community page) ----------
   function newProject() {
-    var sel = $('[data-examples]'); if (!sel || !DATA || !DATA.examples) return;
-    var q = new URLSearchParams(location.search), wantEx = q.get('example');
+    var create = $('[data-create]'); if (!create || !all('[data-board]').length) return;
     var board = 'bluepill';
-    if (wantEx) DATA.examples.forEach(function (e) { if (e.id === wantEx) board = e.board; });
-    function fill() {
-      sel.innerHTML = '';
-      DATA.examples.forEach(function (e) {
-        if (e.board !== board || e.id === 'blank') return;
-        var o = document.createElement('option'); o.value = e.id; o.textContent = e.title; sel.appendChild(o);
-      });
-      if (wantEx && DATA.examples.some(function (e) { return e.id === wantEx && e.board === board; })) sel.value = wantEx;
-      else if (board === 'bluepill' && sel.querySelector('option[value="irq"]')) sel.value = 'irq';
-      else if (board === 'lpc1768' && sel.querySelector('option[value="lpc_start"]')) sel.value = 'lpc_start';
-    }
     function pick(b) {
       board = b;
       all('[data-board]').forEach(function (x) {
@@ -199,24 +187,43 @@
         var mark = $('[data-selmark]');
         if (on && mark && mark.parentNode !== x) x.insertBefore(mark, x.firstChild);
       });
-      fill();
     }
     all('[data-board]').forEach(function (x) { x.addEventListener('click', function () { pick(x.getAttribute('data-board')); }); });
-    sel.addEventListener('change', function () { var r = $('input[name="sf"][value="example"]'); if (r) r.checked = true; });
-    var create = $('[data-create]');
     function target() {
-      var p = new URLSearchParams(); p.set('board', board);
-      var blank = ($('input[name="sf"][value="blank"]') || {}).checked;
-      if (blank) p.set('start', 'blank'); else if (sel.value) p.set('example', sel.value);
+      var p = new URLSearchParams(); p.set('board', board); p.set('start', 'blank');
       var name = ($('#pn') || {}).value; if (name && name.trim()) p.set('name', name.trim().slice(0, 60));
       return '/simulator/?' + p.toString();
     }
-    if (create) {
-      create.addEventListener('click', function (e) { e.preventDefault(); location.href = target(); });
-      create.addEventListener('focus', function () { create.href = target(); });
-      create.addEventListener('mouseenter', function () { create.href = target(); });
-    }
+    create.addEventListener('click', function (e) { e.preventDefault(); location.href = target(); });
+    create.addEventListener('focus', function () { create.href = target(); });
+    create.addEventListener('mouseenter', function () { create.href = target(); });
     pick(board);
+  }
+
+  // ---------- Community: the Examples section, filtered by board (buttons) and by the search box ----------
+  function communityExamples() {
+    var cards = all('[data-ex]'); if (!cards.length) return;
+    var q = new URLSearchParams(location.search), board = q.get('board') || '', search = $('#ps'), none = $('[data-exnone]');
+    if (board !== 'bluepill' && board !== 'lpc1768') board = '';
+    function apply() {
+      var words = ((search && search.value) || '').toLowerCase().split(/\s+/).filter(Boolean), shown = 0;
+      cards.forEach(function (c) {
+        var ok = (!board || c.getAttribute('data-exboard') === board) && words.every(function (w) { return c.getAttribute('data-exq').indexOf(w) >= 0; });
+        c.hidden = !ok; if (ok) shown++;
+      });
+      if (none) none.hidden = shown > 0;
+      all('[data-exf]').forEach(function (b) {
+        var on = b.getAttribute('data-exf') === board;
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.style.background = on ? 'var(--invbg)' : ''; b.style.color = on ? 'var(--invtx)' : '';
+      });
+    }
+    all('[data-exf]').forEach(function (b) { b.addEventListener('click', function () { board = b.getAttribute('data-exf'); apply(); }); });
+    if (search) search.addEventListener('input', function () {
+      apply();
+      var sec = $('#examples'); if (search.value && sec && sec.getBoundingClientRect().top > innerHeight) sec.scrollIntoView({ block: 'start' });
+    });
+    apply();
   }
 
   // ---------- the header menu (shown when the links do not fit on one line; see the measuring script under the header) ----------
@@ -263,6 +270,7 @@
   labelToggles();
   applyProgress(true);
   newProject();
+  communityExamples();
   // lesson page: keep the current lesson in view in the side list
   var lsin = $('.lsin'), cur = lsin && $('[aria-current="page"]', lsin);
   if (lsin && cur && lsin.scrollHeight > lsin.clientHeight) lsin.scrollTop = Math.max(0, cur.offsetTop - lsin.clientHeight / 3);

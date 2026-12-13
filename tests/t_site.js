@@ -68,11 +68,13 @@ for (const p of pages) {
 }
 ck('every simulator link names an example that exists', badEx.size === 0, [...badEx]);
 
-// the New project dialog gets every example with the right board
-const np = fs.readFileSync(path.join(OUT, 'simulator/new/index.html'), 'utf8');
-const npData = JSON.parse(np.match(/id="pf-data">([\s\S]*?)<\/script>/)[1]);
-const bp = npData.examples.filter(e => e.board === 'bluepill').length, lp = npData.examples.filter(e => e.board === 'lpc1768').length;
-ck(`New project: all ${EXS.length} examples listed (${bp} Blue Pill, ${lp} LPC1768)`, npData.examples.length === EXS.length && bp + lp === EXS.length && lp === EXS.filter(e => e.board === 'lpc1768').length, { bp, lp });
+// the examples live on the Community page: one card per example (not the blank one), with its board, opening it in the simulator;
+// the New project dialog has no example list any more
+const cm = fs.readFileSync(path.join(OUT, 'community/index.html'), 'utf8'), np = fs.readFileSync(path.join(OUT, 'simulator/new/index.html'), 'utf8');
+const cards = [...cm.matchAll(/<article class="card" data-ex="([^"]+)" data-exboard="([^"]+)"[\s\S]*?href="\/simulator\/\?example=([^"]+)"/g)].map(m => ({ id: m[1], board: m[2], link: decodeURIComponent(m[3]) }));
+const exWant = EXS.filter(e => e.id !== 'blank');
+ck(`Community: all ${exWant.length} examples have a card with their board and an "Open in simulator" link to themselves`, cards.length === exWant.length && exWant.every(e => cards.some(c => c.id === e.id && c.board === (e.board || 'bluepill') && c.link === e.id)), cards.length);
+ck('New project dialog: no example picker, a link to the examples in Community', !/data-examples/.test(np) && /href="\/community\/#examples"/.test(np));
 
 // course structure: lessons numbered in order, open = free module or preview, locked lessons link to their page not the simulator
 const lpcData = JSON.parse(fs.readFileSync(path.join(OUT, 'courses/lpc1768/index.html'), 'utf8').match(/id="pf-data">([\s\S]*?)<\/script>/)[1]).course;

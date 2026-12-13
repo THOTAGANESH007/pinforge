@@ -32,13 +32,118 @@ const txt=(x,y,s,c,sz,anc)=>`<text x="${x}" y="${y}" fill="${c||'#e8eef6'}" font
 const pill=(x,y,str,c)=>{const w=str.length*4.3+8;return `<rect x="${(x-w/2).toFixed(1)}" y="${y-8}" width="${w.toFixed(1)}" height="11" rx="5.5" fill="#1e2228" opacity=".88"/>`+txt(x,y,str,c||'#e8f1fb',7)};
 const led=(x,y,on,c)=>`<circle cx="${x}" cy="${y}" r="3.2" fill="${on?c:'#3a3f47'}" stroke="#111" stroke-width=".6"${on?` style="filter:drop-shadow(0 0 3px ${c})"`:''}/>`;
 
+// ---- artwork (13 Dec 2026), drawn after photos of the real modules (no maker logos). Shared pieces:
+const A={
+ grad:(id,c1,c2,dir)=>`<linearGradient id="${id}" x1="0" y1="0" x2="${dir=='h'?1:0}" y2="${dir=='h'?0:1}"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>`,
+ pcb:(id,x,y,w,h,c1,c2,r)=>`<defs>${A.grad('pcb'+id,c1,c2)}</defs><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r||4}" fill="url(#pcb${id})" stroke="#0007" stroke-width="1.2"/>`,
+ hole:(x,y,r,ring)=>`<circle cx="${x}" cy="${y}" r="${r+2.2}" fill="${ring||'#e9e6dc'}"/><circle cx="${x}" cy="${y}" r="${r}" fill="#1a1d21"/>`,
+ screw:(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#b9c0c7" stroke="#6d757d" stroke-width=".8"/><circle cx="${x}" cy="${y}" r="${r*0.72}" fill="#dfe3e7"/><path d="M${x-r*0.55} ${y+r*0.2}l${r*1.1} ${-r*0.4}" stroke="#7d858d" stroke-width="${(r*0.28).toFixed(1)}" stroke-linecap="round"/>`,
+ // screw terminal block: n poles along the axis ('v' or 'h') starting at (x, y), pitch 20
+ term:(x,y,n,dir,col)=>{const c=col||'#2b8fd8',v=dir=='v',w=v?26:20*n+6,h=v?20*n+6:26,bx=v?x-13:x-13,by=v?y-13:y-13;let s=`<rect x="${bx}" y="${by}" width="${w}" height="${h}" rx="2.5" fill="${c}" stroke="#145a8f" stroke-width="1"/>`;
+  for(let i=0;i<n;i++){const cx=v?x:x+i*20,cy=v?y+i*20:y;s+=`<rect x="${cx-9}" y="${cy-9}" width="18" height="18" rx="2" fill="#1f75b6" opacity=".55"/>`+A.screw(cx,cy,6.5);if(i)s+=v?`<path d="M${bx+2} ${cy-10}h${w-4}" stroke="#145a8f" stroke-width="1"/>`:`<path d="M${cx-10} ${by+2}v${h-4}" stroke="#145a8f" stroke-width="1"/>`}return s},
+ pin:(x,y)=>`<rect x="${x-4.5}" y="${y-4.5}" width="9" height="9" rx="1" fill="#141414"/><rect x="${x-1.8}" y="${y-1.8}" width="3.6" height="3.6" fill="#d8c27a"/>`,
+ jumper:(x,y,dir,col)=>dir=='v'?`<rect x="${x-5.5}" y="${y-5}" width="11" height="30" rx="2" fill="${col||'#1b1b1b'}" stroke="#000" stroke-width=".6"/><rect x="${x-3}" y="${y-2}" width="6" height="4" fill="#555"/>`
+  :`<rect x="${x-5}" y="${y-5.5}" width="30" height="11" rx="2" fill="${col||'#1b1b1b'}" stroke="#000" stroke-width=".6"/><rect x="${x-2}" y="${y-3}" width="4" height="6" fill="#555"/>`,
+ smd:(x,y,w,h,body,end,lbl,rot)=>`<g transform="translate(${x} ${y})${rot?' rotate('+rot+')':''}"><rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" fill="${end||'#c9ced4'}"/><rect x="${-w/2+w*0.22}" y="${-h/2}" width="${w*0.56}" height="${h}" fill="${body||'#151515'}"/>${lbl?`<text x="0" y="${h*0.18}" fill="#ddd" font-size="${(h*0.55).toFixed(1)}" text-anchor="middle" font-family="monospace">${lbl}</text>`:''}</g>`,
+ sot:(x,y)=>`<rect x="${x-5}" y="${y-3.5}" width="10" height="7" fill="#1a1a1a"/><path d="M${x-3} ${y-3.5}v-2.5M${x+3} ${y-3.5}v-2.5M${x} ${y+3.5}v2.5" stroke="#c9ced4" stroke-width="1.6"/>`,
+ led5:(x,y,col,on)=>`<circle cx="${x}" cy="${y}" r="6.2" fill="${on?col:'#d9dde2'}" opacity="${on?1:.55}" stroke="${on?col:'#aab1b8'}" stroke-width="1"${on?` style="filter:drop-shadow(0 0 5px ${col})"`:''}/><circle cx="${x-1.8}" cy="${y-1.8}" r="1.8" fill="#fff" opacity=".7"/>`,
+ ledSmd:(x,y,col,on)=>`<rect x="${x-4}" y="${y-2.5}" width="8" height="5" rx="1" fill="${on?col:'#e8e8e8'}" stroke="#999" stroke-width=".5"${on?` style="filter:drop-shadow(0 0 4px ${col})"`:''}/>`,
+ silk:(x,y,s,sz,anc,c)=>`<text x="${x}" y="${y}" fill="${c||'#f4f4f0'}" font-size="${sz||6}" text-anchor="${anc||'middle'}" font-family="Arial,Helvetica,sans-serif" font-weight="700">${s}</text>`};
+
+// DC power supply: a bench supply front panel (light case, grey corner bumpers, red / black / green binding posts)
+function artSupply(p){const v=clamp(sv(p,'volts',9),0,30),on=!!M;
+ return `<defs>${A.grad('psc'+p.id,'#f4f5f6','#d9dde1')}</defs><rect x="-74" y="-128" width="188" height="146" rx="6" fill="url(#psc${p.id})" stroke="#9aa1a8"/>`
+  +[[-74,-128],[100,-128],[-74,4],[100,4]].map(([x,y])=>`<rect x="${x}" y="${y}" width="14" height="14" rx="3" fill="#4a5058"/>`).join('')
+  +A.silk(-60,-112,'DC POWER SUPPLY','5.5','start','#3c4148')+A.silk(100,-112,'0-30V','5.5','end','#3c4148')
+  +`<rect x="-62" y="-104" width="98" height="52" rx="3" fill="#16181b" stroke="#555"/>`
+  +`<text x="20" y="-80" fill="${on?'#ff3b30':'#5a1c1c'}" font-size="17" text-anchor="end" font-family="monospace" font-weight="700">${v.toFixed(2).padStart(5,' ')}</text><text x="28" y="-80" fill="#ff6b60" font-size="7" font-family="monospace">V</text>`
+  +`<text x="20" y="-58" fill="${on?'#3aa7ff':'#173350'}" font-size="11" text-anchor="end" font-family="monospace" font-weight="700">CV</text><text x="28" y="-58" fill="#7fc0ff" font-size="6" font-family="monospace">mode</text>`
+  +`<circle cx="74" cy="-78" r="17" fill="#f3f3f3" stroke="#b5bbc1" stroke-width="1.5"/><circle cx="74" cy="-78" r="12" fill="#e6e8ea"/><path d="M74 -92v6" stroke="#555" stroke-width="1.6"/>`+A.silk(74,-54,'V ADJ','5','middle','#3c4148')
+  +`<rect x="-62" y="-30" width="18" height="22" rx="2" fill="#222"/><rect x="-58" y="-26" width="10" height="14" rx="1" fill="${on?'#d33':'#444'}"/>`+A.silk(-53,-34,'POWER','4.5','middle','#3c4148')
+  +[[0,'#d62b2b','+'],[40,'#1d1d1d','−'],[80,'#1f8a4c','⏚']].map(([x,c,l])=>`<circle cx="${x}" cy="0" r="9.5" fill="${c}" stroke="#0006"/><circle cx="${x}" cy="0" r="4" fill="#cfd3d8" stroke="#666"/>`+A.silk(x,-14,l,'8','middle','#3c4148')).join('')}
+
+// 1-channel relay module: blue board, screw terminal (NO / COM / NC) on the left, relay cube, LEDs and the IN / GND / VCC header on the right
+function artRelay(p){const st=devOf(p),pwr=st.v>0;
+ return A.pcb(p.id,-14,-32,212,104,'#2a66c4','#1b4c99',5)+A.hole(186,-20,4,'#d8dde3')+A.hole(186,60,4,'#d8dde3')
+  +A.term(0,0,3,'v')
+  +`<rect x="28" y="-28" width="106" height="96" rx="3" fill="#1d55d6" stroke="#0f2f8a" stroke-width="1.2"/><rect x="31" y="-25" width="100" height="90" rx="2" fill="#2563e8"/>`
+  +`<g fill="#eef3ff" font-family="Arial,Helvetica,sans-serif" font-weight="700" text-anchor="middle"><text x="81" y="-4" font-size="5.4">10A 250VAC  10A 125VAC</text><text x="81" y="5" font-size="5.4">10A 30VDC  10A 28VDC</text><text x="81" y="24" font-size="10">SRD-05VDC-SL-C</text></g>`
+  +`<path d="M42 44h40" stroke="#9fb8f0" stroke-width="1"/>`
+  +A.smd(146,-19,11,5.5,'#181818','#c9ced4','',90)+A.smd(156,-19,11,5.5,'#181818','#c9ced4','',90)+A.smd(166,-19,11,5.5,'#181818','#c9ced4','',90)
+  +A.led5(144,4,'#ff3030',pwr)+A.led5(144,36,'#2fe060',st.coil)+A.sot(150,58)+A.smd(166,58,9,4.5,'#b03030','#c9ced4','')
+  +`<rect x="173" y="-6" width="12" height="52" rx="1.5" fill="#151515"/>`+['IN','GND','VCC'].map((n,i)=>A.silk(170,i*20+2.5,n,'5.5','end')).join('')
+  +['NO','COM','NC'].map((n,i)=>A.silk(19,i*20+2.5,n,'5','start','#e8f0ff')).join('')
+  +pill(92,88,st.on?'COM–NO closed':'COM–NC closed',st.on?'#7dffb0':'#bfe3ff')}
+
+// L298N module: red board, black finned heat sink with the L298N, two 220 uF capacitors and the 78M05, side terminals for the motors,
+// power terminal (12V / GND / 5V) and the ENA IN1 IN2 IN3 IN4 ENB header with its jumpers
+function artL298(p,o){const a=p.attrs||{},enA=(a.enA||'jumper')=='jumper',enB=(a.enB||'jumper')=='jumper',reg=a.reg!='off';
+ const cap=(x,y)=>`<circle cx="${x}" cy="${y}" r="15" fill="#c4c9cf" stroke="#7e868e"/><path d="M${x+5} ${y-14}a15 15 0 0 1 0 28z" fill="#1d1d1d"/><text x="${x-3}" y="${y-1}" fill="#222" font-size="6.5" font-weight="700" text-anchor="middle" font-family="Arial">220</text><text x="${x-3}" y="${y+6}" fill="#222" font-size="5" text-anchor="middle" font-family="Arial">35V</text>`;
+ const st=x=>x[0]&&x[1]&&x[0]!=x[1]?(x[0]=='H'?'fwd':'rev'):x[0]&&x[0]==x[1]?'brake':'off';
+ return A.pcb(p.id,-14,-52,208,222,'#e3262d','#c01d23',5)+[[-1,-39],[181,-39],[-1,112]].map(([x,y])=>A.hole(x,y,4.5,'#f3f0ea')).join('')
+  +[-24,-6,12].map(y=>A.smd(22,y,18,9,'#151515','#c9ced4','M7')+A.smd(158,y,18,9,'#151515','#c9ced4','M7')).join('')
+  +`<rect x="48" y="-72" width="84" height="58" rx="2" fill="#111"/>`+[...Array(6)].map((_,i)=>`<rect x="${50+i*15.6}" y="-80" width="5" height="22" rx="1.5" fill="#0d0d0d"/>`).join('')
+  +`<rect x="52" y="-30" width="76" height="40" rx="2" fill="#1c1c1c" stroke="#333"/><rect x="60" y="-30" width="60" height="14" fill="#c9ccd0"/><circle cx="90" cy="-23" r="5" fill="#aeb3b9" stroke="#777"/>`
+  +A.silk(90,-1,'L298N','8','middle','#d6d6d6')+[...Array(15)].map((_,i)=>`<path d="M${56+i*4.9} 10v${i%2?10:18}" stroke="#d0d4d8" stroke-width="1.8"/>`).join('')
+  +cap(66,62)+cap(118,82)+`<rect x="84" y="42" width="22" height="18" rx="1" fill="#1b1b1b"/><rect x="88" y="38" width="14" height="5" fill="#c9ced4"/>`
+  +A.term(0,60,2,'v')+A.term(180,60,2,'v')+A.term(0,140,3,'h')
+  +A.silk(17,52,'OUT1','5.5','start')+A.silk(17,90,'OUT2','5.5','start')+A.silk(163,52,'OUT3','5.5','end')+A.silk(163,90,'OUT4','5.5','end')
+  +A.silk(0,164,'12V','6')+A.silk(20,164,'GND','6')+A.silk(40,164,'5V','6')
+  +A.pin(30,100)+A.pin(30,110)+(reg?A.jumper(30,100,'v'):'')+A.silk(40,104,'5V-EN','4.5','start')
+  +`<rect x="72" y="132" width="116" height="16" rx="1" fill="#141414"/>`+[80,100,120,140,160,180].map(x=>A.pin(x,126)).join('')
+  +(enA?A.jumper(80,124,'v'):'')+(enB?A.jumper(180,124,'v'):'')
+  +['ENA','IN1','IN2','IN3','IN4','ENB'].map((n,i)=>A.silk(80+i*20,164,n,'5.5')).join('')
+  +A.ledSmd(150,104,'#ff3030',o.on)+A.silk(150,116,'PWR','4.5')
+  +pill(90,186,'A: '+st(o.A)+' · B: '+st(o.B),'#ffd7d7')}
+
+// TT gear motor: silver motor can with a clear end cap (solder tabs M1 / M2), yellow gearbox, white output shaft seen end-on (it turns)
+function artTT(p,st){const a=st.ang,c=170,cy=8;
+ return `<defs>${A.grad('ttc'+p.id,'#e3e6ea','#8d949c')}${A.grad('tty'+p.id,'#ffe04a','#e8bd10')}</defs>`
+  +`<rect x="-8" y="-24" width="24" height="64" rx="6" fill="#dfe8f0" opacity=".75" stroke="#9fb0bf"/><rect x="-2" y="-6" width="12" height="28" rx="2" fill="#222"/><path d="M0 0h-4M0 20h-4" stroke="#c48a3a" stroke-width="4"/>`
+  +`<rect x="14" y="-26" width="70" height="68" rx="4" fill="url(#ttc${p.id})" stroke="#6e757c"/><path d="M14 -18h70M14 34h70" stroke="#a3a9b0" stroke-width="1"/><rect x="36" y="-8" width="26" height="32" rx="2" fill="#2a2d31" opacity=".25"/>`
+  +`<rect x="82" y="-30" width="148" height="76" rx="5" fill="url(#tty${p.id})" stroke="#b8920a"/><rect x="88" y="-24" width="136" height="64" rx="3" fill="none" stroke="#d9ae0d" stroke-width="1.2"/>`
+  +[[98,-14],[98,30],[214,-14],[214,30]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3.2" fill="#c99d0b"/>`).join('')+`<circle cx="128" cy="8" r="6" fill="#d9ad0e" stroke="#b8920a"/><circle cx="128" cy="8" r="2.6" fill="#8a6c05"/>`
+  +`<circle cx="${c}" cy="${cy}" r="17" fill="#f1ede4" stroke="#bdb6a6" stroke-width="1.4"/><g transform="rotate(${a.toFixed(1)} ${c} ${cy})"><rect x="${c-9}" y="${cy-5.5}" width="18" height="11" rx="1.5" fill="#fbfaf6" stroke="#b7b0a0"/><path d="M${c} ${cy-15}v5" stroke="#d64c3a" stroke-width="2.2" stroke-linecap="round"/></g>`
+  +pill(120,62,Math.abs(st.rpm)<0.5?'stopped':Math.abs(st.rpm).toFixed(0)+' rpm '+(st.rpm>0?'↻':'↺'),'#bfe3ff')}
+
+// 28BYJ-48 + ULN2003 board: green board (IN1-IN4 header on the left, ULN2003 in its socket, white motor connector, LEDs A-D, "- +" 5-12 V header),
+// cable to the silver motor (mounting ears, blue cap, offset shaft that turns)
+function artStepper(p){const st=devOf(p),deg=st.pos*360/STEP.rev,on=st.v>=4,mx=250,my=36,sx=mx+18,sy=my;
+ const wires=['#3a6fe0','#f08fb5','#f5d33a','#f39a2b','#e03a3a'].map((c,i)=>`<path d="M${96+i*8} -6C${96+i*8} -40 ${170} ${my-14+i*7} ${mx-48} ${my-14+i*7}" fill="none" stroke="${c}" stroke-width="2.6"/>`).join('');
+ return A.pcb(p.id,-14,-14,152,150,'#26a043','#1a7f33',4)+[[-1,-1],[125,-1],[-1,121],[125,121]].map(([x,y])=>A.hole(x,y,3.6,'#e8e2c8')).join('')
+  +[20,40,60,80].map(y=>A.pin(0,y)).join('')+['IN1','IN2','IN3','IN4'].map((n,i)=>A.silk(10,22.5+i*20,n,'6','start')).join('')
+  +`<rect x="40" y="10" width="40" height="92" rx="2" fill="#141414"/>`+[...Array(8)].map((_,i)=>`<rect x="36" y="${16+i*10.5}" width="5" height="4" fill="#d6dade"/><rect x="79" y="${16+i*10.5}" width="5" height="4" fill="#d6dade"/>`).join('')
+  +`<rect x="44" y="14" width="32" height="84" rx="1.5" fill="#1f1f1f"/><circle cx="60" cy="19" r="2.2" fill="#333"/><text x="60" y="58" fill="#9a9a9a" font-size="6" text-anchor="middle" font-family="monospace" transform="rotate(-90 60 58)">ULN2003APG</text>`
+  +`<rect x="88" y="-10" width="44" height="16" rx="2" fill="#f7f7f2" stroke="#c9c9bf"/>`+[0,1,2,3,4].map(i=>`<rect x="${92+i*8}" y="-5" width="3" height="6" fill="#bfbfb5"/>`).join('')
+  +['A','B','C','D'].map((n,i)=>A.led5(116,24+i*18,'#ff3b30',on&&(st.bits>>i)&1)+A.silk(104,27+i*18,n,'6','middle')).join('')
+  +[90,100,110].map((x,i)=>`<rect x="${x}" y="98" width="4" height="12" rx="1.5" fill="#d9b48a" stroke="#8a6a44" stroke-width=".6"/>`).join('')
+  +A.pin(60,120)+A.pin(80,120)+A.pin(100,112)+A.pin(110,112)+A.jumper(100,112,'h')+A.silk(60,108,'−','8')+A.silk(80,108,'+','8')+A.silk(70,133,'5-12V','5.5')
+  +wires+`<defs>${A.grad('stc'+p.id,'#e4e7eb','#9aa1a9')}</defs>`
+  +`<circle cx="${mx}" cy="${my-70}" r="13" fill="#c3c8ce" stroke="#7d848c"/><circle cx="${mx}" cy="${my-70}" r="5" fill="#2a2d31"/><circle cx="${mx}" cy="${my+70}" r="13" fill="#c3c8ce" stroke="#7d848c"/><circle cx="${mx}" cy="${my+70}" r="5" fill="#2a2d31"/>`
+  +`<rect x="${mx-12}" y="${my-74}" width="24" height="148" fill="#c3c8ce"/><circle cx="${mx}" cy="${my}" r="54" fill="url(#stc${p.id})" stroke="#7d848c" stroke-width="1.5"/><circle cx="${mx}" cy="${my}" r="44" fill="none" stroke="#b1b7be"/>`
+  +`<rect x="${mx-60}" y="${my-22}" width="16" height="44" rx="3" fill="#2f6fd6" stroke="#1d4ea6"/>`
+  +[[-18,-22],[-18,22],[24,-30],[24,30]].map(([dx,dy])=>`<circle cx="${mx+dx}" cy="${my+dy}" r="2" fill="#8a9199"/>`).join('')
+  +`<circle cx="${sx}" cy="${sy}" r="14" fill="#d9dde1" stroke="#9aa1a8"/><g transform="rotate(${deg.toFixed(1)} ${sx} ${sy})"><circle cx="${sx}" cy="${sy}" r="7.5" fill="#cfa64e" stroke="#8a6a24"/><rect x="${sx-7.5}" y="${sy-3}" width="15" height="6" fill="#e6c46e"/><path d="M${sx} ${sy-7}v-11" stroke="#d63a2a" stroke-width="2.4" stroke-linecap="round"/></g>`
+  +pill(mx,my+100,(((deg%360)+360)%360).toFixed(1)+'° · '+st.pos+' steps','#bfe3ff')}
+
+// vibration motor module: black board, coin motor with red / blue leads, the IN / VCC / GND header on the right
+function artVib(p,m){const j=m>0.05?(Math.sin(devNow()*400)*2.2*m).toFixed(1):0;
+ return A.pcb(p.id,-24,-40,110,108,'#202326','#141618',7)+A.hole(68,-24,5,'#e6e6e6')+A.hole(68,52,5,'#e6e6e6')
+  +`<g fill="none" stroke="#f2f2f2" stroke-width="1.6"><path d="M-14 -28a10 10 0 0 0 0 14M-18 -31a15 15 0 0 0 0 20M2 -28a10 10 0 0 1 0 14M6 -31a15 15 0 0 1 0 20"/><path d="M-8 -14v-14h8v14"/></g>`+A.silk(34,-28,'Vibration','7.5')+A.silk(30,-18,'Motor','7.5')
+  +`<g transform="translate(${j} 0)"><circle cx="2" cy="16" r="20" fill="#c3c8ce" stroke="#888"/><circle cx="2" cy="16" r="17.5" fill="#1e1e1e"/><circle cx="-4" cy="10" r="5" fill="#2c2c2c"/></g>`
+  +`<path d="M-12 32C-10 46 6 40 16 44" stroke="#3a6fe0" stroke-width="2" fill="none"/><path d="M-9 33C-4 50 10 34 16 38" stroke="#e03a3a" stroke-width="2" fill="none"/>`
+  +A.smd(42,-8,12,6,'#161616','#c9ced4','512')+A.sot(42,4)+A.smd(42,20,12,6,'#161616','#c9ced4','1000')+A.smd(42,40,12,6,'#7a5230','#c9ced4','')
+  +`<rect x="78" y="-7" width="12" height="54" rx="1.5" fill="#141414"/>`+[0,20,40].map(y=>`<path d="M90 ${y}h10" stroke="#cfd3d8" stroke-width="3"/>`).join('')
+  +['IN','VCC','GND'].map((n,i)=>A.silk(75,i*20+3,n,'7.5','end')).join('')
+  +pill(30,84,Math.round(m*100)+'%','#bfe3ff')}
+
 // ---------- DC power supply / battery (1-30 V), for motors and other loads that need more than the board gives
 regSensor('dcsup',{name:'DC power supply',vmin:0,vmax:99,group:'Power',attrs:{volts:'9'},pos:[460,420],
  rail:(p,pin)=>pin=='+'?clamp(sv(p,'volts',9),0,30):0,railNeg:()=>'-',
  drive:(p,st,pin)=>pin=='+'?1:pin=='-'?0:null,
  ins:p=>numIn(p,'volts','voltage',1,30,0.1,9,'V')+`<span>A battery or bench supply for motors and other loads. Join its − to the board's GND when the board controls what it powers (a common ground).</span>`,
- svg:p=>{const v=clamp(sv(p,'volts',9),0,30);return `<rect x="-14" y="-62" width="48" height="72" rx="5" fill="#26292f" stroke="#555"/><rect x="-8" y="-54" width="36" height="22" rx="2" fill="#0b2a1a" stroke="#1d5"/>`+txt(10,-39,v.toFixed(1)+'V','#5f6',9)+`<rect x="-6" y="-26" width="9" height="9" rx="2" fill="#d33"/><rect x="17" y="-26" width="9" height="9" rx="2" fill="#222" stroke="#666"/>`+txt(0,-8,'+','#f88',8)+txt(20,-8,'−','#ccc',8)},
- box:[-14,-62,48,72],pins:{'+':[0,0],'-':[20,0]},cat:'DC power supply / battery (1-30 V)',wk:'board-dc-supply'});
+ svg:artSupply,
+ box:[-74,-128,188,146],pins:{'+':[0,0],'-':[40,0]},cat:'DC power supply / battery (1-30 V)',wk:'board-dc-supply'});
 
 // ---------- 1-channel relay module (Songle SRD-05VDC-SL-C, optocoupler input, trigger jumper). Data sheet: must-operate voltage 75 % of the coil
 // voltage (3.75 V for the 5 V coil), operate time at most 10 ms, release time at most 5 ms, maximum allowed voltage 130 %. Contacts: COM-NC at rest, COM-NO when on.
@@ -56,13 +161,8 @@ regSensor('relay',{name:'Relay module',vmin:0,vmax:99,group:'Motors and actuator
   const want=st.coil;if(want===st.want)return;st.want=want;const g=++st.g;
   sAt(want?8000:4000,()=>{if(st.g!==g)return;st.on=want;ver++;devStep(devNow())})},   // operate 8 ms, release 4 ms (within the data sheet's 10 / 5 ms)
  ins:(p,a,dis,sel)=>`<span>trigger</span>${sel('trigger',['low','high'])}<span>coil</span>${sel('coil',['5V','3V'])}<span>Low trigger: IN low turns the relay on (IN left open = off). It switches about 8 ms after IN changes (data sheet: within 10 ms on, 5 ms off). COM connects to NC at rest and to NO when on: wire your load through COM and NO with its own supply.</span>`,
- svg:p=>{const st=devOf(p),pwr=st.v>0;return svPcb(p.id,-12,-24,164,88,'#2462b5','#163f7a')
-  +`<rect x="38" y="-16" width="62" height="56" rx="3" fill="#1d4ed8" stroke="#0f2d80"/>`+txt(69,0,'SONGLE','#dbe7ff',7)+txt(69,12,'SRD-05VDC','#dbe7ff',5.5)+txt(69,22,'-SL-C','#dbe7ff',5.5)+txt(69,34,st.on?'ON':'OFF',st.on?'#7dffb0':'#9fb0c8',8)
-  +led(18,-12,pwr,'#ff4d4d')+led(26,-12,st.coil,'#38ff7a')+`<rect x="110" y="-18" width="38" height="76" rx="2" fill="#1f6fb2" stroke="#0d3d66"/>`
-  +['NO','COM','NC'].map((n,i)=>`<circle cx="140" cy="${i*20}" r="6" fill="#c8cdd4" stroke="#555"/><path d="M136 ${i*20}h8" stroke="#555" stroke-width="1.5"/>`+txt(124,i*20+2,n,'#e8f1fb',6)).join('')
-  +['VCC','GND','IN'].map((n,i)=>txt(14,i*20+2,n,'#e8f1fb',6,'start')).join('')
-  +`<path d="M140 ${st.on?0:40}L140 20" stroke="#ffd24a" stroke-width="2" opacity=".85"/>`},
- box:[-12,-24,164,88],pins:{VCC:[0,0],GND:[0,20],IN:[0,40],NO:[140,0],COM:[140,20],NC:[140,40]},cat:'Relay module (1 channel, SRD-05VDC)',wk:'wokwi-relay-module'});
+ svg:artRelay,
+ box:[-14,-32,212,128],pins:{IN:[180,0],GND:[180,20],VCC:[180,40],NO:[0,0],COM:[0,20],NC:[0,40]},cat:'Relay module (1 channel, SRD-05VDC)',wk:'wokwi-relay-module'});
 
 // ---------- L298N dual H-bridge module (ST L298). Truth table (data sheet fig. 6): EN high, IN1 high / IN2 low = forward; IN1 low / IN2 high = reverse;
 // IN1 = IN2 = fast motor stop (brake); EN low = free-running stop (coast). Saturation drop: data sheet 1.35 V (high side) + 1.2 V (low side) at 1 A; about
@@ -89,16 +189,8 @@ regSensor('l298n',{name:'L298N motor driver',vmin:0,vmax:99,group:'Motors and ac
   else if(drv&&o.logic<4.5)mwarn(p,st,'logic','the logic supply is only '+o.logic.toFixed(1)+' V (needs 4.5-7 V): with the 5V jumper on, VS must be at least about 7 V for the regulator; otherwise feed 5 V to the 5V pin.');
   for(const k of ['A','B'])if((a['en'+k]||'jumper')=='jumper'&&gpioOn(p.id+':EN'+k))mwarn(p,st,'j'+k,'EN'+k+' is wired to the board but its jumper is still on (EN'+k+' tied to 5 V): the pin cannot change the speed. Set EN'+k+' to "pin" (take the jumper off) to use PWM.')},
  ins:(p,a,dis,sel)=>`<span>ENA</span>${sel('enA',['jumper','pin'])}<span>ENB</span>${sel('enB',['jumper','pin'])}<span>5V jumper</span>${sel('reg',['on','off'])}<span>Motor supply on 12V and GND (4.5-35 V with the 5V jumper on; it then also gives 5 V on the 5V pin when VS ≥ 7 V). Join GND to the board GND. EN high + IN1 high, IN2 low = forward; IN1 low, IN2 high = reverse; IN1 = IN2 = brake; EN low = coast. PWM on ENA / ENB sets the speed (jumper set to "pin"). The bridge drops about 2 V.</span>`,
- svg:p=>{const o=M?l298(p):{on:false,A:[null,null],B:[null,null],logic:0};const arr=x=>x[0]&&x[1]&&x[0]!=x[1]?(x[0]=='H'?'▶':'◀'):x[0]&&x[0]==x[1]?'■':'·';
-  return svPcb(p.id,-14,-14,208,168,'#b8292f','#7d171b')
-  +`<rect x="58" y="-8" width="72" height="66" rx="3" fill="#111" stroke="#333"/>${[...Array(9)].map((_,i)=>`<rect x="${61+i*7.6}" y="-8" width="3" height="66" fill="#2a2a2a"/>`).join('')}<rect x="66" y="62" width="56" height="30" rx="2" fill="#1b1b1b" stroke="#444"/>`+txt(94,80,'L298N','#d9d9d9',8)
-  +`<rect x="-8" y="6" width="22" height="48" rx="2" fill="#1f6fb2"/><rect x="174" y="6" width="22" height="48" rx="2" fill="#1f6fb2"/>`
-  +[20,40].map(y=>`<circle cx="0" cy="${y}" r="5" fill="#c8cdd4" stroke="#555"/><circle cx="180" cy="${y}" r="5" fill="#c8cdd4" stroke="#555"/>`).join('')
-  +txt(22,22,'OUT1','#ffe',5.5,'start')+txt(22,42,'OUT2','#ffe',5.5,'start')+txt(158,22,'OUT3','#ffe',5.5,'end')+txt(158,42,'OUT4','#ffe',5.5,'end')
-  +txt(22,8,'A '+arr(o.A),'#9ff',7,'start')+txt(158,8,arr(o.B)+' B','#9ff',7,'end')
-  +['12V','GND','5V','ENA','IN1','IN2','IN3','IN4','ENB'].map((n,i)=>txt(i*20+(i>2?20:0),128,n,'#ffe',5.5)).join('')+led(150,100,o.on,'#ff4d4d')+txt(150,112,'PWR','#ffe',5)
-  +`<rect x="-8" y="132" width="56" height="16" rx="2" fill="#1f6fb2"/>`},
- box:[-14,-14,208,168],pins:{OUT1:[0,20],OUT2:[0,40],OUT3:[180,20],OUT4:[180,40],'12V':[0,140],GND:[20,140],'5V':[40,140],ENA:[80,140],IN1:[100,140],IN2:[120,140],IN3:[140,140],IN4:[160,140],ENB:[180,140]},
+ svg:p=>artL298(p,M?l298(p):{on:false,A:[null,null],B:[null,null],logic:0}),
+ box:[-14,-82,208,276],pins:{OUT1:[0,60],OUT2:[0,80],OUT3:[180,60],OUT4:[180,80],'12V':[0,140],GND:[20,140],'5V':[40,140],ENA:[80,140],IN1:[100,140],IN2:[120,140],IN3:[140,140],IN4:[160,140],ENB:[180,140]},
  cat:'L298N dual H-bridge motor driver',wk:'board-l298n'});
 
 // ---------- DC motor (TT gear motor by default: 3-6 V, about 200 rpm at 6 V). Speed follows the averaged terminal voltage above a starting voltage; the
@@ -118,12 +210,8 @@ regSensor('dcmotor',{name:'DC motor',vmin:0,vmax:99,group:'Motors and actuators'
   else{st.vin=0;st.drv=0;st.brk=false}
   if(Math.abs(st.vin)>1.5*sv(p,'rated',6))mwarn(p,st,'over',Math.abs(st.vin).toFixed(1)+' V across a motor rated '+sv(p,'rated',6)+' V: it runs too fast and overheats.')},
  ins:p=>numIn(p,'rated','rated voltage',1,24,0.5,6,'V')+numIn(p,'rpm','speed at rated V',1,30000,1,200,'rpm')+numIn(p,'vstart','starting voltage',0,5,0.1,1,'V')+`<span>Speed follows the voltage across M1-M2 (above the starting voltage); M1 more positive turns it clockwise. Drive it from an L298N (or a transistor), not straight from a pin.</span>`,
- svg:p=>{const st=devOf(p);motAdvance(p,st,devNow());const a=st.ang*Math.PI/180,sp=[0,1,2,3].map(i=>{const q=a+i*Math.PI/2;return `<line x1="${(50+Math.cos(q)*6).toFixed(1)}" y1="${(-52+Math.sin(q)*6).toFixed(1)}" x2="${(50+Math.cos(q)*24).toFixed(1)}" y2="${(-52+Math.sin(q)*24).toFixed(1)}" stroke="#ddd" stroke-width="3"/>`}).join('');
-  return `<rect x="-14" y="-74" width="46" height="44" rx="6" fill="#f2c230" stroke="#9a7a10"/><rect x="-10" y="-30" width="38" height="18" rx="3" fill="#c8ccd2" stroke="#777"/>`+txt(9,-48,'TT','#4a3a00',9)
-  +`<circle cx="50" cy="-52" r="28" fill="#222" stroke="#555" stroke-width="3"/>`+sp+`<circle cx="50" cy="-52" r="6" fill="#f2c230"/>`
-  +`<rect x="-8" y="-12" width="36" height="20" rx="2" fill="#1b1d22"/>`+txt(0,-4,'M1','#e8eef6',5.5)+txt(20,-4,'M2','#e8eef6',5.5)
-  +pill(50,-12,Math.abs(st.rpm)<0.5?'stopped':Math.abs(st.rpm).toFixed(0)+' rpm '+(st.rpm>0?'↻':'↺'),'#bfe3ff')},
- box:[-14,-82,96,100],pins:{M1:[0,0],M2:[20,0]},cat:'DC motor (TT gear motor)',wk:'board-dc-motor'});
+ svg:p=>{const st=devOf(p);motAdvance(p,st,devNow());return artTT(p,st)},
+ box:[-14,-32,248,104],pins:{M1:[0,0],M2:[0,20]},cat:'DC motor (TT gear motor)',wk:'board-dc-motor'});
 
 // ---------- 28BYJ-48 stepper (5 V, unipolar, 4 phases) on a ULN2003 board. Data sheet: stride angle 5.625° / 64 (gear 1:64) = 4096 half steps or
 // 2048 full steps per turn; idle in-traction (start) frequency > 600 Hz, out-traction (running) frequency > 1000 Hz. IN1-IN4 drive coils A-D through the
@@ -153,22 +241,13 @@ regSensor('stepper',{name:'28BYJ-48 stepper + ULN2003',vmin:0,vmax:99,group:'Mot
    st.run=0;st.hist=[t];st.lt=t;return}
   st.pos+=d;st.e=e;st.f=f;st.lt=t;st.run++;h.push(t);if(h.length>4)h.shift()},
  ins:()=>`<span>IN1-IN4 drive coils A-D. Half steps: A, AB, B, BC, C, CD, D, DA (4096 per turn); full steps: AB, BC, CD, DA (2048 per turn). Up to about 1000 steps a second from standstill and 1500 when running (the data sheet guarantees 600 / 1000); 2 ms a step is safe. Power + and − from 5 V and join − to the board GND.</span>`,
- svg:p=>{const st=devOf(p),deg=st.pos*360/STEP.rev,a=(deg-90)*Math.PI/180,on=st.v>=4;
-  return svPcb(p.id,-14,-14,156,94,'#2e7d32','#1b5e20')+`<rect x="4" y="8" width="44" height="40" rx="2" fill="#111"/>`+txt(26,32,'ULN2003','#ccc',5.5)
-  +['A','B','C','D'].map((n,i)=>led(64+i*12,18,on&&(st.bits>>i)&1,'#ff4d4d')+txt(64+i*12,30,n,'#ddf',5.5)).join('')
-  +txt(0,66,'IN1','#e8f1fb',5.5)+txt(20,66,'IN2','#e8f1fb',5.5)+txt(40,66,'IN3','#e8f1fb',5.5)+txt(60,66,'IN4','#e8f1fb',5.5)+txt(100,66,'+','#f88',7)+txt(120,66,'−','#ccc',7)
-  +`<circle cx="190" cy="30" r="40" fill="#b9bec6" stroke="#7a8089" stroke-width="2"/><circle cx="190" cy="30" r="30" fill="#d5d9df"/><circle cx="190" cy="44" r="9" fill="#c4c9d0" stroke="#888"/>`
-  +`<line x1="190" y1="44" x2="${(190+Math.cos(a)*22).toFixed(1)}" y2="${(44+Math.sin(a)*22).toFixed(1)}" stroke="#d32" stroke-width="4" stroke-linecap="round"/>`+pill(190,86,(((deg%360)+360)%360).toFixed(1)+'° · '+st.pos+' steps','#bfe3ff')
-  +`<path d="M150 30h-12" stroke="#f60" stroke-width="5"/>`},
- box:[-14,-14,248,114],pins:{IN1:[0,80],IN2:[20,80],IN3:[40,80],IN4:[60,80],VCC:[100,80],GND:[120,80]},cat:'28BYJ-48 stepper motor + ULN2003 board',wk:'board-28byj48-uln2003'});
+ svg:artStepper,
+ box:[-14,-50,334,198],pins:{IN1:[0,20],IN2:[0,40],IN3:[0,60],IN4:[0,80],GND:[60,120],VCC:[80,120]},cat:'28BYJ-48 stepper motor + ULN2003 board',wk:'board-28byj48-uln2003'});
 
 // ---------- vibration motor module (coin motor with a transistor driver, 3-5 V). IN high runs it; PWM on IN sets the strength (the motor averages it).
 regSensor('vibmotor',{name:'Vibration motor module',vmin:3.0,vmax:5.5,group:'Motors and actuators',attrs:{},pos:[460,200],
  state:()=>({t:null,in:0,m:0}),
  tick(p,st,t){const pw=devPower(p),now=t;if(st.t!=null&&now>st.t){const k=Math.exp(-(now-st.t)/0.05);st.m=st.in+(st.m-st.in)*k}st.t=now;st.in=pw.on&&lvl(p.id+':IN')===1?1:0},
  ins:()=>`<span>IN high runs the motor (through the module's transistor); PWM on IN sets the strength. VCC 3-5 V.</span>`,
- svg:p=>{const st=devOf(p),pw=devPower(p);let m=st.m;if(st.t!=null){const now=devNow();if(now>st.t)m=st.in+(st.m-st.in)*Math.exp(-(now-st.t)/0.05)}const j=m>0.05?(Math.sin(devNow()*400)*2.2*m).toFixed(1):0;
-  return svPcb(p.id,-14,-14,88,74,'#1565c0','#0d47a1')+`<g transform="translate(${j} 0)"><circle cx="30" cy="14" r="16" fill="#9aa1aa" stroke="#555"/><circle cx="30" cy="14" r="11" fill="#c9ced5"/></g>`
-  +(m>0.05?`<path d="M6 4q-6 10 0 20M54 4q6 10 0 20" stroke="#7fd4ff" stroke-width="2" fill="none" opacity="${m.toFixed(2)}"/>`:'')+txt(30,42,Math.round(m*100)+'%','#e8f1fb',7)
-  +['IN','VCC','GND'].map((n,i)=>txt(i*20,54,n,'#e8f1fb',5.5)).join('')+`<g${sensDark(pw)}></g>`},
- box:[-14,-14,88,74],pins:{IN:[0,60],VCC:[20,60],GND:[40,60]},cat:'Vibration motor module',wk:'board-vibration-motor'});
+ svg:p=>{const st=devOf(p);let m=st.m;if(st.t!=null){const now=devNow();if(now>st.t)m=st.in+(st.m-st.in)*Math.exp(-(now-st.t)/0.05)}return artVib(p,m)},
+ box:[-24,-40,130,136],pins:{IN:[100,0],VCC:[100,20],GND:[100,40]},cat:'Vibration motor module',wk:'board-vibration-motor'});

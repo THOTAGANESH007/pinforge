@@ -467,17 +467,50 @@ function homeCourseCards() {
   }).join('\n');
 }
 function staticPage(name, out) {
-  const src = read('pages/' + name + '.html').replace('{{homeCourses}}', () => homeCourseCards()).replace(/\{\{header:(\w*):(\w+)\}\}/, (m, a, v) => siteHeader(a, v));
+  const src = read('pages/' + name + '.html').replace('{{homeCourses}}', () => homeCourseCards()).replace('{{examples}}', () => exampleCards()).replace(/\{\{header:(\w*):(\w+)\}\}/, (m, a, v) => siteHeader(a, v));
   const meta = k => (src.match(new RegExp(`<!-- ${k}: (.*?) -->`)) || [])[1];
   const body = src.replace(/<!--.*?-->\n/g, '');
-  page(out, { title: meta('title'), css: [meta('css')], bg: meta('bg'), body, data: name === 'new' ? { examples: examplesIndex() } : null });
+  page(out, { title: meta('title'), css: [meta('css')], bg: meta('bg'), body, data: null });
 }
-// the examples the New project dialog offers, by board (read from the simulator's own example list)
+// the simulator's own example list (src/ui/examples-data.js): id, title, board, circuit
 function examplesIndex() {
   const src = fs.readFileSync(path.join(ROOT, 'src/ui/examples-data.js'), 'utf8');
   const vm = require('vm'), ctx = {}; vm.createContext(ctx);
   vm.runInContext(src.replace(/^const EXS=/, 'EXS='), ctx);
-  return ctx.EXS.map(e => ({ id: e.id, title: e.title, board: e.board || 'bluepill' }));
+  return ctx.EXS.map(e => ({ id: e.id, title: e.title, board: e.board || 'bluepill', circuit: e.circuit }));
+}
+// part names by type, read from the parts catalog (src/ui/model.js) and the parts registered with regSensor (src/parts/*.js)
+function partNames() {
+  const m = {}, add = (t, n) => { if (!m[t]) m[t] = n; };
+  const model = fs.readFileSync(path.join(ROOT, 'src/ui/model.js'), 'utf8');
+  for (const x of model.matchAll(/\['([a-z0-9_]+)',\s*'([^']+)',\s*'[^']*'/g)) add(x[1], x[2]);
+  for (const f of fs.readdirSync(path.join(ROOT, 'src/parts'))) {
+    const t = fs.readFileSync(path.join(ROOT, 'src/parts', f), 'utf8');
+    for (const x of t.matchAll(/regSensor\('([a-z0-9_]+)',\{name:'([^']+)'/g)) add(x[1], x[2]);
+    for (const x of t.matchAll(/CAT\.push\(\['([a-z0-9_]+)','([^']+)'/g)) add(x[1], x[2]);
+  }
+  return m;
+}
+// the Examples section of the Community page: one card per example, filtered by board and by the search box (site.js)
+function exampleCards() {
+  const names = partNames(), B = { bluepill: 'Blue Pill', lpc1768: 'LPC1768' };
+  const list = examplesIndex().filter(e => e.id !== 'blank');
+  const cards = list.map(e => {
+    const parts = [...new Set(((e.circuit || {}).parts || []).map(q => names[q.type] || q.type))];
+    const split = e.title.match(/^(.*?):\s(.*)$/), head = split ? split[1] : e.title, sub = split ? split[2] : '';
+    return `<article class="card" data-ex="${esc(e.id)}" data-exboard="${e.board}" data-exq="${esc((e.title + ' ' + parts.join(' ') + ' ' + B[e.board]).toLowerCase())}"><div style="padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 9px; height: 100%; box-sizing: border-box">`
+      + `<span style="display: flex; flex-wrap: wrap; gap: 6px"><span class="tag" style="background: ${e.board === 'lpc1768' ? 'var(--ve3f1eb); color: var(--v0a4f3b)' : 'var(--ve8eefc); color: var(--v1e3a8a)'}">${B[e.board]}</span></span>`
+      + `<b style="font-size: 16.5px; line-height: 1.35">${esc(head)}</b>` + (sub ? `<span style="color: var(--v4b5b55); font-size: 14px; line-height: 1.5">${esc(sub)}</span>` : '')
+      + (parts.length ? `<span style="display: flex; flex-wrap: wrap; gap: 6px">${parts.map(n => `<span class="tag">${esc(n)}</span>`).join('')}</span>` : '')
+      + `<span style="flex: 1"></span><a class="btn" href="/simulator/?example=${encodeURIComponent(e.id)}" style="align-self: flex-start; height: 36px; background: var(--v0e6b4f); color: var(--vffffff)"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" style="fill: var(--vffffff)"><path d="M4 2.5v11l9-5.5z"/></svg>Open in simulator</a></div></article>`;
+  }).join('\n');
+  const n = b => list.filter(e => !b || e.board === b).length;
+  return `<section id="examples" style="display: flex; flex-direction: column; gap: 18px; scroll-margin-top: 80px">`
+    + `<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px"><div style="flex: 1 1 420px; display: flex; flex-direction: column; gap: 6px"><h2 style="margin: 0; font-family: Archivo, sans-serif; font-size: 28px; letter-spacing: -.4px">Examples</h2>`
+    + `<p style="margin: 0; color: var(--v4b5b55); line-height: 1.6">Ready-to-run projects with the circuit already wired. Open one in the simulator, press Run, then change it and make it yours.</p></div>`
+    + `<span role="group" aria-label="Board" style="display: flex; flex-wrap: wrap; gap: 8px">${[['', 'All boards'], ['bluepill', 'Blue Pill'], ['lpc1768', 'LPC1768']].map(([b, l], i) => `<button type="button" class="tag" data-exf="${b}" aria-pressed="${i ? 'false' : 'true'}" style="border: 0; cursor: pointer; height: 30px; padding: 0 12px; font: inherit; font-size: 13px${i ? '' : '; background: var(--invbg); color: var(--invtx)'}">${l} (${n(b)})</button>`).join('')}</span></div>`
+    + `<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 18px">\n${cards}\n</div>`
+    + `<p data-exnone hidden style="margin: 0; color: var(--v4b5b55)">No example matches your search.</p></section>`;
 }
 
 // ---------- build ----------

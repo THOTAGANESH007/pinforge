@@ -2,7 +2,7 @@
 const {load}=require('./harness');const zlib=require('zlib');
 let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '+x));if(!c)fails++};
 const exIdx=(T,id)=>T.ev(`EXS.findIndex(e=>e.id=="${id}")`);
-const pick=(T,id)=>T.ev(`$('ex').value=${exIdx(T,id)};$('ex').onchange()`);
+const pick=(T,id)=>T.ev(`loadExample(${exIdx(T,id)})`);
 const sample=(T,tEnd)=>{for(let i=0;i<400000&&T.ev('simT')<tEnd&&!T.ev('M.halted');i++)T.ev('fwTick()')};
 (async()=>{
  const T=await load();T.ev('HTMLCanvasElement.prototype.getContext=function(){return null}');T.ev('TFTCV=undefined');   // the page decided about canvas support on its first redraw, with the harness context: ask again

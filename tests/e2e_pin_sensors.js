@@ -3,7 +3,7 @@ const {load}=require('./harness');
 let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '+x));if(!c)fails++};
 const J=(T,s)=>JSON.parse(T.ev('JSON.stringify('+s+')'));
 const exIdx=(T,id)=>T.ev(`EXS.findIndex(e=>e.id=="${id}")`);
-const pick=(T,id)=>T.ev(`$('ex').value=${exIdx(T,id)};$('ex').onchange()`);
+const pick=(T,id)=>T.ev(`loadExample(${exIdx(T,id)})`);
 const upto=(T,t)=>{for(let i=0;i<60000&&T.ev('simT')<t&&!T.ev('M.halted');i++)T.ev('fwTick()')};
 const start=(T,id)=>{pick(T,id);T.ev('doRun()');T.ev('clearInterval(fwTimer)')};
 const rerun=T=>{T.ev('stopSim()');T.ev('doRun()');T.ev('clearInterval(fwTimer)')};

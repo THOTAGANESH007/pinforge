@@ -87,29 +87,35 @@ let pass = 0, fail = 0; const ck = (n, c, d) => { if (c) { pass++; console.log('
     ck('lesson: Mark as done again turns it off', await pg.getAttribute('[data-markdone]', 'aria-pressed') === 'false');
     await pg.evaluate(() => localStorage.removeItem('pf-progress'));
 
-    // New project dialog
+    // New project dialog: board and name; every project starts blank (examples are on the Community page)
     await pg.goto(U('/simulator/new/'));
-    const opts = () => pg.$$eval('[data-examples] option', xs => xs.map(o => o.value));
-    ck('new: Blue Pill picked first, examples are Blue Pill ones (34, no blank)', await pg.getAttribute('[data-board="bluepill"]', 'aria-checked') === 'true' && (await opts()).length === 34 && !(await opts()).includes('blank'), (await opts()).length);
-    ck('new: default example is irq', await pg.$eval('[data-examples]', s => s.value) === 'irq');
+    ck('new: Blue Pill picked first, no example picker, a link to the examples in Community', await pg.getAttribute('[data-board="bluepill"]', 'aria-checked') === 'true' && !(await pg.$('[data-examples]')) && !(await pg.$('input[name="sf"]')) && !!(await pg.$('a[href="/community/#examples"]')));
     await pg.click('[data-board="lpc1768"]');
-    ck('new: picking LPC1768 lists the 29 LPC examples, lpc_start chosen', (await opts()).length === 29 && await pg.$eval('[data-examples]', s => s.value) === 'lpc_start', (await opts()).length);
     await pg.fill('#pn', 'my blinky');
     await pg.click('[data-create]'); await pg.waitForURL(/simulator\/\?/);
     const q = new URL(pg.url()).searchParams;
-    ck('new: Create opens /simulator/?board=lpc1768&example=lpc_start&name=my blinky', q.get('board') === 'lpc1768' && q.get('example') === 'lpc_start' && q.get('name') === 'my blinky', pg.url());
+    ck('new: Create opens /simulator/?board=lpc1768&start=blank&name=my blinky', q.get('board') === 'lpc1768' && q.get('start') === 'blank' && !q.get('example') && q.get('name') === 'my blinky', pg.url());
     await pg.waitForTimeout(700);
-    const sim = await pg.evaluate(() => ({ board: BRD.id, ex: EXS[+$('ex').value].id, name: $('pname').textContent, theme: document.documentElement.getAttribute('data-pf-theme') }));
-    ck('simulator: opens on the LPC1768 with lpc_start, named "my blinky", in the theme picked on the website', sim.board === 'lpc1768' && sim.ex === 'lpc_start' && sim.name === 'my blinky' && sim.theme === 'light', sim);
+    const sim = await pg.evaluate(() => ({ board: BRD.id, ex: EXCUR, name: $('pname').textContent, theme: document.documentElement.getAttribute('data-pf-theme'), menu: !!document.getElementById('ex'), src: FW && FW.src }));
+    ck('simulator: opens a blank LPC1768 project named "my blinky", in the theme picked on the website, with no examples menu', sim.board === 'lpc1768' && sim.ex === -1 && /your code here/.test(sim.src || '') && sim.name === 'my blinky' && sim.theme === 'light' && !sim.menu, sim);
     await pg.click('#thm'); await pg.goto(U('/courses/'));
     ck('simulator -> website: the theme switched in the simulator is kept on the website', await theme() === 'dark');
     await pg.click('[data-pf-toggle]');
-    await pg.goto(U('/simulator/new/?example=lcd_clock'));
-    ck('new: ?example=lcd_clock preselects Blue Pill and that example', await pg.getAttribute('[data-board="bluepill"]', 'aria-checked') === 'true' && await pg.$eval('[data-examples]', s => s.value) === 'lcd_clock');
-    await pg.goto(U('/simulator/new/?example=lpc_spi_tft'));
-    ck('new: ?example=lpc_spi_tft preselects LPC1768', await pg.getAttribute('[data-board="lpc1768"]', 'aria-checked') === 'true' && await pg.$eval('[data-examples]', s => s.value) === 'lpc_spi_tft');
-    await pg.check('input[name="sf"][value="blank"]'); await pg.click('[data-create]'); await pg.waitForURL(/simulator\/\?/);
-    ck('new: Blank project opens start=blank (no example)', new URL(pg.url()).searchParams.get('start') === 'blank' && !new URL(pg.url()).searchParams.get('example'), pg.url());
+
+    // Community: every example, filtered by board and search, opens in the simulator
+    await pg.goto(U('/community/'));
+    const shown = () => pg.$$eval('[data-ex]', xs => xs.filter(x => !x.hidden).map(x => x.getAttribute('data-ex')));
+    ck('community: the Examples section lists all 69 examples (37 Blue Pill + 32 LPC1768, no blank)', (await shown()).length === 69 && !(await shown()).includes('blank'), (await shown()).length);
+    await pg.click('[data-exf="lpc1768"]');
+    ck('community: LPC1768 button shows the 32 LPC examples', (await shown()).length === 32 && (await shown()).includes('lpc_start') && await pg.getAttribute('[data-exf="lpc1768"]', 'aria-pressed') === 'true', (await shown()).length);
+    await pg.click('[data-exf=""]'); await pg.fill('#ps', 'relay');
+    ck('community: searching "relay" finds the relay examples on both boards', JSON.stringify((await shown()).sort()) === JSON.stringify(['lpc_relay', 'relay_module']), await shown());
+    await pg.fill('#ps', 'no such part xyz');
+    ck('community: no match says so', (await shown()).length === 0 && await pg.$eval('[data-exnone]', x => !x.hidden));
+    await pg.fill('#ps', 'relay');
+    await pg.click('[data-ex="lpc_relay"] a'); await pg.waitForURL(/simulator\/\?example=lpc_relay/); await pg.waitForTimeout(700);
+    const ex = await pg.evaluate(() => ({ board: BRD.id, ex: EXS[EXCUR] && EXS[EXCUR].id, name: $('pname').textContent, parts: parts.map(p => p.type).sort().join(',') }));
+    ck('community -> simulator: "Open in simulator" loads the LPC1768 relay example with its circuit, named after it', ex.board === 'lpc1768' && ex.ex === 'lpc_relay' && ex.name === 'LPC1768 relay module' && ex.parts === 'led,psu5,relay,res', ex);
 
     // Problem mode: the starter fails, the reference solution passes, the lesson is marked done, the solution opens, the code is kept
     await pg.evaluate(() => { localStorage.removeItem('pf-progress'); localStorage.removeItem('pf-solved'); localStorage.removeItem('pf-code:lpc1768-2-7'); });

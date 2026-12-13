@@ -2,7 +2,7 @@
 const {load}=require('./harness');
 let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '+x));if(!c)fails++};
 const exIdx=(T,id)=>T.ev(`EXS.findIndex(e=>e.id=="${id}")`);
-const pick=(T,id)=>T.ev(`$('ex').value=${exIdx(T,id)};$('ex').onchange()`);
+const pick=(T,id)=>T.ev(`loadExample(${exIdx(T,id)})`);
 const start=(T,id)=>{T.ev('if(run)stopSim()');pick(T,id);T.ev('doRun()');T.ev('clearInterval(fwTimer)')};
 const sample=(T,tEnd,f)=>{const o=[];for(let i=0;i<200000&&T.ev('simT')<tEnd&&!T.ev('M.halted');i++){T.ev('fwTick()');o.push(f())}return o};
 (async()=>{

@@ -22,10 +22,10 @@ function urlStart(q){
  if(board&&board!=BRD.id)setBoard(board);
  if(blank){
   const i=EXS.findIndex(e=>e.id=='blank'&&(e.board||'bluepill')==BRD.id);
-  if(i>=0){$('ex').value=i;$('ex').onchange()}
-  else{const o=document.createElement('option');o.value='-1';o.textContent='Blank project';$('ex').insertBefore(o,$('ex').firstChild);$('ex').value='-1';
+  if(i>=0)loadExample(i);
+  else{EXCUR=-1;
    if(!run)applyCircuit({parts:[],wires:[]});setFw({name:'main.bin',bytes:null,src:LPC_BLANK,dirty:true,used:0});blog('Blank project: write main.c, then press Build.',true)}
- }else if(ex>=0&&exBoard==BRD.id){$('ex').value=ex;$('ex').onchange()}
- pfProjectName(q.get('name'));
+ }else if(ex>=0&&exBoard==BRD.id)loadExample(ex);
+ pfProjectName(q.get('name')||(blank?'Blank project':ex>=0?EXS[ex].title.split(': ')[0]:''));   // an example from Community shows its name
 }
 try{urlStart(new URLSearchParams(location.search))}catch(e){log('Could not read the page address: '+e.message)}

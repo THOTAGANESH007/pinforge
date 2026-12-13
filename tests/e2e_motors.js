@@ -76,7 +76,7 @@ const PH=sym('t_motors','phase'),GO=sym('t_motors','go');
  // ---- the six examples run clean on both boards
  for(const [brd,id,re,chk] of [['lpc1768','lpc_relay',/relay ON .*\n.*relay OFF/,'rly1'],['lpc1768','lpc_motor',/forward 80 %/,'mot1'],['lpc1768','lpc_stepper',/90 degrees clockwise/,'stp1'],
    ['bluepill','relay_module',/relay ON .*\n.*relay OFF/,'rly1'],['bluepill','motor_l298n',/forward 80 %/,'mot1'],['bluepill','stepper_28byj48',/90 degrees clockwise/,'stp1']]){
-  ev('if(run)stopSim()');ev(`setBoard("${brd}");$('ex').value=EXS.findIndex(e=>e.id=="${id}");$('ex').onchange();doRun();clearInterval(fwTimer);tickC0=M.cy;tickClk=M.sysclk()`);
+  ev('if(run)stopSim()');ev(`setBoard("${brd}");loadExample(EXS.findIndex(e=>e.id=="${id}"));doRun();clearInterval(fwTimer);tickC0=M.cy;tickClk=M.sysclk()`);
   runFor(2.2);const c=con(),d=st(chk),moved=chk=='rly1'?true:chk=='mot1'?d.rpm>100:d.pos>900;
   ck('example '+id+' ('+brd+'): runs, prints, no warnings'+(chk=='mot1'?', motor above 100 rpm':chk=='stp1'?', shaft past 900 steps':''),re.test(c)&&!/⚠/.test(c)&&moved,c.slice(0,200)+' '+JSON.stringify(d).slice(0,160));}
  ev('if(run)stopSim()');

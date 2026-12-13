@@ -94,7 +94,7 @@ function pfOpenProblem(id){const P=PROBLEMS[id];if(!P){pfToast('There is no lab 
  PB={id,P,res:null,busy:false};document.body.classList.add('problem');
  if(BRD.id!=P.board)setBoard(P.board);
  if(!run)applyCircuit(P.circuit);
- const o=document.createElement('option');o.value='-1';o.textContent='Lab: '+P.title;$('ex').insertBefore(o,$('ex').firstChild);$('ex').value='-1';
+ EXCUR=-1;
  setFw({name:id+'.bin',bytes:null,src:pbStore.get('pf-code:'+id)||P.starter,dirty:true,used:0});
  blog('Lab: '+P.title+'. Edit main.c, then press Check my work: it builds the code and runs the checks.',true);
  const cr=$('top').querySelector('.crumb');if(cr){cr.firstElementChild.textContent='Courses';cr.firstElementChild.href='/courses/';

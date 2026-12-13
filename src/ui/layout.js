@@ -9,7 +9,7 @@ function chips(){const m=$('chipMode'),b=$('chipBuild');m.className='chip'+(run?
  let t='Ready',c='chip';if(building){t='Building…';c='chip warn'}else if(FW&&FW.dirty){t='Source changed — press Build';c='chip warn'}else if(FW&&FW.info){t='Built · '+FW.info.size+' B';c='chip ok'}else if(FW&&FW.src==null){t='Binary loaded';c='chip ok'}
  b.className=c;b.textContent=t;$('circPane').classList.toggle('locked',run);$('plus').disabled=run;$('plus').title=run?'Circuit is locked while running — press Stop to add parts':'Add a part';
  $('bBuild').disabled=building||!CAN||(FW&&FW.src==null);$('bBuild').title=CAN?'Compile main.c (Ctrl+B)':'Needs the hosted compile server';$('bRun').disabled=run||building;$('bStop').disabled=!run;
- $('stRun').textContent=run?'Running':'Stopped';$('stFlash').textContent=FW&&FW.bytes?'Flash '+(FW.info?FW.info.size:FW.used||'–')+' / '+BRD.flashSize+' B':'Flash –';$('code').readOnly=!codeEditable();$('ex').disabled=run;$('brd').disabled=run;$('ld').disabled=run;noteUpdate();barKey='';bar()}
+ $('stRun').textContent=run?'Running':'Stopped';$('stFlash').textContent=FW&&FW.bytes?'Flash '+(FW.info?FW.info.size:FW.used||'–')+' / '+BRD.flashSize+' B':'Flash –';$('code').readOnly=!codeEditable();$('brd').disabled=run;$('ld').disabled=run;noteUpdate();barKey='';bar()}
 // ---------- build log / serial
 const log=t=>{const c=$('con');c.textContent+=t+'\n';c.scrollTop=1e9};
 const blog=(t,reset)=>{const b=$('blog');b.textContent=(reset?'':b.textContent+'\n')+t};

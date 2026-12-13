@@ -4,7 +4,7 @@ let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const J=(T,s)=>JSON.parse(T.ev('JSON.stringify('+s+')'));
 const exIdx=(T,id)=>T.ev(`EXS.findIndex(e=>e.id=="${id}")`);
-const pick=(T,id)=>T.ev(`$('ex').value=${exIdx(T,id)};$('ex').onchange()`);
+const pick=(T,id)=>T.ev(`loadExample(${exIdx(T,id)})`);
 const upto=(T,t)=>{for(let i=0;i<40000&&T.ev('simT')<t&&!T.ev('M.halted');i++)T.ev('fwTick()')};
 const start=(T,id)=>{pick(T,id);T.ev('doRun()');T.ev('clearInterval(fwTimer)')};
 const con=T=>T.ev('$("con").textContent');
@@ -12,7 +12,7 @@ const con=T=>T.ev('$("con").textContent');
  const T=await load();
  // ---- board selector
  ck('starts on the Blue Pill with a two-board selector',T.ev('BRD.id')=='bluepill'&&T.ev('$("brd").options.length')==2&&T.ev('$("brd").value')=='bluepill');
- const bpEx=T.ev('$("ex").options.length');ck('Blue Pill keeps its own examples only (no LPC ones listed)',bpEx>=26&&!J(T,'[...$("ex").options].map(o=>o.textContent)').some(t=>/LPC1768/.test(t)),bpEx);
+ const bpEx=T.ev('EXS.filter(e=>(e.board||"bluepill")=="bluepill").length');ck('Blue Pill starts on one of its own examples; there is no examples menu (examples are on the Community page)',bpEx>=26&&T.ev('(EXS[EXCUR].board||"bluepill")')=='bluepill'&&T.ev('document.getElementById("ex")')===null,bpEx);
  T.ev('setBoard("lpc1768")');
  ck('switching board: LPC1768 is active with its own id, status line and serial name',T.ev('BRD.id')=='lpc1768'&&T.ev('BID')=='lpc1768'&&/LPC1768/.test(T.ev('$("stChip").textContent'))&&/UART0/.test(T.ev('$("si").placeholder')));
  ck('76 header pins (4 rows x 19) with unique ids; GND / 3V3 get .N suffixes',T.ev('BN.length')==76&&T.ev('new Set(BN.map(b=>b.id)).size')==76&&T.ev('BN.filter(b=>b.l=="GND").map(b=>b.id).join()')=='GND.1,GND.2,GND.3');
@@ -21,7 +21,7 @@ const con=T=>T.ev('$("con").textContent');
  ck('pin geometry is on the 20 px grid with outward wire directions',g.p[0]==80&&g.p[1]==300&&g.d[1]==1&&g2.p[0]==140&&g2.p[1]==60&&g2.d[1]==-1,JSON.stringify([g,g2]));
  ck('static board artwork is on the canvas, viewBox adapted',T.ev('$("cvb").innerHTML.length')>30000&&/LPC/.test(T.ev('$("cvb").innerHTML'))&&T.ev('cv.getAttribute("viewBox")')=='0 0 760 600');
  ck('pin tooltips list the alternate functions (P0.2 = TXD0 / AD0.7)',/P0\.2 · GPIO \/ TXD0 \/ AD0\.7/.test(T.ev('cv.innerHTML')));
- ck('examples list shows the thirty-two LPC examples; the first one is loaded with its circuit',J(T,'[...$("ex").options].map(o=>o.textContent)').length==32&&T.ev('FW.name')=='lpc_start.bin'&&T.ev('wires.length')==4&&T.ev('parts.length')==2);
+ ck('thirty-two LPC examples; switching to the LPC1768 loads the first one with its circuit',T.ev('EXS.filter(e=>e.board=="lpc1768").length')==32&&T.ev('FW.name')=='lpc_start.bin'&&T.ev('wires.length')==4&&T.ev('parts.length')==2);
  ck('flash size follows the board: a 512 KB image at address 0',T.ev('image().length')==524288&&T.ev('BRD.flashBase')==0);
  T.ev('$("q").value="";menu()');const menuTxt=T.ev('$("pl").textContent');
  ck('parts menu offers GPIO, ADC, I2C parts and the servo (PWM1 is modelled)',/Potentiometer/.test(menuTxt)&&/Servo/.test(menuTxt)&&/OLED|SSD1306/.test(menuTxt)&&/LED/.test(menuTxt)&&/Keypad/.test(menuTxt),menuTxt.slice(0,120));

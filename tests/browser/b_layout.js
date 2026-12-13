@@ -71,7 +71,7 @@ let pass=0,fail=0;const ck=(n,c,d)=>{if(c){pass++;console.log('PASS',n)}else{fai
   ck('two-finger pinch (fingers twice as far apart) zooms to 200%',pz==='200%',pz);
   await pg.click('#czm button[data-z="0"]');
   // run the TFT example zoomed in: canvas still painted
-  await pg.evaluate(()=>setBoard('lpc1768'));await pg.evaluate(()=>{const o=[...$('ex').options];const i=o.findIndex(x=>/ST7735/.test(x.textContent)&&!/DMA/.test(x.textContent));$('ex').value=o[i].value;$('ex').onchange()});
+  await pg.evaluate(()=>setBoard('lpc1768'));await pg.evaluate(()=>{const i=EXS.findIndex(e=>e.board=='lpc1768'&&/ST7735/.test(e.title)&&!/DMA/.test(e.title));loadExample(i)});
   await pg.waitForTimeout(300);ck('a board switch resets the zoom to 100%',await pg.textContent('#zmCircV')==='100%');
   await pg.click('#czm button[data-z="1"]');await pg.evaluate(()=>doRun());await pg.waitForTimeout(4000);
   const lit=await pg.evaluate(()=>{const c=document.querySelector('#cvd canvas[data-tft]');const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]+d[i+1]+d[i+2]>60)n++;return n});
