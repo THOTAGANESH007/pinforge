@@ -152,12 +152,14 @@ regSensor('relay',{name:'Relay module',vmin:0,vmax:99,group:'Motors and actuator
  state:()=>({on:false,want:false,g:0,coil:false,v:0}),
  links:p=>{const st=devOf(p);return st.on?[['COM','NO']]:[['COM','NC']]},
  tick(p,st,t){if(!M)return;const c=RLY[(p.attrs||{}).coil]||RLY['5V'],v=supV(p,'VCC','GND');st.v=v;
-  if(v>c.max&&!st.burnt){st.burnt=true;mwarn(p,st,'burn',v+' V on a '+((p.attrs||{}).coil||'5V')+' relay (maximum '+c.max+' V, 130 % of the coil voltage): the coil overheats; it is treated as destroyed for this run.')}
-  const lo=(p.attrs||{}).trigger!='high',inl=lvl(p.id+':IN'),act=v>0&&!st.burnt&&(lo?inl===0:inl===1);
+  const lo=(p.attrs||{}).trigger!='high',inl=lvl(p.id+':IN'),act=v>0&&!st.burnt&&(lo?inl===0:inl===1),vn=c.max/1.3;
+  // above 130 % of its rated voltage the coil overheats while it is on: heat (V / Vrated)^2 - 1.69 a second, burnt out at 52 (about 13 s at 12 V on a 5 V coil)
+  if(act&&v>c.max)mwarn(p,st,'over',fmtV(v)+' V on a '+((p.attrs||{}).coil||'5V')+' relay (at most '+c.max+' V, 130 % of the coil voltage): the coil overheats while it is on and burns out within seconds to minutes.');
+  if(stress(st,'coil',act&&v>c.max?(v/vn)**2-1.69:0,t)>=52){partFail(p,st,'the coil burnt out after running at '+fmtV(v)+' V (rated '+vn+' V, '+c.max+' V at most). The relay no longer switches.');st.coil=false}
   if(act&&v<c.op)mwarn(p,st,'weak','VCC is '+v+' V but the '+c.part+' needs at least '+c.op+' V to pull in (75 % of its coil voltage): the LED lights, the relay does not switch. Power the module from 5 V.');
   if(lo&&v>=4.5&&inl===1&&gpioOn(p.id+':IN'))mwarn(p,st,'3v3','IN is driven high by a 3.3 V pin while the module runs from 5 V with low-level trigger: on many modules the optocoupler LED still gets current, so the relay may not release on a real board. Set the module to high-level trigger, or drive IN from 5 V logic.');
   if(gpioOn(p.id+':IN')&&!netHasGnd(netCache().f,p.id+':GND'))mwarn(p,st,'gnd','IN is driven by the board but the module GND is not joined to the board GND: there is no common reference, so the input does nothing.');
-  const ref=!gpioOn(p.id+':IN')||netHasGnd(netCache().f,p.id+':GND');st.coil=act&&v>=c.op&&ref;
+  const ref=!gpioOn(p.id+':IN')||netHasGnd(netCache().f,p.id+':GND');st.coil=act&&!st.burnt&&v>=c.op&&ref;
   const want=st.coil;if(want===st.want)return;st.want=want;const g=++st.g;
   sAt(want?8000:4000,()=>{if(st.g!==g)return;st.on=want;ver++;devStep(devNow())})},   // operate 8 ms, release 4 ms (within the data sheet's 10 / 5 ms)
  ins:(p,a,dis,sel)=>`<span>trigger</span>${sel('trigger',['low','high'])}<span>coil</span>${sel('coil',['5V','3V'])}<span>Low trigger: IN low turns the relay on (IN left open = off). It switches about 8 ms after IN changes (data sheet: within 10 ms on, 5 ms off). COM connects to NC at rest and to NO when on: wire your load through COM and NO with its own supply.</span>`,
@@ -168,22 +170,36 @@ regSensor('relay',{name:'Relay module',vmin:0,vmax:99,group:'Motors and actuator
 // IN1 = IN2 = fast motor stop (brake); EN low = free-running stop (coast). Saturation drop: data sheet 1.35 V (high side) + 1.2 V (low side) at 1 A; about
 // 1 V + 0.9 V for a small motor here. Inputs: VIH min 2.3 V (3.3 V logic is fine). Logic supply VSS 4.5-7 V: from the module's 78M05 when the 5V jumper is
 // on and VS is at least about 7 V, otherwise from the 5V pin. ENA / ENB jumpers tie the enables to 5 V (motor always enabled); take them off for PWM speed control.
-const L298={hi:1.0,lo:0.9};
+const L298={hi:1.0,lo:0.9,theta:10,tauT:10,tOff:150,tOn:130};
+// Heat: the bridge loses about 1.9 V x I + 0.5 ohm x I^2 per channel (data sheet: total saturation 1.8-3.2 V at 1 A, up to 4.9 V at 2 A); with the module's
+// heatsink about 10 °C per watt, settling in about 10 s. The L298 has over-temperature protection: at about 150 °C its outputs switch off (motors coast)
+// and come back below about 130 °C. That allows 2 A on each channel at once (4 A in total, the data sheet's DC rating), about 3.4 A on one channel.
+// Peak current: 3 A (non-repetitive); a motor's start-up current above that is reported.
 function l298(p){const st=devOf(p),a=p.attrs||{},f=netCache().f,vs=supV(p,'12V','GND',true),reg=a.reg!='off';
- const vext=supV(p,'5V','GND',true),logic=Math.max(reg&&vs<=35?(vs>=7?5:Math.max(0,vs-2)):0,vext),gnd=netHasGnd(f,p.id+':GND');
+ const vext=supV(p,'5V','GND',true),logic=Math.max(reg&&vs<=35&&!st.regDead?(vs>=7?5:Math.max(0,vs-2)):0,vext),gnd=netHasGnd(f,p.id+':GND');
  const ref=gnd||!['ENA','ENB','IN1','IN2','IN3','IN4'].some(n=>gpioOn(p.id+':'+n));   // inputs driven by the board need a common ground
- const on=!st.burnt&&vs>=4.5&&logic>=4.5&&ref,en=k=>(a['en'+k]||'jumper')=='jumper'?true:lvl(p.id+':EN'+k)===1;
+ const on=!st.burnt&&!st.hot&&vs>=4.5&&logic>=4.5&&ref,en=k=>(a['en'+k]||'jumper')=='jumper'?true:lvl(p.id+':EN'+k)===1;
  const ch=(k,i1,i2)=>!on||!en(k)?[null,null]:[lvl(p.id+':'+i1)===1?'H':'L',lvl(p.id+':'+i2)===1?'H':'L'];
- return{vs,logic,gnd,on,reg,A:ch('A','IN1','IN2'),B:ch('B','IN3','IN4')}}
+ return{vs,vext,logic,gnd,on,reg,A:ch('A','IN1','IN2'),B:ch('B','IN3','IN4')}}
 const l298Out=(p,pin)=>{const o=l298(p),m={OUT1:o.A[0],OUT2:o.A[1],OUT3:o.B[0],OUT4:o.B[1]}[pin];return m==null?null:m=='H'?o.vs-L298.hi:L298.lo};
 regSensor('l298n',{name:'L298N motor driver',vmin:0,vmax:99,group:'Motors and actuators',attrs:{enA:'jumper',enB:'jumper',reg:'on'},pos:[300,300],
  state:()=>({}),
  vout:(p,pin)=>/^OUT[1-4]$/.test(pin)?l298Out(p,pin):null,
- derived:1,rail:(p,pin)=>{if(pin!='5V'||(p.attrs||{}).reg=='off')return 0;const vs=supV(p,'12V','GND',true);return vs>=7&&vs<=35?5:0},railNeg:()=>'GND',
+ derived:1,rail:(p,pin)=>{if(pin!='5V'||(p.attrs||{}).reg=='off'||devOf(p).regDead)return 0;const vs=supV(p,'12V','GND',true);return vs>=7&&vs<=35?5:0},railNeg:()=>'GND',
  drive:(p,st,pin)=>{if(!/^OUT/.test(pin))return null;const v=l298Out(p,pin);return v==null?null:v>2.5?1:0},
  tick(p,st,t){if(!M)return;const o=l298(p),a=p.attrs||{},drv=['ENA','ENB','IN1','IN2','IN3','IN4'].some(n=>gpioOn(p.id+':'+n));
-  if(o.vs>46&&!st.burnt){st.burnt=true;mwarn(p,st,'burn',o.vs+' V on VS: the L298 allows at most 46 V. It is destroyed for this run.')}
-  if(o.reg&&o.vs>35)mwarn(p,st,'reg','VS is '+o.vs+' V with the 5V jumper on: the on-board 78M05 regulator takes at most 35 V. Remove the jumper and feed 5 V to the 5V pin.');
+  if(o.vs>46)partFail(p,st,fmtV(o.vs)+' V on VS (12V pin): the L298 allows at most 46 V. It is destroyed for this run.');
+  if(o.vext>7.005)partFail(p,st,fmtV(o.vext)+' V on the 5V pin (the L298\'s logic supply VSS: 4.5-7 V, 7 V absolute maximum). It is destroyed for this run.');
+  if(o.reg&&o.vs>35&&!st.regDead){st.regDead=true;ver++;mwarn(p,st,'reg','VS is '+fmtV(o.vs)+' V with the 5V jumper on: the on-board 78M05 regulator takes at most 35 V, so it is destroyed. The module has no 5 V logic supply now: take the jumper off and feed 5 V to the 5V pin.')}
+  else if(o.reg&&o.vs>12)mwarn(p,st,'hot','VS is '+fmtV(o.vs)+' V with the 5V jumper on: the on-board 78M05 turns the extra '+fmtV(o.vs-5)+' V into heat and gets very hot (module makers say: jumper on only up to 12 V). Take the jumper off and feed 5 V to the 5V pin.');
+  // current of the motors on each channel, and the chip's temperature
+  const ch={A:['OUT1','OUT2'],B:['OUT3','OUT4']},I={A:0,B:0},f=netCache().f;
+  for(const q of parts)if(q.type=='dcmotor'){const m1=f(q.id+':M1'),m2=f(q.id+':M2');for(const k in ch){const a=f(p.id+':'+ch[k][0]),b=f(p.id+':'+ch[k][1]);if((m1===a&&m2===b)||(m1===b&&m2===a))I[k]+=devOf(q).i||0}}
+  for(const k in I)if(I[k]>3)mwarn(p,st,'pk'+k,'channel '+k+' draws about '+I[k].toFixed(1)+' A when the motor starts: above the L298\'s 3 A peak (2 A continuous). A real L298 can be damaged: use a lower motor voltage, or a bigger driver.');
+  const P=I.A*(1.9+0.5*I.A)+I.B*(1.9+0.5*I.B);if(st.tj==null){st.tj=25;st.tt=t}const dt=t-st.tt;st.tt=t;
+  if(dt>0){const tss=25+(st.pw||0)*L298.theta;st.tj=tss+(st.tj-tss)*Math.exp(-dt/L298.tauT)}st.pw=P;st.ia=I.A;st.ib=I.B;
+  if(!st.hot&&st.tj>=L298.tOff){st.hot=true;st.trips=(st.trips||0)+1;mwarn(p,st,'tsd','the L298 reached about '+L298.tOff+' °C ('+I.A.toFixed(1)+' A on channel A, '+I.B.toFixed(1)+' A on channel B; it carries 2 A per channel at most): its over-temperature protection switched the outputs off. They come back when it cools, so the motors stop and start until the current is lowered.');drvDirty()}
+  else if(st.hot&&st.tj<=L298.tOn){st.hot=false;drvDirty()}
   if(drv&&!o.gnd)mwarn(p,st,'gnd','the module GND is not joined to the board GND: the inputs have no common reference, so the motors do not respond. Wire GND to both the supply − and the board GND.');
   if(drv&&o.vs<4.5)mwarn(p,st,'vs','no motor supply on 12V (VS is '+o.vs+' V; the supply − must be on the module GND): the outputs stay off.');
   else if(drv&&o.logic<4.5)mwarn(p,st,'logic','the logic supply is only '+o.logic.toFixed(1)+' V (needs 4.5-7 V): with the 5V jumper on, VS must be at least about 7 V for the regulator; otherwise feed 5 V to the 5V pin.');
@@ -196,20 +212,32 @@ regSensor('l298n',{name:'L298N motor driver',vmin:0,vmax:99,group:'Motors and ac
 // ---------- DC motor (TT gear motor by default: 3-6 V, about 200 rpm at 6 V). Speed follows the averaged terminal voltage above a starting voltage; the
 // speed settles with the mechanical time constant when driven (or braked: both terminals driven at the same voltage) and runs down more slowly when free (coast).
 // It needs a driver: a GPIO pin gives a few tens of mA, a motor needs hundreds of mA just to start.
-const MOT={tauE:0.02,tau:0.15,tauBrake:0.07,tauCoast:0.25};   // seconds: electrical averaging, driven, braked, free-running (a geared motor stops quickly)
+const MOT={tauE:0.02,tau:0.15,tauBrake:0.07,tauCoast:0.25,burn:52};
+// Current: the winding resistance is the rated voltage / the stall current (TT motor: 6 V / 1.5 A = 4 ohm, Adafruit's measurement), the no-load current
+// about 11 % of the stall current (0.16 A); the speed stands for the motor's back-voltage, so the current is (V - back-voltage) / R: high at start-up and
+// when braking, low once it runs. Heat: above 1.5 x its rated voltage it heats as (V / Vrated)^2 - 2.25 a second and burns out at 52 (about 30 s at 2 x,
+// 3 s at 4.7 x: 28 V on a 6 V motor); a burnt-out winding is open, so it no longer turns.   // seconds: electrical averaging, driven, braked, free-running (a geared motor stops quickly)
 function motAdvance(p,st,t){if(st.t==null){st.t=t;return}const dt=t-st.t;if(dt<=0)return;st.t=t;
+ if(st.burnt){st.vin=0;st.drv=0;st.brk=false}
  const ke=Math.exp(-dt/MOT.tauE);st.va=st.vin+(st.va-st.vin)*ke;st.dr=st.drv+(st.dr-st.drv)*ke;
  const r=sv(p,'rated',6),n0=sv(p,'rpm',200),vs=Math.min(sv(p,'vstart',1),r*0.9),s=Math.abs(st.va),tgt=s<=vs?0:Math.sign(st.va)*(s-vs)/(r-vs)*n0;
  const tau=st.dr>0.5?(Math.abs(st.va)<0.05&&st.brk?MOT.tauBrake:MOT.tau):MOT.tauCoast,km=Math.exp(-dt/tau);
  st.ang=(st.ang+6*(tgt*dt+(st.rpm-tgt)*tau*(1-km)))%360;st.rpm=tgt+(st.rpm-tgt)*km}
-regSensor('dcmotor',{name:'DC motor',vmin:0,vmax:99,group:'Motors and actuators',attrs:{rated:'6',rpm:'200',vstart:'1'},pos:[460,280],
- state:()=>({t:null,rpm:0,ang:0,va:0,dr:0,vin:0,drv:0,brk:false}),
+regSensor('dcmotor',{name:'DC motor',vmin:0,vmax:99,group:'Motors and actuators',attrs:{rated:'6',rpm:'200',vstart:'1',stall:'1.5'},pos:[460,280],
+ state:()=>({t:null,rpm:0,ang:0,va:0,dr:0,vin:0,drv:0,brk:false,i:0}),
  tick(p,st,t){motAdvance(p,st,t);const a=netVolt(p.id+':M1'),b=netVolt(p.id+':M2');
-  if((a&&a.gpio)||(b&&b.gpio)){if(!(a&&b&&a.v===b.v))mwarn(p,st,'gpio','connected straight to a GPIO pin ('+((a&&a.gpio)||b.gpio)+'): a pin gives a few tens of mA, a motor needs hundreds of mA to start, so it does not turn (and the pin can be damaged). Use a driver: an L298N, or a transistor with a flyback diode.');st.vin=0;st.drv=0;st.brk=false;return}
+  if((a&&a.gpio)||(b&&b.gpio)){if(!(a&&b&&a.v===b.v))mwarn(p,st,'gpio','connected straight to a GPIO pin ('+((a&&a.gpio)||b.gpio)+'): a pin gives a few tens of mA, a motor needs hundreds of mA to start, so it does not turn (and the pin can be damaged). Use a driver: an L298N, or a transistor with a flyback diode.');st.vin=0;st.drv=0;st.brk=false;st.i=0;return}
   if(a&&b){st.vin=a.v-b.v;st.drv=1;st.brk=Math.abs(st.vin)<0.05;if((a.brd||b.brd)&&Math.abs(st.vin)>0)mwarn(p,st,'brd','runs straight from the board\'s supply pin: fine for a quick test, but a motor\'s current and noise can reset the board. Use a driver with its own supply.')}
   else{st.vin=0;st.drv=0;st.brk=false}
-  if(Math.abs(st.vin)>1.5*sv(p,'rated',6))mwarn(p,st,'over',Math.abs(st.vin).toFixed(1)+' V across a motor rated '+sv(p,'rated',6)+' V: it runs too fast and overheats.')},
- ins:p=>numIn(p,'rated','rated voltage',1,24,0.5,6,'V')+numIn(p,'rpm','speed at rated V',1,30000,1,200,'rpm')+numIn(p,'vstart','starting voltage',0,5,0.1,1,'V')+`<span>Speed follows the voltage across M1-M2 (above the starting voltage); M1 more positive turns it clockwise. Drive it from an L298N (or a transistor), not straight from a pin.</span>`,
+  const r=sv(p,'rated',6),x=Math.abs(st.vin)/r;
+  if(x>1.5)mwarn(p,st,'over',Math.abs(st.vin).toFixed(1)+' V across a motor rated '+r+' V: it runs too fast and overheats; far above its rating it burns out within seconds.');
+  if(M&&stress(st,'heat',x>1.5?x*x-2.25:0,t)>=MOT.burn)partFail(p,st,'it ran at '+Math.abs(st.vin).toFixed(1)+' V (rated '+r+' V) until it overheated and burnt out (the winding opened): it no longer turns.');
+  if(st.burnt){st.vin=0;st.drv=0;st.brk=false}
+  // current through the winding (for the driver's heat)
+  const stall=Math.max(0.01,sv(p,'stall',1.5)),R=r/stall,n0=sv(p,'rpm',200),vs=Math.min(sv(p,'vstart',1),r*0.9),ve=Math.abs(st.rpm)<0.5?0:Math.sign(st.rpm)*(vs+Math.abs(st.rpm)/n0*(r-vs));
+  const rs=[a,b].some(x=>x&&x.src&&part(x.src)&&part(x.src).type=='l298n')?0.5:0;   // the L298's own resistance (0.5 ohm, as in its heat) limits the current too
+  st.i=st.drv>0.5?Math.abs(st.va-ve)/(R+rs)+(Math.abs(st.rpm)>0.5?0.107*stall:0):0},
+ ins:p=>numIn(p,'rated','rated voltage',1,24,0.5,6,'V')+numIn(p,'rpm','speed at rated V',1,30000,1,200,'rpm')+numIn(p,'vstart','starting voltage',0,5,0.1,1,'V')+numIn(p,'stall','stall current at rated V',0.05,20,0.05,1.5,'A')+`<span>Speed follows the voltage across M1-M2 (above the starting voltage); M1 more positive turns it clockwise. Drive it from an L298N (or a transistor), not straight from a pin. Far above its rated voltage it overheats and burns out.</span>`,
  svg:p=>{const st=devOf(p);motAdvance(p,st,devNow());return artTT(p,st)},
  box:[-14,-32,248,104],pins:{M1:[0,0],M2:[0,20]},cat:'DC motor (TT gear motor)',wk:'board-dc-motor'});
 
@@ -226,8 +254,10 @@ regSensor('stepper',{name:'28BYJ-48 stepper + ULN2003',vmin:0,vmax:99,group:'Mot
   const drv=['IN1','IN2','IN3','IN4'].some(n=>gpioOn(p.id+':'+n)),gnd=netHasGnd(netCache().f,p.id+':GND');
   if(drv&&!gnd)mwarn(p,st,'gnd','the ULN2003 board GND is not joined to the board GND: the inputs have no common reference, so the motor does not move.');
   if(drv&&v<4)mwarn(p,st,'v','the motor supply is '+v+' V: the 28BYJ-48 is a 5 V motor and has too little torque to turn below about 4 V. Power the ULN2003 board (+ and −) from 5 V.');
-  if(v>6.5)mwarn(p,st,'over',v+' V on a 5 V motor: the coils overheat (use the 12 V version of the 28BYJ-48 for 12 V).');
-  const ok=v>=4&&(gnd||!drv);if(!ok){st.bits=bits;return}
+  if(v>6.5)mwarn(p,st,'over',fmtV(v)+' V on a 5 V motor: the coils overheat and burn out within seconds to a minute (use the 12 V version of the 28BYJ-48 for 12 V).');
+  // a powered coil above 6.5 V heats as (V / 5)^2 - 1.69 a second; burnt out at 52 (about 13 s at 12 V)
+  if(stress(st,'coil',bits&&v>6.5?(v/5)**2-1.69:0,t)>=52)partFail(p,st,'its coils burnt out after running at '+fmtV(v)+' V (it is a 5 V motor): it no longer moves.');
+  const ok=v>=4&&(gnd||!drv)&&!st.burnt;if(!ok){st.bits=bits;return}
   if(bits===st.bits)return;st.bits=bits;
   // pins written together reach the page one at a time at the same instant: undo what the in-between pattern did, then take the final one
   if(st.ct===t&&st.snap)Object.assign(st,st.snap,{hist:st.snap.hist.slice()});else st.snap={e:st.e,pos:st.pos,lt:st.lt,f:st.f,missed:st.missed,run:st.run,hist:st.hist.slice()};st.ct=t;
@@ -247,7 +277,10 @@ regSensor('stepper',{name:'28BYJ-48 stepper + ULN2003',vmin:0,vmax:99,group:'Mot
 // ---------- vibration motor module (coin motor with a transistor driver, 3-5 V). IN high runs it; PWM on IN sets the strength (the motor averages it).
 regSensor('vibmotor',{name:'Vibration motor module',vmin:3.0,vmax:5.5,group:'Motors and actuators',attrs:{},pos:[460,200],
  state:()=>({t:null,in:0,m:0}),
- tick(p,st,t){const pw=devPower(p),now=t;if(st.t!=null&&now>st.t){const k=Math.exp(-(now-st.t)/0.05);st.m=st.in+(st.m-st.in)*k}st.t=now;st.in=pw.on&&lvl(p.id+':IN')===1?1:0},
+ tick(p,st,t){let pw=devPower(p);const now=t;if(st.t!=null&&now>st.t){const k=Math.exp(-(now-st.t)/0.05);st.m=st.in+(st.m-st.in)*k}st.t=now;
+  // above about 6 V (assumed: no data-sheet figure for these modules) the coin motor overheats and burns out within seconds
+  const run=pw.on&&lvl(p.id+':IN')===1,va=vabsOf(p);if(M&&!st.burnt&&stress(st,'v',run&&pw.v>va?(pw.v/va)**2*4:0,t)>=20){partFail(p,st,fmtV(pw.v)+' V on VCC (about '+va+' V at most): its motor burnt out.');pw=devPower(p)}
+  st.in=pw.on&&lvl(p.id+':IN')===1?1:0},
  ins:()=>`<span>IN high runs the motor (through the module's transistor); PWM on IN sets the strength. VCC 3-5 V.</span>`,
  svg:p=>{const st=devOf(p);let m=st.m;if(st.t!=null){const now=devNow();if(now>st.t)m=st.in+(st.m-st.in)*Math.exp(-(now-st.t)/0.05)}return artVib(p,m)},
  box:[-24,-40,130,136],pins:{IN:[100,0],VCC:[100,20],GND:[100,40]},cat:'Vibration motor module',wk:'board-vibration-motor'});

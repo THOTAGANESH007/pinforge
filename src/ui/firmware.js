@@ -35,11 +35,11 @@ function fwTick(){if(!M||!run)return;const w0=performance.now(),clk=M.sysclk(),w
  while(M.cy-tickC0<want&&!M.halted){M.step();if(!(++n&1023)){M.setPin();if(performance.now()-w0>8)break}}
  const dc=M.cy-tickC0;simT+=dc/clk;tickC0=M.cy;devStep(simT);spd=spd*.9+0.1*Math.min(1,(dc/clk)/0.01);
  termPoll(simNow());if(sbuf){const c=$('con');c.textContent+=sbuf;sbuf='';c.scrollTop=1e9}
- if(M.halted){log('CPU halted: '+M.halted);stopSim()}}
-function bootFw(){initS();devReset();btnReset();$('con').textContent='';rx='';sbuf='';termReset();LA={};SC={};SCALIAS={};SCC={};SCS={};PWMON={};UARTON={};txEnd=[0,0,0];LAalias={};I2CON={};SPION={};SPLS={};LANAME={};I2CLOG.length=0;I2CDGL.length=0;I2CLS[0]={};I2CLS[1]={};I2CLS[2]={};I2CSEL=[null,null,null];I2CC={};I2CDG={};DRVP=parts.some(p=>I2CD[p.type]&&I2CD[p.type].drive&&!I2CD[p.type].evt);i2cMonLast='';
+ if(M.halted){if(!/^✖/.test(M.halted))log('CPU halted: '+M.halted);stopSim()}}   // a damaged board (damage.js) has already said why
+function bootFw(){initS();devReset();dmgReset();btnReset();$('con').textContent='';rx='';sbuf='';termReset();LA={};SC={};SCALIAS={};SCC={};SCS={};PWMON={};UARTON={};txEnd=[0,0,0];LAalias={};I2CON={};SPION={};SPLS={};LANAME={};I2CLOG.length=0;I2CDGL.length=0;I2CLS[0]={};I2CLS[1]={};I2CLS[2]={};I2CSEL=[null,null,null];I2CC={};I2CDG={};DRVP=parts.some(p=>I2CD[p.type]&&I2CD[p.type].drive&&!I2CD[p.type].evt);i2cMonLast='';
  M=BRD.create(HOST);M.load(FW.bytes,BRD.flashBase);const sp=M.rd32(BRD.flashBase),rv=M.rd32(BRD.flashBase+4);
  if(!BRD.vecOk(sp,rv)){log('Invalid firmware: bad vector table (SP=0x'+sp.toString(16)+', reset=0x'+rv.toString(16)+')');M=null;return}
- simT=0;tickC0=0;spd=1;sel=sel&&sel.k=='p'?sel:null;run=true;M.reset();tickC0=M.cy;laSample();scSample();fwTimer=setInterval(fwTick,10);log('Running '+FW.name);setDock(dockT=='build'?'serial':dockT);chips();draw()}
+ simT=0;tickC0=0;spd=1;sel=sel&&sel.k=='p'?sel:null;run=true;log('Running '+FW.name);M.reset();tickC0=M.cy;laSample();scSample();fwTimer=setInterval(fwTick,10);setDock(dockT=='build'?'serial':dockT);chips();draw()}   // 'Running' first: a fault found at reset (damage.js) comes after it
 function stopSim(){if(!run&&!M)return;clearInterval(fwTimer);run=false;M=null;pend=null;Object.keys(S).forEach(p=>S[p]={m:'INPUT',o:0,pw:null});chips();draw()}
 $('bBuild').onclick=doBuild;$('bRun').onclick=doRun;$('bStop').onclick=()=>{if(run){stopSim();log('Simulation stopped.')}};
 function setFw(f){if(run)stopSim();FW=f;if(fileTab=='c')showFile('c');chips();$('stFlash').textContent='Flash '+(f.info?f.info.size:f.used||'–')+' / '+BRD.flashSize+' B'}

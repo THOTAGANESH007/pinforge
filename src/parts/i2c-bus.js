@@ -12,10 +12,14 @@ function netHasGnd(f,node){const r=f(node);for(const m of nodes())if(f(m)===r&&m
 function railV(f,node){const r=f(node);let v=0;for(const m of nodes()){if(f(m)!==r)continue;if(m==BID+':5V')v=Math.max(v,5);else if(m.startsWith(BID+':3V3'))v=Math.max(v,3.3);else if(!m.startsWith(BID+':')){const i=m.lastIndexOf(':'),q=part(m.slice(0,i));if(q&&q.type=='psu5'&&m.slice(i+1)=='5V')v=Math.max(v,5);else if(q&&I2CD[q.type]&&I2CD[q.type].rail&&!I2CD[q.type].derived)v=Math.max(v,I2CD[q.type].rail(q,m.slice(i+1))||0)}}return v}   // part sources: 5 V supply, DC supply
 function i2cDevsOn(k){const pins=i2cPins(k),key='d'+k+pins.join();if(I2CC[key])return I2CC[key];const f=netf();
  return I2CC[key]=parts.filter(p=>D[p.type].i2c&&f(p.id+':SCL')==f(BID+':'+pins[0])&&f(p.id+':SDA')==f(BID+':'+pins[1]))}
-// is a module powered? over-voltage destroys it for the rest of the run, like the real part
-function devPower(p){const c=I2CC['pw'+p.id];if(c)return c;const d=I2CD[p.type],f=netf(),v=railV(f,p.id+':VCC'),gnd=netHasGnd(f,p.id+':GND'),st=devOf(p),vmax=(d.vmaxOf?d.vmaxOf(p):d.vmax);
- if(v>vmax+0.25&&gnd&&!st.burnt){st.burnt=true;i2cDiag('burn'+p.id,p.id+' ('+d.name+'): '+v+' V on a part rated '+d.vmin+'-'+vmax+' V. It is destroyed for this run (a real part would be damaged)')}
- return I2CC['pw'+p.id]={v,gnd,on:gnd&&!st.burnt&&v>=(d.vminOf?d.vminOf(p):d.vmin)&&v<=vmax+0.25}}
+// is a module powered? Above its operating maximum it still works, with a note; above its absolute maximum (damage.js) it is destroyed for the rest of
+// the run, like the real part (a part marked slow, a motor, burns out over a few seconds instead: its own tick does that)
+function devPower(p){const c=I2CC['pw'+p.id];if(c)return c;const d=I2CD[p.type],f=netf(),v=railV(f,p.id+':VCC'),gnd=netHasGnd(f,p.id+':GND'),st=devOf(p),vmax=(d.vmaxOf?d.vmaxOf(p):d.vmax),
+  vmin=d.vminOf?d.vminOf(p):d.vmin,vabs=typeof vabsOf=='function'?vabsOf(p):vmax+0.25;
+ if(gnd&&v>vmax+0.005&&M){if(v<=vabs+0.005||d.slow)ovWarn(p,st,v,vmin,vmax,vabs);
+  if(v>vabs+0.005&&!st.burnt&&!d.slow){{st.burnt=true;i2cDiag('burn'+p.id,p.id+' ('+d.name+'): '+fmtV(v)+' V on VCC, above its '+vabs+' V absolute maximum (operating range '+vmin+'-'+vmax+' V). It is destroyed for this run (a real part would be damaged)');
+    log('✖ '+p.id+' ('+d.name+'): '+fmtV(v)+' V on VCC, above its '+vabs+' V absolute maximum (operating range '+vmin+'-'+vmax+' V). It is destroyed for this run (a real part would be damaged).');st.why=fmtV(v)+' V on VCC (absolute maximum '+vabs+' V)'}}}
+ return I2CC['pw'+p.id]={v,gnd,on:gnd&&!st.burnt&&v>=vmin&&(d.slow||v<=vabs+0.005)}}
 // pull-ups, rise time and drive strength of the bus (external resistors to a rail + modules' on-board resistors)
 function busInfo(k){const pins=i2cPins(k),key='b'+k+pins.join();if(I2CC[key])return I2CC[key];
  const g=netf(true),devs=i2cDevsOn(k),rails=x=>railV(g,x);

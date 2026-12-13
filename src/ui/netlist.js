@@ -19,4 +19,4 @@ function ares(p){const f=netf(),r=f(BID+':'+p);let g=0;
   else{const x=anROf(m);if(x!=null)R=x;else if(anOf(m)!=null)R=0;else{const dv=drvOf(m);if(dv===0||dv===1)R=0}}
   if(R!=null)g+=R<=0?Infinity:1/R});
  return g?1/g:Infinity}
-function ledB(f,t){const a=sense(f,t.id+':A'),c=sense(f,t.id+':C');return a.hi&&c.lo?Math.max(.2,a.lvl):0}
+function ledB(f,t){if(DV[t.id]&&DV[t.id].burnt)return 0;const a=sense(f,t.id+':A'),c=sense(f,t.id+':C');return a.hi&&c.lo?Math.max(.2,a.lvl):0}   // a burnt-out LED (damage.js) stays dark

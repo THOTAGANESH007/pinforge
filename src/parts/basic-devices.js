@@ -13,7 +13,7 @@ const devOf=t=>DV[t.id]||(DV[t.id]=newDev(t));
 function devReset(){for(const k in DV)delete DV[k]}
 function integ(st,k,v,t){const a=st.avg[k]||(st.avg[k]={v:0,t,a:0});const dt=t-a.t;if(dt>0){const d=Math.exp(-dt/TAU);a.a=a.a*d+a.v*(1-d);a.t=t}a.v=v}
 function avg(st,k,t){const a=st.avg[k];if(!a)return 0;const d=Math.exp(-Math.max(0,t-a.t)/TAU);return a.a*d+a.v*(1-d)}
-function devStep(t){for(const p of parts){const f=DEVT[p.type];if(f)f(p,devOf(p),t)}}
+function devStep(t){for(const p of parts){const f=DEVT[p.type];if(f)f(p,devOf(p),t)}if(M)brdGuard(t)}   // brdGuard: the board's own pin limits (damage.js)
 // ----- LCD (HD44780), 4-bit and 8-bit, write-only (RW low)
 function lcdNew(){return{dd:new Uint8Array(128).fill(32),cg:new Uint8Array(64),ac:0,cgm:false,id:1,s:0,disp:0,cur:0,blink:0,shift:0,dl8:true,nib:null,e:0,n:1,pw:false,writes:0}}
 function lcdMove(L,dir){L.ac+=dir;if(L.cgm){L.ac&=63;return}

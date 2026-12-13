@@ -1,6 +1,7 @@
 // ---------- drawing
 function bandsOf(v){const c=['#000','#7a4a1a','#e03030','#ff8c1a','#f4d03f','#2ecc71','#3b9dff','#b57bff','#888','#fff'];const s=String(Math.round(v)),d=s.length<2?s+'0':s;return[c[+d[0]],c[+d[1]],c[Math.max(0,s.length-2)]]}
 const boardSvg=()=>BRD.svg();
+let BDMG=null;   // the board was damaged in this run (damage.js): {msg}, shown on the canvas until the next Run
 function partSvg(t,f){const a=t.attrs||{};let h='';
  if(t.type=='led'){const b=ledB(f,t),c=LC[a.color]||LC.red;h=`<line x1="0" y1="30" x2="0" y2="60" stroke="#aab" stroke-width="2"/><line x1="20" y1="30" x2="20" y2="60" stroke="#aab" stroke-width="2"/>${b?`<circle cx="10" cy="14" r="32" fill="${c}" opacity="${.35*b}"/>`:''}<path d="M-8 30V10a18 18 0 0 1 36 0V30z" fill="${c}" fill-opacity="${b?.55+.45*b:.4}" stroke="#0006"/><rect x="-12" y="28" width="44" height="5" rx="1" fill="${c}" fill-opacity="${b?1:.5}"/>`}
  if(t.type=='res'){const bands=bandsOf(+a.value||220);h=`<line x1="0" y1="0" x2="80" y2="0" stroke="#aab" stroke-width="2"/><rect x="16" y="-9" width="48" height="18" rx="8" fill="#d8b98a"/>`+bands.map((c,i)=>`<rect x="${24+i*8}" y="-9" width="4" height="18" fill="${c}"/>`).join('')+`<rect x="56" y="-9" width="3" height="18" fill="#c9a000"/>`}
@@ -17,9 +18,12 @@ function draw(){ver++;const f=netf();let h='<g data-board>'+boardSvg()+'</g>',cn
   if(r.bad)h+=`<path class="wbad" d="${d}" stroke="#ff3b3b" stroke-width="3" stroke-dasharray="5 6" fill="none" pointer-events="none"/>`;   // lies on top of another wire (wiring.js)
   if(s&&!locked())wHandles(r).forEach(q=>hs+=`<rect data-h="${i}:${q.k}" x="${q.x-5}" y="${q.y-5}" width="10" height="10" rx="2" fill="#fff" stroke="#2f6fed" stroke-width="2" style="cursor:${q.ax?'ns':'ew'}-resize"/>`)});
  parts.forEach(t=>{const d=D[t.type],s=sel&&sel.k=='p'&&sel.id==t.id,bx=d.box;
-  h+=`<g data-p="${t.id}" transform="translate(${t.x},${t.y}) rotate(${(t.rot||0)*90})" style="cursor:${locked()?'default':'move'}"><rect x="${bx[0]}" y="${bx[1]}" width="${bx[2]}" height="${bx[3]}" fill="transparent"${s?' stroke="#3ddc97" stroke-dasharray="4 3" rx="4"':''}/>${partSvg(t,f)}</g>`;
+  const dv=DV[t.id],bad=dv&&dv.burnt;
+  h+=`<g data-p="${t.id}" transform="translate(${t.x},${t.y}) rotate(${(t.rot||0)*90})" style="cursor:${locked()?'default':'move'}"${bad?' opacity=".6"':''}><rect x="${bx[0]}" y="${bx[1]}" width="${bx[2]}" height="${bx[3]}" fill="transparent"${s?' stroke="#3ddc97" stroke-dasharray="4 3" rx="4"':''}/>${partSvg(t,f)}</g>`;
   const c=rotv([bx[0]+bx[2]/2,bx[1]+bx[3]/2],t.rot),ex=(t.rot%2?bx[3]:bx[2])/2,ey=(t.rot%2?bx[2]:bx[3])/2;
-  h+=`<text x="${t.x+c[0]}" y="${d.lblb?t.y+c[1]+ey+13:t.y+c[1]-ey-5}" class="plbl" fill="#8fa0b5" font-size="9" text-anchor="middle" font-family="monospace">${t.id}${t.type=='res'?' '+(t.attrs.value||220)+'Ω':''}</text>`});
+  h+=`<text x="${t.x+c[0]}" y="${d.lblb?t.y+c[1]+ey+13:t.y+c[1]-ey-5}" class="plbl" fill="#8fa0b5" font-size="9" text-anchor="middle" font-family="monospace">${t.id}${t.type=='res'?' '+(t.attrs.value||220)+'Ω':''}</text>`;
+  if(bad)h+=dmgTag(t.x+c[0],t.y+c[1],dv.why)});   // a damaged part: red tag in its middle, the reason on hover
+ if(BDMG){const a=BRD.dmgAt||[120,16];h+=dmgTag(a[0],a[1],BDMG.msg,'✖ board damaged')}
  const all=BN.map(b=>[BID+':'+b.id,b.x,b.y,b.tip||b.l]);parts.forEach(t=>Object.keys(D[t.type].pins).forEach(k=>{const p=pinGeo(t.id+':'+k).p;all.push([t.id+':'+k,p[0],p[1],k])}));
  h+=hs;   // segment handles of the selected wire, above the parts
  if(pend){const pv=wPreview();if(pv){h+=`<path class="wprev" d="${pathOf(pv.pts)}" stroke="${pv.bad?'#ff6b6b':'#7fb0ff'}" stroke-width="2.5" stroke-dasharray="6 5" fill="none" pointer-events="none"/>`;pendPts.forEach(p=>h+=`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#7fb0ff" pointer-events="none"/>`)}}

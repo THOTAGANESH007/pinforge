@@ -907,7 +907,7 @@
         ],
         [
           "hc1:ECHO",
-          "bluepill:PB1",
+          "bluepill:PB11",
           "blue"
         ]
       ]
@@ -1427,7 +1427,7 @@
   },
   {
     "id": "hcsr04_scope",
-    "title": "HC-SR04 TRIG and ECHO on the oscilloscope (PB0 / PB1)",
+    "title": "HC-SR04 TRIG and ECHO on the oscilloscope (PB0 / PB11)",
     "file": "hcsr04_distance.c",
     "circuit": {
       "parts": [
@@ -1480,7 +1480,7 @@
         ],
         [
           "hc1:ECHO",
-          "bluepill:PB1",
+          "bluepill:PB11",
           "blue"
         ],
         [
@@ -1490,7 +1490,7 @@
         ],
         [
           "osc1:CH2",
-          "bluepill:PB1",
+          "bluepill:PB11",
           "cyan"
         ],
         [

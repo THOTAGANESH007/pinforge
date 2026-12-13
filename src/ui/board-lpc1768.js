@@ -17,5 +17,11 @@ BOARDS.lpc1768=(()=>{
    {sck:[['P0.15',0,15,3]],ssel:[['P0.16',0,16,3]],miso:[['P0.17',0,17,3]],mosi:[['P0.18',0,18,3]]}][k],o={};   // 2: the legacy SPI (SPI0), PINSEL function 3
    for(const s in O)o[s]=(O[s].find(([n,p,i,f])=>M&&M.pinFn(p,i)===f)||O[s][0])[0];return o},
   i2cPins:k=>k==0?['P0.28','P0.27']:k==1?((M&&M.pinFn(0,19)==3&&M.pinFn(0,20)==3)?['P0.20','P0.19']:['P0.1','P0.0']):['P0.11','P0.10'],adcPin:ch=>['P0.23','P0.24','P0.25','P0.26','P1.30','P1.31','P0.3','P0.2'][ch]||null,
+  // voltage limits (damage.js), LPC1768 data sheet (limiting values): VDD(3V3) 2.4-3.6 V, absolute maximum 4.6 V; 5 V tolerant digital pins 5.5 V
+  // (valid while VDD is on, as here); a pin set to its ADC input (or AOUT) is not 5 V tolerant: it reads at most VREFP (3.3 V), absolute 5.1 V;
+  // P0.29 / P0.30 are USB pads (not marked 5 V tolerant): VDD + 0.5 V.
+  rails:{'3V3':{op:3.6,abs:4.6,what:'the LPC1768 supply VDD(3V3) (2.4-3.6 V)'}},
+  vlim:l=>{if(l=='P0.29'||l=='P0.30')return{op:3.6,abs:3.8,ft:0,kind:l+' is a USB pin, not 5 V tolerant'};const q=/^P(\d)\.(\d+)$/.exec(l),fn=q&&M&&M.pinFn?M.pinFn(+q[1],+q[2]):0,a=ALT[l]&&fn?ALT[l][fn-1]||'':'';
+   return /^AD0\.|^AOUT/.test(a)?{op:3.6,abs:5.1,ft:0,an:1,kind:l+' is set to '+a+': an analog pin is not 5 V tolerant'}:{op:5.5,abs:5.5,ft:1,kind:'5 V tolerant pin: 5.5 V at most'}},dmgAt:[380,12],
   addPos:(ty,n)=>({lcd:[100,520],seg7:[300,370],seg4:[420,520],kp:[560,560],buzz:[470,430],rgb:[470,450],sw:[470,430],bar:[100,370]})[ty]||[60+(n%5)*110,370+(n%2)*70]}})();
 useBoard(BOARDS.bluepill);   // the page starts on the Blue Pill; model.js needs BID / BN at load time

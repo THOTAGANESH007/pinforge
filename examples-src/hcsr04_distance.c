@@ -1,6 +1,7 @@
-/* HC-SR04 ultrasonic distance sensor: TRIG on PB0, ECHO on PB1, results on USART1 (PA9, 115200 baud).
+/* HC-SR04 ultrasonic distance sensor: TRIG on PB0, ECHO on PB11, results on USART1 (PA9, 115200 baud).
    A 12 us pulse on TRIG makes the sensor send 8 bursts at 40 kHz; about 300 us later ECHO goes high and stays high for the round-trip time
-   of the sound: 58.3 us per cm. TIM2 runs at 1 MHz and is used as a microsecond stopwatch. The sensor needs 5 V (the 5V pin of the Blue Pill).
+   of the sound: 58.3 us per cm. TIM2 runs at 1 MHz and is used as a microsecond stopwatch. The sensor needs 5 V (the 5V pin of the Blue Pill),
+   so ECHO is a 5 V signal: it goes to PB11, a five-volt tolerant (FT) pin. PA0-PA7, PB0, PB1, PB5 and PC13-PC15 are not 5 V tolerant.
    Select the sensor and change "distance" in the inspector while the program runs. */
 #define RCC_APB2ENR (*(volatile unsigned *)0x40021018)
 #define RCC_APB1ENR (*(volatile unsigned *)0x4002101C)
@@ -25,10 +26,10 @@ static void num(unsigned v) { char b[11]; int i = 0; do { b[i++] = '0' + v % 10;
 static unsigned us_now(void) { return TIM2_CNT & 0xFFFF; }
 static void wait_us(unsigned n) { unsigned t = us_now(); while (((us_now() - t) & 0xFFFF) < n); }
 static void wait_ms(unsigned n) { while (n--) wait_us(1000); }
-/* wait until ECHO (PB1) reaches "level"; returns the time waited in us, or -1 after "timeout" us */
+/* wait until ECHO (PB11) reaches "level"; returns the time waited in us, or -1 after "timeout" us */
 static int wait_echo(int level, unsigned timeout) {
     unsigned t = us_now();
-    while (((GPIOB_IDR >> 1) & 1) != (unsigned)level) if (((us_now() - t) & 0xFFFF) > timeout) return -1;
+    while (((GPIOB_IDR >> 11) & 1) != (unsigned)level) if (((us_now() - t) & 0xFFFF) > timeout) return -1;
     return (int)((us_now() - t) & 0xFFFF);
 }
 
@@ -37,9 +38,9 @@ int main(void) {
     RCC_APB1ENR |= 1u;                                            /* TIM2 */
     GPIOA_CRH = (GPIOA_CRH & ~0xF0u) | 0xB0u;                     /* PA9 alternate function push-pull */
     USART1_BRR = 69; USART1_CR1 = (1u << 13) | (1u << 3);
-    GPIOB_CRL = (GPIOB_CRL & ~0xFFu) | 0x42u;                     /* PB0 output (TRIG), PB1 floating input (ECHO) */
+    GPIOB_CRL = (GPIOB_CRL & ~0xFu) | 0x2u;                       /* PB0 output (TRIG); PB11 (ECHO) stays a floating input, its reset state */
     TIM2_PSC = 7; TIM2_ARR = 0xFFFF; TIM2_EGR = 1; TIM2_CR1 = 1;  /* 8 MHz / 8 = 1 MHz: one count per microsecond */
-    say("HC-SR04: TRIG = PB0, ECHO = PB1\r\n");
+    say("HC-SR04: TRIG = PB0, ECHO = PB11\r\n");
     for (;;) {
         GPIOB_BSRR = 1u; wait_us(12); GPIOB_BSRR = 1u << 16;      /* 12 us pulse */
         if (wait_echo(1, 2000) < 0) { say("no echo: is the sensor wired and powered with 5 V?\r\n"); wait_ms(500); continue; }

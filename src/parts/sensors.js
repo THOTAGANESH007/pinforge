@@ -20,7 +20,11 @@ function btnTick(){if(!M)return;for(const t of parts){if(t.type!='btn'||!!t.down
 const lvlMcu=node=>{const a=NC,b=NCv;NCv=-1;drvBusy=true;let v;try{v=lvl(node)}finally{drvBusy=false;NC=a;NCv=b}return v};
 const swarn=(st,k,msg)=>{const w=st.w||(st.w={});if(!w[k]){w[k]=1;log('⚠ '+msg)}};
 const msSince=(st,key)=>(M.cy-st[key])/M.sysclk()*1e3;
-function anOf(m){const i=m.lastIndexOf(':'),t=part(m.slice(0,i));if(!t)return null;const pin=m.slice(i+1);if(t.type=='pot'&&pin=='SIG')return t.val??2048;const s=I2CD[t.type];return s&&s.analog?s.analog(t,pin):null}
+// potentiometer wiper voltage: the knob's share of what is across VCC-GND. A pot on 5 V gives up to 5 V, so a 3.3 V ADC reads full scale from 2/3 of
+// the turn on. With nothing found on VCC it is taken as 3.3 V (as before: the reading follows the knob).
+let POTR={},POTRV=-1;   // supply across each pot, per net version (netf, not netCache: netCache itself asks for the pot's level)
+function potV(t){if(POTRV!==ver){POTR={};POTRV=ver}let v=POTR[t.id];if(v==null){const f=netf(),r=railV(f,t.id+':VCC');v=POTR[t.id]=r>0&&netHasGnd(f,t.id+':GND')?r:3.3}return v*(t.val??2048)/4095}
+function anOf(m){const i=m.lastIndexOf(':'),t=part(m.slice(0,i));if(!t)return null;const pin=m.slice(i+1);if(t.type=='pot'&&pin=='SIG')return clamp(Math.round(potV(t)/3.3*4095),0,4095);const s=I2CD[t.type];return s&&s.analog?s.analog(t,pin):null}
 function anROf(m){const i=m.lastIndexOf(':'),t=part(m.slice(0,i));if(!t)return null;const pin=m.slice(i+1);   // source resistance of an analog output, if known
  if(t.type=='pot'&&pin=='SIG'){const x=(t.val??2048)/4095;return 10000*x*(1-x)}const s=I2CD[t.type];return s&&s.rs?s.rs(t,pin):null}
 function regSensor(ty,sp){sp.nobus=1;I2CD[ty]=sp;D[ty]={t:sp.wk,i2c:0,lblb:1,pins:sp.pins,box:sp.box};CAT.push([ty,sp.cat,sp.group||'Sensors']);DEVDRAW[ty]=t=>sp.svg(t,devPower(t));if(sp.tick)DEVT[ty]=(p,st,t)=>sp.tick(p,st,t);DEVPOS[ty]=sp.pos||[420,140]}
@@ -98,7 +102,8 @@ regSensor('pir',{name:'PIR motion sensor (HC-SR501)',vmin:4.5,vmax:20,evt:1,attr
 // ---------- LDR module: AO = VCC x 10k / (10k + R_ldr), R_ldr = 10k x (10 / lux)^0.7 (bright = high); DO is low above the threshold (LM393 comparator)
 const ldrR=lux=>10000*Math.pow(10/Math.max(lux,0.1),0.7);
 regSensor('ldr',{name:'LDR light sensor module',vmin:3.0,vmax:5.5,evt:1,attrs:{lux:'500',threshold:'200'},
- analog(p,pin){if(pin!='AO')return null;const pw=devPower(p);if(!pw.on)return null;const v=pw.v*10000/(10000+ldrR(sv(p,'lux',500)));return clamp(Math.round(v/3.3*4095),0,4095)},
+ avolt(p,pin){if(pin!='AO')return null;const pw=devPower(p);if(!pw.on)return null;return pw.v*10000/(10000+ldrR(sv(p,'lux',500)))},
+ analog(p,pin){const v=this.avolt(p,pin);return v==null?null:clamp(Math.round(v/3.3*4095),0,4095)},
  rs(p,pin){if(pin!='AO')return null;const R=ldrR(sv(p,'lux',500));return 10000*R/(10000+R)},   // the divider's output resistance
  drive:(p,st,pin)=>pin=='DO'&&devPower(p).on?(sv(p,'lux',500)>sv(p,'threshold',200)?0:1):null,
  ins:p=>numIn(p,'lux','light',0.1,100000,1,500,'lux')+numIn(p,'threshold','DO threshold',1,100000,1,200,'lux')+`<span>AO = VCC x 10k / (10k + R_LDR) with R_LDR = 10k x (10 / lux)^0.7: brighter gives a higher voltage. DO is low when the light is above the threshold, high when it is darker.</span>`,
@@ -110,7 +115,8 @@ regSensor('ldr',{name:'LDR light sensor module',vmin:3.0,vmax:5.5,evt:1,attrs:{l
 // ---------- NTC module (10 k, B = 3950): OUT = VCC x R_ntc / (R_ntc + 10k), the same divider as the Wokwi / Arduino example (25 C = half of VCC)
 const ntcR=T=>10000*Math.exp(3950*(1/(T+273.15)-1/298.15));
 regSensor('ntc',{name:'NTC temperature module',vmin:3.0,vmax:5.5,evt:1,attrs:{temperature:'24'},
- analog(p,pin){if(pin!='OUT')return null;const pw=devPower(p);if(!pw.on)return null;const R=ntcR(sv(p,'temperature',24)),v=pw.v*R/(R+10000);return clamp(Math.round(v/3.3*4095),0,4095)},
+ avolt(p,pin){if(pin!='OUT')return null;const pw=devPower(p);if(!pw.on)return null;const R=ntcR(sv(p,'temperature',24));return pw.v*R/(R+10000)},
+ analog(p,pin){const v=this.avolt(p,pin);return v==null?null:clamp(Math.round(v/3.3*4095),0,4095)},
  rs(p,pin){if(pin!='OUT')return null;const R=ntcR(sv(p,'temperature',24));return 10000*R/(10000+R)},
  ins:p=>numIn(p,'temperature','temperature',-40,125,.5,24,'°C')+`<span>10 k NTC, B = 3950: T = 1 / (ln(R / 10k) / 3950 + 1 / 298.15) - 273.15 with R = 10k x ADC / (full scale - ADC). 25 °C reads half of full scale.</span>`,
  svg:(p,pw)=>svPcb(p.id,-14,-12,68,82,'#2a63b8','#1c4482')+svHole(-6,62)+svHole(46,62)
