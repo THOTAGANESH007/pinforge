@@ -74,6 +74,8 @@ const cm = fs.readFileSync(path.join(OUT, 'community/index.html'), 'utf8'), np =
 const cards = [...cm.matchAll(/<article class="card" data-ex="([^"]+)" data-exboard="([^"]+)"[\s\S]*?href="\/simulator\/\?example=([^"]+)"/g)].map(m => ({ id: m[1], board: m[2], link: decodeURIComponent(m[3]) }));
 const exWant = EXS.filter(e => e.id !== 'blank');
 ck(`Community: all ${exWant.length} examples have a card with their board and an "Open in simulator" link to themselves`, cards.length === exWant.length && exWant.every(e => cards.some(c => c.id === e.id && c.board === (e.board || 'bluepill') && c.link === e.id)), cards.length);
+const pics = [...cm.matchAll(/<article class="card" data-ex="([^"]+)"[^>]*><div class="th"><img src="\/assets\/img\/(example-[^"]+\.webp)"/g)];
+ck('Community: every example card shows its circuit picture, and the picture file is there (tools/build-thumbs.js)', pics.length === exWant.length && pics.every(m => m[2] === 'example-' + m[1] + '.webp' && fs.existsSync(path.join(OUT, 'assets/img', m[2]))), pics.length);
 ck('New project dialog: no example picker, a link to the examples in Community', !/data-examples/.test(np) && /href="\/community\/#examples"/.test(np));
 
 // course structure: lessons numbered in order, open = free module or preview, locked lessons link to their page not the simulator

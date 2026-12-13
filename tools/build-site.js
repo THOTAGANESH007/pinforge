@@ -498,7 +498,9 @@ function exampleCards() {
   const cards = list.map(e => {
     const parts = [...new Set(((e.circuit || {}).parts || []).map(q => names[q.type] || q.type))];
     const split = e.title.match(/^(.*?):\s(.*)$/), head = split ? split[1] : e.title, sub = split ? split[2] : '';
-    return `<article class="card" data-ex="${esc(e.id)}" data-exboard="${e.board}" data-exq="${esc((e.title + ' ' + parts.join(' ') + ' ' + B[e.board]).toLowerCase())}"><div style="padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 9px; height: 100%; box-sizing: border-box">`
+    // its circuit, drawn by the simulator (tools/build-thumbs.js), like the project cards' pictures
+    const pic = fs.existsSync(path.join(SITE, 'img', 'example-' + e.id + '.webp')) ? `<div class="th"><img src="/assets/img/example-${esc(e.id)}.webp" alt="Circuit of the ${esc(head)} example" loading="lazy" style="max-height: 160px; max-width: 92%"></div>` : '';
+    return `<article class="card" data-ex="${esc(e.id)}" data-exboard="${e.board}" data-exq="${esc((e.title + ' ' + parts.join(' ') + ' ' + B[e.board]).toLowerCase())}">${pic}<div style="padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 9px; flex: 1; box-sizing: border-box">`
       + `<span style="display: flex; flex-wrap: wrap; gap: 6px"><span class="tag" style="background: ${e.board === 'lpc1768' ? 'var(--ve3f1eb); color: var(--v0a4f3b)' : 'var(--ve8eefc); color: var(--v1e3a8a)'}">${B[e.board]}</span></span>`
       + `<b style="font-size: 16.5px; line-height: 1.35">${esc(head)}</b>` + (sub ? `<span style="color: var(--v4b5b55); font-size: 14px; line-height: 1.5">${esc(sub)}</span>` : '')
       + (parts.length ? `<span style="display: flex; flex-wrap: wrap; gap: 6px">${parts.map(n => `<span class="tag">${esc(n)}</span>`).join('')}</span>` : '')
