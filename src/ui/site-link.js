@@ -27,5 +27,19 @@ function urlStart(q){
    if(!run)applyCircuit({parts:[],wires:[]});setFw({name:'main.bin',bytes:null,src:LPC_BLANK,dirty:true,used:0});blog('Blank project: write main.c, then press Build.',true)}
  }else if(ex>=0&&exBoard==BRD.id)loadExample(ex);
  pfProjectName(q.get('name')||(blank?'Blank project':ex>=0?EXS[ex].title.split(': ')[0]:''));   // an example from Community shows its name
+ const ls=q.get('lesson');if(ls&&/^[\w-]{1,80}$/.test(ls))pfOpenLesson(ls,q.get('draft')=='1');
 }
+// a course lesson's "Open in simulator" button: /simulator/?lesson=<id> loads its circuit and its code (the website writes /lessons/<id>.json
+// for every published lesson). With &draft=1 the team sees a lesson that is not published yet (the admin's API, behind its sign-in).
+function pfOpenLesson(id,draft){
+ const url=draft?'/admin/api/articles/'+encodeURIComponent(id)+'/sim':'/lessons/'+encodeURIComponent(id)+'.json';
+ fetch(url,{credentials:'same-origin'}).then(r=>{if(!r.ok)throw new Error(r.status==404?'it is not published yet':r.status==401?'sign in to the admin first':'error '+r.status);return r.json()}).then(L=>{
+  if(L.lesson)L=L.lesson;
+  if(BOARDS[L.board]&&L.board!=BRD.id)setBoard(L.board);
+  EXCUR=-1;setBaud(L.baud||(BRD&&BRD.baud)||9600);setFmt('8N1');
+  if(L.circuit&&!run)applyCircuit(L.circuit);
+  setFw({name:'main.c',bytes:null,src:L.code||LPC_BLANK,dirty:true,used:0});
+  pfProjectName((L.n?L.n+' ':'')+(L.title||'Lesson'));
+  blog('The circuit and code of lesson '+(L.n||id)+' are loaded: press Build, then Run.',true);
+ }).catch(e=>log('Could not open the lesson: '+e.message))}
 try{urlStart(new URLSearchParams(location.search))}catch(e){log('Could not read the page address: '+e.message)}

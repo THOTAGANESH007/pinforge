@@ -14,7 +14,7 @@ fs.mkdirSync(path.join(OUT, 'simulator'), { recursive: true });
 fs.writeFileSync(path.join(OUT, 'simulator/index.html'), '<!doctype html>');
 
 const pages = [];
-(function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (f === 'index.html') pages.push(p); } })(OUT);
+(function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) { if (p !== path.join(OUT, 'admin')) walk(p); } else if (f === 'index.html') pages.push(p); } })(OUT);   // the admin (tests/t_admin.js) is not a site page
 const rel = p => '/' + path.relative(OUT, path.dirname(p)).split(path.sep).join('/') + (path.dirname(p) === OUT ? '' : '/');
 const C = site.COURSES || site.DATA.courses;
 const lpc = C.find(c => c.slug === 'lpc1768');
@@ -80,19 +80,20 @@ ck('New project dialog: no example picker, a link to the examples in Community',
 
 // course structure: lessons numbered in order, open = free module or preview, locked lessons link to their page not the simulator
 const lpcData = JSON.parse(fs.readFileSync(path.join(OUT, 'courses/lpc1768/index.html'), 'utf8').match(/id="pf-data">([\s\S]*?)<\/script>/)[1]).course;
-ck('LPC1768 course: 72 lessons, 19 labs, 10 modules', lpcData.lessons.length === 72 && lpcData.lessons.filter(l => l.type === 'lab').length === 19 && lpcData.modules.length === 10);
+ck('LPC1768 course: 106 lessons, 32 labs, 15 modules (Module 0 to 14)', lpcData.lessons.length === 106 && lpcData.lessons.filter(l => l.type === 'lab').length === 32 && lpcData.modules.length === 15 && lpcData.modules[0].n === 0);
 const freeMods = new Set(lpc.parts.flatMap(p => p.modules).filter(m => m.free).map(m => m.n));
 ck('only lessons in free modules (and previews) are open', lpcData.lessons.every(l => l.open === (freeMods.has(l.m) || !!lpc.parts.flatMap(p => p.modules).flatMap(m => m.lessons).find(x => x.n === l.n).preview)));
 ck('locked lessons never link into the simulator', lpcData.lessons.filter(l => !l.open).every(l => !l.go.startsWith('/simulator')));
-ck('open labs with a problem open the simulator in problem mode', lpcData.lessons.filter(l => l.open && l.type === 'lab').every(l => /^\/simulator\/\?problem=lpc1768-\d+-\d+$/.test(l.go)), lpcData.lessons.filter(l => l.open && l.type === 'lab').map(l => l.go));
+const lpcLessons = lpc.parts.flatMap(p => p.modules).flatMap(m => m.lessons), withProblem = n => !!(lpcLessons.find(x => x.n === n) || {}).problem;
+ck('open labs with a problem open the simulator in problem mode; the others open their lesson page', lpcData.lessons.filter(l => l.open && l.type === 'lab').every(l => withProblem(l.n) ? /^\/simulator\/\?problem=lpc1768-\d+-\d+$/.test(l.go) : l.go === l.url), lpcData.lessons.filter(l => l.open && l.type === 'lab').map(l => l.go));
 
-// the GPIO module page shows its steps and the 2.4 lesson page shows the right neighbours
-const gpio = fs.readFileSync(path.join(OUT, 'courses/lpc1768/gpio/index.html'), 'utf8');
-ck('GPIO module: 4 steps, each lesson 2.1 to 2.8 listed once', (gpio.match(/data-acc="s\d"/g) || []).length === 4 && ['2.1', '2.2', '2.3', '2.4', '2.5', '2.6', '2.7', '2.8'].every(n => (gpio.match(new RegExp(`data-ls="${n.replace('.', '\\.')}"`, 'g')) || []).length === 1));
-const l24 = fs.readFileSync(path.join(OUT, 'courses/lpc1768/gpio/2-4/index.html'), 'utf8');
-ck('lesson 2.4: next lesson is 2.5, follow-along opens lpc_start', l24.includes('href="/courses/lpc1768/gpio/2-5/"') && l24.includes('/simulator/?example=lpc_start'));
-const locked = fs.readFileSync(path.join(OUT, 'courses/lpc1768/interrupts/3-2/index.html'), 'utf8');
-ck('a paid lesson page (3.2) shows the locked card, no Mark as done and no simulator link', locked.includes('This lesson is in a paid module') && !locked.includes('data-markdone') && !locked.includes('href="/simulator/?'));
+// a module page lists each of its lessons once; lesson pages link to their neighbours; a paid lesson is locked
+const gpio = fs.readFileSync(path.join(OUT, 'courses/lpc1768/gpio-outputs/index.html'), 'utf8');
+ck('Module 1 page: lessons 1.1 to 1.6 listed once each, in lesson and lab steps', (gpio.match(/data-acc="s\d"/g) || []).length === 2 && ['1.1', '1.2', '1.3', '1.4', '1.5', '1.6'].every(n => (gpio.match(new RegExp(`data-ls="${n.replace('.', '\\.')}"`, 'g')) || []).length === 1));
+const l13 = fs.readFileSync(path.join(OUT, 'courses/lpc1768/gpio-outputs/1-3/index.html'), 'utf8');
+ck('lesson 1.3: a text lesson whose next lesson is 1.4', l13.includes('href="/courses/lpc1768/gpio-outputs/1-4/"') && /Lesson · 10 min/.test(l13));
+const locked = fs.readFileSync(path.join(OUT, 'courses/lpc1768/interrupts/5-2/index.html'), 'utf8');
+ck('a paid lesson page (5.2) shows the locked card, no Mark as done and no simulator link', locked.includes('This lesson is in a paid module') && !locked.includes('data-markdone') && !locked.includes('href="/simulator/?'));
 
 // no page still talks about the old single-page location
 const old = pages.filter(p => fs.readFileSync(p, 'utf8').includes('public/index.html')).map(rel);

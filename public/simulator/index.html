@@ -5175,7 +5175,21 @@ function urlStart(q){
    if(!run)applyCircuit({parts:[],wires:[]});setFw({name:'main.bin',bytes:null,src:LPC_BLANK,dirty:true,used:0});blog('Blank project: write main.c, then press Build.',true)}
  }else if(ex>=0&&exBoard==BRD.id)loadExample(ex);
  pfProjectName(q.get('name')||(blank?'Blank project':ex>=0?EXS[ex].title.split(': ')[0]:''));   // an example from Community shows its name
+ const ls=q.get('lesson');if(ls&&/^[\w-]{1,80}$/.test(ls))pfOpenLesson(ls,q.get('draft')=='1');
 }
+// a course lesson's "Open in simulator" button: /simulator/?lesson=<id> loads its circuit and its code (the website writes /lessons/<id>.json
+// for every published lesson). With &draft=1 the team sees a lesson that is not published yet (the admin's API, behind its sign-in).
+function pfOpenLesson(id,draft){
+ const url=draft?'/admin/api/articles/'+encodeURIComponent(id)+'/sim':'/lessons/'+encodeURIComponent(id)+'.json';
+ fetch(url,{credentials:'same-origin'}).then(r=>{if(!r.ok)throw new Error(r.status==404?'it is not published yet':r.status==401?'sign in to the admin first':'error '+r.status);return r.json()}).then(L=>{
+  if(L.lesson)L=L.lesson;
+  if(BOARDS[L.board]&&L.board!=BRD.id)setBoard(L.board);
+  EXCUR=-1;setBaud(L.baud||(BRD&&BRD.baud)||9600);setFmt('8N1');
+  if(L.circuit&&!run)applyCircuit(L.circuit);
+  setFw({name:'main.c',bytes:null,src:L.code||LPC_BLANK,dirty:true,used:0});
+  pfProjectName((L.n?L.n+' ':'')+(L.title||'Lesson'));
+  blog('The circuit and code of lesson '+(L.n||id)+' are loaded: press Build, then Run.',true);
+ }).catch(e=>log('Could not open the lesson: '+e.message))}
 try{urlStart(new URLSearchParams(location.search))}catch(e){log('Could not read the page address: '+e.message)}
 // ---------- Problem mode labs: the task, the starter code and circuit, and the checks that run the student's build on the emulator (problem-mode.js).
 // A check is { t: title, f(H) } where f returns true (passed) or a sentence that says what went wrong and how to fix it.
@@ -5199,7 +5213,7 @@ function pbBlinkChecks(pin,reg,target,tol,how){return[
  {t:'About '+pbMs(target)+' on and '+pbMs(target)+' off',f:H=>{const h=H.halves(pin);if(h.length<3)return 'Not enough blinks to time them yet.';const m=pbMed(h);
    if(Math.abs(m-target)<=target*tol)return true;return 'The LED changes every '+(m<0.01?(m*1e6).toFixed(0)+' µs':pbMs(m))+'. Aim for '+pbMs(target)+(m<0.01?': wait between the two writes.':'.')}}]}
 const PROBLEMS={
-'lpc1768-2-7':{title:'Blink the LED on P1.18',board:'lpc1768',course:PB_COURSE,lesson:'2.7',url:'/courses/lpc1768/gpio/2-7/',tags:['Beginner','LPC1768','GPIO'],
+'lpc1768-2-7':{title:'Blink the LED on P1.18',board:'lpc1768',course:PB_COURSE,lesson:'1.3',url:'/courses/lpc1768/gpio-outputs/1-3/',tags:['Beginner','LPC1768','GPIO'],
  text:'An LED is wired from P1.18 to GND. Make it blink: 250 ms on, 250 ms off, with <code>FIOSET</code> and <code>FIOCLR</code>. After reset the core runs at 4 MHz from the internal RC oscillator, and the SysTick millisecond counter is already there.',
  steps:['Make P1.18 an output with <code>FIODIR</code> (port 1, bit 18).','In the loop, write the bit to <code>FIOSET</code> (LED on) and wait 250 ms.','Write it to <code>FIOCLR</code> (LED off) and wait 250 ms.'],
  hints:['<code>LPC_GPIO1-&gt;FIODIR |= 1u &lt;&lt; 18;</code> makes P1.18 an output and leaves the other pins as they are.','A 1 in <code>FIOSET</code> or <code>FIOCLR</code> changes only that pin, and 0 bits do nothing. So write <code>= 1u &lt;&lt; 18</code>, not <code>|=</code>.'],
@@ -5253,7 +5267,7 @@ int main(void) {
 }
 `,checks:pbBlinkChecks('P1.18','LPC_GPIO1->FIODIR',0.5,0.1,'When ms reaches next, flip the pin with LPC_GPIO1->FIOPIN ^= 1u << 18 and add 500 to next.')},
 
-'lpc1768-1-6':{title:'Run at 100 MHz and blink',board:'lpc1768',course:PB_COURSE,lesson:'1.6',url:'/courses/lpc1768/getting-started/1-6/',tags:['Beginner','LPC1768','Clock'],
+'lpc1768-1-6':{title:'Run at 100 MHz and blink',board:'lpc1768',course:PB_COURSE,lesson:'4.6',url:'/courses/lpc1768/clocks/4-6/',tags:['Beginner','LPC1768','Clock'],
  text:'Switch the core from the 4 MHz internal RC to 100 MHz: PLL0 from the 12 MHz crystal, M = 25 and N = 2 give F<sub>CCO</sub> = 300 MHz, and CCLK = F<sub>CCO</sub> / 3. Then blink the LED on P1.18 every 100 ms. The blink already works at 4 MHz; after the switch its SysTick reload has to change too.',
  steps:['Start the main oscillator (<code>SCS</code> bit 5) and wait for <code>OSCSTAT</code> (bit 6).','Give the flash 5 CPU clocks per access: <code>FLASHCFG</code> bits 15:12 = 4.','Select the main oscillator (<code>CLKSRCSEL = 1</code>), write <code>PLL0CFG</code> for M = 25, N = 2, and feed.','Enable PLL0 and feed, set <code>CCLKCFG = 2</code>, wait for <code>PLOCK</code>, then connect (<code>PLL0CON = 3</code>) and feed.','Change the SysTick reload so one tick is still 1 ms.'],
  hints:['Every write to <code>PLL0CON</code> or <code>PLL0CFG</code> only takes effect after the feed: <code>PLL0FEED = 0xAA</code> then <code>0x55</code>.','<code>PLL0CFG</code> holds M − 1 in bits 14:0 and N − 1 in bits 23:16: <code>(25 - 1) | ((2 - 1) &lt;&lt; 16)</code>.','At 100 MHz, 1 ms is 100 000 cycles: <code>SysTick-&gt;LOAD = 100000 - 1</code>.'],
@@ -5299,7 +5313,7 @@ int main(void) {
    if(g.length<3)return 'The LED does not blink at 100 MHz yet.';const m=pbMed(g);if(Math.abs(m-0.1)<=0.005)return true;
    return 'The LED changes every '+(m<0.01?(m*1e3).toFixed(1)+' ms':pbMs(m))+'. At 100 MHz one millisecond is 100 000 cycles: SysTick->LOAD = 100000 - 1.'}}]},
 
-'lpc1768-2-8':{title:'Button-driven LED chaser',board:'lpc1768',course:PB_COURSE,lesson:'2.8',url:'/courses/lpc1768/gpio/2-8/',tags:['Module test','LPC1768','GPIO'],
+'lpc1768-2-8':{title:'Button-driven LED chaser',board:'lpc1768',course:PB_COURSE,lesson:'2.6',url:'/courses/lpc1768/inputs/2-6/',tags:['Module test','LPC1768','GPIO'],
  text:'Four LEDs on P1.18 to P1.21 and a button on P1.22 (to GND, internal pull-up). At the start only the LED on P1.18 is lit. Each press of the button moves the light one LED on; after P1.21 it goes back to P1.18. Like a real button, this one bounces for a few milliseconds when it is pressed and released.',
  steps:['Make P1.18 to P1.21 outputs and light P1.18.','Read the button from <code>FIOPIN</code> bit 22: pressed reads 0.','When it reads 0, wait about 20 ms and read it again: count the press only if it is still 0.','Move the light, then wait until the button is released (and let the release settle) before the next press.'],
  hints:['<code>FIOCLR = 0xFu &lt;&lt; 18</code> turns all four LEDs off in one write; then <code>FIOSET = 1u &lt;&lt; (18 + i)</code> lights LED i.','Without the 20 ms wait one press can move the light two or three LEDs: the contacts close and open several times.','<code>(i + 1) &amp; 3</code> counts 0, 1, 2, 3, 0, …'],

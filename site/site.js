@@ -160,7 +160,7 @@
       var c = banner.c, st = banner.st, n = st.next;
       $('[data-b="title"]', el).textContent = c.title;
       var m = n && c.modules.filter(function (m) { return m.n === n.m; })[0];
-      $('[data-b="next"]', el).textContent = n ? 'Module ' + m.n + ', ' + m.title + ' · Next: ' + n.n + ' “' + n.title + '”, ' + n.minutes + ' min ' + (n.type === 'lab' ? 'lab' : 'video') : 'Every free lesson is done';
+      $('[data-b="next"]', el).textContent = n ? 'Module ' + m.n + ', ' + m.title + ' · Next: ' + n.n + ' “' + n.title + '”, ' + n.minutes + ' min ' + (n.type === 'lab' ? 'lab' : n.type === 'article' ? 'lesson' : 'video') : 'Every free lesson is done';
       $('[data-b="fill"]', el).style.width = pct(st.d, c.lessons.length) + '%';
       $('[data-b="count"]', el).textContent = st.d + ' of ' + c.lessons.length + ' lessons';
       $('[data-b="go"]', el).href = c.url;

@@ -5,12 +5,16 @@
      site/partials, css, img, theme.css, base.css, site.js
    No dependencies. Run:  node tools/build-site.js   (the simulator itself is built by tools/build.js) */
 const fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '..'), SITE = path.join(ROOT, 'site'), PUB = process.env.PF_SITE_OUT || path.join(ROOT, 'public');
+const ROOT = path.join(__dirname, '..'), SITE = path.join(ROOT, 'site');
+let PUB = process.env.PF_SITE_OUT || path.join(ROOT, 'public');
 const read = f => fs.readFileSync(path.join(SITE, f), 'utf8');
-const DATA = JSON.parse(read('courses.json'));
+let DATA = JSON.parse(read('courses.json'));
 const HEADER = read('partials/header-courses.html'), FOOTER = read('partials/footer.html');
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const written = [];
+let written = [];
+// published lesson articles by lesson id ({ html, video }) and the Community page flags of each example ({ hidden, featured })
+let ARTICLES = {}, EXFLAGS = {};
+const MD = require('../admin/md.js'), SEC = require('../admin/sections.js');
 
 // ---------- page shell ----------
 const FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">';
@@ -109,7 +113,7 @@ function bar(scope, total, fmt, wrapStyle) {
 const btnPri = (href, label, attrs = '') => `<a href="${href}" class="btn"${attrs} style="background: var(--v0e6b4f); color: var(--vffffff)"><span data-label>${label}</span>${I.arrow()}</a>`;
 
 // ---------- the course model ----------
-const COURSES = DATA.courses;
+let COURSES = DATA.courses;
 const lessonSlug = n => n.replace('.', '-');
 function prep(c) {
   c.url = `/courses/${c.slug}/`;
@@ -118,22 +122,22 @@ function prep(c) {
   for (const m of c.modules) {
     m.url = `${c.url}${m.slug}/`;
     for (const L of m.lessons) {
-      L.module = m; L.url = `${m.url}${lessonSlug(L.n)}/`;
+      L.module = m; L.url = `${m.url}${lessonSlug(L.n)}/`; L.id = L.id || `${c.slug}-${lessonSlug(L.n)}`;
       L.open = m.free || !!L.preview;                       // free module, or a free preview lesson
       L.go = L.type === 'lab' && L.problem && L.open ? `/simulator/?problem=${L.problem}` : L.url;  // where a row leads
       c.lessonsAll.push(L);
     }
-    const v = m.lessons.filter(l => l.type === 'video'), b = m.lessons.filter(l => l.type === 'lab');
-    const mins = m.lessons.reduce((a, l) => a + l.minutes, 0);
-    m.meta = [v.length && `${v.length} video${v.length > 1 ? 's' : ''}`, b.length && `${b.length} lab${b.length > 1 ? 's' : ''}`, dur(mins)].filter(Boolean).join(' · ');
+    const v = m.lessons.filter(l => l.type !== 'lab'), b = m.lessons.filter(l => l.type === 'lab');
+    const mins = m.lessons.reduce((a, l) => a + l.minutes, 0), word = v.some(l => l.type === 'video') ? 'video' : 'lesson';
+    m.meta = [v.length && `${v.length} ${word}${v.length > 1 ? 's' : ''}`, b.length && `${b.length} lab${b.length > 1 ? 's' : ''}`, dur(mins)].filter(Boolean).join(' · ');
     if (!m.steps) m.steps = [  // modules without a designed step plan: lessons first, then labs
-      v.length && { label: 'Step 1 · Lessons', title: 'Watch and learn', desc: 'Each video takes one idea from the module and shows it on the registers.', lessons: v.map(l => l.n) },
+      v.length && { label: 'Step 1 · Lessons', title: 'Read and learn', desc: 'Each lesson takes one idea from the module: how it works, the registers, then the code.', lessons: v.map(l => l.n) },
       b.length && { label: `Step ${v.length ? 2 : 1} · Practical`, title: 'Build it in the simulator', desc: 'Write the firmware, run it on the simulated board and pass the checks.', lessons: b.map(l => l.n) }].filter(Boolean);
   }
 }
 const dur = m => m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
 COURSES.forEach(prep);
-const courseBySlug = Object.fromEntries(COURSES.map(c => [c.slug, c]));
+let courseBySlug = Object.fromEntries(COURSES.map(c => [c.slug, c]));
 // what the browser needs to show progress on a course's pages
 const courseData = c => ({ slug: c.slug, title: c.title, url: c.url, modules: c.modules.map(m => ({ n: m.n, title: m.title, url: m.url, free: m.free })),
   lessons: c.lessonsAll.map(L => ({ n: L.n, m: L.module.n, title: L.title, type: L.type, minutes: L.minutes, open: L.open, url: L.url, go: L.go })) });
@@ -141,14 +145,14 @@ const courseData = c => ({ slug: c.slug, title: c.title, url: c.url, modules: c.
 // ---------- lesson rows (course page and module page) ----------
 function lessonRow(c, L, first) {
   const top = first ? '' : ' border-top: 1px solid var(--vdce4e0);';
-  const kind = L.type === 'lab' ? `Lab in the simulator · ${L.minutes} min` : `Video lesson · ${L.minutes} min`;
+  const kind = L.type === 'lab' ? `Lab in the simulator · ${L.minutes} min` : L.type === 'article' ? `Lesson · ${L.minutes} min` : `Video lesson · ${L.minutes} min`;
   const head = `<span class="mono" style="width: 38px; flex: 0 0 38px; font-size: 13px; color: var(--v4b5b55)">${L.n}</span>
 <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><span style="font-size: 15px; font-weight: 600; color: var(--v${L.open ? '0a4f3b' : '4b5b55'})">${esc(L.title)}</span><span style="font-size: 13px; color: var(--v4b5b55)">${kind}</span></span>`;
   if (!L.open) return `<a href="${L.url}" style="display: flex; align-items: center; gap: 14px; padding: 13px 10px;${top} text-decoration: none">
 ${head}
 <span title="Locked" style="width: 30px; height: 30px; flex: 0 0 30px; display: inline-flex; align-items: center; justify-content: center; color: var(--v4b5b55)">${I.lock(16, 1.5)}</span>
 </a>`;
-  const todo = `<span data-st="todo" style="width: 30px; height: 30px; flex: 0 0 30px; display: inline-flex; align-items: center; justify-content: center; color: var(--v0e6b4f)">${L.type === 'lab' ? I.chip : I.playC}</span>`;
+  const todo = `<span data-st="todo" style="width: 30px; height: 30px; flex: 0 0 30px; display: inline-flex; align-items: center; justify-content: center; color: var(--v0e6b4f)">${L.type === 'lab' ? I.chip : L.type === 'article' ? I.file : I.playC}</span>`;
   return `<a href="${L.go}" data-ls="${L.n}" style="display: flex; align-items: center; gap: 14px; padding: 13px 10px;${top} text-decoration: none">
 ${head}
 ${L.preview ? freeChip('Free preview') : ''}<span data-st="next" hidden style="display: contents">${freeChip('Up next')}<span title="Up next" style="width: 30px; height: 30px; flex: 0 0 30px; border-radius: 50%; background: var(--v0e6b4f); color: var(--vffffff); display: inline-flex; align-items: center; justify-content: center">${I.play}</span></span><span data-st="done" hidden title="Done" style="width: 30px; height: 30px; flex: 0 0 30px; border-radius: 50%; background: var(--v0e6b4f); color: var(--vffffff); display: inline-flex; align-items: center; justify-content: center">${I.check(14, 2.4)}</span>${todo}
@@ -388,6 +392,18 @@ ${side}
 }
 
 // ---------- a lesson page ----------
+// the follow-along box under a lesson: opens the module's example in the simulator
+const followBox = L => `<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; padding: 18px 20px; border-radius: 12px; background: var(--ve3f1eb); border-left: 4px solid var(--v0e6b4f)">
+<span style="color: var(--v0e6b4f); align-self: flex-start; margin-top: 2px"><svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6.2"></circle><path d="M6.6 5.6v4.8L10.4 8z"></path></svg></span>
+<span style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 4px"><b style="font-size: 16px; color: var(--v0a4f3b)">Follow along</b><span style="font-size: 14px; line-height: 1.55; color: var(--v33453e)">${esc(L.followAlong.text)}</span></span>
+<a href="/simulator/?example=${L.followAlong.example}" class="btn" style="background: var(--v0e6b4f); color: var(--vffffff)">Open in simulator</a>
+</div>`;
+// a video added in the admin: YouTube links play in the page, any other link opens in a new tab
+function videoEmbed(url, L) {
+  const m = String(url).match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/);
+  if (m) return `<div class="vbox" style="position: relative; border-radius: 16px; overflow: hidden; background: var(--invbg); aspect-ratio: 16 / 9"><iframe src="https://www.youtube-nocookie.com/embed/${m[1]}" title="${esc(L.title)}: video" style="position: absolute; inset: 0; width: 100%; height: 100%; border: 0" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`;
+  const v = MD.safeUrl(url); return v ? `<a class="btn" href="${esc(v)}" rel="noopener" target="_blank" style="align-self: flex-start; background: var(--v0e6b4f); color: var(--vffffff)">Watch the video${I.arrow()}</a>` : '';
+}
 function lessonPage(c, m, L) {
   const byN = Object.fromEntries(m.lessons.map(l => [l.n, l]));
   const sideSteps = m.steps.map(s => `<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12.5px; font-weight: 700; color: var(--v0a4f3b); padding: 0 12px 6px">${esc(s.label)}</span>${s.lessons.map(n => byN[n]).filter(Boolean).map(x => x === L
@@ -402,20 +418,25 @@ ${sideSteps}
 ${m.free ? `<div style="background: var(--vffffff); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--vb9dccb)"><span style="display: flex; justify-content: space-between; gap: 8px; font-size: 13px"><b style="color: var(--v0a4f3b)">Module progress</b><span data-count="mod:${m.n}" data-fmt="{d} of {t} lessons" style="color: var(--v4b5b55)">0 of ${openCount} lessons</span></span><span style="height: 6px; border-radius: 3px; background: var(--veef3f0)"><span data-fillpct="mod:${m.n}" style="display: block; width: 0%; height: 6px; border-radius: 3px; background: var(--v0e6b4f)"></span></span></div>` : ''}
 </div>
 </aside>`;
-  const kind = L.type === 'lab' ? `Lab in the simulator · ${L.minutes} min` : `Video lesson · ${L.minutes} min`;
+  const kind = L.type === 'lab' ? `Lab in the simulator · ${L.minutes} min` : L.type === 'article' ? `Lesson · ${L.minutes} min` : `Video lesson · ${L.minutes} min`;
+  const art = ARTICLES[L.id], artHtml = art ? `<article class="md">\n${art.html}</article>` : '';
   const all = c.lessonsAll, idx = all.indexOf(L), nextL = all[idx + 1];
   let media, follow = '', notes;
   if (!L.open) {
     media = `<div class="card" style="padding: 28px 30px; display: flex; flex-direction: column; gap: 12px"><span class="dtri" aria-hidden="true"></span><span style="display: flex; align-items: center; gap: 10px; color: var(--v8a4a1c); position: relative">${I.lock(20, 1.6)}<b style="font-size: 18px">This lesson is in a paid module</b></span><p style="margin: 0; font-size: 15.5px; line-height: 1.6; color: var(--v33453e); position: relative">Modules 1 and 2 are free. Unlock the course to watch this lesson and run its lab.</p><span style="display: flex; flex-wrap: wrap; gap: 12px; position: relative">${unlockBtn(c)}<a href="${c.url}" class="btn" style="border: 1px solid var(--v0e6b4f); color: var(--v0e6b4f); background: var(--vffffff)">See the free modules</a></span></div>`;
     notes = '';
+  } else if (L.type === 'article') {
+    media = art && art.video ? videoEmbed(art.video, L) : '';
+    if (L.followAlong) follow = followBox(L);
+    notes = artHtml || `<p style="margin: 0; font-size: 16px; line-height: 1.7; color: var(--v4b5b55)">This lesson is being written.</p>`;
   } else if (L.type === 'lab') {
     media = `<div style="position: relative; border-radius: 16px; overflow: hidden; background: var(--invbg); color: var(--invtx); padding: 34px 40px; display: flex; flex-direction: column; gap: 14px">
 <span class="mono" style="font-size: 14px; color: var(--v9fd8b9)">Lab · ${esc(c.board)}</span>
 <span style="font-family: Archivo, sans-serif; font-size: 28px; font-weight: 700; line-height: 1.2">${esc(L.title.replace(/^(Lab|Module test): /, '').replace(/^./, ch => ch.toUpperCase()))}</span>
-<span style="font-size: 15px; line-height: 1.6; color: var(--vc8d8d0); max-width: 640px">${L.problem ? 'The lab opens in the simulator with its circuit wired and the problem on the left. Write the firmware, press Check my work and pass every check.' : 'This lab is being written. Until it opens, try the examples for this module in the simulator.'}</span>
+<span style="font-size: 15px; line-height: 1.6; color: var(--vc8d8d0); max-width: 640px">${L.problem ? 'The lab opens in the simulator with its circuit wired and the problem on the left. Write the firmware, press Check my work and pass every check.' : art ? 'Read the steps below, then build it in the simulator and make it work.' : 'This lab is being written. Until it opens, try the examples for this module in the simulator.'}</span>
 <span style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px">${L.problem ? `<a href="/simulator/?problem=${L.problem}" class="btn" style="background: var(--vffffff); color: var(--v10201a)">Open the lab${I.arrow()}</a>` : `<a href="/simulator/new/" class="btn" style="background: var(--vffffff); color: var(--v10201a)">Open the simulator${I.arrow()}</a>`}</span>
 </div>`;
-    notes = '';
+    notes = artHtml;
   } else {
     const frame = L.videoFrame || `<div class="vf" style="position: absolute; inset: 0; padding: 30px 40px 72px; display: flex; flex-direction: column; justify-content: center; gap: 16px">
 <span class="mono" style="font-size: 14px; color: var(--v9fd8b9)">${esc(c.board)} · Module ${m.n} · ${L.n}</span>
@@ -425,12 +446,8 @@ ${m.free ? `<div style="background: var(--vffffff); border-radius: 12px; padding
 ${frame}
 <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 54px; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: rgba(0,0,0,.5); color: #ffffff; font-size: 13.5px"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6.2"></circle><path d="M6.6 5.6v4.8L10.4 8z"></path></svg><span>Video coming soon</span><span class="mono" style="margin-left: auto; opacity: .8">${L.minutes} min</span></div>
 </div>`;
-    if (L.followAlong) follow = `<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; padding: 18px 20px; border-radius: 12px; background: var(--ve3f1eb); border-left: 4px solid var(--v0e6b4f)">
-<span style="color: var(--v0e6b4f); align-self: flex-start; margin-top: 2px"><svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6.2"></circle><path d="M6.6 5.6v4.8L10.4 8z"></path></svg></span>
-<span style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 4px"><b style="font-size: 16px; color: var(--v0a4f3b)">Follow along</b><span style="font-size: 14px; line-height: 1.55; color: var(--v33453e)">${esc(L.followAlong.text)}</span></span>
-<a href="/simulator/?example=${L.followAlong.example}" class="btn" style="background: var(--v0e6b4f); color: var(--vffffff)">Open in simulator</a>
-</div>`;
-    notes = `<div style="display: flex; flex-direction: column; gap: 16px; padding-top: 10px">
+    if (L.followAlong) follow = followBox(L);
+    notes = artHtml || `<div style="display: flex; flex-direction: column; gap: 16px; padding-top: 10px">
 ${kick('Lesson notes')}
 ${L.notesHtml || `<p style="margin: 0; font-size: 16px; line-height: 1.7; color: var(--v4b5b55)">The notes for this lesson are being written.</p>`}
 </div>`;
@@ -494,14 +511,15 @@ function partNames() {
 // the Examples section of the Community page: one card per example, filtered by board and by the search box (site.js)
 function exampleCards() {
   const names = partNames(), B = { bluepill: 'Blue Pill', lpc1768: 'LPC1768' };
-  const list = examplesIndex().filter(e => e.id !== 'blank');
+  const fl = id => EXFLAGS[id] || {};
+  const list = examplesIndex().filter(e => e.id !== 'blank' && !fl(e.id).hidden).sort((a, b) => (fl(b.id).featured ? 1 : 0) - (fl(a.id).featured ? 1 : 0));
   const cards = list.map(e => {
     const parts = [...new Set(((e.circuit || {}).parts || []).map(q => names[q.type] || q.type))];
     const split = e.title.match(/^(.*?):\s(.*)$/), head = split ? split[1] : e.title, sub = split ? split[2] : '';
     // its circuit, drawn by the simulator (tools/build-thumbs.js), like the project cards' pictures
     const pic = fs.existsSync(path.join(SITE, 'img', 'example-' + e.id + '.webp')) ? `<div class="th"><img src="/assets/img/example-${esc(e.id)}.webp" alt="Circuit of the ${esc(head)} example" loading="lazy" style="max-height: 160px; max-width: 92%"></div>` : '';
     return `<article class="card" data-ex="${esc(e.id)}" data-exboard="${e.board}" data-exq="${esc((e.title + ' ' + parts.join(' ') + ' ' + B[e.board]).toLowerCase())}">${pic}<div style="padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 9px; flex: 1; box-sizing: border-box">`
-      + `<span style="display: flex; flex-wrap: wrap; gap: 6px"><span class="tag" style="background: ${e.board === 'lpc1768' ? 'var(--ve3f1eb); color: var(--v0a4f3b)' : 'var(--ve8eefc); color: var(--v1e3a8a)'}">${B[e.board]}</span></span>`
+      + `<span style="display: flex; flex-wrap: wrap; gap: 6px"><span class="tag" style="background: ${e.board === 'lpc1768' ? 'var(--ve3f1eb); color: var(--v0a4f3b)' : 'var(--ve8eefc); color: var(--v1e3a8a)'}">${B[e.board]}</span>${fl(e.id).featured ? '<span class="tag" style="background: var(--vfdf1dc); color: var(--v7a4a00)">Featured</span>' : ''}</span>`
       + `<b style="font-size: 16.5px; line-height: 1.35">${esc(head)}</b>` + (sub ? `<span style="color: var(--v4b5b55); font-size: 14px; line-height: 1.5">${esc(sub)}</span>` : '')
       + (parts.length ? `<span style="display: flex; flex-wrap: wrap; gap: 6px">${parts.map(n => `<span class="tag">${esc(n)}</span>`).join('')}</span>` : '')
       + `<span style="flex: 1"></span><a class="btn" href="/simulator/?example=${encodeURIComponent(e.id)}" style="align-self: flex-start; height: 36px; background: var(--v0e6b4f); color: var(--vffffff)"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" style="fill: var(--vffffff)"><path d="M4 2.5v11l9-5.5z"/></svg>Open in simulator</a></div></article>`;
@@ -514,6 +532,32 @@ function exampleCards() {
     + `<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 18px">\n${cards}\n</div>`
     + `<p data-exnone hidden style="margin: 0; color: var(--v4b5b55)">No example matches your search.</p></section>`;
 }
+
+// ---------- the data the pages are made from: courses.json and the published articles in content/, or what the admin hands over ----------
+const articleHtml = sections => SEC.SECTIONS.filter(x => (sections[x.key] || '').trim()).map(x => `<h2 id="${x.key}">${esc(x.title)}</h2>\n${MD.render(sections[x.key])}`).join('\n');
+const CIRCUIT = require('../admin/circuit.js');
+const codeOf = sections => { const m = String((sections || {}).code || '').match(/```\s*(?:c|h)?\s*\n([\s\S]*?)```/); return m ? m[1] : ''; };
+// what the website needs of a published lesson: its page HTML, its video, and what "Open in simulator" loads (/lessons/<id>.json)
+const articleData = (sections, o = {}) => ({ html: articleHtml(sections), video: o.video || '', code: codeOf(sections), circuit: o.circuit || '', baud: +o.baud || 0 });
+function repoArticles() {   // content/<course>/<lesson>.md files whose front matter says "status: published"
+  const dir = path.join(ROOT, 'content'), out = {};
+  if (!fs.existsSync(dir)) return out;
+  for (const c of fs.readdirSync(dir)) {
+    const d = path.join(dir, c); if (!fs.statSync(d).isDirectory()) continue;
+    for (const f of fs.readdirSync(d)) if (f.endsWith('.md')) {
+      const { meta, body } = SEC.parseFile(fs.readFileSync(path.join(d, f), 'utf8'));
+      if (meta.status === 'published' && meta.id) out[meta.id] = articleData(SEC.sortArticle(body).sections, meta);
+    }
+  }
+  return out;
+}
+function setData({ data, articles, exflags, out } = {}) {
+  DATA = JSON.parse(JSON.stringify(data || JSON.parse(read('courses.json'))));
+  COURSES = DATA.courses; COURSES.forEach(prep); courseBySlug = Object.fromEntries(COURSES.map(c => [c.slug, c]));
+  ARTICLES = articles || repoArticles(); EXFLAGS = exflags || {}; if (out) PUB = out; written = [];
+}
+// the whole website into `out`, from the admin's data (server: admin/live-site.js)
+function renderSite(opts) { setData(opts); return build(); }
 
 // ---------- build ----------
 function build() {
@@ -533,10 +577,22 @@ function build() {
   fs.writeFileSync(path.join(A, 'site.js'), read('site.js'));
   for (const f of fs.readdirSync(path.join(SITE, 'img'))) fs.copyFileSync(path.join(SITE, 'img', f), path.join(A, 'img', f));
   written.push('assets/site.css', 'assets/site.js');
+  // the admin pages (one page app; its data comes from /admin/api, behind a sign-in)
+  const AD = path.join(SITE, 'admin');
+  if (fs.existsSync(AD)) { fs.mkdirSync(path.join(PUB, 'admin'), { recursive: true }); for (const f of fs.readdirSync(AD)) { fs.copyFileSync(path.join(AD, f), path.join(PUB, 'admin', f)); written.push('admin/' + f); } }
+  // what each published lesson's "Open in simulator" button loads: its circuit and its code (src/ui/site-link.js, ?lesson=<id>)
+  for (const c of COURSES) for (const L of c.lessonsAll) {
+    const a = ARTICLES[L.id]; if (!a || !a.code || !L.open) continue;   // paid lessons stay locked: their code is not published either
+    const board = c.slug.startsWith('stm32') ? 'bluepill' : 'lpc1768';
+    let circuit = null; try { circuit = a.circuit ? CIRCUIT.parse(a.circuit, board) : null; } catch (e) { console.error(`lesson ${L.id}: circuit: ${e.message}`); }
+    fs.mkdirSync(path.join(PUB, 'lessons'), { recursive: true });
+    fs.writeFileSync(path.join(PUB, 'lessons', L.id + '.json'), JSON.stringify({ id: L.id, n: L.n, title: L.title, board, circuit, code: a.code, baud: a.baud || 0 }));
+    written.push('lessons/' + L.id + '.json');
+  }
   // lab solutions: the simulator shows one after every check of that lab passes
   const SOL = path.join(ROOT, 'src', 'problems'), so = path.join(PUB, 'solutions'); fs.mkdirSync(so, { recursive: true });
   for (const f of fs.readdirSync(SOL)) if (f.endsWith('.c')) { fs.copyFileSync(path.join(SOL, f), path.join(so, f)); written.push('solutions/' + f); }
   return written;
 }
-if (require.main === module) { const w = build(); console.log('site: ' + w.length + ' files written to ' + path.relative(ROOT, PUB) + '/'); }
-module.exports = { build, DATA, COURSES };
+if (require.main === module) { setData({}); const w = build(); console.log('site: ' + w.length + ' files written to ' + path.relative(ROOT, PUB) + '/'); }
+module.exports = { build, renderSite, setData, articleHtml, articleData, codeOf, examplesIndex, partNames, repoArticles, get DATA() { return DATA; }, get COURSES() { return COURSES; } };

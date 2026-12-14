@@ -11,7 +11,7 @@ rm -rf /tmp/pf_site_check && PF_SITE_OUT=/tmp/pf_site_check node ../tools/build-
 (cd fw && for t in bp_rcc bp_gpio bp_tim bp_tim2 bp_adc bp_core bp_flash bp_rtc bp_spi bp_dma bp_misc bp_i2c bp_spinss; do ./build_bp.sh $t >/dev/null 2>&1 || { echo "Blue Pill firmware build failed: $t"; exit 1; }; done) || exit 1
 (cd fw && ./build_lpc.sh t_sysrst t_lockup -DLOCKUP >/dev/null 2>&1 && ./build_lpc.sh t_lowpwr t_lowpwr_deep -DDEEP >/dev/null 2>&1 && ./build_lpc.sh t_lowpwr t_lowpwr_pd -DPD >/dev/null 2>&1 && ./build_lpc.sh t_lowpwr t_lowpwr_dpd -DDPD >/dev/null 2>&1) || { echo "LPC core firmware variants failed to build"; exit 1; }
 rc=0
-ALL="t_core1 t_core_exc t_core2 t_core3 t_ssd t_isa e2e_i2c e2e_more e2e_sensors e2e_rules e2e_examples t_equiv t_lpc t_dma t_server e2e_lpc_board e2e_pin_sensors t_float e2e_scope e2e_lpc_pwm t_ssp e2e_spi e2e_tft e2e_dma e2e_layout e2e_wires t_site e2e_url e2e_problems t_usart e2e_terminal e2e_bounce t_ram e2e_lpc_strict t_spi_rit t_uart1 t_scx e2e_motors e2e_damage t_bp e2e_bp_spi"   # optional: sh tests/run-all.sh t_ssp e2e_spi  runs only these
+ALL="t_core1 t_core_exc t_core2 t_core3 t_ssd t_isa e2e_i2c e2e_more e2e_sensors e2e_rules e2e_examples t_equiv t_lpc t_dma t_server e2e_lpc_board e2e_pin_sensors t_float e2e_scope e2e_lpc_pwm t_ssp e2e_spi e2e_tft e2e_dma e2e_layout e2e_wires t_site e2e_url e2e_problems t_usart e2e_terminal e2e_bounce t_ram e2e_lpc_strict t_spi_rit t_uart1 t_scx e2e_motors e2e_damage t_bp e2e_bp_spi t_admin t_admin_pg t_lessons"   # optional: sh tests/run-all.sh t_ssp e2e_spi  runs only these
 for t in ${@:-$ALL}; do
   printf "== %-12s" $t; out=$(node $t.js 2>&1); r=$?
   p=$(echo "$out" | grep -c "^PASS"); f=$(echo "$out" | grep -c "^FAIL"); echo "$p passed, $f failed"

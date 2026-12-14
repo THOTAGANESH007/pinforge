@@ -4,3 +4,10 @@ services:
     runtime: docker
     plan: free
     healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL        # the Neon connection string: the admin keeps its data there
+        sync: false
+      - key: ADMIN_PASSWORD      # first password of the admin account (at least 10 characters)
+        sync: false
+      - key: ADMIN_EMAIL
+        value: akashrommala@gmail.com

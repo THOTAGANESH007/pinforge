@@ -1,7 +1,8 @@
 node_modules
 .git
-*.md
+/*.md
 tests
-tools
 examples-src
-src
+tools/core-diff
+preview
+*.log

@@ -1,10 +1,11 @@
 'use strict';
 /* PinForge server: serves the simulator and compiles C for the STM32F103 (Blue Pill) and the LPC1768 with arm-none-eabi-gcc ({target: "stm32f103" | "lpc1768"}).
-   No npm dependencies. Compiling untrusted code: see validate() and the README security notes. */
+   One npm dependency: pg, for the admin's database (admin/). Compiling untrusted code: see validate() and the README security notes. */
 const http = require('http'), fs = require('fs'), fsp = require('fs/promises'), path = require('path'), os = require('os');
 const { execFile } = require('child_process');
 
 const PORT = +process.env.PORT || 3000;
+const ADMIN_ON = process.env.PF_ADMIN !== 'off';   // the admin (/admin) and the site it keeps up to date; PF_ADMIN=off runs the plain server
 const PUB = path.join(__dirname, 'public'), TC = path.join(__dirname, 'toolchain');
 const TMO = +process.env.COMPILE_TIMEOUT || 40000;
 const MAX_SRC = 32 * 1024, MAX_BUSY = 2, RATE = +process.env.RATE || 20; // compiles per minute per IP
@@ -48,7 +49,7 @@ run('arm-none-eabi-gcc', ['-print-file-name=include']).then(r => { GCCINC = path
 run('arm-none-eabi-gcc', ['--version']).then(r => { gccVersion = r.err ? null : r.stdout.split('\n')[0]; console.log('gcc:', gccVersion || 'NOT FOUND'); });
 
 let warmMs = null;
-setTimeout(() => { const t0 = Date.now(); compile('#include <stdint.h>\nint main(void){for(;;);}\n', 'Os').then(r => { warmMs = Date.now() - t0; console.log('warm-up compile', r.ok ? 'ok in ' + warmMs + ' ms' : 'FAILED: ' + r.log); }); }, 1500);
+if (require.main === module) setTimeout(() => { const t0 = Date.now(); compile('#include <stdint.h>\nint main(void){for(;;);}\n', 'Os').then(r => { warmMs = Date.now() - t0; console.log('warm-up compile', r.ok ? 'ok in ' + warmMs + ' ms' : 'FAILED: ' + r.log); }); }, 1500);
 let busy = 0; const hits = new Map();
 function limited(ip) { const now = Date.now(), a = (hits.get(ip) || []).filter(t => now - t < 60000); a.push(now); hits.set(ip, a); if (hits.size > 5000) hits.clear(); return a.length > RATE; }
 
@@ -96,13 +97,33 @@ async function compile(code, opt, target) {
   } finally { fsp.rm(dir, { recursive: true, force: true }).catch(() => {}); }
 }
 
+// ---------- the admin: a store (Neon PostgreSQL when DATABASE_URL is set, else a file), its API and the live website ----------
+let admin = null, live = null, adminError = null;
+const ADMIN_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; "
+  + "frame-src https://www.youtube-nocookie.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'";
+async function startAdmin() {
+  try {
+    const store = await require('./admin/store.js').open(process.env);
+    await require('./admin/seed.js').seed(store, process.env, m => console.log('[admin] ' + m));
+    const { LiveSite } = require('./admin/live-site.js'), BS = require('./tools/build-site.js');
+    live = new LiveSite(store);
+    const bye = () => { live.cleanup(); process.exit(0); };
+    process.once('SIGTERM', bye); process.once('SIGINT', bye);
+    const ex = BS.examplesIndex().filter(e => e.id !== 'blank').map(e => ({ id: e.id, title: e.title, board: e.board, parts: ((e.circuit || {}).parts || []).length }));
+    admin = require('./admin/api.js').createAdmin({ store, site: live, compile: (code, opt, target) => compile(code, opt, target), examples: () => ex, log: m => console.log('[admin] ' + m) });
+    await live.render();
+    console.log('[admin] ready, data in ' + (store.kind === 'postgres' ? 'PostgreSQL' : 'a file that is lost on every redeploy (set DATABASE_URL to keep it)'));
+  } catch (e) { adminError = e.message; console.error('[admin] could not start: ' + (e.stack || e.message)); }
+}
+if (ADMIN_ON && require.main === module) startAdmin();
+
 const send = (res, code, obj) => { const b = JSON.stringify(obj); res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); res.end(b); };
 
-http.createServer(async (req, res) => {
+const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
     if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'GET,POST' }); return res.end(); }
-    if (url.pathname === '/api/health') return send(res, 200, { ok: !!gccVersion, gcc: gccVersion, warm_ms: warmMs, timeout_ms: TMO });
+    if (url.pathname === '/api/health') return send(res, 200, { ok: !!gccVersion, gcc: gccVersion, warm_ms: warmMs, timeout_ms: TMO, admin: admin ? 'ready' : adminError ? 'failed' : ADMIN_ON ? 'starting' : 'off' });
     if (url.pathname === '/api/compile' && req.method === 'POST') {
       const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
       if (limited(ip)) return send(res, 429, { ok: false, log: 'error: too many builds, wait a minute and try again.' });
@@ -115,19 +136,35 @@ http.createServer(async (req, res) => {
       if (!gccVersion) return send(res, 503, { ok: false, log: 'error: the compiler is not installed on this server.' });
       busy++; try { return send(res, 200, await compile(j.code, j.opt, j.target)); } finally { busy--; }
     }
-    // static files
+    // the admin's API, behind a sign-in (admin/api.js)
+    if (url.pathname.startsWith('/admin/api/') || url.pathname === '/admin/api') {
+      if (!admin) return send(res, 503, { ok: false, error: adminError ? 'The admin could not start: ' + adminError : 'The admin is starting. Try again in a few seconds.' });
+      return admin.handle(req, res, url);
+    }
+    // static files: the site as the admin last made it, then public/ (the simulator, and everything until the first render)
     let p = decodeURIComponent(url.pathname); if (p.endsWith('/')) p += 'index.html';
-    const f = path.normalize(path.join(PUB, p));
-    if (!f.startsWith(PUB + path.sep) && f !== PUB) { res.writeHead(403); return res.end('Forbidden'); }
-    const data = await fsp.readFile(f).catch(() => null);
+    const isAdmin = p === '/admin' || p.startsWith('/admin/');
+    const roots = live && live.dir && !isAdmin ? [live.dir, PUB] : [PUB];
+    let data = null, f = null;
+    for (const root of roots) {
+      f = path.normalize(path.join(root, p));
+      if (!f.startsWith(root + path.sep) && f !== root) { res.writeHead(403); return res.end('Forbidden'); }
+      data = await fsp.readFile(f).catch(() => null);
+      if (data) break;
+    }
     if (!data && !p.endsWith('/index.html') && !path.extname(p)) {
       // site pages live in folders: /courses -> /courses/ (keeps ?query)
-      const idx = await fsp.stat(path.join(f, 'index.html')).catch(() => null);
-      if (idx) { res.writeHead(301, { Location: url.pathname + '/' + url.search }); return res.end(); }
+      for (const root of roots) {
+        const idx = await fsp.stat(path.join(root, p, 'index.html')).catch(() => null);
+        if (idx) { res.writeHead(301, { Location: url.pathname + '/' + url.search }); return res.end(); }
+      }
     }
     if (!data) { res.writeHead(404); return res.end('Not found'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' }); res.end(data);
+    const head = { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' };
+    if (isAdmin) Object.assign(head, { 'Cache-Control': 'no-store', 'Content-Security-Policy': ADMIN_CSP, 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' });
+    res.writeHead(200, head); res.end(data);
   } catch (e) { try { send(res, 500, { ok: false, log: 'error: server error.' }); } catch (_) {} }
-}).listen(PORT, () => console.log('PinForge listening on :' + PORT));
+});
+if (require.main === module) server.listen(PORT, () => console.log('PinForge listening on :' + PORT));
 
-module.exports = { validatePre, validateRaw };
+module.exports = { validatePre, validateRaw, compile, server };
