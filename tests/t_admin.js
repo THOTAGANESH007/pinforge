@@ -46,7 +46,7 @@ int main(void) { LPC_GPIO1->FIODIR |= 1u << 18; for (;;) { LPC_GPIO1->FIOPIN ^= 
 
 (async () => {
   let log = '';
-  const env = Object.assign({}, process.env, { PORT: String(PORT), PF_DATA_FILE: dataFile, ADMIN_EMAIL: 'Owner@Example.com', ADMIN_PASSWORD: '' });
+  const env = Object.assign({}, process.env, { PORT: String(PORT), PF_DATA_FILE: dataFile, ADMIN_EMAIL: 'Owner@Example.com', ADMIN_PASSWORD: '', PF_CONTENT_SKIP: 'lpc1768-12-1,lpc1768-12-2' });   // the two lessons this test writes itself
   if (DB) env.DATABASE_URL = DB; else delete env.DATABASE_URL;
   const srv = cp.spawn('node', ['server.js'], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
   srv.stdout.on('data', c => log += c); srv.stderr.on('data', c => log += c);
@@ -80,9 +80,9 @@ int main(void) { LPC_GPIO1->FIODIR |= 1u << 18; for (;;) { LPC_GPIO1->FIOPIN ^= 
 
     // lessons
     r = await A('GET', '/articles?course=lpc1768', { cookie: owner });
-    const written = fs.readdirSync(path.join(root, 'content/lpc1768')).filter(f => f.endsWith('.md')).length;
+    const written = fs.readdirSync(path.join(root, 'content/lpc1768')).filter(f => f.endsWith('.md') && !/^lpc1768-12-[12]\.md$/.test(f)).length;   // without the two lessons skipped above
     ok(TAG + `the LPC1768 course has its 106 lessons; the ${written} written in the repository are imported as published`, r.j && r.j.rows.length === 106 && r.j.rows.filter(x => x.status === 'published').length === written && r.j.rows.filter(x => x.status === 'none').length === 106 - written, r.j && r.j.rows.length);
-    const L1 = 'lpc1768-12-1', L2 = 'lpc1768-12-2', P1 = '/courses/lpc1768/dma/12-1/';   // lessons nobody has written yet
+    const L1 = 'lpc1768-12-1', L2 = 'lpc1768-12-2', P1 = '/courses/lpc1768/dma/12-1/';   // the admin is started as if these two were not written (PF_CONTENT_SKIP)
     ok(TAG + 'the two lessons this test writes are not written yet', r.j.rows.find(x => x.id === L1).status === 'none' && r.j.rows.find(x => x.id === L2).status === 'none');
     {   // Module 12 is a paid module: make it free, so its lesson pages show their text
       const cc = (await A('GET', '/courses/lpc1768', { cookie: owner })).j.course; cc.parts[2].modules[0].free = true;

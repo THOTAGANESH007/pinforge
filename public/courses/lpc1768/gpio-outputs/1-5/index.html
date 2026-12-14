@@ -76,34 +76,68 @@ html,body{background:var(--vf6f8f7)}</style>
 
 <article class="md">
 <h2 id="build">What you will build</h2>
-<p>A single-digit counter: a 7-segment display on P2.0 to P2.7 counts 0, 1, 2 ... 9 and starts again, one digit per second. Each digit is one byte from a small table, written to the port. The same idea drives an LED bar graph, which we also look at.</p>
+<p>A single-digit counter: a 7-segment display on P2.0 to P2.7 counts 0, 1, 2 ... 9 and starts again, one digit per second. Each digit is one byte taken from a small table and written to the port.</p>
+<p>The same idea, &quot;the LEDs are the bits of a byte&quot;, drives an LED bar graph, which you will also learn to use as a level meter. Along the way you will build your own lookup table, the most useful trick for turning numbers into patterns.</p>
+<h4>What you will learn</h4>
+<ul><li>How a 7-segment display is built, and the difference between common cathode and common anode.</li><li>How to wire many LEDs to neighbouring pins so a byte controls them all.</li><li>How to work out the segment pattern of any digit, bit by bit.</li><li>What a lookup table is and why it beats a chain of <code>if</code>s.</li><li>How to show a value as a bar graph with <code>(1u &lt;&lt; n) - 1</code>.</li><li>How much current many LEDs draw, and when to use multiplexing or a driver chip.</li></ul>
+<h4>Before you start</h4>
+<p>Lessons 0.4 (binary and hex), 0.5 (shifts and masks), 1.3 (the blink) and 1.4 (SET and CLR).</p>
 
 <h2 id="simple">In simple words</h2>
 <blockquote class="md-note"><p>A 7-segment display is eight LEDs in one package, shaped as the strokes of a digit plus a dot. Light the right strokes and you get a number. Keep the patterns in a table and showing a digit becomes one line of code.</p>
 </blockquote>
-<p>So far each LED had its own <code>#define</code>. With eight or ten LEDs that gets tedious. The trick is to wire them to neighbouring pins of one port, so that the LEDs are the bits of a byte. Then a whole display is just a number.</p>
+<p>So far each LED had its own <code>#define</code>. With eight or ten LEDs that gets tedious and slow. The trick is to wire them to <strong>neighbouring pins of one port</strong>, so that the LEDs are the bits of a byte. Then a whole display is just a number, and changing it is one or two register writes.</p>
+<p>Think of a stencil set. Each digit has its own stencil; to paint a &quot;4&quot;, you pick the &quot;4&quot; stencil from the box instead of deciding stroke by stroke. The lookup table is the box of stencils.</p>
+<h4>Words to know</h4>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Word</th><th>Meaning</th></tr></thead><tbody><tr><td>Segment</td><td>One LED stroke of the digit, named a to g, plus dp (the dot)</td></tr><tr><td>Common cathode</td><td>All segment cathodes joined to one pin (COM), which goes to GND</td></tr><tr><td>Common anode</td><td>All anodes joined to COM, which goes to 3.3 V</td></tr><tr><td>Pattern</td><td>The byte whose bits say which segments are lit</td></tr><tr><td>Lookup table</td><td>An array where an index picks a ready-made answer</td></tr><tr><td>Bar graph</td><td>A row of LEDs lit from one end, like a level meter</td></tr><tr><td>Multiplexing</td><td>Lighting several digits one at a time, too fast for the eye to notice</td></tr></tbody></table></div></div>
 
 <h2 id="how">How it works</h2>
 <h4>Inside a 7-segment display</h4>
 <p>The segments are named a to g, clockwise from the top, with g in the middle and dp the decimal point:</p>
-<ul><li>a: top</li><li>b: top right, c: bottom right</li><li>d: bottom</li><li>e: bottom left, f: top left</li><li>g: middle</li></ul>
-<p>In a <strong>common-cathode</strong> display, the cathodes of all eight LEDs are joined to one pin (COM) that goes to GND. Each segment lights when its own pin is HIGH. A <strong>common-anode</strong> display is the opposite: COM goes to 3.3 V and a segment lights when its pin is LOW. Ours is common-cathode; with a common-anode one you would invert every pattern.</p>
-<p>Each segment is an LED, so each still needs its own resistor (330 ohm here). One resistor in the COM wire instead would make the digit &quot;1&quot; (two segments) brighter than &quot;8&quot; (seven segments), because they would share its current.</p>
+<pre class="md-code"><code>      aaaa
+     f    b
+     f    b
+      gggg
+     e    c
+     e    c
+      dddd   dp</code></pre>
+<p>Each segment is an ordinary LED shaped as a bar. Eight LEDs, eight anodes, and their cathodes joined inside the package.</p>
+<h4>Common cathode or common anode</h4>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Type</th><th>COM pin goes to</th><th>A segment lights when its pin is</th><th>Our pattern for &quot;1&quot;</th></tr></thead><tbody><tr><td>Common cathode</td><td>GND</td><td>HIGH</td><td>0x06</td></tr><tr><td>Common anode</td><td>3.3 V</td><td>LOW</td><td>~0x06 = 0xF9</td></tr></tbody></table></div></div>
+<p>Ours is common-cathode. With a common-anode display you invert every pattern (<code>~pattern</code>). Both kinds are common; always check the part's datasheet.</p>
+<h4>Each segment needs its own resistor</h4>
+<p>Each segment is an LED, so each needs its own 330 ohm resistor (lesson 0.2). You may see circuits with a single resistor in the COM wire instead. It works, but badly: the lit segments share that resistor's current, so a &quot;1&quot; (two segments) is much brighter than an &quot;8&quot; (seven segments). One resistor per segment keeps every digit equally bright.</p>
 <h4>From a digit to a byte</h4>
-<p>Our wiring puts segment a on P2.0 (bit 0), b on P2.1 (bit 1) and so on, up to dp on P2.7 (bit 7). So the pattern for a digit is the byte with the bits of its lit segments set. For &quot;2&quot;, segments a, b, d, e and g light:</p>
-<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Bit</th><th>7</th><th>6</th><th>5</th><th>4</th><th>3</th><th>2</th><th>1</th><th>0</th></tr></thead><tbody><tr><td>Segment</td><td>dp</td><td>g</td><td>f</td><td>e</td><td>d</td><td>c</td><td>b</td><td>a</td></tr><tr><td>&quot;2&quot;</td><td>0</td><td>1</td><td>0</td><td>1</td><td>1</td><td>0</td><td>1</td><td>1</td></tr></tbody></table></div></div>
-<p>That is <code>0101 1011</code> = <strong>0x5B</strong>. Doing this for all ten digits gives the table in the code. A table like this, where an index picks a ready-made answer, is called a <strong>lookup table</strong>; it is faster and clearer than a chain of <code>if</code>s.</p>
+<p>Our wiring puts segment a on P2.0 (bit 0), b on P2.1 (bit 1) and so on up to g on P2.6 and dp on P2.7:</p>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Bit</th><th>7</th><th>6</th><th>5</th><th>4</th><th>3</th><th>2</th><th>1</th><th>0</th></tr></thead><tbody><tr><td>Segment</td><td>dp</td><td>g</td><td>f</td><td>e</td><td>d</td><td>c</td><td>b</td><td>a</td></tr></tbody></table></div></div>
+<p>So the pattern of a digit is the byte with the bits of its lit segments set. <strong>Worked example: &quot;2&quot;.</strong> Segments a, b, g, e, d light:</p>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Bit</th><th>7</th><th>6</th><th>5</th><th>4</th><th>3</th><th>2</th><th>1</th><th>0</th></tr></thead><tbody><tr><td>&quot;2&quot;</td><td>0</td><td>1</td><td>0</td><td>1</td><td>1</td><td>0</td><td>1</td><td>1</td></tr></tbody></table></div></div>
+<p><code>0101 1011</code> = <strong>0x5B</strong>.</p>
+<h4>The full table</h4>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Digit</th><th>Lit segments</th><th>Binary (dp g f e d c b a)</th><th>Hex</th></tr></thead><tbody><tr><td>0</td><td>a b c d e f</td><td>0011 1111</td><td>0x3F</td></tr><tr><td>1</td><td>b c</td><td>0000 0110</td><td>0x06</td></tr><tr><td>2</td><td>a b d e g</td><td>0101 1011</td><td>0x5B</td></tr><tr><td>3</td><td>a b c d g</td><td>0100 1111</td><td>0x4F</td></tr><tr><td>4</td><td>b c f g</td><td>0110 0110</td><td>0x66</td></tr><tr><td>5</td><td>a c d f g</td><td>0110 1101</td><td>0x6D</td></tr><tr><td>6</td><td>a c d e f g</td><td>0111 1101</td><td>0x7D</td></tr><tr><td>7</td><td>a b c</td><td>0000 0111</td><td>0x07</td></tr><tr><td>8</td><td>all seven</td><td>0111 1111</td><td>0x7F</td></tr><tr><td>9</td><td>a b c d f g</td><td>0110 1111</td><td>0x6F</td></tr></tbody></table></div></div>
+<p>Check one or two yourself: it is a good exercise in binary.</p>
+<h4>A lookup table</h4>
+<p>In C, the table is an array: <code>DIGITS[2]</code> gives 0x5B. Showing a digit <code>d</code> is just <code>DIGITS[d]</code>. The alternative, ten <code>if</code>s or a <code>switch</code>, is longer, slower and easier to get wrong. Lookup tables are everywhere in embedded code: segment patterns, sine waves, sensor calibration curves, menu texts.</p>
+<p>Marking the table <code>static const</code> puts it in <strong>flash</strong> instead of RAM: it never changes, and on a chip with 64 KB of RAM and 512 KB of flash, flash is the cheaper place.</p>
 <h4>Writing a byte to eight pins</h4>
-<p>To show a pattern we switch all eight segments off with <code>FIOCLR = 0xFF</code>, then switch on the ones we want with <code>FIOSET = pattern</code>. For a moment of one instruction (a quarter of a microsecond at 4 MHz) the display is blank, which no eye can see.</p>
+<p>To show a pattern, the program switches all eight segments off with <code>FIOCLR = 0xFF</code>, then switches on the ones it wants with <code>FIOSET = pattern</code>. For one instruction, a quarter of a microsecond at 4 MHz, the display is blank, which no eye can see. Both writes touch only P2.0 to P2.7, so the rest of port 2 is safe (lesson 1.4).</p>
 <h4>The LED bar graph</h4>
-<p>A bar graph is ten LEDs in a row, usually used as a level meter: the higher the value, the more LEDs are lit. With the LEDs on P2.0 upwards, &quot;n LEDs lit from the bottom&quot; is the number with the lowest n bits set, <code>(1u &lt;&lt; n) - 1</code>. For n = 3 that is 8 − 1 = 7 = <code>0000 0111</code>. You will use it to show a potentiometer's position in Module 8.</p>
+<p>A bar graph is ten LEDs in a row, usually used as a level meter: the higher the value, the more LEDs are lit. With the LEDs on P2.0 upwards, &quot;n LEDs lit from the bottom&quot; is the number with the lowest n bits set:</p>
+<p>**<code>(1u &lt;&lt; n) - 1</code>**</p>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>n</th><th>1u &lt;&lt; n</th><th>minus 1</th><th>LEDs lit</th></tr></thead><tbody><tr><td>0</td><td>0000 0001</td><td>0000 0000</td><td>none</td></tr><tr><td>3</td><td>0000 1000</td><td>0000 0111</td><td>P2.0 to P2.2</td></tr><tr><td>8</td><td>1 0000 0000</td><td>1111 1111</td><td>all eight</td></tr></tbody></table></div></div>
+<p>Subtracting 1 from a power of two turns all the bits below it into 1s. You will use it in Module 8 to show a potentiometer's position.</p>
 <h4>How much current?</h4>
-<p>With 330 ohm, each lit segment takes about 4 mA, so &quot;8&quot; with its seven segments takes around 27 mA from port 2. That is fine for one digit. For four or eight digits you use multiplexing (lighting one digit at a time, very fast) or a driver chip such as the MAX7219 of Module 11.</p>
+<p>With 330 ohm, each lit segment takes about 4 mA. &quot;8&quot; lights seven segments: about 27 mA from port 2. That is fine for one digit. For four or eight digits, you would exceed what the chip should supply, so designers use:</p>
+<ul><li><strong>Multiplexing:</strong> the segment pins are shared by all digits, and each digit's COM is switched on in turn, for a millisecond each. Your eye blends them into a steady display, and only one digit draws current at a time.</li><li><strong>A driver chip</strong> such as the MAX7219 (Module 11), which does the multiplexing and current control itself, over a few wires.</li></ul>
+<h4>Where you will see this</h4>
+<p>Seven-segment displays are in microwave ovens, fuel pumps, lift floor indicators, digital clocks, multimeters and industrial counters. Bar graphs show battery levels, signal strength and audio volume. Lookup tables hide behind almost all of them.</p>
+<h4>On a real board</h4>
+<ul><li>Real 7-segment displays have pins in an order that has nothing to do with a, b, c... Check the datasheet's pin diagram and draw your wiring table before soldering.</li><li>If one segment never lights, test it alone with <code>FIOSET = 1u &lt;&lt; n</code> before suspecting the table.</li></ul>
 
 <h2 id="registers">The registers, explained</h2>
+<p>The display uses the low byte of port 2. Here are the pins while it shows &quot;2&quot;:</p>
 <figure class="md-bits"><figcaption class="mono">FIO2PIN</figcaption><div class="bitstrip" role="img" aria-label="FIO2PIN: bits 6, 4, 3, 1, 0 are used"><span class="bit" title="bit 31"><i>31</i></span><span class="bit" title="bit 30"><i>30</i></span><span class="bit" title="bit 29"><i>29</i></span><span class="bit" title="bit 28"><i>28</i></span><span class="bit" title="bit 27"><i>27</i></span><span class="bit" title="bit 26"><i>26</i></span><span class="bit" title="bit 25"><i>25</i></span><span class="bit" title="bit 24"><i>24</i></span><span class="bit" title="bit 23"><i>23</i></span><span class="bit" title="bit 22"><i>22</i></span><span class="bit" title="bit 21"><i>21</i></span><span class="bit" title="bit 20"><i>20</i></span><span class="bit" title="bit 19"><i>19</i></span><span class="bit" title="bit 18"><i>18</i></span><span class="bit" title="bit 17"><i>17</i></span><span class="bit" title="bit 16"><i>16</i></span><span class="bit" title="bit 15"><i>15</i></span><span class="bit" title="bit 14"><i>14</i></span><span class="bit" title="bit 13"><i>13</i></span><span class="bit" title="bit 12"><i>12</i></span><span class="bit" title="bit 11"><i>11</i></span><span class="bit" title="bit 10"><i>10</i></span><span class="bit" title="bit 9"><i>9</i></span><span class="bit" title="bit 8"><i>8</i></span><span class="bit" title="bit 7"><i>7</i></span><span class="bit on" title="bit 6 · G"><i>6</i></span><span class="bit" title="bit 5"><i>5</i></span><span class="bit on" title="bit 4 · E"><i>4</i></span><span class="bit on" title="bit 3 · D"><i>3</i></span><span class="bit" title="bit 2"><i>2</i></span><span class="bit on" title="bit 1 · B"><i>1</i></span><span class="bit on" title="bit 0 · A"><i>0</i></span></div><div class="pf-tw"><table><thead><tr><th>Bits</th><th>Field</th><th>Value</th><th>Meaning</th></tr></thead><tbody><tr><td class="mono">6</td><td class="mono">G</td><td class="mono">1</td><td>middle</td></tr><tr><td class="mono">4</td><td class="mono">E</td><td class="mono">1</td><td>bottom left</td></tr><tr><td class="mono">3</td><td class="mono">D</td><td class="mono">1</td><td>bottom</td></tr><tr><td class="mono">1</td><td class="mono">B</td><td class="mono">1</td><td>top right</td></tr><tr><td class="mono">0</td><td class="mono">A</td><td class="mono">1</td><td>top</td></tr></tbody></table></div></figure>
-<p>The pins of port 2 while the display shows &quot;2&quot; (0x5B): every lit segment is a 1.</p>
-<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Register</th><th>Bits</th><th>What it does</th><th>Value we use</th><th>Why</th></tr></thead><tbody><tr><td><code>FIO2DIR</code></td><td>7:0</td><td>Direction of P2.0 to P2.7</td><td>0xFF (with <code>|=</code>)</td><td>All eight segment pins drive their LEDs</td></tr><tr><td><code>FIO2CLR</code></td><td>7:0</td><td>Writing 1 makes the pin LOW</td><td>0xFF</td><td>All segments off</td></tr><tr><td><code>FIO2SET</code></td><td>7:0</td><td>Writing 1 makes the pin HIGH</td><td>the digit's pattern</td><td>Light the segments of the digit</td></tr></tbody></table></div></div>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Register</th><th>Bits</th><th>What it does</th><th>Value we use</th><th>Why</th></tr></thead><tbody><tr><td><code>FIO2DIR</code></td><td>7:0</td><td>Direction of P2.0 to P2.7</td><td>0xFF (with <code>|=</code>)</td><td>All eight segment pins drive their LEDs</td></tr><tr><td><code>FIO2CLR</code></td><td>7:0</td><td>Writing 1 makes the pin LOW</td><td>0xFF</td><td>All segments off</td></tr><tr><td><code>FIO2SET</code></td><td>7:0</td><td>Writing 1 makes the pin HIGH</td><td>the digit's pattern</td><td>Light the segments of the digit</td></tr><tr><td><code>PINSEL4</code></td><td>15:0</td><td>Functions of P2.0 to P2.7</td><td>0 (reset value: GPIO)</td><td>Nothing to change</td></tr></tbody></table></div></div>
 
 <h2 id="code">The code</h2>
 <pre class="md-code"><code><span class="c-pp">#include</span> &lt;stdint.h&gt;
@@ -135,19 +169,23 @@ html,body{background:var(--vf6f8f7)}</style>
         }
     }
 }</code></pre>
-<p><code>static const</code> puts the table in flash: it never changes, so it does not need to take up RAM.</p>
+<h4>Line by line</h4>
+<ol><li>The <code>ms</code> lines are the usual 1 ms tick and <code>delay_ms()</code>.</li><li><code>static const uint8_t DIGITS[10] = { ... };</code> is the lookup table, ten bytes in flash, in digit order: <code>DIGITS[0]</code> is the pattern of 0.</li><li><code>show_digit(d)</code> clears all eight segments, then sets the pattern of digit <code>d</code>. It trusts <code>d</code> to be 0 to 9; a larger value would read past the end of the table.</li><li><code>LPC_GPIO2-&gt;FIODIR |= 0xFF;</code> makes P2.0 to P2.7 outputs.</li><li>The SysTick line starts the tick.</li><li>The outer <code>for (;;)</code> repeats forever; the inner <code>for</code> runs <code>d</code> from 0 to 9, showing each digit for one second.</li></ol>
 
 <h2 id="try">Try it</h2>
 <p><a href="/simulator/?lesson=lpc1768-1-5" class="btn md-sim">Open in simulator</a></p>
-<p>Build and Run, and watch the count. Then:</p>
-<ul><li>Light the decimal point on odd numbers: in <code>show_digit</code>, add <code>if (d &amp; 1) LPC_GPIO2-&gt;FIOSET = 1u &lt;&lt; 7;</code>.</li><li>Add the letters A to F (0x77, 0x7C, 0x39, 0x5E, 0x79, 0x71) to make a hex digit, and count to 15.</li><li>Make it count down from 9 to 0 instead.</li></ul>
+<h4>Step by step</h4>
+<ol><li>Press <strong>Build</strong>, then <strong>Run</strong>, and watch the count from 0 to 9.</li><li>Open the <strong>Logic Analyzer</strong>: P2.0 (segment a) is HIGH for every digit except 1 and 4. Check that against the table.</li></ol>
+<h4>Experiments</h4>
+<ul><li><strong>Decimal point.</strong> Light it on odd numbers: in <code>show_digit</code>, add <code>if (d &amp; 1) LPC_GPIO2-&gt;FIOSET = 1u &lt;&lt; 7;</code>.</li><li><strong>Hex digits.</strong> Add A to F (0x77, 0x7C, 0x39, 0x5E, 0x79, 0x71) to the table, make it 16 long, and count to 15.</li><li><strong>Count down</strong> from 9 to 0 instead.</li><li><strong>Common anode.</strong> Select the display and switch it to common anode, and wire its COM to 3V3 instead of GND. The digits look like their own negative. Then change <code>FIOSET = DIGITS[d]</code> to use <code>~DIGITS[d] &amp; 0xFF</code> (and FIOCLR the opposite) to fix it.</li></ul>
 
 <h2 id="mistakes">Mistakes the simulator catches</h2>
-<ul><li><strong>COM wired to 3.3 V on a common-cathode digit.</strong> Every segment then has 3.3 V or less on its anode and 3.3 V on its cathode: no current, and the digit stays dark whatever the code does. COM of a common-cathode digit goes to GND.</li><li><strong>A pattern for the wrong kind of display.</strong> On a common-anode digit the same table lights every segment except the ones you wanted. If your digits look like their own negative, invert the table (<code>~DIGITS[d]</code>).</li><li><strong>Segments wired in a different order.</strong> Then &quot;1&quot; shows up as two random strokes. Check the wiring against your bit order before blaming the table.</li></ul>
+<ul><li><strong>COM wired to 3.3 V on a common-cathode digit.</strong> What you see: the digit stays dark whatever the code does. Why: every segment has 3.3 V or less on its anode and 3.3 V on its cathode, so no current flows. Fix: COM of a common-cathode digit goes to GND.</li><li><strong>A pattern for the wrong kind of display.</strong> What you see: every segment lights except the ones you wanted. Why: common anode lights on LOW. Fix: invert the table (<code>~DIGITS[d]</code>).</li><li><strong>Segments wired in a different order.</strong> What you see: &quot;1&quot; shows up as two random strokes. Why: the bit order of the table does not match the wiring. Fix: write down which pin goes to which segment, and check it before blaming the table.</li><li><strong>An index past the table.</strong> What you see: strange patterns after 9. Why: <code>DIGITS[10]</code> reads whatever lies after the table in flash. Fix: keep the index within 0 to 9.</li></ul>
 
 <h2 id="check">Check yourself</h2>
-<ol><li>Work out the pattern for &quot;7&quot; (segments a, b, c).</li><li>Why does each segment need its own resistor?</li><li>What does <code>(1u &lt;&lt; 5) - 1</code> light on the bar graph?</li></ol>
-<p>Answers: 1. <code>0000 0111</code> = 0x07. 2. With a shared resistor the current, and the brightness, would depend on how many segments are lit. 3. The lowest five LEDs, P2.0 to P2.4 (0x1F).</p>
+<ol><li>Work out the pattern for &quot;7&quot; (segments a, b, c).</li><li>Why does each segment need its own resistor?</li><li>What does <code>(1u &lt;&lt; 5) - 1</code> light on the bar graph?</li><li>What pattern makes the letter &quot;H&quot; (segments b, c, e, f, g)?</li><li>Why is the table declared <code>static const</code>?</li><li>What is the pattern for &quot;1&quot; on a common-anode display?</li></ol>
+<h4>Answers</h4>
+<ol><li><code>0000 0111</code> = 0x07.</li><li>With a shared resistor, the current, and the brightness, would depend on how many segments are lit.</li><li>The lowest five LEDs, P2.0 to P2.4 (0x1F).</li><li>b (bit 1), c (2), e (4), f (5), g (6): <code>0111 0110</code> = 0x76.</li><li>It never changes, so <code>const</code> lets the compiler keep it in flash instead of RAM, and <code>static</code> keeps the name private to this file.</li><li>~0x06 = 0xF9 in eight bits: segments light when their pin is LOW.</li></ol>
 </article>
 <div style="height: 1px; background: var(--vb9dccb); margin-top: 8px"></div>
 <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px">

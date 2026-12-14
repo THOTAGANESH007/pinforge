@@ -40,7 +40,9 @@ function termNote(m){const c=$('con');if(sbuf){c.textContent+=sbuf;sbuf=''}if(c.
 const sameFmt=(a,b)=>a.n==b.n&&a.par==b.par&&a.sb>=1;
 const showRx=(v,fe,pe)=>sbuf+=termChar(v,fe||pe);
 // a character leaves UART k: its start bit begins at t (s), bit = bit time (s), fmt = the chip's frame format (data bits in c)
-function termTx(k,c,t,bit,fmt){const r=TERM.r[k];if(!r)return;const f=fmtOf(fmt),mf=fmtOf(MONF),bOk=baudOk(1/bit,MONB),fOk=sameFmt(f,mf);
+// Only the console UART reaches the Serial Monitor (UART0 on the LPC1768, whose TXD0/RXD0 the mbed board wires to its USB serial port; USART1 on the Blue Pill),
+// as on a real board: frames of the other UARTs appear on their TX pins (Logic Analyzer, oscilloscope) but not in the monitor.
+function termTx(k,c,t,bit,fmt){if(k)return;const r=TERM.r[k];if(!r)return;const f=fmtOf(fmt),mf=fmtOf(MONF),bOk=baudOk(1/bit,MONB),fOk=sameFmt(f,mf);
  const len=fBits(f)*bit;
  if(bOk&&fOk&&!r.fr.length){r.pos=t+len;sbuf+=termChar(c,false);return}
  if(!bOk&&!TERM.warn[k]){TERM.warn[k]=1;termNote(uartName(k)+' sends at '+Math.round(1/bit)+' baud but the Serial Monitor listens at '+MONB+' baud, so the text arrives garbled, as on a real terminal. Set the monitor to the same rate (next to Send) or fix the divisor.')}

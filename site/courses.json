@@ -371,7 +371,8 @@
          "id": "lpc1768-5-7",
          "title": "Module test: interrupt-driven traffic light",
          "type": "lab",
-         "minutes": 12
+         "minutes": 12,
+         "problem": "lpc1768-5-7"
         }
        ]
       }
@@ -448,7 +449,8 @@
          "id": "lpc1768-6-9",
          "title": "Module test: HC-SR04 distance meter",
          "type": "lab",
-         "minutes": 14
+         "minutes": 14,
+         "problem": "lpc1768-6-9"
         }
        ]
       },
@@ -506,7 +508,8 @@
          "id": "lpc1768-7-7",
          "title": "Module test: servo sweep",
          "type": "lab",
-         "minutes": 12
+         "minutes": 12,
+         "problem": "lpc1768-7-7"
         }
        ]
       },
@@ -564,7 +567,8 @@
          "id": "lpc1768-8-7",
          "title": "Module test: DAC sine wave",
          "type": "lab",
-         "minutes": 12
+         "minutes": 12,
+         "problem": "lpc1768-8-7"
         }
        ]
       },
@@ -629,7 +633,8 @@
          "id": "lpc1768-9-8",
          "title": "Module test: a command line over UART",
          "type": "lab",
-         "minutes": 14
+         "minutes": 14,
+         "problem": "lpc1768-9-8"
         }
        ]
       },
@@ -701,7 +706,8 @@
          "id": "lpc1768-10-9",
          "title": "Module test: weather station",
          "type": "lab",
-         "minutes": 14
+         "minutes": 14,
+         "problem": "lpc1768-10-9"
         }
        ]
       },
@@ -766,7 +772,8 @@
          "id": "lpc1768-11-8",
          "title": "Module test: TFT colour bars",
          "type": "lab",
-         "minutes": 12
+         "minutes": 12,
+         "problem": "lpc1768-11-8"
         }
        ]
       }
@@ -829,7 +836,8 @@
          "id": "lpc1768-12-7",
          "title": "Module test: DAC sine by DMA",
          "type": "lab",
-         "minutes": 12
+         "minutes": 12,
+         "problem": "lpc1768-12-7"
         }
        ]
       },
@@ -887,7 +895,8 @@
          "id": "lpc1768-13-7",
          "title": "Module test: a controller that recovers from a hang",
          "type": "lab",
-         "minutes": 12
+         "minutes": 12,
+         "problem": "lpc1768-13-7"
         }
        ]
       },
@@ -938,7 +947,8 @@
          "id": "lpc1768-14-6",
          "title": "Final test: watchdog-protected process controller",
          "type": "lab",
-         "minutes": 25
+         "minutes": 25,
+         "problem": "lpc1768-14-6"
         }
        ]
       }

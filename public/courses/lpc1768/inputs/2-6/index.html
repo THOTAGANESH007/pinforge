@@ -81,28 +81,52 @@ html,body{background:var(--vf6f8f7)}</style>
 
 <article class="md">
 <h2 id="build">What you will build</h2>
-<p>Four LEDs on P1.18, P1.19, P1.20 and P1.21 and a button on P1.22. At the start only P1.18 is lit. Each press of the button moves the light one LED on; after P1.21 it goes back to P1.18. The button bounces like a real one, so the program has to debounce it, and holding the button must move the light only once.</p>
-<p>This is a test: PinForge checks your program automatically and tells you which part does not work yet.</p>
+<p>Four LEDs on P1.18, P1.19, P1.20 and P1.21 and a button on P1.22. At the start only P1.18 is lit. Each press of the button moves the light one LED on; after P1.21 it goes back to P1.18. The button bounces like a real one, so the program must debounce it, and holding the button must move the light only once.</p>
+<p>This is a test: PinForge checks your program automatically and tells you which part does not work yet. Take your time. This lesson does not give you the solution; it gives you the plan, the pieces, and the reasoning, so that you can write it yourself.</p>
+<h4>What this test checks</h4>
+<ul><li>Outputs set up correctly with a mask (lesson 1.1, 1.4).</li><li>An input read with FIOPIN, active-low (lessons 2.1, 2.2).</li><li>A debounce that counts each real press once (lesson 2.3).</li><li>Edge detection: a held button counts once (lesson 2.5).</li><li>A position that wraps around (lesson 1.6).</li></ul>
+<h4>Before you start</h4>
+<p>All of Modules 1 and 2. If one of the lessons above feels shaky, read it again first.</p>
 
 <h2 id="simple">In simple words</h2>
 <blockquote class="md-note"><p>Everything from Module 2 in one program: outputs for the LEDs, an input with a pull-up for the button, reading it with FIOPIN, and a debounce that counts each real press once.</p>
 </blockquote>
-<p>Take your time. Plan on paper first, write the code a step at a time, and use the Logic Analyzer when something is off. When every check passes, PinForge shows a model solution to compare with yours.</p>
+<p>Treat it like a small real project: understand the requirement, plan on paper, write the code a step at a time, and test each step. When every check passes, PinForge shows a model solution to compare with yours. Different correct solutions are fine.</p>
+<h4>Words to know</h4>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Word</th><th>Meaning</th></tr></thead><tbody><tr><td>Requirement</td><td>What the program must do, stated precisely</td></tr><tr><td>Check</td><td>An automatic test of one requirement</td></tr><tr><td>Starter code</td><td>The incomplete program you begin from</td></tr><tr><td>Wrap-around</td><td>Going from the last position back to the first</td></tr><tr><td>Model solution</td><td>One correct answer, shown after you pass</td></tr></tbody></table></div></div>
 
 <h2 id="how">How it works</h2>
-<h4>What the checks look for</h4>
-<p>The test presses the button the way a person would, including the bounce, and watches the four LEDs. It checks five things:</p>
-<ol><li>P1.18 to P1.21 are outputs.</li><li>At the start only P1.18 is lit.</li><li>Each press moves the light one LED on.</li><li>After P1.21 the light goes back to P1.18.</li><li>Holding the button moves the light only once.</li></ol>
+<h4>The requirements, precisely</h4>
+<ol><li>P1.18 to P1.21 are outputs.</li><li>At the start only P1.18 is lit.</li><li>Each press of the button moves the light one LED on: P1.18, P1.19, P1.20, P1.21.</li><li>After P1.21, the light goes back to P1.18.</li><li>Holding the button moves the light only once.</li></ol>
+<p>The test presses the button the way a person would, <strong>including the bounce</strong>, and watches the four LEDs. Each requirement is one check; each check that fails gives a message saying what it saw.</p>
 <h4>A plan</h4>
-<ul><li>Keep the position of the light in a variable, 0 to 3, and a small function that lights LED number i and switches the other three off. (The starting code gives you this function.)</li><li>In the loop, read the button. When it reads pressed, wait about 20 ms and read it again (lesson 2.3).</li><li>If it is still pressed: move the position on by one, wrapping from 3 back to 0, and show it.</li><li>Then wait until the button is released, and let the release settle before looking for the next press.</li></ul>
+<ol><li><strong>Setup:</strong> make the four LED pins outputs, leave the button an input, start the 1 ms tick, light LED 0.</li><li><strong>Loop:</strong></li><li>If the button reads pressed (LOW), wait about 20 ms and read it again.</li><li>If it is still pressed: move the position on by one, wrapping from 3 back to 0, and show it.</li><li>Then wait until the button is released, and let the release settle (20 ms) before looking for the next press.</li></ol>
+<pre class="md-code"><code>  setup: outputs, tick, led = 0, show(0)
+     |
+  +--&gt; button LOW? --no--+
+  |      | yes           |
+  |   wait 20 ms         |
+  |   still LOW? --no----+
+  |      | yes           |
+  |   led = next, show   |
+  |   wait for release   |
+  |   wait 20 ms         |
+  +------+---------------+</code></pre>
+<h4>The pieces you need</h4>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Piece</th><th>From lesson</th><th>Hint</th></tr></thead><tbody><tr><td>Four outputs at once</td><td>1.4, 1.5</td><td><code>0xFu &lt;&lt; 18</code> is bits 18 to 21</td></tr><tr><td>Light one of four</td><td>1.6</td><td>The starter's <code>show(i)</code> does it</td></tr><tr><td>Read the button</td><td>2.1</td><td>Pressed is <code>!(FIOPIN &amp; BTN)</code></td></tr><tr><td>Debounce</td><td>2.3</td><td>Wait 20 ms, read again</td></tr><tr><td>Wait for release</td><td>2.3</td><td><code>while (pressed());</code> then 20 ms</td></tr><tr><td>Wrap-around</td><td>1.6</td><td>See below</td></tr></tbody></table></div></div>
 <h4>The wrap-around</h4>
 <p>The four positions repeat: 0, 1, 2, 3, 0, 1 ... Two common ways to write the step:</p>
-<ul><li><code>led = (led + 1) % 4;</code>, the remainder after dividing by 4;</li><li><code>led = (led + 1) &amp; 3;</code>, which keeps the two lowest bits and works only because 4 is a power of two.</li></ul>
-<p>Both give the same result here. The second is what you will often see in embedded code.</p>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Code</th><th>How it works</th><th>Works for</th></tr></thead><tbody><tr><td><code>led = (led + 1) % 4;</code></td><td><code>%</code> gives the remainder after dividing by 4: 4 % 4 = 0</td><td>any number of positions</td></tr><tr><td><code>led = (led + 1) &amp; 3;</code></td><td>keeps the two lowest bits: 4 is <code>100</code>, &amp; <code>011</code> = 0</td><td>only powers of two (2, 4, 8...)</td></tr></tbody></table></div></div>
+<p>Both give the same result here. The second is what you will often see in embedded code, because it is a single fast instruction; the first is clearer and always correct.</p>
+<h4>Test your own code before the checks</h4>
+<p>Use the tools you know:</p>
+<ul><li><strong>Logic Analyzer</strong>: the four LED pins should step one by one, one change per press, with no double steps.</li><li><strong>Button settings</strong>: switch bounce off (&quot;none (ideal)&quot;) to check your logic first, then back on to check your debounce.</li></ul>
+<h4>Where you will see this</h4>
+<p>A &quot;select&quot; button that steps through modes is on almost every appliance: a fan's speed button (off, 1, 2, 3, off...), a washing machine's program selector, a car's trip-computer button. Each is exactly this test.</p>
 
 <h2 id="registers">The registers, explained</h2>
 <figure class="md-bits"><figcaption class="mono">FIO1DIR</figcaption><div class="bitstrip" role="img" aria-label="FIO1DIR: bits 22, 21 to 18 are used"><span class="bit" title="bit 31"><i>31</i></span><span class="bit" title="bit 30"><i>30</i></span><span class="bit" title="bit 29"><i>29</i></span><span class="bit" title="bit 28"><i>28</i></span><span class="bit" title="bit 27"><i>27</i></span><span class="bit" title="bit 26"><i>26</i></span><span class="bit" title="bit 25"><i>25</i></span><span class="bit" title="bit 24"><i>24</i></span><span class="bit" title="bit 23"><i>23</i></span><span class="bit on" title="bit 22 · BTN"><i>22</i></span><span class="bit on" title="bit 21 · LEDS"><i>21</i></span><span class="bit on" title="bit 20 · LEDS"><i>20</i></span><span class="bit on" title="bit 19 · LEDS"><i>19</i></span><span class="bit on" title="bit 18 · LEDS"><i>18</i></span><span class="bit" title="bit 17"><i>17</i></span><span class="bit" title="bit 16"><i>16</i></span><span class="bit" title="bit 15"><i>15</i></span><span class="bit" title="bit 14"><i>14</i></span><span class="bit" title="bit 13"><i>13</i></span><span class="bit" title="bit 12"><i>12</i></span><span class="bit" title="bit 11"><i>11</i></span><span class="bit" title="bit 10"><i>10</i></span><span class="bit" title="bit 9"><i>9</i></span><span class="bit" title="bit 8"><i>8</i></span><span class="bit" title="bit 7"><i>7</i></span><span class="bit" title="bit 6"><i>6</i></span><span class="bit" title="bit 5"><i>5</i></span><span class="bit" title="bit 4"><i>4</i></span><span class="bit" title="bit 3"><i>3</i></span><span class="bit" title="bit 2"><i>2</i></span><span class="bit" title="bit 1"><i>1</i></span><span class="bit" title="bit 0"><i>0</i></span></div><div class="pf-tw"><table><thead><tr><th>Bits</th><th>Field</th><th>Value</th><th>Meaning</th></tr></thead><tbody><tr><td class="mono">22</td><td class="mono">BTN</td><td class="mono">0</td><td>input with its pull-up</td></tr><tr><td class="mono">21:18</td><td class="mono">LEDS</td><td class="mono">1111</td><td>four outputs</td></tr></tbody></table></div></figure>
-<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Register</th><th>Bits</th><th>What you need it for</th></tr></thead><tbody><tr><td><code>FIO1DIR</code></td><td>21:18</td><td>Make the four LED pins outputs: <code>0xFu &lt;&lt; 18</code></td></tr><tr><td><code>FIO1DIR</code></td><td>22</td><td>Leave the button pin an input</td></tr><tr><td><code>FIO1PIN</code></td><td>22</td><td>Read the button: 0 = pressed</td></tr><tr><td><code>FIO1CLR</code> / <code>FIO1SET</code></td><td>21:18</td><td>All four off, then one on</td></tr></tbody></table></div></div>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Register</th><th>Bits</th><th>What you need it for</th></tr></thead><tbody><tr><td><code>FIO1DIR</code></td><td>21:18</td><td>Make the four LED pins outputs: <code>0xFu &lt;&lt; 18</code></td></tr><tr><td><code>FIO1DIR</code></td><td>22</td><td>Leave the button pin an input</td></tr><tr><td><code>FIO1PIN</code></td><td>22</td><td>Read the button: 0 = pressed</td></tr><tr><td><code>FIO1CLR</code> / <code>FIO1SET</code></td><td>21:18</td><td>All four off, then one on</td></tr><tr><td><code>PINMODE3</code></td><td>13:12</td><td>Pull-up on P1.22 (reset value: nothing to do)</td></tr></tbody></table></div></div>
 <p><code>0xFu &lt;&lt; 18</code> is four 1s moved up to bits 18 to 21: a mask for all four LEDs at once.</p>
 
 <h2 id="code">The code</h2>
@@ -133,19 +157,25 @@ html,body{background:var(--vf6f8f7)}</style>
                    if it is still pressed, move the light and wait for the release */</span>
     }
 }</code></pre>
+<h4>What the starter already does</h4>
+<ol><li><code>LEDS</code> and <code>BTN</code> are the masks you need.</li><li>The <code>ms</code> lines give the 1 ms tick and <code>delay_ms()</code>.</li><li><code>show(i)</code> switches all four LEDs off, then LED i on: <code>1u &lt;&lt; (18 + i)</code> is P1.18 for i = 0, P1.21 for i = 3.</li><li><code>main()</code> starts the tick, sets <code>led = 0</code> and calls <code>show(0)</code>.</li></ol>
 <p>Notice that <code>show(led)</code> is already called at the start, but nothing lights: the pins are still inputs until you do TODO 1. That is lesson 1.1 in action. Build also gives one warning, that <code>delay_ms</code> is defined but not used: it disappears once your TODO 2 uses it.</p>
+<h4>What you must add</h4>
+<ul><li><strong>TODO 1:</strong> two lines: the four LED pins become outputs, the button pin stays an input.</li><li><strong>TODO 2:</strong> the debounced press, the move with wrap-around, and the wait for the release. About eight lines.</li></ul>
 
 <h2 id="try">Try it</h2>
 <p><a href="/simulator/?problem=lpc1768-2-8" class="btn md-sim">Open in simulator</a></p>
-<p>The test opens in PinForge's problem mode, with this circuit and the starting code. Write your solution and press <strong>Check my work</strong>: it builds your code and runs the checks. Each check shows a tick, or a message saying what went wrong and where to look. Your code is saved in this browser, so you can come back later; <strong>Reset code</strong> brings back the starting code.</p>
+<h4>Step by step</h4>
+<ol><li>The test opens in PinForge's problem mode, with this circuit and the starting code.</li><li>Do TODO 1 first and press <strong>Check my work</strong>: the first two checks should pass.</li><li>Do TODO 2 and check again.</li><li>Each check shows a tick, or a message saying what went wrong and where to look.</li><li>Your code is saved in this browser, so you can come back later; <strong>Reset code</strong> brings back the starting code.</li></ol>
 <p>If you are stuck, open the <strong>Hints</strong> tab. Try without it first. The <strong>Solution</strong> tab opens when every check passes.</p>
 
 <h2 id="mistakes">Mistakes the simulator catches</h2>
-<ul><li><strong>No debounce.</strong> The test's button bounces, so the light jumps two or three LEDs per press. The check &quot;Each press moves the light one LED on&quot; fails and says so.</li><li><strong>Not waiting for the release.</strong> Holding the button moves the light on and on. The check &quot;Holding the button moves the light only once&quot; catches it.</li><li><strong>Counting past P1.21.</strong> <code>1u &lt;&lt; (18 + 4)</code> is P1.22, the button pin, not an LED. The check &quot;After P1.21 the light goes back to P1.18&quot; fails.</li></ul>
+<ul><li><strong>No debounce.</strong> What you see: the light jumps two or three LEDs per press; the check &quot;Each press moves the light one LED on&quot; fails and says so. Fix: wait 20 ms and read again.</li><li><strong>Not waiting for the release.</strong> What you see: holding the button moves the light on and on; the check &quot;Holding the button moves the light only once&quot; catches it. Fix: <code>while (pressed());</code> then 20 ms.</li><li><strong>Counting past P1.21.</strong> What you see: the light disappears after P1.21. Why: <code>1u &lt;&lt; (18 + 4)</code> is P1.22, the button pin, not an LED. The check &quot;After P1.21 the light goes back to P1.18&quot; fails. Fix: wrap with <code>&amp; 3</code> or <code>% 4</code>.</li><li>**<code>FIODIR = LEDS</code> instead of <code>|=</code>.** It passes here, but it would undo any other pin set up earlier. Fix: build the habit now.</li></ul>
 
 <h2 id="check">Check yourself</h2>
-<ol><li>Why is nothing lit when the starting code runs, even though it calls <code>show(0)</code>?</li><li>Write the line that moves the light on by one and wraps from 3 to 0.</li><li>Why must the program wait for the release before looking for the next press?</li></ol>
-<p>Answers: 1. P1.18 to P1.21 are still inputs: the latch is set but the output drivers are off. 2. <code>led = (led + 1) &amp; 3;</code> (or <code>% 4</code>). 3. Otherwise a held button would be seen as a new press on every turn of the loop, and the light would keep moving.</p>
+<ol><li>Why is nothing lit when the starting code runs, even though it calls <code>show(0)</code>?</li><li>Write the line that moves the light on by one and wraps from 3 to 0.</li><li>Why must the program wait for the release before looking for the next press?</li><li>Why does <code>&amp; 3</code> work for four LEDs but <code>&amp; 4</code> would not work for five?</li><li>What does <code>1u &lt;&lt; (18 + 3)</code> select?</li><li>The button bounces 3 times on press. Without debounce, how far does the light move?</li></ol>
+<h4>Answers</h4>
+<ol><li>P1.18 to P1.21 are still inputs: the latch is set but the output drivers are off.</li><li><code>led = (led + 1) &amp; 3;</code> (or <code>% 4</code>).</li><li>Otherwise a held button would be seen as a new press on every turn of the loop, and the light would keep moving.</li><li><code>&amp; 3</code> keeps two bits (0 to 3), exactly four values. Five positions are not a power of two, so no mask gives 0 to 4; use <code>% 5</code>.</li><li>Bit 21: P1.21, the fourth LED.</li><li>Three LEDs instead of one (each falling edge is seen as a press).</li></ol>
 </article>
 <div style="height: 1px; background: var(--vb9dccb); margin-top: 8px"></div>
 <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px">

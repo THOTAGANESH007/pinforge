@@ -31,12 +31,12 @@ ok('CLKOUT from the main oscillator while it is off is reported; the pin stays l
 cont(4);until(5);
 ok('I2CPADCFG keeps bits 3:0',r(13)==0xF,hex(r(13)));
 ok('I2DATA_BUFFER is 0 after reset',r(14)==0,hex(r(14)));
-ok('I2C0 transfer at 1 MHz: START 0x08, SLA+W 0x18, data 0x28, repeated START 0x10, SLA+R 0x40, last byte 0x58 / 0xC3',
+ok('I2C0 transfer at 500 kHz: START 0x08, SLA+W 0x18, data 0x28, repeated START 0x10, SLA+R 0x40, last byte 0x58 / 0xC3',
  r(15)==8&&r(16)==0x18&&r(18)==0x28&&r(20)==0x10&&r(21)==0x40&&r(22)==0x58&&r(23)==0xC3,[15,16,18,20,21,22,23].map(i=>hex(r(i))).join());
 ok('I2DATA_BUFFER follows the bus: 0xA0 after the address, 0x5A after the data byte, 0xC3 after the received byte',r(17)==0xA0&&r(19)==0x5A&&r(24)==0xC3,[17,19,24].map(i=>hex(r(i))).join());
-ok('1 MHz on I2C0 without the Fast-mode Plus pad bits is reported, naming I2CPADCFG',i2d.some(m=>/1000 kHz is above the 400 kHz I2C maximum.*I2CPADCFG/.test(m)),i2d.join(' | '));
+ok('500 kHz on I2C0 without the Fast-mode Plus pad bits is reported, naming I2CPADCFG',i2d.some(m=>/500 kHz is above the 400 kHz I2C maximum.*I2CPADCFG/.test(m)),i2d.join(' | '));
 {const n=i2d.length;cont(5);until(6);
- ok('with SDADRV0 and SCLDRV0 set (I2CPADCFG = 5) 1 MHz is allowed: no new report; the transfer works',i2d.length==n&&r(25)==8&&r(26)==0x18,i2d.slice(n).join(' | '));}
+ ok('with SDADRV0 and SCLDRV0 set (I2CPADCFG = 5) 500 kHz is allowed: no new report; the transfer works',i2d.length==n&&r(25)==8&&r(26)==0x18,i2d.slice(n).join(' | '));}
 cont(6);for(let i=0;i<2e5&&r(0)!==0xC0DE;i++)M.step();
 ok('I2C use with the glitch filter turned off (SDAI2C0 / SCLI2C0) is reported',i2d.some(m=>/glitch filter and slew-rate control of P0\.27 \/ P0\.28 are off/.test(m)));
 ok('firmware runs to the end',r(0)==0xC0DE&&r(27)==8,hex(r(0))+' '+hex(r(27)));

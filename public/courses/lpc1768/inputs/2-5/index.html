@@ -81,24 +81,58 @@ html,body{background:var(--vf6f8f7)}</style>
 
 <article class="md">
 <h2 id="build">What you will build</h2>
-<p>A staircase light. Press the button on P1.22 and the lamp (the LED on P1.18) switches on for 2 seconds, then off by itself. Press again while it is on and the 2 seconds start again, so someone walking up the stairs is never left in the dark. Holding the button keeps the light on, and the 2 seconds count from the moment you let go.</p>
+<p>A staircase light. Press the button on P1.22 and the lamp, the LED on P1.18, switches on for 2 seconds, then off by itself. Press again while it is on and the 2 seconds start again, so someone walking up the stairs is never left in the dark. Holding the button keeps the light on, and the 2 seconds count from the moment you let go.</p>
+<p>Real staircase timers in apartment buildings work exactly like this. The lab brings Module 2 together and introduces the most important idea of the module: a program that <strong>never stops listening</strong>, because it remembers deadlines instead of waiting with delays.</p>
+<h4>What you will learn</h4>
+<ul><li>Why a long <code>delay_ms()</code> makes a program deaf, and the alternative: deadlines.</li><li>How to keep a deadline in a variable and check it on every turn of the loop.</li><li>Edge detection: acting once when a button goes down, however long it is held.</li><li>How to compare times so the program still works when the millisecond counter overflows after 49.7 days.</li><li>How to structure a loop that handles several things at once.</li></ul>
+<h4>Before you start</h4>
+<p>Lessons 2.1 (reading a button) and 2.3 (debouncing).</p>
 
 <h2 id="simple">In simple words</h2>
 <blockquote class="md-note"><p>Instead of waiting 2 seconds with a delay, the program writes down the time when the light must go off, and checks the clock on every turn of the loop. That way it can keep watching the button while the light is on.</p>
 </blockquote>
-<p>With <code>delay_ms(2000)</code> the program would be deaf to the button for 2 seconds. A new press would be missed, and the light could not be restarted. Remembering a <strong>deadline</strong> and comparing it with the current time keeps the loop free. It is the most important idea in this module, because every real controller has several things to watch at once.</p>
+<p>With <code>delay_ms(2000)</code> the program would be deaf to the button for 2 seconds: a new press would be missed, and the light could not be restarted.</p>
+<p>Think of cooking. One way: put the pasta on and stare at it for 10 minutes, doing nothing else. The other way: note &quot;pasta done at 7:10&quot;, then make the sauce, set the table, and glance at the clock now and then. The second way is how every real controller works, because there is always more than one thing to watch.</p>
+<h4>Words to know</h4>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Word</th><th>Meaning</th></tr></thead><tbody><tr><td>Blocking</td><td>Code that waits and does nothing else meanwhile (like <code>delay_ms</code>)</td></tr><tr><td>Non-blocking</td><td>Code that checks and moves on immediately</td></tr><tr><td>Deadline</td><td>A time stored in a variable: &quot;at this moment, do this&quot;</td></tr><tr><td>Edge detection</td><td>Noticing the moment something changes, using the previous value</td></tr><tr><td>Overflow (wrap-around)</td><td>A counter going past its largest value and starting from 0 again</td></tr><tr><td>Retrigger</td><td>Restarting a timer when a new event arrives</td></tr></tbody></table></div></div>
 
 <h2 id="how">How it works</h2>
 <h4>The plan</h4>
-<p>The program keeps two things in variables:</p>
-<ul><li><code>off_at</code>: the time (in ms, from the SysTick counter) when the light must go off.</li><li><code>was_pressed</code>: whether the button was pressed on the previous turn of the loop, to spot the moment it goes from up to down.</li></ul>
+<p>The program keeps four things in variables:</p>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Variable</th><th>Meaning</th></tr></thead><tbody><tr><td><code>lamp_on</code></td><td>Is the lamp on?</td></tr><tr><td><code>off_at</code></td><td>The time (in ms, from the SysTick counter) when the lamp must go off</td></tr><tr><td><code>was_pressed</code></td><td>Was the button pressed on the previous turn of the loop?</td></tr><tr><td><code>now_pressed</code></td><td>Is it pressed now?</td></tr></tbody></table></div></div>
 <p>On every turn of the loop:</p>
-<ol><li>Read the button. If it is pressed now and was not before, wait 20 ms and check again (the debounce from lesson 2.3, shortened). If it is really pressed: light on.</li><li>While the button is held, keep pushing the deadline: <code>off_at = now + 2000</code>.</li><li>If the light is on and the deadline has passed: light off.</li></ol>
-<h4>Comparing times safely</h4>
-<p>The counter <code>ms</code> is a 32-bit number. After about 49.7 days it overflows and starts again from 0. A test like <code>if (ms &gt; off_at)</code> fails badly around that moment. The safe way compares the <strong>difference</strong>:</p>
-<p><code>if ((int32_t)(ms - off_at) &gt;= 0)</code> means &quot;the deadline has been reached&quot;, and it works across the overflow, because unsigned subtraction wraps around the same way the counter does. Industrial controllers run for years without a reset, so this matters.</p>
+<ol><li>Read the button into <code>now_pressed</code>.</li><li>If it is pressed now and was not before (a new press), wait 20 ms and check again (the debounce from lesson 2.3, shortened). If it is really pressed: lamp on.</li><li>While the button is held, keep pushing the deadline: <code>off_at = ms + 2000</code>.</li><li>If the lamp is on and the deadline has passed: lamp off.</li><li>Remember the button for the next turn: <code>was_pressed = now_pressed</code>.</li></ol>
+<pre class="md-code"><code>  +--&gt; read button
+  |      |
+  |   new press? --yes--&gt; debounce, lamp on
+  |      |
+  |   held? --yes--&gt; off_at = now + 2000 ms
+  |      |
+  |   lamp on and now &gt;= off_at? --yes--&gt; lamp off
+  |      |
+  |   remember button
+  +------+       (the loop takes microseconds: nothing is ever missed)</code></pre>
+<h4>Worked example: a timeline</h4>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Time</th><th>Event</th><th>lamp</th><th>off_at</th></tr></thead><tbody><tr><td>0 ms</td><td>–</td><td>off</td><td>–</td></tr><tr><td>100 ms</td><td>press (held 50 ms)</td><td>on</td><td>pushed to 2150 while held</td></tr><tr><td>150 ms</td><td>release</td><td>on</td><td>2150</td></tr><tr><td>1200 ms</td><td>press again (held 50 ms)</td><td>on</td><td>pushed to 3250</td></tr><tr><td>3250 ms</td><td>deadline reached</td><td>off</td><td>–</td></tr></tbody></table></div></div>
+<p>Without the retrigger, the lamp would go out at 2150 ms, in the middle of the stairs.</p>
 <h4>Edge detection</h4>
-<p>&quot;Pressed now, not pressed before&quot; is a <strong>rising edge</strong> of the press (in logic terms, a falling edge of the pin, since the button is active-low). Remembering the previous value and comparing is how you find edges in software. It lets the program act once per press, however long the button is held.</p>
+<p>&quot;Pressed now, not pressed before&quot; marks the <strong>moment</strong> of the press: a falling edge on the pin, since the button is active-low. Remembering the previous value and comparing is how you find edges in software. It lets the program act once per press, however long the button is held.</p>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>was_pressed</th><th>now_pressed</th><th>Meaning</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>idle</td></tr><tr><td>0</td><td>1</td><td><strong>new press</strong>: act</td></tr><tr><td>1</td><td>1</td><td>still held</td></tr><tr><td>1</td><td>0</td><td>just released</td></tr></tbody></table></div></div>
+<h4>Comparing times safely</h4>
+<p>The counter <code>ms</code> is a 32-bit unsigned number. After 4 294 967 295 ms, about <strong>49.7 days</strong>, it overflows and starts again from 0. A test like <code>if (ms &gt; off_at)</code> fails badly around that moment: if <code>off_at</code> was set just before the overflow, it is a huge number, and <code>ms</code>, now small again, will not be bigger for another 49 days. The lamp stays on.</p>
+<p>The safe way compares the <strong>difference</strong>:</p>
+<p><code>if ((int32_t)(ms - off_at) &gt;= 0)</code> means &quot;the deadline has been reached&quot;.</p>
+<p>Why it works: unsigned subtraction wraps around exactly the way the counter does, so <code>ms - off_at</code> is the true distance in milliseconds even across the overflow. Seen as a signed number, it is negative before the deadline and zero or positive after it.</p>
+<h4>Worked example: across the overflow</h4>
+<p><code>off_at</code> was set to 0x0000 0100 (256), just after the counter wrapped; <code>ms</code> is still 0xFFFF FF00, 256 ms before the wrap.</p>
+<ul><li>The naive test: <code>ms &gt; off_at</code>? 0xFFFF FF00 &gt; 0x100: <strong>true</strong>. Wrong, the deadline is 512 ms away.</li><li>The safe test: <code>ms - off_at</code> = 0xFFFF FF00 − 0x100 = 0xFFFF FE00. As a signed 32-bit number that is <strong>−512</strong>: not yet. Correct.</li></ul>
+<p>Industrial controllers run for years without a reset, so this matters. Always compare times by subtraction.</p>
+<h4>A loop that never blocks (almost)</h4>
+<p>Apart from the 20 ms debounce, every step of this loop takes microseconds. So the program can watch the button, run the lamp timer, and, in a bigger version, blink a heartbeat LED, read a sensor and update a display, all &quot;at the same time&quot;. This style is called <strong>cooperative</strong> or <strong>super-loop</strong> design, and most small embedded products are written exactly like this.</p>
+<h4>Where you will see this</h4>
+<p>Staircase timers, bathroom fans that run on for 10 minutes after the light goes off, car interior lights that fade out after the doors close, screen backlights that turn off after 30 seconds without a touch: all retriggerable timers built on deadlines.</p>
+<h4>On a real board</h4>
+<p>Staircase timers in buildings switch 230 V lamps, so the microcontroller pin drives a relay (Module 7) and the wiring is done by an electrician to safety rules. The program is the same as here.</p>
 
 <h2 id="registers">The registers, explained</h2>
 <p>The registers are the ones you know; the work is in the logic.</p>
@@ -148,19 +182,23 @@ html,body{background:var(--vf6f8f7)}</style>
         was_pressed = now_pressed;
     }
 }</code></pre>
+<h4>Line by line</h4>
+<ol><li><code>ON_TIME_MS 2000u</code> puts the lamp time in one place: change it once, it changes everywhere.</li><li><code>pressed()</code> is the active-low test from lesson 2.1.</li><li><code>lamp_on</code>, <code>was_pressed</code> and <code>off_at</code> are the program's memory, set before the loop.</li><li><code>int now_pressed = pressed();</code> one read per turn, used for every decision in this turn, so the decisions agree with each other.</li><li><code>if (now_pressed &amp;&amp; !was_pressed)</code> is the edge: pressed now, not before.</li><li><code>delay_ms(20); now_pressed = pressed();</code> debounce: if it was only a glitch, <code>now_pressed</code> becomes 0 and nothing happens.</li><li><code>FIOSET = LAMP; lamp_on = 1;</code> lamp on for a real press.</li><li><code>if (now_pressed) off_at = ms + ON_TIME_MS;</code> while held, the deadline keeps moving 2 s into the future. When released, it stays 2 s after the last moment the button was down.</li><li><code>if (lamp_on &amp;&amp; (int32_t)(ms - off_at) &gt;= 0)</code> the overflow-safe deadline check.</li><li><code>FIOCLR = LAMP; lamp_on = 0;</code> lamp off.</li><li><code>was_pressed = now_pressed;</code> remember for the next turn's edge test.</li></ol>
 
 <h2 id="try">Try it</h2>
 <p><a href="/simulator/?lesson=lpc1768-2-5" class="btn md-sim">Open in simulator</a></p>
-<p>Build and Run. Press the button and count: the lamp stays on for 2 seconds. Press it again at 1 second: it stays on for another 2 seconds from that press. Hold the button: the lamp stays on until 2 seconds after you let go.</p>
-<p>Then extend it, as you would for a real building:</p>
-<ul><li>Add a second button on P1.23 (another floor). Both should work.</li><li>Flash the lamp off briefly 300 ms before it goes out, as a warning, like real staircase timers do.</li><li>Make a long press (over 1 second) keep the lamp on until the next press: a &quot;cleaning mode&quot;.</li></ul>
+<h4>Step by step</h4>
+<ol><li>Press <strong>Build</strong>, then <strong>Run</strong>.</li><li>Press the button and count: the lamp stays on for 2 seconds.</li><li>Press it again about one second after the first press: it stays on for another 2 seconds from that press.</li><li>Hold the button for 3 seconds: the lamp stays on all that time, then for 2 seconds more.</li><li>Check the times with the <strong>Logic Analyzer</strong> (10 s window).</li></ol>
+<h4>Extend it, as you would for a real building</h4>
+<ul><li><strong>Another floor.</strong> Add a second button on P1.23 (another floor). Both should work. (In the circuit: <strong>+</strong>, a pushbutton from P1.23 to GND.)</li><li><strong>Warning flash.</strong> Flash the lamp off for 100 ms, 300 ms before it goes out, as real staircase timers do. You will need a second deadline.</li><li><strong>Cleaning mode.</strong> A long press (over 1 second) keeps the lamp on until the next press.</li><li><strong>Test the overflow.</strong> Start the counter near the end: <code>static volatile uint32_t ms = 0xFFFFF000;</code> (about 4 seconds before the wrap). The safe comparison keeps working; change it to <code>ms &gt; off_at</code> and watch it fail.</li></ul>
 
 <h2 id="mistakes">Mistakes the simulator catches</h2>
-<ul><li>**Using <code>delay_ms(2000)</code> for the lamp.** Presses during the 2 seconds are lost and the time cannot be restarted. Test it: press at 1 s and the lamp still goes off at 2 s.</li><li>**<code>if (ms &gt; off_at)</code>.** It works today and fails after 49.7 days. PinForge cannot run for 49 days, but you can test the overflow by starting the counter near the end: <code>static volatile uint32_t ms = 0xFFFFF000;</code>.</li><li><strong>No edge detection.</strong> Acting whenever the button reads pressed (instead of on the change) repeats the &quot;new press&quot; code on every loop while it is held, and with a debounce delay in it the program stutters.</li></ul>
+<ul><li>**Using <code>delay_ms(2000)</code> for the lamp.** What you see: a press during the 2 seconds is lost and the time cannot be restarted. Why: the program is blocked. Fix: a deadline, checked every turn.</li><li>**<code>if (ms &gt; off_at)</code>.** What you see: works today, fails near the counter's overflow. Why: big numbers just before the wrap look &quot;later&quot; than small ones just after. Fix: compare by subtraction. Test it with the starting value above.</li><li><strong>No edge detection.</strong> What you see: the &quot;new press&quot; code runs on every turn while the button is held, and with a debounce delay in it the program stutters. Why: you reacted to a level, not a change. Fix: compare with <code>was_pressed</code>.</li><li><strong>Reading the button several times per turn.</strong> What you see: rare, confusing behaviour. Why: the button can change between two reads, so two decisions in the same turn disagree. Fix: read it once into a variable.</li></ul>
 
 <h2 id="check">Check yourself</h2>
-<ol><li>Why is <code>delay_ms(2000)</code> a bad way to keep the lamp on?</li><li><code>ms</code> is 0xFFFFFF00 and <code>off_at</code> is 0x00000100. Has the deadline passed? What does <code>(int32_t)(ms - off_at)</code> give?</li><li>How does the program know that a press is new?</li></ol>
-<p>Answers: 1. The program cannot watch the button during the delay, so it cannot restart the time. 2. No: ms − off_at wraps to 0xFFFFFE00, which as a signed number is −512, so the deadline is still 512 ms away. 3. It compares the button now with the value saved on the previous loop: pressed now and not before means a new press.</p>
+<ol><li>Why is <code>delay_ms(2000)</code> a bad way to keep the lamp on?</li><li><code>ms</code> is 0xFFFFFF00 and <code>off_at</code> is 0x00000100. Has the deadline passed? What does <code>(int32_t)(ms - off_at)</code> give?</li><li>How does the program know that a press is new?</li><li>How long after the start does a 32-bit millisecond counter overflow?</li><li>The button is pressed at 1000 ms and released at 4000 ms. When does the lamp go off?</li><li>Why does the program read the button only once per turn of the loop?</li></ol>
+<h4>Answers</h4>
+<ol><li>The program cannot watch the button during the delay, so it cannot restart the time.</li><li>No: ms − off_at wraps to 0xFFFFFE00, which as a signed number is −512, so the deadline is still 512 ms away.</li><li>It compares the button now with the value saved on the previous loop: pressed now and not before means a new press.</li><li>2 to the power 32 ms = about 4.29 million seconds = about 49.7 days.</li><li>At about 6000 ms: the deadline keeps moving while the button is held, and the last update is just before the release at 4000 ms.</li><li>So every decision in that turn is based on the same reading; reading several times could see different values.</li></ol>
 </article>
 <div style="height: 1px; background: var(--vb9dccb); margin-top: 8px"></div>
 <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px">

@@ -17,7 +17,7 @@ async function doBuild(){if(!CAN||building||!FW||FW.src==null)return;building=tr
  building=false;chips()}
 function doRun(){audioEnsure();if(run||building||!FW||!FW.bytes)return;if(FW.dirty){blog('Source changed since the last build — press Build first.',false);setDock('build');chips();return}bootFw()}
 function initS(){S={};BN.forEach(b=>{if(BRD.gpio.test(b.l))S[b.l]={m:'INPUT',o:0,pw:null}})}
-function refreshLV(){const f=netf();for(let p=0;p<BRD.ports;p++)for(let i=0;i<BRD.npins;i++){const n=pn(p,i);if(!S[n]){LV[p][i]=0;continue}const o=sense(f,BID+':'+n);LV[p][i]=o.lo?0:o.hi?1:o.an!=null?(o.an>2047?1:0):2}lvv=ver}
+function refreshLV(){const f=netf();for(let p=0;p<BRD.ports;p++)for(let i=0;i<BRD.npins;i++){const n=pn(p,i);if(!S[n]){LV[p][i]=0;continue}const o=sense(f,BID+':'+n);LV[p][i]=o.lo?0:o.hi?1:o.an!=null?(o.an>2047?1:0):i2cPulled(f,BID+':'+n)?1:2}lvv=ver}
 const simNow=()=>M?simT+(M.cy-tickC0)/tickClk:simT;
 const HOST={
  gpio(p,i,q){const s=S[pn(p,i)];if(!s)return;let m='INPUT',o=q.odr;if(q.mode){if(q.cnf&1){if(q.odr)m='INPUT';else{m='OUTPUT';o=0}}else m='OUTPUT'}else if(q.cnf==2)m=q.odr?'INPUT_PULLUP':'INPUT';

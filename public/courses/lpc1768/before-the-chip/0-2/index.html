@@ -76,37 +76,77 @@ html,body{background:var(--vf6f8f7)}</style>
 
 <article class="md">
 <h2 id="build">What you will build</h2>
-<p>An LED on P1.18 with the right resistor in front of it, worked out with one line of maths. You will see why 330 ohm is the value used in every LED circuit of this course, and what happens when the resistor is too small.</p>
+<p>An LED on P1.18 with the right resistor in front of it, chosen with one line of arithmetic. The program is the one from lesson 0.1: it makes the pin HIGH and leaves it there. This lesson is about the circuit around the pin, because a microcontroller that drives its parts badly burns them, or itself.</p>
+<p>By the end you will know why every LED in this course has a 330 ohm resistor, and how to work out the right value for any LED, any colour and any supply.</p>
+<h4>What you will learn</h4>
+<ul><li>What voltage, current and resistance are, with an everyday picture for each.</li><li>Ohm's law, V = I × R, and how to use it three ways.</li><li>Why an LED behaves differently from a resistor, and why it always needs one in series.</li><li>How to choose a resistor for an LED on an LPC1768 pin, step by step.</li><li>How to check that nothing gets too hot, with P = V × I.</li><li>How much current an LPC1768 pin can safely give.</li></ul>
+<h4>Before you start</h4>
+<p>Lesson 0.1, so you know the program that lights the LED. No electronics knowledge is needed.</p>
 
 <h2 id="simple">In simple words</h2>
 <blockquote class="md-note"><p>Voltage pushes, current flows, resistance holds back. Ohm's law ties the three together: V = I × R.</p>
 </blockquote>
-<p>Think of water in a pipe. The <strong>voltage</strong> is the pressure pushing the water. The <strong>current</strong> is how much water flows each second. The <strong>resistance</strong> is a narrow part of the pipe that limits the flow.</p>
-<ul><li>Voltage is measured in volts (V). The LPC1768 runs on 3.3 V.</li><li>Current is measured in amperes (A). Microcontroller pins work with a few milliamperes (mA): 1 mA is a thousandth of an ampere.</li><li>Resistance is measured in ohms (written ohm or Ω).</li></ul>
+<p>Picture water in a pipe:</p>
+<ul><li>The <strong>voltage</strong> is the pressure that pushes the water. A taller water tank gives more pressure.</li><li>The <strong>current</strong> is how much water flows past a point each second.</li><li>The <strong>resistance</strong> is a narrow part of the pipe that limits the flow.</li></ul>
+<p>More pressure, more flow. A narrower pipe, less flow. Electricity behaves the same way: a higher voltage pushes more current through the same resistance, and a bigger resistance lets less current through at the same voltage.</p>
+<p>There is one rule that matters more than all the others: <strong>current needs a complete loop.</strong> It leaves the supply, goes through the parts, and comes back to the supply's other side (GND). Break the loop anywhere and nothing flows, however high the voltage.</p>
+<h4>Words to know</h4>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Word</th><th>Unit</th><th>Meaning</th></tr></thead><tbody><tr><td>Voltage (V)</td><td>volt, V</td><td>The electrical &quot;push&quot; between two points</td></tr><tr><td>Current (I)</td><td>ampere, A; milliampere, mA (1 mA = 0.001 A)</td><td>How much charge flows each second</td></tr><tr><td>Resistance (R)</td><td>ohm, Ω (we write &quot;ohm&quot;)</td><td>How much a part opposes current</td></tr><tr><td>GND</td><td>–</td><td>Ground: the 0 V reference that every voltage is measured from</td></tr><tr><td>Series</td><td>–</td><td>Parts one after the other, so the same current flows through all of them</td></tr><tr><td>Forward voltage (Vf)</td><td>V</td><td>The voltage an LED (or any diode) needs before it conducts</td></tr><tr><td>Power (P)</td><td>watt, W; milliwatt, mW</td><td>How much energy per second turns into heat or light</td></tr></tbody></table></div></div>
 
 <h2 id="how">How it works</h2>
-<h4>Ohm's law</h4>
-<p>For a resistor, the three are always linked:</p>
-<p><strong>V = I × R</strong>, so <strong>I = V / R</strong> and <strong>R = V / I</strong>.</p>
-<p>1 V across 1000 ohm gives 1 mA. 3.3 V across 1000 ohm gives 3.3 mA. Double the resistance and the current halves.</p>
-<h4>Why an LED needs a resistor</h4>
-<p>An LED is a diode that gives light. It does not behave like a resistor. Below its <strong>forward voltage</strong> it lets almost no current through; above it, the current shoots up with a tiny increase in voltage. A red LED's forward voltage is about 2 V. Green and yellow are similar; blue and white need about 3 V.</p>
-<p>So if you wire a red LED straight to a 3.3 V pin, the LED takes its 2 V and the remaining 1.3 V has nothing to limit the current except the tiny resistance of the pin and the wires. Far too much current flows: the LED and the pin overheat, and in real life one of them is damaged.</p>
-<p>The fix is a resistor in series. It takes the leftover voltage and, through Ohm's law, sets the current.</p>
-<h4>Picking the resistor</h4>
-<p>Three numbers decide it:</p>
-<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Number</th><th>Value</th><th>Where it comes from</th></tr></thead><tbody><tr><td>Supply voltage</td><td>3.3 V</td><td>The pin, when it is HIGH</td></tr><tr><td>LED forward voltage</td><td>about 2.0 V</td><td>The LED's datasheet (red)</td></tr><tr><td>Current we want</td><td>about 4 mA</td><td>What an LPC1768 pin is designed to give while staying close to 3.3 V</td></tr></tbody></table></div></div>
-<p>The resistor gets what is left: 3.3 V − 2.0 V = 1.3 V. With 4 mA through it:</p>
-<p><strong>R = 1.3 V / 0.004 A = 325 ohm</strong></p>
-<p>Resistors come in standard values, and the nearest one is <strong>330 ohm</strong>, which gives 1.3 / 330 = 3.9 mA. Plenty to see the LED clearly. That is why every LED in this course has a 330 ohm resistor.</p>
-<h4>Power: will the resistor get hot?</h4>
-<p>Power is voltage times current: <strong>P = V × I</strong>. Our resistor: 1.3 V × 3.9 mA = about 5 mW (milliwatts). The smallest common resistors handle 250 mW, so it stays cold. Power becomes important later with motors and relays.</p>
+<h4>Ohm's law, three ways</h4>
+<p>For a resistor, voltage, current and resistance are always linked:</p>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>You know</th><th>You want</th><th>Use</th></tr></thead><tbody><tr><td>R and I</td><td>the voltage across it</td><td>V = I × R</td></tr><tr><td>V and R</td><td>the current through it</td><td>I = V / R</td></tr><tr><td>V and I</td><td>the resistance you need</td><td>R = V / I</td></tr></tbody></table></div></div>
+<h4>Worked examples</h4>
+<p><strong>Example 1.</strong> A 1000 ohm resistor sits across 3.3 V. What current flows? I = V / R = 3.3 / 1000 = 0.0033 A = <strong>3.3 mA</strong>.</p>
+<p><strong>Example 2.</strong> The same resistor with 1.3 V across it. I = 1.3 / 1000 = <strong>1.3 mA</strong>. Less push, less flow.</p>
+<p><strong>Example 3.</strong> You want 2 mA to flow with 5 V across a resistor. Which value? R = V / I = 5 / 0.002 = <strong>2500 ohm</strong>.</p>
+<p>A useful shortcut: <strong>volts divided by kilo-ohms gives milliamps</strong>. 3.3 V / 1 kohm = 3.3 mA; 1.3 V / 0.33 kohm = 3.9 mA.</p>
+<h4>An LED is not a resistor</h4>
+<p>An LED (light-emitting diode) is a one-way valve that gives light. Its behaviour has two parts:</p>
+<ul><li><strong>Below its forward voltage</strong>, it lets almost no current through. A red LED with 1.5 V across it stays dark.</li><li><strong>Above its forward voltage</strong>, current rises very steeply: a tiny bit more voltage gives a lot more current.</li></ul>
+<p>So an LED does not decide its own current. Connect it straight to a supply above its forward voltage and the current is limited only by the tiny resistance of the wires and the supply. Far too much flows, the LED heats up and fails, sometimes in a second.</p>
+<p>The forward voltage depends on the colour, because each colour is made from a different semiconductor:</p>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Colour</th><th>Typical forward voltage</th></tr></thead><tbody><tr><td>Red</td><td>about 2.0 V (1.8 to 2.2)</td></tr><tr><td>Yellow, orange</td><td>about 2.1 V</td></tr><tr><td>Green (classic)</td><td>about 2.1 V</td></tr><tr><td>Blue, white, &quot;true&quot; green</td><td>about 3.0 V (2.8 to 3.4)</td></tr></tbody></table></div></div>
+<p>The LED also only works one way round. Current flows from the <strong>anode</strong> (A, the long leg) to the <strong>cathode</strong> (C, the short leg, near the flat edge of the case). Reversed, it simply stays dark.</p>
+<h4>The resistor sets the current</h4>
+<p>Put a resistor in series with the LED and the loop looks like this:</p>
+<pre class="md-code"><code>   P1.18 (3.3 V when HIGH)
+     |
+   [330 ohm]   resistor: takes what is left, 1.3 V
+     |
+   (LED)       red LED: takes its forward voltage, about 2.0 V
+     |
+    GND (0 V)</code></pre>
+<p>The voltages around the loop must add up to the supply: 3.3 V = 1.3 V (resistor) + 2.0 V (LED). The LED takes its fixed forward voltage, so the resistor gets the rest, and the resistor's 1.3 V sets the current through Ohm's law. Since it is a series loop, the same current flows through the LED.</p>
+<h4>Choosing the resistor, step by step</h4>
+<p><strong>Step 1: the supply voltage.</strong> A HIGH pin of the LPC1768 is at 3.3 V.</p>
+<p><strong>Step 2: the LED's forward voltage.</strong> From its datasheet: about 2.0 V for red.</p>
+<p><strong>Step 3: the current you want.</strong> An LPC1768 pin is designed to give <strong>about 4 mA</strong> while staying within 0.4 V of 3.3 V (the datasheet's output characteristics). Most indicator LEDs are clearly visible at 2 to 5 mA.</p>
+<p><strong>Step 4: the voltage left for the resistor.</strong> 3.3 V − 2.0 V = 1.3 V.</p>
+<p><strong>Step 5: Ohm's law.</strong> R = 1.3 V / 0.004 A = <strong>325 ohm</strong>.</p>
+<p><strong>Step 6: pick a standard value.</strong> Resistors are sold in standard values: 100, 120, 150, 180, 220, 270, <strong>330</strong>, 390, 470, 560, 680, 820, then the same times 10, 100 and so on. The nearest is 330 ohm, which gives 1.3 / 330 = <strong>3.9 mA</strong>. Pick the next value <strong>up</strong> when in doubt: a bit less current is always safe.</p>
+<p>That is the whole reason for the 330 ohm resistors in this course.</p>
+<h4>Worked example: a blue LED</h4>
+<p>Blue drops about 3.0 V. 3.3 − 3.0 = 0.3 V left. For 4 mA: R = 0.3 / 0.004 = 75 ohm. In practice a blue LED on a 3.3 V pin is dim and changes a lot from one LED to the next, because 0.3 V is a tiny margin. Designers either accept it, or power blue and white LEDs from a higher voltage through a transistor (Module 7 shows transistor drivers).</p>
+<h4>Will it get hot? P = V × I</h4>
+<p>Power is voltage times current, and it turns into heat:</p>
+<ul><li>The resistor: 1.3 V × 3.9 mA = about <strong>5 mW</strong>.</li><li>The LED: 2.0 V × 3.9 mA = about <strong>8 mW</strong> (part of it becomes light).</li></ul>
+<p>The smallest common resistors are rated for 250 mW (a quarter watt), fifty times more than we use. Power matters when currents get large: with motors, heaters and relays in later modules, you will check it every time.</p>
+<h4>How much can a pin give?</h4>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Situation</th><th>What happens</th></tr></thead><tbody><tr><td>About 4 mA</td><td>The pin stays within 0.4 V of 3.3 V: the design point</td></tr><tr><td>Tens of mA</td><td>The pin's voltage sags, it gets warm, and its life shortens</td></tr><tr><td>Shorted straight to GND while HIGH</td><td>Around 45 mA flows; the pin may survive briefly, but it is abuse</td></tr></tbody></table></div></div>
+<p>The chip also has a limit for all its pins together, so twenty LEDs at full current is not an option. When you need more than a few milliamps, the pin should switch a transistor, and the transistor carries the load.</p>
+<h4>Where you will see this</h4>
+<p>Every status LED on every product has its resistor, calculated exactly this way: the power light on a router, the &quot;door open&quot; light on a fridge, the indicators on an industrial control panel. The same Ohm's law arithmetic sizes pull-up resistors (lesson 0.3), voltage dividers for sensors (Module 8) and current limits for motors (Module 7).</p>
+<h4>On a real board</h4>
+<ul><li>Resistors are marked with coloured bands. 330 ohm is <strong>orange, orange, brown</strong> (3, 3, then one zero), plus a gold band for 5% tolerance.</li><li>A multimeter set to DC volts, across the resistor, shows about 1.3 V when the LED is lit. Divide by 330 and you have measured the current without breaking the circuit.</li><li>Many development boards already have an LED and its resistor on a pin. Check the board's schematic before adding your own on the same pin.</li></ul>
 
 <h2 id="registers">The registers, explained</h2>
-<p>No new registers in this lesson: we use the two from lesson 0.1. What matters here is what they do to the pin electrically.</p>
+<p>No new registers in this lesson: the two from lesson 0.1 do the job. What matters here is what they do to the pin <strong>electrically</strong>.</p>
 <figure class="md-bits"><figcaption class="mono">FIO1DIR</figcaption><div class="bitstrip" role="img" aria-label="FIO1DIR: bits 18 are used"><span class="bit" title="bit 31"><i>31</i></span><span class="bit" title="bit 30"><i>30</i></span><span class="bit" title="bit 29"><i>29</i></span><span class="bit" title="bit 28"><i>28</i></span><span class="bit" title="bit 27"><i>27</i></span><span class="bit" title="bit 26"><i>26</i></span><span class="bit" title="bit 25"><i>25</i></span><span class="bit" title="bit 24"><i>24</i></span><span class="bit" title="bit 23"><i>23</i></span><span class="bit" title="bit 22"><i>22</i></span><span class="bit" title="bit 21"><i>21</i></span><span class="bit" title="bit 20"><i>20</i></span><span class="bit" title="bit 19"><i>19</i></span><span class="bit on" title="bit 18 · DIR"><i>18</i></span><span class="bit" title="bit 17"><i>17</i></span><span class="bit" title="bit 16"><i>16</i></span><span class="bit" title="bit 15"><i>15</i></span><span class="bit" title="bit 14"><i>14</i></span><span class="bit" title="bit 13"><i>13</i></span><span class="bit" title="bit 12"><i>12</i></span><span class="bit" title="bit 11"><i>11</i></span><span class="bit" title="bit 10"><i>10</i></span><span class="bit" title="bit 9"><i>9</i></span><span class="bit" title="bit 8"><i>8</i></span><span class="bit" title="bit 7"><i>7</i></span><span class="bit" title="bit 6"><i>6</i></span><span class="bit" title="bit 5"><i>5</i></span><span class="bit" title="bit 4"><i>4</i></span><span class="bit" title="bit 3"><i>3</i></span><span class="bit" title="bit 2"><i>2</i></span><span class="bit" title="bit 1"><i>1</i></span><span class="bit" title="bit 0"><i>0</i></span></div><div class="pf-tw"><table><thead><tr><th>Bits</th><th>Field</th><th>Value</th><th>Meaning</th></tr></thead><tbody><tr><td class="mono">18</td><td class="mono">DIR</td><td class="mono">1</td><td>the output driver of P1.18 is on</td></tr></tbody></table></div></figure>
-<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Register</th><th>Bit</th><th>What happens inside the chip</th><th>Electrical result</th></tr></thead><tbody><tr><td><code>FIO1DIR</code></td><td>18 = 1</td><td>The pin's output driver is switched on</td><td>The pin is forced to 3.3 V or 0 V</td></tr><tr><td><code>FIO1SET</code></td><td>18 = 1</td><td>The driver joins the pin to the 3.3 V supply</td><td>Current flows out of the pin, through the resistor and LED, into GND</td></tr><tr><td><code>FIO1CLR</code></td><td>18 = 1</td><td>The driver joins the pin to GND</td><td>Both ends of the LED are at 0 V: no current, no light</td></tr></tbody></table></div></div>
-<p>The pin can push current out (when HIGH) or pull it in (when LOW). An LED from the pin to GND lights when the pin is HIGH. An LED from 3.3 V to the pin would light when the pin is LOW; you will meet that &quot;active-low&quot; wiring on real boards.</p>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Register</th><th>Bit</th><th>What happens inside the chip</th><th>What happens in the circuit</th></tr></thead><tbody><tr><td><code>FIO1DIR</code></td><td>18 = 1</td><td>The pin's output driver is switched on</td><td>The pin is now forced to 3.3 V or to 0 V</td></tr><tr><td><code>FIO1SET</code></td><td>18 = 1</td><td>The driver joins the pin to the 3.3 V supply</td><td>Current flows out of the pin, through the resistor and the LED, into GND</td></tr><tr><td><code>FIO1CLR</code></td><td>18 = 1</td><td>The driver joins the pin to GND</td><td>Both ends of the loop are at 0 V: no current, no light</td></tr></tbody></table></div></div>
+<p>A pin can <strong>source</strong> current (push it out, when HIGH) or <strong>sink</strong> it (pull it in, when LOW):</p>
+<ul><li>LED from the pin to GND (our circuit): lights when the pin is HIGH. The pin sources.</li><li>LED from 3.3 V to the pin: lights when the pin is LOW. The pin sinks. This &quot;active-low&quot; wiring is common on real boards, because many chips can sink more current than they can source. If an LED on a board lights when you expect it off, check which way it is wired.</li></ul>
 
 <h2 id="code">The code</h2>
 <pre class="md-code"><code><span class="c-pp">#include</span> <span class="c-st">&quot;lpc17xx.h&quot;</span>
@@ -118,21 +158,26 @@ html,body{background:var(--vf6f8f7)}</style>
     <span class="c-kw">for</span> (;;) {
     }
 }</code></pre>
-<p>The program is the one from lesson 0.1: the interesting part today is the circuit around it.</p>
+<h4>Line by line</h4>
+<ol><li><code>#include &quot;lpc17xx.h&quot;</code> gives the register names.</li><li><code>LPC_GPIO1-&gt;FIODIR |= 1u &lt;&lt; 18;</code> switches on the output driver of P1.18. From now on the chip decides the pin's voltage; nothing flows yet because the pin starts LOW.</li><li><code>LPC_GPIO1-&gt;FIOSET = 1u &lt;&lt; 18;</code> joins the pin to 3.3 V. At this moment the loop is complete: 3.3 V across the resistor and LED in series, 2.0 V on the LED, 1.3 V on the resistor, 3.9 mA around the loop.</li><li><code>for (;;) { }</code> keeps the program, and so the pin's level, unchanged forever.</li></ol>
 
 <h2 id="try">Try it</h2>
 <p><a href="/simulator/?lesson=lpc1768-0-2" class="btn md-sim">Open in simulator</a></p>
-<p>Build and Run: the LED lights. Then play with the resistor (select it to change its value):</p>
-<ul><li><strong>1 kohm (1000 ohm):</strong> 1.3 mA. The LED still lights, dimmer. Fine for an indicator.</li><li><strong>330 ohm:</strong> 3.9 mA. Our choice.</li><li><strong>47 ohm:</strong> about 28 mA. Bright, but far beyond what a pin is designed for.</li></ul>
-<p>Now see what &quot;nothing limits the current&quot; means. Add a second LED with <strong>+</strong> and wire it straight from a <strong>3V3</strong> pin of the board to <strong>GND</strong>, with no resistor. Run: the simulator warns that about 87 mA flows and tells you the smallest safe resistor. Leave it running and after a few seconds the LED is marked as damaged, just as it would burn out on a real bench.</p>
+<h4>Step by step</h4>
+<ol><li>Press <strong>Build</strong>, then <strong>Run</strong>. The LED lights.</li><li>Select the resistor (click it). Its value, 330 ohm, can be changed in the box that appears.</li><li>Change it to <strong>1000</strong> (1 kohm). The current drops to 1.3 / 1000 = 1.3 mA. The LED still lights, more dimly: fine for an indicator.</li><li>Change it to <strong>47</strong>. The current is about 1.3 / 47 = 28 mA. Bright, but seven times what a pin is designed for. On a real board, this pin would run hot and wear out.</li><li>Put it back to <strong>330</strong>.</li></ol>
+<h4>See what &quot;nothing limits the current&quot; means</h4>
+<ol><li>With <strong>+</strong>, add a second LED.</li><li>Wire it straight from a <strong>3V3</strong> pin of the board to <strong>GND</strong>, with no resistor.</li><li>Run. The simulator warns that about 87 mA flows and tells you the smallest safe resistor.</li><li>Leave it running. After a few seconds the LED is marked as damaged, just as it would burn out on a real bench.</li></ol>
 <p>A GPIO pin is a little different from the 3V3 supply: its output transistors have some resistance of their own, which limits the current to a few tens of milliamps. The simulator does not flag an LED straight on a pin for that reason, but on a real board you would be running the pin far beyond the 4 mA it is designed for, and the LED and the pin age quickly. Always use the resistor.</p>
+<h4>Experiments</h4>
+<ul><li>Turn the LED round (swap its wires). It stays dark and nothing is damaged: an LED only conducts one way.</li><li>Remove the wire from the LED's cathode to GND. The loop is broken: no current, no light, whatever the program does.</li></ul>
 
 <h2 id="mistakes">Mistakes the simulator catches</h2>
-<ul><li><strong>No resistor between the supply and an LED.</strong> The warning gives the current it calculated and the resistor you need, and an LED left like that burns out.</li><li><strong>The LED turned round.</strong> An LED only conducts one way: from its long leg (anode, A) to its short leg (cathode, C). Swap the legs and it stays dark, without any damage.</li><li><strong>The cathode not wired to GND.</strong> No complete loop, no current, no light.</li></ul>
+<ul><li><strong>No resistor between the supply and an LED.</strong> What you see: a warning with the current it calculated (about 87 mA for a red LED on 3.3 V) and the smallest safe resistor. Why: nothing limits the current above the LED's forward voltage. Fix: add the resistor you calculated.</li><li><strong>The LED turned round.</strong> What you see: the LED stays dark, no warning. Why: current only flows from anode to cathode. Fix: anode (A) to the resistor side, cathode (C) to GND.</li><li><strong>The loop not closed.</strong> What you see: the LED stays dark although the program is right. Why: the cathode wire is missing or goes to the wrong place. Fix: follow the loop from the pin back to GND with your finger.</li><li><strong>Picking a resistor too small &quot;to make it brighter&quot;.</strong> What you see: a brighter LED, no warning on a GPIO pin. Why it is still wrong: the pin is pushed far past its rating. Fix: stay near 4 mA, or drive the LED through a transistor.</li></ul>
 
 <h2 id="check">Check yourself</h2>
-<ol><li>A green LED drops 2.1 V. Which resistor gives about 4 mA from a 3.3 V pin?</li><li>Why can't you wire an LED straight to a 3.3 V pin?</li><li>A 1000 ohm resistor has 2 V across it. What current flows, and how much power does it turn into heat?</li></ol>
-<p>Answers: 1. (3.3 − 2.1) / 0.004 = 300 ohm, so 330 ohm (3.6 mA) is a good choice. 2. Above its forward voltage the LED's current is not limited by anything, so far too much flows. 3. 2 mA and 4 mW.</p>
+<ol><li>A green LED drops 2.1 V. Which resistor gives about 4 mA from a 3.3 V pin? Which standard value do you choose?</li><li>Why can't you wire an LED straight to a 3.3 V pin or supply?</li><li>A 1000 ohm resistor has 2 V across it. What current flows, and how much power turns into heat?</li><li>The voltages around our loop are 3.3 V, the resistor's and the LED's. Write the equation that links them.</li><li>An LED is wired from 3.3 V through a resistor to a pin. Does it light when the pin is HIGH or LOW?</li><li>Why is it safer to round the resistor up rather than down?</li></ol>
+<h4>Answers</h4>
+<ol><li>(3.3 − 2.1) / 0.004 = 300 ohm. Round up to the standard 330 ohm: 1.2 / 330 = 3.6 mA.</li><li>Above its forward voltage the LED's current is not limited by anything except the wires, so far too much flows and it burns out.</li><li>I = 2 / 1000 = 2 mA; P = 2 V × 2 mA = 4 mW.</li><li>3.3 V = V(resistor) + V(LED), so V(resistor) = 3.3 − 2.0 = 1.3 V.</li><li>LOW. Then the pin is at 0 V, there is 3.3 V across the resistor and LED, and current flows into the pin.</li><li>A bigger resistor means a little less current: the LED is slightly dimmer but nothing is overloaded. A smaller one means more current than you planned.</li></ol>
 </article>
 <div style="height: 1px; background: var(--vb9dccb); margin-top: 8px"></div>
 <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px">

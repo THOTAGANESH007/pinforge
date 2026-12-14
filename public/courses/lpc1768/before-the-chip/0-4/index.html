@@ -76,33 +76,71 @@ html,body{background:var(--vf6f8f7)}</style>
 
 <article class="md">
 <h2 id="build">What you will build</h2>
-<p>Eight LEDs on P2.0 to P2.7 that show a number in binary: one LED per bit, lit for 1, dark for 0. The program shows three numbers in turn, 0xA5, 0x0F and 0x80, two seconds each. By the end you will read them off the LEDs as easily as the program writes them.</p>
+<p>Eight LEDs on P2.0 to P2.7 that show a number in binary: one LED per bit, lit for 1, dark for 0. The program shows three numbers in turn, 0xA5, 0x0F and 0x80, two seconds each, and starts again.</p>
+<p>By the end of the lesson you will read those numbers off the LEDs as easily as the program writes them, and convert any number between decimal, binary and hexadecimal by hand. That skill is used in every single lesson after this one.</p>
+<h4>What you will learn</h4>
+<ul><li>How binary works, and why computers use it.</li><li>How hexadecimal (&quot;hex&quot;) packs four bits into one digit.</li><li>How to convert decimal to binary, binary to hex, hex to decimal, step by step.</li><li>How to find which bit is set in a 32-bit register value like 0x0040 0000.</li><li>How a byte written to a port lights eight LEDs at once.</li></ul>
+<h4>Before you start</h4>
+<p>Lessons 0.1 and 0.2: you know how a pin lights an LED.</p>
 
 <h2 id="simple">In simple words</h2>
 <blockquote class="md-note"><p>A computer stores every number as a row of bits, each 0 or 1. Binary writes that row out in full; hexadecimal writes it four bits at a time, so it is shorter but still shows the bits.</p>
 </blockquote>
-<p>Registers are rows of 32 bits, and each bit usually controls one thing: one pin, one switch, one option. So in embedded C you constantly need to know which bits a number has set. Decimal hides that. Binary shows it but is long. Hexadecimal (&quot;hex&quot;) is the compromise every datasheet uses.</p>
+<p>A register is a row of 32 switches, and each switch usually controls one thing: one pin, one option, one flag. So in embedded C you constantly need to know <strong>which bits</strong> a number has set.</p>
+<p>Decimal hides that: can you tell which bits are set in 165? Binary shows it, <code>1010 0101</code>, but it is long and easy to miscount. Hexadecimal is the compromise every datasheet uses: <code>0xA5</code>. Two characters, and with a little practice you see the bits straight away.</p>
+<h4>Words to know</h4>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Word</th><th>Meaning</th></tr></thead><tbody><tr><td>Bit</td><td>One binary digit: 0 or 1</td></tr><tr><td>Byte</td><td>8 bits. Holds 0 to 255</td></tr><tr><td>Nibble</td><td>4 bits, half a byte. Exactly one hex digit</td></tr><tr><td>LSB</td><td>Least significant bit: bit 0, the rightmost, worth 1</td></tr><tr><td>MSB</td><td>Most significant bit: the leftmost (bit 7 in a byte, bit 31 in a register)</td></tr><tr><td>Hex</td><td>Hexadecimal: base 16, digits 0 to 9 and A to F. Written with <code>0x</code> in C</td></tr><tr><td>Word</td><td>On the LPC1768, 32 bits: the size of a register</td></tr></tbody></table></div></div>
 
 <h2 id="how">How it works</h2>
-<h4>Binary: powers of two</h4>
-<p>In decimal each digit is worth ten times the one to its right: 1, 10, 100. In binary each bit is worth <strong>two</strong> times the one to its right:</p>
+<h4>Why computers use binary</h4>
+<p>A transistor is either on or off, and a voltage is either HIGH or LOW (lesson 0.3). Two states are easy to build and hard to confuse, even with noise. So every number inside a computer is stored as a pattern of two-state digits: bits.</p>
+<h4>Place values: decimal and binary</h4>
+<p>In decimal, each digit is worth ten times the digit to its right: ones, tens, hundreds. 365 means 3 × 100 + 6 × 10 + 5 × 1.</p>
+<p>In binary, each bit is worth <strong>two</strong> times the bit to its right:</p>
 <div class="md-table"><div class="pf-tw"><table><thead><tr><th>Bit</th><th>7</th><th>6</th><th>5</th><th>4</th><th>3</th><th>2</th><th>1</th><th>0</th></tr></thead><tbody><tr><td>Worth</td><td>128</td><td>64</td><td>32</td><td>16</td><td>8</td><td>4</td><td>2</td><td>1</td></tr></tbody></table></div></div>
-<p>So <code>1010 0101</code> is 128 + 32 + 4 + 1 = <strong>165</strong>. The bit on the right is bit 0 (the least significant bit); with eight bits, the one on the left is bit 7. Eight bits make a <strong>byte</strong>, which holds 0 to 255. A 32-bit register holds 0 to 4 294 967 295.</p>
+<p>To read a binary number, add the worth of every bit that is 1:</p>
+<p><code>1010 0101</code> = 128 + 32 + 4 + 1 = <strong>165</strong>.</p>
+<p>The bit on the right is <strong>bit 0</strong>. In a byte, the leftmost is <strong>bit 7</strong>. Programmers always number bits from 0 on the right, and the bit number is also the power of two: bit 5 is worth 2 to the power 5, which is 32.</p>
+<p>Some sizes to remember:</p>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Bits</th><th>Values</th><th>Name</th></tr></thead><tbody><tr><td>4</td><td>0 to 15</td><td>nibble</td></tr><tr><td>8</td><td>0 to 255</td><td>byte</td></tr><tr><td>16</td><td>0 to 65 535</td><td>halfword</td></tr><tr><td>32</td><td>0 to 4 294 967 295</td><td>word, a register</td></tr></tbody></table></div></div>
+<h4>Converting decimal to binary</h4>
+<p>Take away the biggest power of two that fits, write a 1 for it, and repeat. <strong>Example: 200.</strong></p>
+<ol><li>128 fits into 200: bit 7 = 1. 200 − 128 = 72 left.</li><li>64 fits into 72: bit 6 = 1. 72 − 64 = 8 left.</li><li>32 does not fit into 8: bit 5 = 0. 16 does not fit: bit 4 = 0.</li><li>8 fits: bit 3 = 1. 0 left.</li><li>Bits 2, 1, 0 = 0.</li></ol>
+<p>200 = <code>1100 1000</code>.</p>
 <h4>Hexadecimal: four bits per digit</h4>
-<p>Four bits can hold 16 values, so hex uses 16 digits: 0 to 9, then A to F for 10 to 15.</p>
+<p>Four bits hold 16 values, so hex uses 16 digit symbols: 0 to 9, then A to F for ten to fifteen. Learn this table; you will use it constantly.</p>
 <div class="md-table"><div class="pf-tw"><table><thead><tr><th>Bits</th><th>Hex</th><th>Decimal</th><th>Bits</th><th>Hex</th><th>Decimal</th></tr></thead><tbody><tr><td>0000</td><td>0</td><td>0</td><td>1000</td><td>8</td><td>8</td></tr><tr><td>0001</td><td>1</td><td>1</td><td>1001</td><td>9</td><td>9</td></tr><tr><td>0010</td><td>2</td><td>2</td><td>1010</td><td>A</td><td>10</td></tr><tr><td>0011</td><td>3</td><td>3</td><td>1011</td><td>B</td><td>11</td></tr><tr><td>0100</td><td>4</td><td>4</td><td>1100</td><td>C</td><td>12</td></tr><tr><td>0101</td><td>5</td><td>5</td><td>1101</td><td>D</td><td>13</td></tr><tr><td>0110</td><td>6</td><td>6</td><td>1110</td><td>E</td><td>14</td></tr><tr><td>0111</td><td>7</td><td>7</td><td>1111</td><td>F</td><td>15</td></tr></tbody></table></div></div>
-<p>To turn binary into hex, split it into groups of four from the right and replace each group: <code>1010 0101</code> is <code>A</code> and <code>5</code>, so <strong>0xA5</strong>. The other way works the same: <code>0x0F</code> is <code>0000 1111</code>, the four low bits set. <code>0x80</code> is <code>1000 0000</code>, only bit 7.</p>
-<p>In C, <code>0x</code> means hex: <code>0xA5</code> and <code>165</code> are the same number. Some compilers also accept <code>0b10100101</code> for binary, but it is not standard C, so we use hex.</p>
-<h4>Reading a 32-bit register value</h4>
-<p>A register value such as <code>0x0004 0000</code> has eight hex digits, four bits each. The 4 is in the fifth digit from the right, which covers bits 16 to 19; the 4 itself is bit 2 of that group, so this is bit 16 + 2 = <strong>bit 18</strong>. That is P1.18's bit from lesson 1.3. With practice you will read such numbers at a glance.</p>
-<h4>Shifts: a bit by its number</h4>
-<p>Writing <code>1u &lt;&lt; 18</code> means &quot;1 moved 18 places to the left&quot;, the number with only bit 18 set. It is clearer than <code>0x00040000</code> because the bit number is right there. We use both styles: shifts for single bits, hex for groups of bits.</p>
+<h4>Converting binary to hex and back</h4>
+<p>Split the bits into groups of four from the right, and replace each group by its hex digit:</p>
+<ul><li><code>1010 0101</code> → <code>A</code> and <code>5</code> → <strong>0xA5</strong></li><li><code>1100 1000</code> → <code>C</code> and <code>8</code> → <strong>0xC8</strong> (that is 200)</li></ul>
+<p>The other way works the same: replace each hex digit by its four bits.</p>
+<ul><li><code>0x0F</code> → <code>0000 1111</code>: the four low bits set.</li><li><code>0x80</code> → <code>1000 0000</code>: only bit 7.</li><li><code>0x3C</code> → <code>0011 1100</code>: bits 2, 3, 4 and 5.</li></ul>
+<h4>Converting hex to decimal</h4>
+<p>Each hex digit is worth 16 times the digit to its right: ones, sixteens, 256s, 4096s.</p>
+<p>0xA5 = 10 × 16 + 5 = <strong>165</strong>. 0x1F4 = 1 × 256 + 15 × 16 + 4 = 256 + 240 + 4 = <strong>500</strong>.</p>
+<p>In practice you rarely need decimal for register values: hex is what you think in.</p>
+<h4>Finding the set bit in a 32-bit value</h4>
+<p>A register value such as <code>0x0040 0000</code> has eight hex digits, four bits each. Number the digits from the right, starting at 0. The digit at position d covers bits 4 × d to 4 × d + 3.</p>
+<p><strong>Example: 0x0040 0000.</strong></p>
+<ol><li>The non-zero digit, 4, is at position 5 from the right (positions 0 to 4 are zeros).</li><li>Position 5 covers bits 20 to 23.</li><li>Inside its group, 4 is <code>0100</code>: bit 2 of the group.</li><li>So the set bit is 20 + 2 = <strong>bit 22</strong>. That is P1.22's bit, the button of lesson 0.3.</li></ol>
+<p>With practice you will read <code>0x0004 0000</code> as &quot;bit 18&quot; at a glance.</p>
+<h4>Writing numbers in C</h4>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>You write</th><th>It means</th></tr></thead><tbody><tr><td><code>165</code></td><td>decimal</td></tr><tr><td><code>0xA5</code></td><td>hexadecimal (upper or lower case)</td></tr><tr><td><code>1u &lt;&lt; 7</code></td><td>bit 7 set: 128, 0x80</td></tr><tr><td><code>0b10100101</code></td><td>binary: accepted by GCC, but not standard C, so we avoid it</td></tr></tbody></table></div></div>
+<p>We use shifts for single bits (<code>1u &lt;&lt; 18</code> shows the bit number) and hex for groups of bits (<code>0xFF</code> for eight bits).</p>
+<h4>Where you will see this</h4>
+<ul><li>Every datasheet writes register values in hex.</li><li>Memory addresses are hex: <code>0x2009 C020</code> is FIO1DIR.</li><li>Colour codes on web pages (<code>#FF8800</code>) are three bytes in hex.</li><li>Network MAC addresses (<code>3C:52:82:...</code>) are bytes in hex.</li><li>Debuggers show memory and registers in hex, because each digit maps to exactly four bits.</li></ul>
+<h4>On a real board</h4>
+<p>A row of LEDs on a port is a classic debugging tool on real hardware: when nothing else works, writing a value to eight LEDs shows you a number with no serial port and no debugger. Engineers still do it on new boards.</p>
 
 <h2 id="registers">The registers, explained</h2>
-<p>Each LED is wired to one pin of port 2, and each pin is one bit of the port's registers: P2.0 is bit 0, P2.7 is bit 7. Writing a number to the port's SET register lights exactly the LEDs whose bits are 1.</p>
+<p>Each LED is wired, through its own resistor, to one pin of port 2: P2.0 to P2.7. Each pin is one bit of the port's registers, so the LEDs <strong>are</strong> the low byte of port 2. Writing a number to the port's SET register lights exactly the LEDs whose bits are 1.</p>
+<h4>FIO2DIR: direction of port 2</h4>
 <figure class="md-bits"><figcaption class="mono">FIO2DIR</figcaption><div class="bitstrip" role="img" aria-label="FIO2DIR: bits 7 to 0 are used"><span class="bit" title="bit 31"><i>31</i></span><span class="bit" title="bit 30"><i>30</i></span><span class="bit" title="bit 29"><i>29</i></span><span class="bit" title="bit 28"><i>28</i></span><span class="bit" title="bit 27"><i>27</i></span><span class="bit" title="bit 26"><i>26</i></span><span class="bit" title="bit 25"><i>25</i></span><span class="bit" title="bit 24"><i>24</i></span><span class="bit" title="bit 23"><i>23</i></span><span class="bit" title="bit 22"><i>22</i></span><span class="bit" title="bit 21"><i>21</i></span><span class="bit" title="bit 20"><i>20</i></span><span class="bit" title="bit 19"><i>19</i></span><span class="bit" title="bit 18"><i>18</i></span><span class="bit" title="bit 17"><i>17</i></span><span class="bit" title="bit 16"><i>16</i></span><span class="bit" title="bit 15"><i>15</i></span><span class="bit" title="bit 14"><i>14</i></span><span class="bit" title="bit 13"><i>13</i></span><span class="bit" title="bit 12"><i>12</i></span><span class="bit" title="bit 11"><i>11</i></span><span class="bit" title="bit 10"><i>10</i></span><span class="bit" title="bit 9"><i>9</i></span><span class="bit" title="bit 8"><i>8</i></span><span class="bit on" title="bit 7 · DIR"><i>7</i></span><span class="bit on" title="bit 6 · DIR"><i>6</i></span><span class="bit on" title="bit 5 · DIR"><i>5</i></span><span class="bit on" title="bit 4 · DIR"><i>4</i></span><span class="bit on" title="bit 3 · DIR"><i>3</i></span><span class="bit on" title="bit 2 · DIR"><i>2</i></span><span class="bit on" title="bit 1 · DIR"><i>1</i></span><span class="bit on" title="bit 0 · DIR"><i>0</i></span></div><div class="pf-tw"><table><thead><tr><th>Bits</th><th>Field</th><th>Value</th><th>Meaning</th></tr></thead><tbody><tr><td class="mono">7:0</td><td class="mono">DIR</td><td class="mono">0xFF</td><td>P2.0 to P2.7 are outputs</td></tr></tbody></table></div></figure>
-<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Register</th><th>Bits</th><th>What it does</th><th>Value we use</th><th>Why</th></tr></thead><tbody><tr><td><code>FIO2DIR</code></td><td>7:0</td><td>1 = output, for each pin P2.0 to P2.7</td><td>0xFF</td><td>All eight LED pins drive their LEDs</td></tr><tr><td><code>FIO2CLR</code></td><td>7:0</td><td>Writing 1 makes that pin LOW</td><td>0xFF</td><td>Switch all eight off first</td></tr><tr><td><code>FIO2SET</code></td><td>7:0</td><td>Writing 1 makes that pin HIGH</td><td>the number to show</td><td>Light the LEDs whose bits are 1</td></tr></tbody></table></div></div>
-<p><code>7:0</code> means &quot;bits 7 down to 0&quot;, the low byte of the register. <code>0xFF</code> is <code>1111 1111</code>: eight ones.</p>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Address</td><td>0x2009 C040</td></tr><tr><td>Reset value</td><td>0 (all inputs)</td></tr><tr><td>What we write</td><td><code>0xFF</code> with <code>|=</code>: bits 0 to 7 set, the rest of port 2 unchanged</td></tr><tr><td>Why</td><td>All eight LED pins must drive their LEDs</td></tr></tbody></table></div></div>
+<p><code>7:0</code> means &quot;bits 7 down to 0&quot;, the low byte of the register. <code>0xFF</code> is <code>1111 1111</code>, eight 1s.</p>
+<h4>FIO2CLR and FIO2SET: switch pins LOW and HIGH</h4>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Register</th><th>Address</th><th>Writing 1 to a bit</th><th>What we write</th><th>Why</th></tr></thead><tbody><tr><td><code>FIO2CLR</code></td><td>0x2009 C05C</td><td>Makes that pin LOW</td><td><code>0xFF</code></td><td>All eight LEDs off first</td></tr><tr><td><code>FIO2SET</code></td><td>0x2009 C058</td><td>Makes that pin HIGH</td><td>the number to show</td><td>Lights the LEDs whose bits are 1</td></tr></tbody></table></div></div>
+<p>Writing 0 to a bit of either register changes nothing, so neither write touches P2.8 to P2.13.</p>
 
 <h2 id="code">The code</h2>
 <pre class="md-code"><code><span class="c-pp">#include</span> &lt;stdint.h&gt;
@@ -131,20 +169,26 @@ html,body{background:var(--vf6f8f7)}</style>
         <span class="c-fn">delay_ms</span>(<span class="c-nu">2000</span>);
     }
 }</code></pre>
-<p><code>uint8_t</code> is an unsigned 8-bit number (0 to 255) from <code>stdint.h</code>. Embedded code uses these exact-size types (<code>uint8_t</code>, <code>uint16_t</code>, <code>uint32_t</code>) because the size of a plain <code>int</code> depends on the chip.</p>
+<h4>Line by line</h4>
+<ol><li><code>#include &lt;stdint.h&gt;</code> gives the exact-size types <code>uint8_t</code> (8 bits, 0 to 255) and <code>uint32_t</code> (32 bits). Embedded code uses them because the size of a plain <code>int</code> depends on the chip.</li><li>The three lines starting with <code>static volatile uint32_t ms;</code> are a ready-made millisecond counter and a <code>delay_ms()</code> wait, built on the CPU's SysTick timer. Lesson 1.3 introduces them and lesson 6.1 explains them fully; here, just use them.</li><li><code>static void show(uint8_t value)</code> is a small function of our own: it puts any byte on the LEDs.</li><li><code>LPC_GPIO2-&gt;FIOCLR = 0xFF;</code> switches all eight LEDs off.</li><li><code>LPC_GPIO2-&gt;FIOSET = value;</code> switches on the LEDs whose bits are 1 in <code>value</code>. Between the two lines the LEDs are dark for a quarter of a microsecond, far too short to see.</li><li><code>LPC_GPIO2-&gt;FIODIR |= 0xFF;</code> makes P2.0 to P2.7 outputs.</li><li><code>SysTick-&gt;LOAD = 4000 - 1; ...</code> starts the 1 ms tick (4000 clock ticks at 4 MHz).</li><li>In the loop, <code>show(0xA5)</code> then <code>delay_ms(2000)</code> shows the first number for two seconds, and so on for the other two.</li></ol>
+<h4>What you should see</h4>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Time</th><th>Value</th><th>LEDs, from P2.7 (left) to P2.0 (right)</th></tr></thead><tbody><tr><td>0 to 2 s</td><td>0xA5</td><td>on, off, on, off, off, on, off, on</td></tr><tr><td>2 to 4 s</td><td>0x0F</td><td>off, off, off, off, on, on, on, on</td></tr><tr><td>4 to 6 s</td><td>0x80</td><td>on, off, off, off, off, off, off, off</td></tr></tbody></table></div></div>
+<p>On the simulator's bar the first LED segment is P2.0, so the pattern appears mirrored compared with the way we write binary (bit 7 on the left). Read the bar from P2.7 to P2.0 to match the written number.</p>
 
 <h2 id="try">Try it</h2>
 <p><a href="/simulator/?lesson=lpc1768-0-4" class="btn md-sim">Open in simulator</a></p>
-<p>Build and Run. The LED for P2.0 is at the left end of the bar. Watch the three patterns and check them against the comments.</p>
-<p>Then make your own:</p>
-<ul><li>Show your age in binary: replace <code>0xA5</code> with it in decimal, and read the LEDs.</li><li>Show <code>0x55</code> and <code>0xAA</code>. What pattern do they make?</li><li>Show <code>0x1FF</code>. The value no longer fits in a <code>uint8_t</code>; what does the bar show, and why?</li></ul>
+<h4>Step by step</h4>
+<ol><li>Press <strong>Build</strong>, then <strong>Run</strong>.</li><li>Watch the three patterns, two seconds each. Check each one against the table above.</li><li>Open the <strong>Logic Analyzer</strong>: each of P2.0 to P2.7 is a line that is HIGH while its LED is on.</li></ol>
+<h4>Experiments</h4>
+<ul><li><strong>Your age in binary.</strong> Replace <code>0xA5</code> with your age in decimal, say <code>21</code>. Work out the pattern first (21 = 16 + 4 + 1 = <code>0001 0101</code>), then check the LEDs.</li><li><strong>Patterns.</strong> Show <code>0x55</code> and <code>0xAA</code>. What do they look like together? (Alternate LEDs, then the other half.)</li><li><strong>Too big for a byte.</strong> Show <code>0x1FF</code>. Build: the compiler warns that the value changes to 255. The bar shows <code>0xFF</code>: a <code>uint8_t</code> keeps only the low 8 bits, and bit 8 is lost.</li><li><strong>A counter.</strong> Replace the loop body with <code>static uint8_t n; show(n++); delay_ms(250);</code> and watch the LEDs count in binary from 0 to 255.</li></ul>
 
 <h2 id="mistakes">Mistakes the simulator catches</h2>
-<ul><li><strong>Mixing up bit numbers and values.</strong> &quot;Bit 3&quot; is the value 8 (<code>1u &lt;&lt; 3</code>), not 3. Writing <code>FIOSET = 3</code> lights P2.0 and P2.1. The LEDs show you at once which bits you really set.</li><li><strong>Forgetting FIODIR.</strong> The LEDs stay dark however you set the bits: the values sit in the latches, but the pins are still inputs (lesson 1.1).</li><li><strong>Writing a number too big for the type.</strong> A <code>uint8_t</code> keeps only the low 8 bits, so 0x1FF becomes 0xFF. The compiler warns about it at Build.</li></ul>
+<ul><li><strong>Mixing up bit numbers and values.</strong> What you see: the wrong LEDs. Why: &quot;bit 3&quot; is the value 8 (<code>1u &lt;&lt; 3</code>), not 3; <code>FIOSET = 3</code> lights P2.0 and P2.1. Fix: use <code>1u &lt;&lt; n</code> for bit n.</li><li><strong>Forgetting FIODIR.</strong> What you see: all LEDs dark however you set the bits. Why: the values sit in the pin latches, but the pins are still inputs (lesson 1.1). Fix: set the direction bits first.</li><li><strong>A number too big for its type.</strong> What you see: a compiler warning at Build and fewer LEDs than expected. Why: a <code>uint8_t</code> keeps only the low 8 bits. Fix: use a wider type, or keep values within 0 to 255.</li><li><strong>Reading the bar the wrong way round.</strong> What you see: a &quot;wrong&quot; pattern that is really the right one mirrored. Why: we write bit 7 on the left, the bar has P2.0 first. Fix: label the LEDs with their bit numbers.</li></ul>
 
 <h2 id="check">Check yourself</h2>
-<ol><li>Write 0x3C in binary. Which LEDs light?</li><li>What is <code>1010 1010</code> in hex and in decimal?</li><li>Which bit is set in 0x0040 0000?</li></ol>
-<p>Answers: 1. <code>0011 1100</code>: P2.2, P2.3, P2.4 and P2.5. 2. 0xAA, 170. 3. Bit 22 (the 4 is in the digit covering bits 20 to 23, and 4 is bit 2 of that group).</p>
+<ol><li>Write 0x3C in binary. Which LEDs light?</li><li>What is <code>1010 1010</code> in hex and in decimal?</li><li>Which bit is set in 0x0040 0000?</li><li>Convert 100 to binary and to hex.</li><li>How many different values can 12 bits hold? Why does that matter for the ADC of Module 8?</li><li>What does <code>0xFF</code> written to FIO2SET do to P2.8?</li></ol>
+<h4>Answers</h4>
+<ol><li><code>0011 1100</code>: P2.2, P2.3, P2.4 and P2.5.</li><li>0xAA, which is 128 + 32 + 8 + 2 = 170.</li><li>Bit 22: the 4 is at digit position 5 (bits 20 to 23), and 4 is bit 2 of that group.</li><li>100 = 64 + 32 + 4 = <code>0110 0100</code> = 0x64.</li><li>2 to the power 12 = 4096 values, 0 to 4095. The LPC1768's ADC is 12-bit, so its readings go from 0 to 4095.</li><li>Nothing: 0xFF has bits 0 to 7 set, and P2.8 is bit 8, which is 0.</li></ol>
 </article>
 <div style="height: 1px; background: var(--vb9dccb); margin-top: 8px"></div>
 <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px">

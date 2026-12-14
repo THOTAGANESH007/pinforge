@@ -81,28 +81,62 @@ html,body{background:var(--vf6f8f7)}</style>
 
 <article class="md">
 <h2 id="build">What you will build</h2>
-<p>Eight LEDs on P2.0 to P2.7 with one light that runs from end to end and back, like the scanner on the front of the car in the old TV show: P2.0, P2.1 ... P2.7, then P2.6 back down to P2.0, and again. Each step lasts 100 ms. This lab puts everything from Module 1 together: outputs, masks, a port written as a group, and a loop with a little state.</p>
+<p>Eight LEDs on P2.0 to P2.7 with one light that runs from end to end and back, like the scanner on the front of the car in the old TV show &quot;Knight Rider&quot;: P2.0, P2.1 ... P2.7, then P2.6 back down to P2.0, and again. Each step lasts 100 ms.</p>
+<p>This lab puts the whole of Module 1 together: outputs, masks, a port written as a group, timing, and a loop that remembers where it is. You will plan it on paper first, then write it, then measure it.</p>
+<h4>What you will learn</h4>
+<ul><li>How to break a behaviour into &quot;what to remember&quot; and &quot;what changes each step&quot;.</li><li>What a state machine is, in its simplest form.</li><li>How to handle the ends of a sequence without off-by-one errors.</li><li>How to check timing with the Logic Analyzer.</li><li>How to extend a working program step by step (trails, speed profiles).</li></ul>
+<h4>Before you start</h4>
+<p>Lessons 1.3 (blink and delay), 1.4 (SET and CLR) and 1.5 (a byte on a port).</p>
 
 <h2 id="simple">In simple words</h2>
 <blockquote class="md-note"><p>The program remembers two things: where the light is, and which way it is moving. Every 100 ms it lights the current position, then moves one step, turning round at either end.</p>
 </blockquote>
-<p>Breaking a behaviour into &quot;what do I need to remember&quot; and &quot;what changes each step&quot; is how every embedded program with a sequence is built, from a traffic light to a washing machine. Here the memory is two variables: <code>pos</code> (0 to 7) and <code>dir</code> (+1 or −1).</p>
+<p>Breaking a behaviour into <strong>what do I need to remember</strong> and <strong>what changes each step</strong> is how every embedded program with a sequence is built, from a traffic light to a washing machine. Here the memory is two variables: <code>pos</code> (0 to 7, which LED) and <code>dir</code> (+1 or −1, which way).</p>
+<p>Think of a guard walking along a corridor of eight doors: at each tick of the clock, step to the next door; at the last door, turn round. The guard only needs to know where they are and which way they face.</p>
+<h4>Words to know</h4>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Word</th><th>Meaning</th></tr></thead><tbody><tr><td>State</td><td>What the program remembers between steps (here: <code>pos</code> and <code>dir</code>)</td></tr><tr><td>State machine</td><td>A program that moves from state to state by fixed rules</td></tr><tr><td>Step</td><td>One tick of the sequence: show, wait, move</td></tr><tr><td>Off-by-one</td><td>A bug where a count or position is wrong by exactly one</td></tr><tr><td>Boundary</td><td>The ends of a range, where off-by-one bugs live</td></tr></tbody></table></div></div>
 
 <h2 id="how">How it works</h2>
 <h4>Plan it on paper first</h4>
 <p>Write the positions over time:</p>
 <div class="md-table"><div class="pf-tw"><table><thead><tr><th>Time (ms)</th><th>0</th><th>100</th><th>200</th><th>...</th><th>700</th><th>800</th><th>...</th><th>1300</th><th>1400</th><th>1500</th></tr></thead><tbody><tr><td>Lit LED</td><td>P2.0</td><td>P2.1</td><td>P2.2</td><td>...</td><td>P2.7</td><td>P2.6</td><td>...</td><td>P2.1</td><td>P2.0</td><td>P2.1</td></tr><tr><td>pos</td><td>0</td><td>1</td><td>2</td><td>...</td><td>7</td><td>6</td><td>...</td><td>1</td><td>0</td><td>1</td></tr><tr><td>dir</td><td>+1</td><td>+1</td><td>+1</td><td>...</td><td>−1</td><td>−1</td><td>...</td><td>−1</td><td>+1</td><td>+1</td></tr></tbody></table></div></div>
-<p>Two things to notice:</p>
-<ul><li>The end LEDs are lit for one step each, not two. The direction must turn <strong>when the light reaches the end</strong>, not one step later, or P2.7 would stay lit for 200 ms.</li><li>One full trip, there and back, takes 14 steps: 1.4 seconds.</li></ul>
-<h4>Each step</h4>
-<ol><li>Show the position: all eight LEDs off, then the one at <code>pos</code> on (<code>1u &lt;&lt; pos</code>).</li><li>Wait 100 ms.</li><li>If <code>pos</code> is 7, set <code>dir</code> to −1; if it is 0, set <code>dir</code> to +1.</li><li>Add <code>dir</code> to <code>pos</code>.</li></ol>
-<p>Step 3 before step 4 is what makes the ends last a single step.</p>
+<p>Two things to notice in the table:</p>
+<ul><li><strong>The end LEDs are lit for one step each, not two.</strong> The direction must turn <strong>while the light is at the end</strong>; going one step past it and coming back would keep P2.7 lit for 200 ms.</li><li><strong>One full trip, there and back, takes 14 steps</strong>: 7 steps up (0 to 7) and 7 down (7 to 0). At 100 ms per step: 1.4 seconds.</li></ul>
+<h4>The steps, as a flowchart</h4>
+<pre class="md-code"><code>  setup: P2.0-P2.7 outputs, 1 ms tick, pos = 0, dir = +1
+     |
+     v
+  +--&gt; show: all off, LED[pos] on
+  |      |
+  |   wait 100 ms
+  |      |
+  |   pos == 7 ? --yes--&gt; dir = -1
+  |   pos == 0 ? --yes--&gt; dir = +1
+  |      |
+  |   pos = pos + dir
+  +------+</code></pre>
+<p>Turning while the light is <strong>at</strong> the end is what makes each end last a single step. Check it at the top end: pos = 7 is shown, then the check sees 7 and sets dir = −1, then pos becomes 6. Correct: P2.7 was lit for exactly one step.</p>
+<h4>A common wrong version, and why it fails</h4>
+<p>A very natural way to write it is: move first, and fix the position only when it goes too far:</p>
+<p><code>pos += dir; if (pos &gt; 7) { pos = 7; dir = -1; } if (pos &lt; 0) { pos = 0; dir = 1; }</code></p>
+<p>Follow it at the top end:</p>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Step</th><th>Shown</th><th>After the move</th><th>After the fix</th></tr></thead><tbody><tr><td>1</td><td>P2.6</td><td>7</td><td>7</td></tr><tr><td>2</td><td>P2.7</td><td>8</td><td>7, dir = −1</td></tr><tr><td>3</td><td><strong>P2.7 again</strong></td><td>6</td><td>6</td></tr></tbody></table></div></div>
+<p>P2.7 is shown twice, so the end lingers for 200 ms; the same happens at P2.0. It &quot;almost works&quot;, which is exactly why such bugs survive. Planning the boundaries on paper, as in the table above, catches them in a minute instead of an hour.</p>
+<h4>A tiny state machine</h4>
+<p>Our program is a state machine: the <strong>state</strong> is the pair (pos, dir), and the <strong>rule</strong> is &quot;show, wait, turn at the ends, move&quot;. Bigger programs (a traffic light, a vending machine, a lift controller) have more states and more rules, but the same shape: a variable that says where we are, and code that decides what comes next. Module 5's traffic light builds a full one.</p>
 <h4>Why a signed type for dir</h4>
-<p><code>dir</code> holds −1, so it must be a signed type (<code>int</code>). <code>pos + dir</code> with <code>pos</code> unsigned would still work in C thanks to wrap-around, but it is easy to get wrong; keeping both <code>int</code> makes the arithmetic obvious.</p>
+<p><code>dir</code> holds −1, so it must be a signed type (<code>int</code>). With <code>pos</code> and <code>dir</code> both <code>int</code>, <code>pos += dir</code> is plain arithmetic. Mixing unsigned and signed types works in C thanks to wrap-around, but it is easy to get wrong; keeping both <code>int</code> makes the arithmetic obvious.</p>
+<h4>Timing</h4>
+<p>Each step is one <code>delay_ms(100)</code> plus a few microseconds of code, so the steps are 100 ms within a fraction of a percent. Measured with the analyzer:</p>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Signal</th><th>HIGH for</th><th>Repeats every</th></tr></thead><tbody><tr><td>P2.0 and P2.7 (the ends)</td><td>100 ms</td><td>1400 ms</td></tr><tr><td>P2.1 to P2.6 (the middle)</td><td>100 ms, twice per trip</td><td>1400 ms, with two pulses per cycle</td></tr></tbody></table></div></div>
+<h4>Where you will see this</h4>
+<p>Running lights on emergency vehicles, &quot;scanning&quot; indicators on cars, progress animations on appliances and sequential lighting in shop displays are all this pattern. In industry, the same &quot;position and direction&quot; state drives a stepper motor back and forth between two limits (Module 14).</p>
+<h4>On a real board</h4>
+<p>With real LEDs, the chaser looks smoother if you let the previous LED fade out instead of switching it off at once. That needs PWM (Module 7); this lab is the on/off version of it.</p>
 
 <h2 id="registers">The registers, explained</h2>
 <figure class="md-bits"><figcaption class="mono">FIO2DIR</figcaption><div class="bitstrip" role="img" aria-label="FIO2DIR: bits 7 to 0 are used"><span class="bit" title="bit 31"><i>31</i></span><span class="bit" title="bit 30"><i>30</i></span><span class="bit" title="bit 29"><i>29</i></span><span class="bit" title="bit 28"><i>28</i></span><span class="bit" title="bit 27"><i>27</i></span><span class="bit" title="bit 26"><i>26</i></span><span class="bit" title="bit 25"><i>25</i></span><span class="bit" title="bit 24"><i>24</i></span><span class="bit" title="bit 23"><i>23</i></span><span class="bit" title="bit 22"><i>22</i></span><span class="bit" title="bit 21"><i>21</i></span><span class="bit" title="bit 20"><i>20</i></span><span class="bit" title="bit 19"><i>19</i></span><span class="bit" title="bit 18"><i>18</i></span><span class="bit" title="bit 17"><i>17</i></span><span class="bit" title="bit 16"><i>16</i></span><span class="bit" title="bit 15"><i>15</i></span><span class="bit" title="bit 14"><i>14</i></span><span class="bit" title="bit 13"><i>13</i></span><span class="bit" title="bit 12"><i>12</i></span><span class="bit" title="bit 11"><i>11</i></span><span class="bit" title="bit 10"><i>10</i></span><span class="bit" title="bit 9"><i>9</i></span><span class="bit" title="bit 8"><i>8</i></span><span class="bit on" title="bit 7 · DIR"><i>7</i></span><span class="bit on" title="bit 6 · DIR"><i>6</i></span><span class="bit on" title="bit 5 · DIR"><i>5</i></span><span class="bit on" title="bit 4 · DIR"><i>4</i></span><span class="bit on" title="bit 3 · DIR"><i>3</i></span><span class="bit on" title="bit 2 · DIR"><i>2</i></span><span class="bit on" title="bit 1 · DIR"><i>1</i></span><span class="bit on" title="bit 0 · DIR"><i>0</i></span></div><div class="pf-tw"><table><thead><tr><th>Bits</th><th>Field</th><th>Value</th><th>Meaning</th></tr></thead><tbody><tr><td class="mono">7:0</td><td class="mono">DIR</td><td class="mono">0xFF</td><td>P2.0 to P2.7 drive the LEDs</td></tr></tbody></table></div></figure>
-<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Register</th><th>Bits</th><th>What we write</th><th>Why</th></tr></thead><tbody><tr><td><code>FIO2DIR</code></td><td>7:0</td><td>0xFF, with <code>|=</code></td><td>Eight outputs; P2.8 to P2.13 keep their direction</td></tr><tr><td><code>FIO2CLR</code></td><td>7:0</td><td>0xFF</td><td>All eight off</td></tr><tr><td><code>FIO2SET</code></td><td>pos</td><td><code>1u &lt;&lt; pos</code></td><td>The one LED at the current position on</td></tr></tbody></table></div></div>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Register</th><th>Bits</th><th>What we write</th><th>Why</th></tr></thead><tbody><tr><td><code>FIO2DIR</code></td><td>7:0</td><td>0xFF, with <code>|=</code></td><td>Eight outputs; P2.8 to P2.13 keep their direction</td></tr><tr><td><code>FIO2CLR</code></td><td>7:0</td><td>0xFF</td><td>All eight off</td></tr><tr><td><code>FIO2SET</code></td><td>pos</td><td><code>1u &lt;&lt; pos</code></td><td>The one LED at the current position on</td></tr><tr><td><code>SysTick</code></td><td>–</td><td>1 ms tick</td><td>For <code>delay_ms(100)</code></td></tr></tbody></table></div></div>
 
 <h2 id="code">The code</h2>
 <p>Try to write it yourself first, with the steps in &quot;Try it&quot; below. Then compare with this solution.</p>
@@ -130,20 +164,26 @@ html,body{background:var(--vf6f8f7)}</style>
         pos += dir;
     }
 }</code></pre>
+<h4>Line by line</h4>
+<ol><li>The first lines give the 1 ms tick and <code>delay_ms()</code>.</li><li><code>LPC_GPIO2-&gt;FIODIR |= 0xFF;</code> makes P2.0 to P2.7 outputs.</li><li><code>int pos = 0;</code> the light starts at P2.0.</li><li><code>int dir = 1;</code> it starts moving up.</li><li><code>FIOCLR = 0xFF;</code> switches the whole bar off.</li><li><code>FIOSET = 1u &lt;&lt; pos;</code> switches on only the LED at <code>pos</code>: for pos = 3, the mask is <code>0000 1000</code>.</li><li><code>delay_ms(100);</code> holds that picture for one step.</li><li><code>if (pos == 7) dir = -1;</code> at the top end, turn round.</li><li><code>if (pos == 0) dir = 1;</code> at the bottom end, turn round. At the very first step, pos is 0 and dir is already 1, so nothing changes.</li><li><code>pos += dir;</code> move one place up or down.</li></ol>
 
 <h2 id="try">Try it</h2>
 <p><a href="/simulator/?lesson=lpc1768-1-6" class="btn md-sim">Open in simulator</a></p>
-<p>The simulator opens with the circuit and this solution. To do the lab properly, select all the code in <code>main.c</code>, delete it, and write it from the steps:</p>
+<h4>Do the lab properly</h4>
+<p>The simulator opens with the circuit and this solution. To practise, select all the code in <code>main.c</code>, delete it, and write it from the steps:</p>
 <ol><li>Make P2.0 to P2.7 outputs and start the 1 ms SysTick tick (copy those lines from lesson 1.3).</li><li>Declare <code>pos</code> and <code>dir</code>.</li><li>In the loop: show the position, wait, turn at the ends, move.</li></ol>
-<p>Check your result with the Logic Analyzer: each pin should be HIGH for 100 ms, and P2.0 and P2.7 should repeat every 1.4 seconds. When it works, try these:</p>
-<ul><li>Make a trail: light the current LED and the one before it (<code>(1u &lt;&lt; pos) | (1u &lt;&lt; (pos - dir))</code>, but take care at the ends).</li><li>Make it speed up towards the middle and slow down at the ends, using a small table of delays.</li><li>Use all ten LEDs of a bar: wire two more LEDs to P2.8 and P2.9, and change 7, 0xFF and the circuit.</li></ul>
+<h4>Check your result</h4>
+<ol><li>Build and Run: the light runs to and fro.</li><li>In the <strong>Logic Analyzer</strong> (2 s window), each pin is HIGH for 100 ms at a time.</li><li>P2.0 and P2.7 repeat every 1.4 seconds; P2.1 to P2.6 show two pulses in each 1.4 s cycle (one on the way up, one on the way down).</li></ol>
+<h4>Extensions</h4>
+<ul><li><strong>A trail.</strong> Light the current LED and the one before it: <code>(1u &lt;&lt; pos) | (1u &lt;&lt; (pos - dir))</code>. Careful at the ends: at the very start pos − dir is −1, and <code>1u &lt;&lt; -1</code> is undefined in C. Handle that case with an <code>if</code>.</li><li><strong>Speed profile.</strong> Make it slow down at the ends and speed up in the middle: keep a small table <code>static const uint16_t STEP_MS[8] = {150, 110, 80, 60, 60, 80, 110, 150};</code> and use <code>delay_ms(STEP_MS[pos])</code>.</li><li><strong>Ten LEDs.</strong> The bar graph part has ten segments: wire two more resistors to P2.8 and P2.9, and change 7, 0xFF and the circuit to use all ten.</li></ul>
 
 <h2 id="mistakes">Mistakes the simulator catches</h2>
-<ul><li><strong>The ends lasting two steps.</strong> If you move first and turn afterwards, P2.0 and P2.7 stay on for 200 ms. The analyzer shows those pins with a wider HIGH than the others.</li><li><strong>Running off the end.</strong> Forget the turn and <code>pos</code> reaches 8, 9 ...: <code>1u &lt;&lt; 8</code> is P2.8, which is not an LED, and the bar goes dark. Later <code>1u &lt;&lt; 32</code> is undefined in C. The LEDs going dark after P2.7 is your hint.</li><li><strong>Not clearing before setting.</strong> Without <code>FIOCLR = 0xFF</code>, every LED the light has passed stays on and the bar fills up.</li></ul>
+<ul><li><strong>The ends lasting two steps.</strong> What you see: in the analyzer, P2.0 and P2.7 have a wider HIGH than the others. Why: moving past the end and then clamping back shows the end LED twice. Fix: turn while the light is at the end, as in the solution, and check the boundaries on paper.</li><li><strong>Running off the end.</strong> What you see: the bar goes dark after P2.7. Why: without the turn, <code>pos</code> reaches 8, 9 ...; <code>1u &lt;&lt; 8</code> is P2.8, which is not one of the eight LEDs, and later <code>1u &lt;&lt; 32</code> is undefined in C. Fix: turn at both ends.</li><li><strong>Not clearing before setting.</strong> What you see: the bar fills up. Why: without <code>FIOCLR = 0xFF</code>, every LED the light has passed stays on. Fix: clear, then set.</li><li><strong>dir declared unsigned.</strong> What you see: it may still work, by luck of wrap-around, until you compare <code>dir &lt; 0</code>, which is never true for an unsigned value. Fix: use <code>int</code> for anything that can be negative.</li></ul>
 
 <h2 id="check">Check yourself</h2>
-<ol><li>How long does a full trip there and back take with 100 ms steps?</li><li>Why must the direction change before the position moves?</li><li>What would <code>LPC_GPIO2-&gt;FIOPIN = 1u &lt;&lt; pos;</code> do differently from the CLR and SET pair?</li></ol>
-<p>Answers: 1. 14 steps, 1.4 seconds. 2. So the light turns while it is at the end, and the end LED is lit for one step, not two. 3. It also drives P2.8 to P2.13 LOW if they are outputs, because FIOPIN writes the whole port.</p>
+<ol><li>How long does a full trip there and back take with 100 ms steps?</li><li>Why does the solution turn round while the light is at the end, instead of moving past it and clamping back?</li><li>What would <code>LPC_GPIO2-&gt;FIOPIN = 1u &lt;&lt; pos;</code> do differently from the CLR and SET pair?</li><li>With 12 LEDs and 50 ms steps, how long is one full trip?</li><li>In this program, how often does P2.3 light up during one 1.4 s cycle?</li><li>What are the two variables of this state machine, and what values can each take?</li></ol>
+<h4>Answers</h4>
+<ol><li>14 steps, 1.4 seconds.</li><li>Clamping back after going past the end shows the end LED twice (200 ms); turning while at the end lights it for exactly one step.</li><li>It also drives P2.8 to P2.13 LOW if they are outputs, because FIOPIN writes the whole port.</li><li>2 × (12 − 1) = 22 steps × 50 ms = 1.1 seconds.</li><li>Twice: once on the way up and once on the way down.</li><li><code>pos</code>, from 0 to 7, and <code>dir</code>, either +1 or −1.</li></ol>
 </article>
 <div style="height: 1px; background: var(--vb9dccb); margin-top: 8px"></div>
 <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px">

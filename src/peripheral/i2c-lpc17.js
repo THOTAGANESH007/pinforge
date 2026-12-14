@@ -26,20 +26,21 @@ function I2cLpc17(T,c){
   const check=()=>{if(!I.sclh||!I.scll){diag('scl'+k,'I2SCLH / I2SCLL are 0: no SCL clock can be generated');return false}
    const hz=T.cclk()/c.div(k)/(I.sclh+I.scll),pad=k==0&&T.i2cPad?T.i2cPad():0,fmp=k==0&&(pad&5)==5;
    if(hz>1e6||(hz>400e3&&!fmp))diag('rate'+k,'bit rate '+(hz/1e3|0)+' kHz is above the '+(fmp?'1 MHz Fast-mode Plus':'400 kHz I2C')+' maximum: raise I2SCLH + I2SCLL (bit rate = PCLK / (I2SCLH + I2SCLL))'+(fmp?'':k==0?'. Up to 1 MHz is possible on I2C0 only with Fast-mode Plus pads: set SDADRV0 and SCLDRV0 in I2CPADCFG (= 0x05, UM10360 8.5.21)':'. Fast-mode Plus (up to 1 MHz) exists only on I2C0 (P0.27 / P0.28)'));
+   if(I.sclh<4||I.scll<4)diag('scl4'+k,'I2SCLH = '+I.sclh+' and I2SCLL = '+I.scll+': the manual requires each of them to be 4 or more (UM10360 chapter 19, I2SCLH and I2SCLL), so this clock is outside what the chip is specified for. For a faster bit rate raise PCLK (PCLKSEL) instead');
    if(k==0&&(pad&0xA))diag('pad'+k,'I2CPADCFG has SDAI2C0 / SCLI2C0 set (bits 1 / 3): the I2C glitch filter and slew-rate control of P0.27 / P0.28 are off. UM10360 8.5.21 says that is for non-I2C use of these pins; for I2C leave them 0.');
    return true};
   // a byte that cannot complete: SCL never rises (no pull-up) or arbitration is lost (SDA cannot be released high)
   const fail=(p,bits,c0,tb)=>{I.busy=true;
    if(p.f=='hang'){ev({ev:'hang',c0,tb});diag('hang'+k,'SCL cannot rise: no pull-up resistor on SCL, so the peripheral waits forever (the firmware hangs, like real hardware)');return true}
    if(p.f=='arlo'){const bi=Math.max(0,p.bit!=null?p.bit:firstOne(bits));at((bi+1)*tb,()=>{I.own=false;ev({ev:'arlo',c0,tb,a:bits,bit:bi});
-     diag('arlo'+k,'arbitration lost (status 0x38): SDA cannot go high, so the bus has no working pull-up on SDA (or the rise time is far too slow)');done(0x38)});return true}
+     diag('arlo'+k,p.pins?'arbitration lost (status 0x38): the I2C'+k+' pins are not selected for I2C in PINSEL, so the block cannot see or move SDA and SCL. Select SDA'+k+' and SCL'+k+' in PINSEL first':'arbitration lost (status 0x38): SDA cannot go high, so the bus has no working pull-up on SDA (or the rise time is far too slow)');done(0x38)});return true}
    I.busy=false;return false};
   const stop=()=>{
    if(!I.own){I.con&=~STO;I.go();return}
    const tb=tbc();I.busy=true;ev({ev:'P',c0:T.cy,tb});
    at(tb,()=>{I.busy=false;I.own=false;I.con&=~STO;I.stat=0xF8;host('stop');T.level();I.go()})};
   const start=()=>{if(!check())return;
-   if(!I.own&&T.host.i2cLow&&T.host.i2cLow(k)){diag('busy'+k,'START waits: the bus is busy because SCL or SDA is held low (shorted to GND, or driven low by another pin)');return}
+   if(!I.own&&T.host.i2cLow&&T.host.i2cLow(k)){diag('busy'+k,'START waits: the bus is busy because SCL or SDA is held low (shorted to GND, or driven low by another pin)');at(tbc(),()=>I.go());return}   // as the chip: it waits until the bus is free (a STOP), then sends the START by itself
    const rep=I.own,tb=tbc();I.busy=true;ev({ev:rep?'Sr':'S',c0:T.cy,tb});
    at(rep?tb*1.5:tb/2,()=>{I.own=true;done(rep?0x10:0x08)})};
   const sendByte=(b,addr)=>{const tb=tbc(),c0=T.cy,p=phy(b,'tx');if(fail(p,b,c0,tb))return;I.busy=true;

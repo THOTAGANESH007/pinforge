@@ -64,6 +64,7 @@ const pull=(p,i)=>{const m=T.pinMode(p,i);return T.host.readPin?T.host.readPin(p
   if((s.cr0&15)<3)T.diag('sspdss'+k,'SSP'+k+' CR0.DSS = '+(s.cr0&15)+' is not supported: use 3 (4-bit frames) to 15 (16-bit frames).');
   const frf=fmt(s);if(frf==3)T.diag('sspfrf'+k,'SSP'+k+' CR0.FRF = 3 is not supported: 0 = SPI, 1 = TI, 2 = Microwire.');
   const bits=bitsOf(s),raw=s.tx.shift()&0xFFFF,w=raw&mask(s),lb=lbm(s);
+  const sckOk=lb||pinOk(c.sck,k),mosiOk=lb||pinOk(c.mosi,k),misoOk=lb||pinOk(c.miso,k);
   if(!lb){
    if(!pinOk(c.sck,k))T.diag('ssp'+k+'sck','SSP'+k+' is sending but no SCK'+k+' pin is selected in PINSEL (e.g. '+pinNames(c.sck,k)+'): no clock appears on a pin.');
    if(!pinOk(c.mosi,k))T.diag('ssp'+k+'mosi','SSP'+k+' is sending but no MOSI'+k+' pin is selected in PINSEL (e.g. '+pinNames(c.mosi,k)+'): the data does not reach a pin.');
@@ -71,8 +72,10 @@ const pull=(p,i)=>{const m=T.pinMode(p,i);return T.host.readPin?T.host.readPin(p
   const cpol=(s.cr0>>6)&1,cpha=(s.cr0>>7)&1,ctl=frf==2?raw&255:w;
   let inw;
   if(lb)inw=frf==2?w:w;
-  else{let r;if(T.host.spiXfer)r=T.host.spiXfer(k,{cy:T.cy,cpol,cpha,frf,bits,bc,out:ctl,cont:!!cont});
-   inw=r===undefined||r===null?(misoLevel(k)?mask(s):0):r&mask(s)}
+  // the bus only sees a frame when SCK reaches a pin; without a MOSI pin the parts read the idle level of that line; without a MISO pin the SSP reads 0, not the parts
+  else{let r;const mosiIdle=c.mosi[k].length&&pull(c.mosi[k][0][0],c.mosi[k][0][1]);
+   if(T.host.spiXfer&&sckOk)r=T.host.spiXfer(k,{cy:T.cy,cpol,cpha,frf,bits,bc,out:mosiOk?ctl:(mosiIdle?mask(s):0),cont:!!cont});
+   inw=!misoOk?0:r===undefined||r===null?(misoLevel(k)?mask(s):0):r&mask(s)}
   s.busy=true;s.sel=true;const g=s.gen,len=(frf==1?bits+1:frf==2?8+1+bits:bits)*bc;
   T.sched(T.cy+len,()=>cap(k,s,g,inw));T.level()};
  T.sspSlave=function(k,w){const s=T.ssp[k];if(!c.on(k,true)||!ssE(s)||!ms(s))return 0;

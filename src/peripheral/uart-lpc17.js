@@ -64,7 +64,13 @@ function UartLpc17(T,c){
  // RS-485 auto direction control (15.4.21): asserted when the CPU writes into the TX FIFO, released RS485DLY bit times after the last stop bit
  const dirIdle=(k,u,bc)=>{if(!isM(k)||!(u.rsc&0x10)||!u.dir)return;const g=++u.dirGen,d=u.dly*bc;
   if(!d){u.dir=false;outs(k);return}T.sched(T.cy+d,()=>{if(u.dirGen===g&&!u.q.length&&!u.busy){u.dir=false;outs(k)}})};
- const pump=(k,u)=>{if(u.busy||!u.q.length||!(u.ter&0x80))return;const bc=bitCycles(k,u);if(!bc){T.diag('uartdl'+k,'UART'+k+' divisor latch is 0 (DLL/DLM): the baud-rate generator is stopped and nothing is sent');return}
+ // the fractional divider's rules (UM10360 14.4.12; UART1 15.4.16): 1 <= MULVAL <= 15, DIVADDVAL < MULVAL, and DLL >= 3 when DIVADDVAL > 0 and DLM = 0.
+ // Outside them the manual gives no baud rate (the simulator keeps using its formula, with MULVAL 0 taken as 1); NXP notes the receiver can fail while sending still looks right.
+ const fdrCheck=(k,u)=>{const mul=(u.fdr>>4)&15,add=u.fdr&15,sec=isM(k)?'15.4.16':'14.4.12';
+  if(!mul)T.diag('uartmul'+k,'U'+k+'FDR has MULVAL = 0 (bits 7:4). The manual requires MULVAL from 1 to 15 for UART'+k+' to work properly (UM10360 '+sec+'), even when the fractional divider is not used: write FDR = 0x10 (MULVAL 1, DIVADDVAL 0) or a valid pair.');
+  else if(add>=mul)T.diag('uartadd'+k,'U'+k+'FDR has DIVADDVAL = '+add+' and MULVAL = '+mul+': DIVADDVAL must be smaller than MULVAL (UM10360 '+sec+'). The baud rate is not defined.');
+  else if(add&&!u.dlm&&u.dll<3)T.diag('uartdl3'+k,'UART'+k+' uses the fractional divider (DIVADDVAL = '+add+') with DLM = 0 and DLL = '+u.dll+'. The manual requires DLL to be 3 or more in this case (UM10360 '+sec+'): on the chip the receiver can fail even when sending looks right. Raise PCLK (PCLKSELx) so that DLL comes out larger, or choose another DLL and fraction.')};
+ const pump=(k,u)=>{if(u.busy||!u.q.length||!(u.ter&0x80))return;const bc=bitCycles(k,u);if(!bc){T.diag('uartdl'+k,'UART'+k+' divisor latch is 0 (DLL/DLM): the baud-rate generator is stopped and nothing is sent');return}fdrCheck(k,u);
   if(isM(k)&&(u.mcr&0x80)&&!(u.ms&0x10)){   // auto-CTS: the transmitter waits for CTS1 to be active (low) before each byte
    if(!lb(k,u)&&!MP.cts.some(([p,i,f])=>T.pinFn(p,i)===f))T.diag('uartcts','UART1 has auto-CTS on (U1MCR bit 7) but no CTS1 pin is selected in PINSEL (P0.17 function 1 or P2.2 function 2): the transmitter waits for CTS1 and nothing is sent. What the chip reads from an unselected CTS1 input is not documented.');
    return}
@@ -85,7 +91,7 @@ function UartLpc17(T,c){
   if(u.rx.length>=cap(u)){u.oe=true}else{u.rx.push((ch&255)|(pe?0x100:0)|(fe?0x200:0));if(pe||fe)u.rxfe=true}
   rxChanged(k,u);
   const g=++u.gen,bc=bitCycles(k,u)||1;T.sched(T.cy+4*frameBits(u)*bc,()=>{if(u.gen===g&&u.rx.length&&u.rx.length<trig(u)){u.cti=true;T.level()}});T.level()};
- T.rxByte=function(k,ch,p9,fe){const u=T.uart[k];if(!c.on(k,true))return;   // fe: the stop bit was low (framing error)
+ T.rxByte=function(k,ch,p9,fe){const u=T.uart[k];if(!c.on(k,true))return;fdrCheck(k,u);   // fe: the stop bit was low (framing error)
   if(lb(k,u))return;                               // loopback: RXD1 has no effect
   if(!pinOk(c.rx,k)){T.diag('uartrx'+k,'UART'+k+' received a byte but no RXD'+k+' pin is selected in PINSEL (e.g. '+c.rx[k].map(([p,i,f])=>'P'+p+'.'+i+' function '+f).join(' or ')+'): the byte is lost');return}
   rxIn(k,u,ch,p9,fe)};

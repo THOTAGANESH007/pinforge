@@ -2,15 +2,37 @@
 // headless on a fresh emulator (its own host: nothing on the screen changes), and hands the record to the checks of PROBLEMS[id].
 // Passing every check marks the lesson done on the website (localStorage pf-progress, the same store the course pages read).
 function pbRunner(P,bytes){
- const B=BOARDS[P.board],opt=P.run||{},tmax=opt.tmax||1,R={ev:{},ser:'',serT:[],baud:[],dg:[],clk:[],t:0,halted:null};
- let t=0,c0=0,clk=1,m=null;const now=()=>m?t+(m.cy-c0)/clk:t,NM=[],nm=(p,i)=>NM[p*32+i]||(NM[p*32+i]=B.pn(p,i)),IN=opt.inputs||{};
- const host={gpio(p,i,q){const n=nm(p,i);(R.ev[n]=R.ev[n]||[]).push([now(),q.mode,q.cnf,q.odr])},
-  readPin(p,i,cnf,odr){const f=IN[nm(p,i)];if(f)return f(now());return cnf==2?odr:0},
+ const B=BOARDS[P.board],opt=P.run||{},tmax=opt.tmax||1,R={ev:{},ser:'',serT:[],baud:[],dg:[],clk:[],t:0,halted:null,pw:{},duty:{},dac:[]};
+ let t=0,c0=0,clk=1,m=null,H=null;const now=()=>m?t+(m.cy-c0)/clk:t,NM=[],nm=(p,i)=>NM[p*32+i]||(NM[p*32+i]=B.pn(p,i)),IN=opt.inputs||{},AN=opt.analog||{};
+ // typed input (run.type: [[t, "text"], ...]): one character every 1.1 ms into UART0, as the Serial Monitor sends it at 9600 baud
+ const TQ=[];for(const [t0,txt] of opt.type||[])[...txt].forEach((ch,k)=>TQ.push([t0+k*0.0011,ch.charCodeAt(0)]));TQ.sort((a,b)=>a[0]-b[0]);
+ // an HC-SR04 (run.sonar: {trig, echo, dist: t => cm or null for nothing in range}): a TRIG pulse of 10 us or more starts a measurement;
+ // 0.5 ms after its falling edge ECHO goes high for 58.3 us per cm (38 ms when nothing is in range), at exact CPU cycles
+ const SN=opt.sonar?{echo:0,hi:null}:null;
+ const sonar=(n,q)=>{if(!SN||n!==opt.sonar.trig)return;const v=q.mode>0?q.odr:0,t1=now();
+  if(v&&SN.hi===null)SN.hi=t1;else if(!v&&SN.hi!==null){const w=t1-SN.hi;SN.hi=null;if(w<9e-6||SN.busy)return;
+   const d=opt.sonar.dist(t1),wid=d==null?0.038:d*58.3e-6,f=clk,at=m.cy+Math.round(0.0005*f),sch=(m.schedExt||m.sched).bind(m);SN.busy=1;R.sonar=(R.sonar||[]).concat([[t1,d]]);
+   sch(at,()=>{SN.echo=1;if(m.setPin)m.setPin()});sch(at+Math.round(wid*f),()=>{SN.echo=0;SN.busy=0;if(m.setPin)m.setPin()})}};
+ // I2C devices (run.i2c: () => [{bus, addr, present(t), start(rw, t), write(byte, t), read(t), stop(t)}], made fresh for every run)
+ const DEV=opt.i2c?opt.i2c():[];let cur=null;R.i2c=[];
+ const i2c=(k,op,x)=>{const t1=now();
+  if(op==='addr'){if(cur&&cur.stop)cur.stop(t1);cur=DEV.find(d=>d.bus===k&&d.addr===(x>>1)&&(!d.present||d.present(t1)))||null;R.i2c.push([t1,x,!!cur]);
+   if(cur&&cur.start&&cur.start(x&1,t1)===false)cur=null;return !!cur}
+  if(!cur)return op==='read'?0xFF:false;
+  if(op==='write')return cur.write(x&255,t1)!==false;if(op==='read')return cur.read(t1)&255;if(op==='stop'){if(cur.stop)cur.stop(t1);cur=null}};
+ // SPI devices (run.spi: () => [{bus, pin(name, level, t), xfer(byte, t) -> MISO byte}], made fresh for every run): pin() hears every GPIO change
+ const SPI=opt.spi?opt.spi():[];R.spiDev=SPI;
+ const host={gpio(p,i,q){const n=nm(p,i);(R.ev[n]=R.ev[n]||[]).push([now(),q.mode,q.cnf,q.odr]);sonar(n,q);for(const d of SPI)if(d.pin)d.pin(n,q.mode>0?q.odr:1,now())},i2c,
+  spiXfer(k,f){let miso=0xFF;const t1=now(),end=t1+(f.bits||8)*(f.bc||0)/clk;for(const d of SPI)if(d.bus===k){const r=d.xfer(f.out&255,t1,end);if(r!=null)miso=r}return miso},
+  readPin(p,i,cnf,odr){const n=nm(p,i);if(SN&&n===opt.sonar.echo)return SN.echo;const f=IN[n];if(f)return f(now(),H);return cnf==2?odr:0},
   serial(k,c){if(c==13)return;R.ser+=String.fromCharCode(c);R.serT.push(now())},
   uartTx(k,c,bc){if(bc)R.baud.push(m.sysclk()/bc)},
-  pwm(){},pwmEdge(){},analog(){return 0},aout(){},diag(s){R.dg.push(String(s))}};
+  pwm(p,i,d){const n=nm(p,i);(R.duty[n]=R.duty[n]||[]).push([now(),d])},
+  pwmEdge(p,i,v){const n=nm(p,i);(R.pw[n]=R.pw[n]||[]).push([now(),v?1:0])},   // a PWM or match output pin changed: exact time
+  analog(ch){const f=AN[ch];return f?Math.max(0,Math.min(4095,Math.round(f(now(),H)))):0},
+  aout(){if(m&&m.dac)R.dac.push([now(),(m.dac.out>>6)&1023])},diag(s){R.dg.push(String(s))}};
  m=B.create(host);m.load(bytes,B.flashBase);
- const H=pbHelpers(R,m),sp=m.rd32(B.flashBase),rv=m.rd32(B.flashBase+4);
+ H=pbHelpers(R,m);const sp=m.rd32(B.flashBase),rv=m.rd32(B.flashBase+4);
  if(!B.vecOk(sp,rv)){R.halted='The build has no valid vector table, so the CPU cannot start.';return{R,H,step:()=>true}}
  m.reset();clk=m.sysclk();R.clk.push([0,clk]);
  const over=()=>!!R.halted||t>=tmax||!!(opt.stop&&opt.stop(H));
@@ -20,7 +42,7 @@ function pbRunner(P,bytes){
    const ck=m.sysclk();if(ck!==clk){t=now();c0=m.cy;clk=ck;R.clk.push([t,ck])}
    if(m.setPin)m.setPin();
    const c1=m.cy,chunk=Math.max(64,Math.round(clk*0.00025));while(m.cy-c1<chunk&&!m.halted)m.step();
-   t=now();c0=m.cy;R.t=t;if(m.halted)R.halted='The CPU stopped after '+Math.round(t*1000)+' ms: '+m.halted}
+   t=now();c0=m.cy;R.t=t;while(TQ.length&&TQ[0][0]<=t&&m.rxByte)m.rxByte(0,TQ.shift()[1]);if(m.halted)R.halted='The CPU stopped after '+Math.round(t*1000)+' ms: '+m.halted}
   return over()}
  return{R,H,step}}
 // what the checks can ask about one run
@@ -34,9 +56,16 @@ function pbHelpers(R,m){
   edges:n=>{const s=series(n).filter(x=>x[1]!==null),e=[];for(let i=1;i<s.length;i++)if(s[i][1]!==s[i-1][1])e.push(s[i][0]);return e},
   halves:n=>{const e=H.edges(n),h=[];for(let i=1;i<e.length;i++)h.push(e[i]-e[i-1]);return h},
   serAt:s=>{const i=R.ser.indexOf(s);return i<0?null:R.serT[i+s.length-1]},
+  serTime:i=>R.serT[i],                                               // when character i of the output was sent
   get clkMax(){return Math.max(...R.clk.map(c=>c[1]))},
   clkAt:t=>{let v=R.clk[0][1];for(const [ts,c] of R.clk){if(ts>t)break;v=c}return v},
   reg:a=>m.rd32(a)>>>0,
+  pwmEdges:n=>(R.pw[n]||[]).slice(),                                  // [[t, level]] of a PWM / match output
+  dutyAt:(n,t)=>{let v=null;for(const [ts,d] of R.duty[n]||[]){if(ts>t)break;v=d}return v},
+  get dac(){return R.dac},
+  get sonar(){return R.sonar||[]},
+  get i2c(){return R.i2c},
+  get spiDev(){for(const d of R.spiDev)if(d.settle)d.settle(1e9);return R.spiDev},                                      // the lab's SPI device models, to look into after the run                                            // [[time, address byte, answered]] of every I2C address phase                                    // [[time of the TRIG pulse, distance]] the HC-SR04 answered
   diag:re=>R.dg.some(s=>re.test(s))};
  return H}
 function pbEval(P,r){return{halted:r.R.halted,t:r.R.t,ser:r.R.ser,list:P.checks.map(c=>{let v;try{v=c.f(r.H)}catch(e){v='This check could not run ('+e.message+').'}return{t:c.t,ok:v===true,msg:v===true?'':String(v)}})}}

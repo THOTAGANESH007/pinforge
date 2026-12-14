@@ -31,10 +31,14 @@ function busInfo(k){const pins=i2cPins(k),key='b'+k+pins.join();if(I2CC[key])ret
  const L=lines.map(comb),o={devs,scl:L[0],sda:L[1],cb:(15+10*devs.length)*1e-12};
  if(L[0]&&L[1]){o.tr=.8473*Math.max(L[0].r,L[1].r)*o.cb;o.v=Math.min(L[0].v,L[1].v);o.strong=Math.min(L[0].r,L[1].r)<(o.v-.4)/.003*.9}
  return I2CC[key]=o}
+// a net that holds the SDA or SCL pin of a powered module with on-board pull-up resistors is HIGH when nothing pulls it LOW: what a GPIO read
+// of that line gives on a board (an external resistor to a supply rail is already part of the net)
+function i2cPulled(f,node){const r=f(node);return parts.some(p=>{const d=I2CD[p.type];if(!d||!d.pull||!D[p.type].i2c||(p.attrs||{}).pullups=='off')return false;
+ if(f(p.id+':SDA')!==r&&f(p.id+':SCL')!==r)return false;const pw=devPower(p);return pw.v>0&&pw.gnd})}
 HOST.i2cRise=k=>{const b=busInfo(k);return b.tr||0};
 HOST.i2cLow=k=>{const c=netCache();return i2cPins(k).some(n=>{const o=c.m[c.f(BID+':'+n)];return o&&o.lo})};
 HOST.i2cPhy=function(k,o){const pins=i2cPins(k),b=busInfo(k);
- if(!pins.every(n=>S[n]&&S[n].af)){if(!b.scl||!b.sda)return{f:'hang'};let z=0;for(let i=7;i>=0;i--)if(!((o.bits>>i)&1)){z=7-i;break}return{f:'arlo',bit:z}}   // pins still plain GPIO: the peripheral cannot drive the lines
+ if(!pins.every(n=>S[n]&&S[n].af)){if(!b.scl||!b.sda)return{f:'hang'};let z=0;for(let i=7;i>=0;i--)if(!((o.bits>>i)&1)){z=7-i;break}return{f:'arlo',bit:z,pins:true}}   // pins still plain GPIO: the peripheral cannot drive the lines
  if(!b.scl)return{f:'hang'};
  if(!b.sda)return o.dir=='tx'&&o.bits!=0?{f:'arlo'}:{};
  if(b.strong){i2cDiag('strong'+k,'pull-up resistors are too strong ('+(Math.min(b.scl.r,b.sda.r)|0)+' ohm): the devices cannot pull the lines low (3 mA limit), so transfers are garbled');return{f:'garble'}}

@@ -23,10 +23,11 @@ int main(void) {
   LPC_SC->CLKOUTCFG = 0;
   /* I2CPADCFG */
   LPC_PINCON->I2CPADCFG = 0xF; res[13] = LPC_PINCON->I2CPADCFG; LPC_PINCON->I2CPADCFG = 0;
-  /* I2C0 on P0.27 / P0.28 at 1 MHz: PCLK = CCLK = 4 MHz, SCLH = SCLL = 2. First without, then with the Fast-mode Plus pad bits. */
+  /* I2C0 on P0.27 / P0.28 at 500 kHz (above Fast mode): PCLK = CCLK = 4 MHz, SCLH = SCLL = 4 (the manual's minimum for each).
+     First without, then with the Fast-mode Plus pad bits. */
   LPC_SC->PCLKSEL0 = (LPC_SC->PCLKSEL0 & ~(3u << 14)) | 1u << 14;
   LPC_PINCON->PINSEL1 = (LPC_PINCON->PINSEL1 & ~(0xFu << 22)) | 0x5u << 22;
-  LPC_I2C_TypeDef *i = LPC_I2C0; i->I2SCLH = 2; i->I2SCLL = 2; i->I2CONCLR = 0x6C; i->I2CONSET = 0x40;
+  LPC_I2C_TypeDef *i = LPC_I2C0; i->I2SCLH = 4; i->I2SCLL = 4; i->I2CONCLR = 0x6C; i->I2CONSET = 0x40;
   res[14] = i->I2DATA_BUFFER;
   res[15] = i2c_start(i);                                       /* START: 0x08 */
   i->I2DAT = 0xA0; res[16] = i2c_step(i, 0, 0x20); res[17] = i->I2DATA_BUFFER;   /* SLA+W acked 0x18, buffer 0xA0 */
@@ -35,7 +36,7 @@ int main(void) {
   i->I2DAT = 0xA1; res[21] = i2c_step(i, 0, 0x20);                       /* SLA+R acked 0x40 */
   res[22] = i2c_step(i, 0, 4); res[23] = i->I2DAT; res[24] = i->I2DATA_BUFFER;   /* one byte, NACK: 0x58, 0xC3, buffer 0xC3 */
   i->I2CONSET = 0x10; i->I2CONCLR = 8; while (i->I2CONSET & 0x10) { }
-  wait(5);                                                               /* the test checks the 1 MHz report */
+  wait(5);                                                               /* the test checks the 500 kHz report */
   LPC_PINCON->I2CPADCFG = 5; res[25] = i2c_start(i); i->I2DAT = 0xA0; res[26] = i2c_step(i, 0, 0x20);
   i->I2CONSET = 0x10; i->I2CONCLR = 8; while (i->I2CONSET & 0x10) { }
   wait(6);

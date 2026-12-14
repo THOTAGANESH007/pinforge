@@ -28,6 +28,13 @@ let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '
  ck('... no wire passes over a pin it is not connected to (it would look connected)',ex.every(e=>!e.overpin.length),J(ex.filter(e=>e.overpin.length).map(e=>[e.id,e.overpin.slice(0,2)])));
  ck('... every segment is horizontal or vertical',ex.every(e=>e.diag===0),J(ex.filter(e=>e.diag).map(e=>e.id)));
  ck('... every wire starts and ends on its pins and leaves each pin straight out for at least one grid step',ex.every(e=>e.ends===0),J(ex.filter(e=>e.ends).map(e=>e.id)));
+ // ---- every lesson circuit (the "circuit:" line of each written lesson, laid out by admin/circuit.js) and every lab circuit (PROBLEMS)
+ {const fs=require('fs'),path=require('path'),CIR=require('../admin/circuit.js'),dir=path.join(__dirname,'..','content','lpc1768'),list=[];
+  for(const f of fs.readdirSync(dir).filter(f=>f.endsWith('.md'))){const m=fs.readFileSync(path.join(dir,f),'utf8').match(/^circuit:\s*(.*)$/m);if(m)list.push([f.replace('.md',''),'lpc1768',JSON.stringify(CIR.parse(m[1]))])}
+  for(const [id,b] of MU('return Object.keys(PROBLEMS).map(k=>[k,PROBLEMS[k].board])'))list.push([id,b,'PROBLEMS["'+id+'"].circuit']);
+  const lc=list.map(([id,b,c])=>({id,...MU(`setBoard("${b}");applyCircuit(${c});return {w:wires.length,...TW.check()}`)}));
+  ck(`all ${lc.length} lesson and lab circuits: no red wire, no overlap, no wire over a foreign pin, all drawn`,lc.length>100&&lc.every(e=>!e.red&&!e.overlap.length&&!e.overpin.length&&e.n===e.w&&!e.diag&&!e.ends),
+   J(lc.filter(e=>e.red||e.overlap.length||e.overpin.length||e.n!==e.w||e.diag||e.ends).map(e=>[e.id,e.red,e.overlap.slice(0,1)])))}
 
  // ---- pin directions
  ck('pins in a header row leave the part the same way: bar graph A1 / A10 up, C1 / C10 down (the end pins used to point sideways)',

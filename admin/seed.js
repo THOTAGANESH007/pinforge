@@ -8,6 +8,8 @@ const SEC = require('./sections.js'), AUTH = require('./auth.js');
 const ROOT = path.join(__dirname, '..');
 const DEFAULT_ADMIN = 'akashrommala@gmail.com';
 
+// PF_CONTENT_SKIP (tests only): lesson ids to treat as not written, so a test can write them itself through the admin
+const SKIP = new Set(String(process.env.PF_CONTENT_SKIP || '').split(',').map(s => s.trim()).filter(Boolean));
 function repoLessons() {
   const dir = path.join(ROOT, 'content'), out = [];
   if (!fs.existsSync(dir)) return out;
@@ -15,7 +17,7 @@ function repoLessons() {
     const d = path.join(dir, c); if (!fs.statSync(d).isDirectory()) continue;
     for (const f of fs.readdirSync(d).sort()) if (f.endsWith('.md')) {
       const text = fs.readFileSync(path.join(d, f), 'utf8'), { meta, body } = SEC.parseFile(text);
-      if (!meta.id) continue;
+      if (!meta.id || SKIP.has(meta.id)) continue;
       out.push({ id: meta.id, course: meta.course || c, meta, sections: SEC.sortArticle(body).sections, hash: crypto.createHash('sha256').update(text).digest('hex').slice(0, 16) });
     }
   }
