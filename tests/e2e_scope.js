@@ -33,7 +33,7 @@ const mock=T=>T.ev("window.__t=[];window.__s=0;window.__l=0;window.__ctx=new Pro
  ck('CH3 (PA9, USART1 TX, character U): bit time 104 us, idle level high before the first start bit',iv.length>20&&near(Math.min(...iv)*1e6,104.2,4)&&near(e3[0][1],3.3,0.05),(Math.min(...iv)*1e6)+' '+JSON.stringify(e3[0]));
  ck('probe channels are wired and the scope GND is on the circuit ground (no warning drawn)',(()=>{mock(T);T.ev('scRender(window.__ctx,800,560,part("osc1"))');return !T.ev('window.__t').some(s=>/GND is not connected/.test(s))})());
  mock(T);T.ev('scRender(window.__ctx,800,560,part("osc1"))');const tx=J(T,'window.__t');
- ck('DSO screen: status, time base, channel scales and a measurement panel with the frequency of CH1',tx.some(s=>/TRIG|AUTO|STOP/.test(s))&&tx.some(s=>/1 ms\/div/.test(s))&&tx.some(s=>/Freq\s+(1 kHz|999\.\d+ Hz)/.test(s))&&T.ev('window.__s')>=4&&T.ev('window.__l')>200,tx.join('|')+' strokes='+T.ev('window.__s')+' lineTo='+T.ev('window.__l'));
+ ck('DSO screen: status, time base, channel scales and a measurement panel with the frequency of CH1',tx.some(s=>/TRIG|AUTO|STOP/.test(s))&&tx.some(s=>/1 ms\/div/.test(s))&&tx.some(s=>/Freq\s+(1 kHz|1000 Hz|999\.\d+ Hz)/.test(s))&&T.ev('window.__s')>=4&&T.ev('window.__l')>200,tx.join('|')+' strokes='+T.ev('window.__s')+' lineTo='+T.ev('window.__l'));
  // trigger
  const p=()=>'part("osc1")';
  const fr=J(T,`(()=>{const f=scFrame(${p()});return{ttr:f.ttr,t0:f.t0,t1:f.t1,trig:scState(${p()}).trig}})()`);

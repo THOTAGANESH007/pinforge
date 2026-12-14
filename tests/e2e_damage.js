@@ -69,6 +69,13 @@ const BP=n=>'bluepill:'+n,LP=n=>'lpc1768:'+n;
   T.ev('part("pot1").val=2048;draw()');
   ck('  knob at half: 2.5 V, so the ADC reads 3103 of 4095 (not 2048 as on 3.3 V)',T.ev('anOf("pot1:SIG")')===3103,T.ev('anOf("pot1:SIG")'));}
 
+ for(const vh of [3.3,null]){const T=await boot('pir_motion',0.3,{mutate:ev=>ev('part("pir1").attrs.warmup="0";I2CD.pir.vhigh='+vh)});
+  T.ev('I2CD.pir.act(part("pir1"),devOf(part("pir1")),"motion")');more(T,0.2);
+  if(vh)ck('PIR (HC-SR501) on 5 V with OUT on PB0 (not 5 V tolerant): OUT goes high on motion without a note, its high level is 3.3 V (own regulator)',T.ev('run&&!BDMG')&&/motion detected/.test(con(T))&&!/on PB0, above/.test(con(T)),con(T).slice(-300));
+  else ck('  (the same check sees a 5 V output: with vhigh removed the note appears)',/pir1 \(PIR motion sensor \(HC-SR501\)\) OUT puts up to 5 V on PB0/.test(con(T)),con(T).slice(-300));}
+ {const T=await boot('hcsr04_distance',0.3,{mutate:ev=>ev('wires=wires.map(w=>w.map(x=>x=="bluepill:PB11"?"bluepill:PB1":x));draw()')});
+  ck('  but an HC-SR04 ECHO (5 V logic) moved to PB1 is reported',T.ev('run&&!BDMG')&&/hc1 \(HC-SR04 ultrasonic\) ECHO puts up to 5 V on PB1, above its 3\.6 V limit/.test(con(T)),con(T).slice(-300));}
+
  // ---- LPC1768 pins
  {const c=v=>({parts:[{id:'sup1',type:'dcsup',x:420,y:420,attrs:{volts:String(v)}}],wires:[W('sup1:+',LP('P0.4')),W('sup1:-',LP('GND.1'))]});
   let T=await run('lpc_start',c(5),0.2);

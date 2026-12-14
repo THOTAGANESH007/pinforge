@@ -7,7 +7,10 @@ BOARDS.bluepill=(()=>{
  return{id:'bluepill',name:'STM32 Blue Pill',...p,svg:bluepillSvg,bg:'',vb:'0 0 760 520',
   ports:3,npins:16,gpio:/^P[A-C]\d+$/,pn:(p,i)=>'P'+'ABC'[p]+i,parse:l=>{const m=/^P([A-C])(\d+)$/.exec(l);return m?['ABC'.indexOf(m[1]),+m[2]]:null},
   utx:['PA9','PA2','PB10'],create:h=>new CM3(h),target:'stm32f103',flashBase:0x08000000,flashSize:65536,vecOk:(sp,rv)=>sp>=0x20000000&&sp<=0x20005000&&rv>=0x08000000&&rv<0x08010000,
-  status:'STM32F103C8 · 8 MHz',serialName:'USART1',baud:115200,diagType:'board-stm32-bluepill',noParts:new Set(),noI2C:false,noSPI:true,i2c0:1,
+  status:'STM32F103C8 · 8 MHz',serialName:'USART1',baud:115200,diagType:'board-stm32-bluepill',noParts:new Set(),noI2C:false,noSPI:false,i2c0:1,
+  // SPI1 (AFIO_MAPR.SPI1_REMAP: PA4-PA7 or PA15 / PB3-PB5) and SPI2 (PB12-PB15); the chip drives NSS itself (SSOE), the bus does not draw it
+  spiPins:k=>k==0?((M&&M.afio&&(M.afio.mapr&1))?{ssel:'PA15',sck:'PB3',miso:'PB4',mosi:'PB5'}:{ssel:'PA4',sck:'PA5',miso:'PA6',mosi:'PA7'}):k==1?{ssel:'PB12',sck:'PB13',miso:'PB14',mosi:'PB15'}:null,
+  spiName:k=>'SPI'+(k+1),spiNssPin:true,spiHint:{mode:'SPI_CR1.CPOL / CPHA',slow:'use a larger divider in SPI_CR1.BR',busy:'SPI BSY = 0'},
   i2cPins:k=>k==0?((M&&(M.afio.mapr&2))?['PB8','PB9']:['PB6','PB7']):['PB10','PB11'],adcPin:ch=>ch<8?'PA'+ch:ch==8?'PB0':ch==9?'PB1':null,
   // voltage limits (damage.js), STM32F103x8 data sheet DS5319: VDD 2-3.6 V, absolute maximum 4.0 V; five-volt tolerant (FT) pins up to 5.5 V,
   // absolute VDD + 4.0 V; the other pins (PA0-PA7, PB0, PB1, PB5, PC13-PC15: no FT in the pin table) VDD + 0.3 V, absolute 4.0 V. The 5V pin feeds

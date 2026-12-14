@@ -83,7 +83,7 @@ regSensor('dht22',dhtSensor('dht22',{name:'DHT22',vmin:3.3,vmax:6.0,t0:'24.0',h0
  info:'One wire, like the DHT11 but with 0.1 resolution (16-bit values, sign bit on the temperature) and a start signal of at least 1 ms. 1 s after power-up, 2 s between reads.'}));
 
 // ---------- PIR (HC-SR501): OUT goes high when motion is seen and stays high for the hold time; re-triggers extend it; after it falls the sensor is blind for 2.5 s
-regSensor('pir',{name:'PIR motion sensor (HC-SR501)',vmin:4.5,vmax:20,evt:1,attrs:{hold:'3',warmup:'5'},
+regSensor('pir',{name:'PIR motion sensor (HC-SR501)',vmin:4.5,vmax:20,vhigh:3.3,evt:1,   // OUT high = 3.3 V from the module's own regulatorattrs:{hold:'3',warmup:'5'},
  state:()=>({out:0,tok:0,pAt:null,block:0}),
  tick(p,st,t){const pw=devPower(p);if(!pw.on){st.pAt=null;st.out=0;st.tok++;return}if(st.pAt==null)st.pAt=t},
  act(p,st,a){if(a!='motion')return;const pw=devPower(p);if(!M||!pw.on){log('PIR: run the simulation and power the sensor (VCC 5 V + GND) first');return}

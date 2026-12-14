@@ -28,8 +28,11 @@ function mk(phyFn,extra={}){const B=mockBus();B.diag=[];const h=B.host;h.i2cPhy=
 {const {B,M}=mk(()=>({}),{i2cLow:()=>true});go(M,6e7);const r=M.res();
  ck('lines held low: START cannot be generated, BUSY reported',r[2]==0&&B.diag.some(d=>/held low/.test(d)),r[2]+' '+B.diag.join('|'));}
 // slave clock stretching and rise time change the timing
+// (RM0008 26.3.3: the high count waits for SCL only after TRISE PCLK1 periods; t_phy sets TRISE = 9 = 1125 ns at 8 MHz)
 {const {B,M}=mk(()=>({}),{i2cRise:()=>500e-9});go(M,6e7);const e=B.ev.find(e=>e.ev=='addr');
- ck('rise time 500 ns lengthens the SCL period: 80 + (500+25) ns x 8 MHz = 84 cycles',e&&e.tb==84,e&&e.tb);}
+ ck('rise time 500 ns, inside TRISE = 9 (1125 ns): the SCL period stays 80 cycles',e&&e.tb==80,e&&e.tb);}
+{const {B,M}=mk(()=>({}),{i2cRise:()=>1500e-9});go(M,6e7);const e=B.ev.find(e=>e.ev=='addr');
+ ck('rise time 1.5 us, beyond TRISE: the SCL period grows by the excess, 80 + round((1500+25) ns x 8 MHz) - 9 = 83 cycles',e&&e.tb==83,e&&e.tb);}
 {let n=0;const {B,M}=mk(()=>({}),{i2cStretch:()=>5000});go(M,9e7);const addr=B.ev.find(e=>e.ev=='addr');
  ck('slave stretching SCL delays the end of the byte',B.ev.some(e=>e.ev=='addr'),'');
  const st=B.ev.filter(e=>e.ev=='S')[0];ck('(stretch run completed)',M.res()[31]==0xD0D0,M.res()[31].toString(16));}

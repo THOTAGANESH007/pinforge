@@ -389,7 +389,7 @@ function tftReg(ty,m){const SW=Math.round(m.w*m.sc),SH=Math.round(m.h*m.sc),BW=M
    const now=devNow();st.tAct=now;for(let i=o.bits/8-1;i>=0;i--)tftByte(p,st,m,(w>>(8*i))&255,dc,now)},
   tick:(p,st)=>{const r=spiLv(p,'RST'),dc=spiLv(p,'DC');
    if(st.rst===0&&r===1){const now=devNow();tftReset(st,m,true);st.tSlp=null;st.tRst=null;st.tHw=now;st.busyFrom=now;st.busyUntil=now+0.005;st.busyWhy='releasing RST';spiShow()}st.rst=r;
-   if(st.dc!==undefined&&dc!==st.dc&&st.fr&&M&&M.cy<st.fr.end)swarn(st,'dcmid',p.id+' ('+m.name+'): DC changed while a byte was still being clocked out; the controller samples DC at the eighth clock, wait for SSP BSY = 0 before changing DC');
+   if(st.dc!==undefined&&dc!==st.dc&&st.fr&&M&&M.cy<st.fr.end)swarn(st,'dcmid',p.id+' ('+m.name+'): DC changed while a byte was still being clocked out; the controller samples DC at the eighth clock, wait for '+spiHint('busy')+' before changing DC');
    st.dc=dc},
   ins:(p,a,dis,sel)=>`<span>board</span>${sel('board',['bare 3.3 V','regulated module'])}<span>${m.w} x ${m.h} pixels, SPI mode 0 up to ${m.hz/1e6} MHz. Wire VCC, GND, CS, RST, DC (A0), MOSI (SDA), SCK and LED (backlight, to 3.3 V). Start-up: RST low then high + wait, SWRESET (01) + wait ${m.tRst*1000} ms, SLPOUT (11) + wait 120 ms, COLMOD (3A, the default is 18 bit), MADCTL (36), clear the screen (it powers up with random contents), DISPON (29); then CASET (2A) + RASET (2B) + RAMWR (2C) and 2 bytes per pixel (RGB565) with DC high. Wait for SSP BSY = 0 before changing DC.</span>`,
   svg:(p,pw)=>{const st=devOf(p),pn=['VCC','GND','CS','RST','DC','MOSI','SCK','LED'],lv=spiLv(p,'LED'),bl=lv!==0,live=pw.on&&st.on&&!st.sleep&&st.rst!==0,now=devNow();

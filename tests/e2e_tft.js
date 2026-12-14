@@ -9,7 +9,7 @@ const sample=(T,tEnd)=>{for(let i=0;i<400000&&T.ev('simT')<tEnd&&!T.ev('M.halted
  const con=()=>T.ev('$("con").textContent');
  const MU=js=>{const r=T.ev(`JSON.stringify((()=>{${js}})())`);return r===undefined?null:JSON.parse(r)};
  T.ev('setBoard("bluepill")');
- ck('Blue Pill parts menu hides the TFT displays',!(T.ev('$("q").value="";menu();$("pl").textContent')).includes('TFT'));
+ ck('Blue Pill parts menu offers the TFT displays',(T.ev('$("q").value="";menu();$("pl").textContent')).includes('TFT'));
  T.ev('setBoard("lpc1768")');
  ck('LPC1768 parts menu offers the ST7735 and the ILI9341 TFT',(()=>{const m=T.ev('$("q").value="tft";menu();$("pl").textContent');return m.includes('ST7735')&&m.includes('ILI9341')})());
  // standalone controller: c(byte) = command, d(byte) = data, at(t) = time in seconds; TFU(type) starts from a cleared screen in 16 bit mode (as after the usual init), TFU(type, true) in the power-up state

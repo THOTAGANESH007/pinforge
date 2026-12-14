@@ -67,7 +67,7 @@ async function worker(jobs) {
   for (const j of jobs) {
     const bin = j.bin ? Buffer.from(j.bin, 'base64') : build(j.src, path.join(WORK, j.key));
     if (!bin) { res.push({ key: j.key, nobuild: true }); continue; }
-    T.ev(`stopSim();$('ex').value=EXS.findIndex(e=>e.id=="${j.ex}");$('ex').onchange()`);
+    T.ev(`stopSim();loadExample(EXS.findIndex(e=>e.id=="${j.ex}"))`);
     T.ev(`(()=>{const im=parseFw(b64("${bin.toString('base64')}"));setFw({name:"m.bin",bytes:im,src:null,dirty:false,used:${bin.length}})})()`);
     T.ev('window.__dg=[];if(part("pot1"))part("pot1").val=1000;doRun();clearInterval(fwTimer)');
     // scripted inputs: 8 typed characters, the button pressed twice (a program must handle more than one press), the pot turned up then down

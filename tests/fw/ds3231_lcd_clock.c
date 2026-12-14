@@ -58,7 +58,7 @@ static int read_regs(uint8_t a7, uint8_t reg, uint8_t *d, int n) {      /* write
 }
 
 #define LCD 0x27
-#define RTC 0x68
+#define DS3231_ADDR 0x68   /* the DS3231 I2C address (RTC is the STM32 RTC block in stm32f1.h) */
 static void pcf(uint8_t v) { i2c_write(LCD, &v, 1, 1); }
 static void nib(uint8_t n, uint8_t rs) { uint8_t b = (uint8_t)((n << 4) | 0x08 | rs); pcf((uint8_t)(b | 4)); pcf(b); }   /* P3 = backlight, E pulse on P2 */
 static void lcd_byte(uint8_t v, uint8_t rs) { nib(v >> 4, rs); nib(v & 15, rs); }
@@ -77,7 +77,7 @@ int main(void) {
     int last = -1;
     for (;;) {
         uint8_t t[7];
-        if (read_regs(RTC, 0x00, t, 7)) { lcd_at(0, 0); lcd_str("RTC not found   "); delay_ms(500); continue; }
+        if (read_regs(DS3231_ADDR, 0x00, t, 7)) { lcd_at(0, 0); lcd_str("RTC not found   "); delay_ms(500); continue; }
         int sec = (t[0] >> 4) * 10 + (t[0] & 15);
         if (sec != last) {
             last = sec;

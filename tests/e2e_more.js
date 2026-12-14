@@ -21,7 +21,7 @@ const wires=(s,c)=>['GND','VCC','SCL','SDA'].map((p,i)=>['oled1:'+p,['bluepill:G
   const ts=JSON.parse(ev('JSON.stringify(I2CLOG.filter(e=>e.bytes.length>1000).map(e=>e.t))'));const d=ts.slice(1).map((x,i)=>x-ts[i]);const med=d.sort((a,b)=>a-b)[d.length>>1];
   ck('frame interval is 40 ms (25 fps) as the firmware asks',Math.abs(med-0.04)<0.002,(med*1000).toFixed(2)+' ms');
   const scl=JSON.parse(ev('JSON.stringify(LA.PB10.slice(-400))'));const r=[];for(let i=1;i<scl.length;i++)if(scl[i][1]==1&&scl[i-1][1]==0)r.push(scl[i][0]);const per=[];for(let i=1;i<r.length;i++)per.push(r[i]-r[i-1]);per.sort((a,b)=>a-b);
-  ck('fast mode SCL period = 21 cycles + rise/fall time (125 ns = 1 cycle) = 2.75 us',Math.abs(per[per.length>>1]-2.75e-6)<0.1e-6,(per[per.length>>1]*1e6).toFixed(3)+' us');}
+  ck('fast mode SCL period = 21 PCLK1 cycles = 2.625 us: TRISE = 3 covers the SCL rise time, so it does not lengthen the clock (RM0008 26.3.3)',Math.abs(per[per.length>>1]-2.625e-6)<0.05e-6,(per[per.length>>1]*1e6).toFixed(3)+' us');}
  // ---- 128x32 variant and diagram round trip
  {const T=await boot('oled_hello',0.0,{}),{ev}=T;
   ev(`parts.find(p=>p.type=="oled").attrs.height="32";delete DV.oled1;`);

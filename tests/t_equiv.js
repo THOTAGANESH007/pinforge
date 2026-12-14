@@ -16,7 +16,10 @@ const REF=(()=>{let src=fs.readFileSync(path.join(__dirname,'ref/cm3_ref.js'),'u
  const m={exports:{}};new Function('module',src.replace(bad,good))(m);return m.exports})();
 const HTML=process.env.PF_HTML||path.join(__dirname,'../public/simulator/index.html');
 const html=fs.readFileSync(HTML,'utf8');
-const NEW=new Function(html.match(/<script>\n([\s\S]*?)<\/script>/)[1]+';return CM3')();
+//  6. (13 Dec 2026) the Blue Pill peripherals were rebuilt from RM0008 (RCC, GPIO, AFIO, EXTI, TIM1-4, ADC1/2; tests/t_bp.js checks them): the new
+//     emulator runs here with the frozen old Blue Pill chip (tests/ref/bp_legacy.js, which includes the frozen USART of note 3), so that this test
+//     keeps proving that the shared Cortex-M3 core did not change.
+const NEW=new Function(html.match(/<script>\n([\s\S]*?)<\/script>/)[1]+';'+fs.readFileSync(path.join(__dirname,'ref/usart_v1_legacy.js'),'utf8').replace('module.exports=','void ')+';'+fs.readFileSync(path.join(__dirname,'ref/bp_legacy.js'),'utf8')+';return CM3L')();
 const {mockBus}=require('./harness_bus.js');
 function mk(C){const log=[],B=mockBus(),h=B.host;let lvl=0;
  const host={gpio:(p,i,q)=>log.push('gpio '+p+i+JSON.stringify(q)),pwm:(p,i,d)=>log.push('pwm '+p+i+d),pwmEdge:(p,i,v)=>log.push('pe '+p+i+v),
@@ -26,8 +29,7 @@ function mk(C){const log=[],B=mockBus(),h=B.host;let lvl=0;
  // The one intentional behaviour change since the frozen reference: a level-sensitive interrupt is not re-pended while its own handler runs (it re-pends on exception return).
  // The oracle gets the same guard so that this test keeps proving that nothing else changed.
  if(C===REF){const oi=M.irq;M.irq=function(n){if(M.act.indexOf(16+n)>=0)return;return oi.call(M,n)}}
- if(C===NEW){const {UsartV1Legacy}=require('./ref/usart_v1_legacy.js'),cur=M.periph.find(m=>m.name=='usart'),L=UsartV1Legacy(M,{base:[0x40013800,0x40004400,0x40004800],irq:[37,38,39]});
-  M.periph[M.periph.indexOf(cur)]=L;for(const g of M.regions)if(g.m===cur)g.m=L;M.levelers[M.levelers.indexOf(cur.level)]=L.level;M.ramZero=true;M.sleep=function(){}}
+ if(C===NEW){M.ramZero=true;M.sleep=function(){}}
  return{M,log}}
 function lock(name,bin,steps){const a=mk(REF),b=mk(NEW);for(const x of[a,b]){x.M.load(bin);x.M.reset()}
  for(let s=0;s<steps;s++){
@@ -44,7 +46,8 @@ function lock(name,bin,steps){const a=mk(REF),b=mk(NEW);for(const x of[a,b]){x.M
  const ram=(M)=>Buffer.from(M.ram).toString('hex');if(ram(a.M)!==ram(b.M))return name+': RAM differs';
  return {ok:1,log:a.log.length,cy:a.M.cy}}
 let bins=[];const out=path.join(__dirname,'fw/out');
-if(fs.existsSync(out))for(const f of fs.readdirSync(out))if(f.endsWith('.bin')){const b=fs.readFileSync(path.join(out,f));if(b.length>=4&&(b.readUInt32LE(0)>>>24)===0x20)bins.push([f,b])}   // STM32F103 images only (initial SP in 0x2000_0000 SRAM)
+const bpSrc=new Set(fs.readdirSync(path.join(__dirname,'fw/bp')).map(f=>f.replace(/\.c$/,'.bin')));   // the new Blue Pill chip tests need the new peripherals
+if(fs.existsSync(out))for(const f of fs.readdirSync(out))if(f.endsWith('.bin')&&!bpSrc.has(f)){const b=fs.readFileSync(path.join(out,f));if(b.length>=4&&(b.readUInt32LE(0)>>>24)===0x20)bins.push([f,b])}   // STM32F103 images only (initial SP in 0x2000_0000 SRAM)
 const exs=JSON.parse(html.match(/^const EXS=(\[.*\]);$/m)[1]);for(const e of exs.filter(e=>!e.board))bins.push(['ex:'+e.id,Buffer.from(e.b64,'base64')]);
 let fail=0;for(const[n,bin]of bins){const r=lock(n,bin,300000);if(r.ok)console.log('PASS '+n+' ('+r.cy+' cycles, '+r.log+' host events identical)');else{fail++;console.log('FAIL '+r)}}
 console.log(fail?'FAIL equivalence':'PASS all '+bins.length+' firmware images behave identically on the old and the new emulator');process.exit(fail?1:0)

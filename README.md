@@ -9,7 +9,7 @@ and Problem mode labs whose "Check my work" runs the student's build on the emul
 src/                source of the page (edit here, then `node tools/build.js`)
   core/             Cortex-M CPU, exceptions, NVIC, SysTick, bus router - knows no chip
   chip/             one file per chip: memory map, clock tree / system control, IRQ numbers, wires peripherals to the core (stm32f103.js, lpc1768.js)
-  peripheral/       reusable on-chip peripherals: F1 (gpio-f1, exti-f1, usart-v1, adc-f1, timer-gp16, i2c-v1) and LPC17xx (gpio-lpc17 incl. pin connect + GPIO/EINT interrupts, gpdma-lpc17 (GPDMA), dac-lpc17, ssp-lpc17, timer-lpc17, uart-lpc17)
+  peripheral/       reusable on-chip peripherals: F1 (rcc-f1, gpio-f1, afio-f1, exti-f1, dma-f1, usart-v1, adc-f1, timer-f1 (TIM1-4), i2c-v1, spi-f1, flash-f1, rtc-f1 (PWR, BKP, RTC, RCC_BDCR), wdg-f1 (IWDG, WWDG), misc-f1 (CRC, DBGMCU)) and LPC17xx (gpio-lpc17 incl. pin connect + GPIO/EINT interrupts, gpdma-lpc17 (GPDMA), dac-lpc17, ssp-lpc17, timer-lpc17, uart-lpc17)
   ui/               editor, circuit canvas, wiring, inspector, docks, firmware loader
   parts/            external parts: LCD, 7-segment, keypad, servo..., I2C bus model and I2C sensors
   manifest.json     build order;  index.template.html = markup + CSS
@@ -117,7 +117,7 @@ A program that only works by luck should not pass here either. Things a board do
 * **LPC1768 RTC at power-on:** as UM10360 tables 508-521 say, ILR, CIIR, AMR are 0 and RTC_OSCF is 1, but the time, the alarm registers, CALIBRATION, GPREG and CLKEN / CCALEN hold arbitrary values (seeded, the same on every run). A program that forgets to set one of them shows a wrong time, misses its alarm or drifts.
 * **LPC1768 ADC inputs:** the pin's pull resistor (PINMODE, about 50 kOhm) loads the source: a pot in the middle reads about 100 counts high with the pull-up left on, as on a board. An input with nothing connected reads 4095 with the pull-up, 0 with the pull-down, and arbitrary values without a pull.
 * **LPC1768 warnings for what the manual forbids but a board may forgive:** a UART used with its FIFOs off (FCR bit 0 = 0: "must not be used"), the main oscillator selected before SCS.OSCSTAT says it is ready.
-* **How we look for more:** `node tools/lpc-audit/audit.js` deletes one register statement at a time from every LPC1768 example, runs each version with the same inputs and lists the versions whose output did not change. Each one is either a line the chip does not need either (a reset value) or a gap to fix. Board lines F and K in `tests/hw-validation` check the new behaviour on real silicon.
+* **How we look for more:** `node tools/lpc-audit/audit.js` deletes one register statement at a time from every LPC1768 example, runs each version with the same inputs and lists the versions whose output did not change. Each one is either a line the chip does not need either (a reset value) or a gap to fix. Board lines F and K in `tests/hw-validation` check the new behaviour on real silicon. `node tools/bp-audit/audit.js` does the same for the Blue Pill examples (14 Dec 2026: 586 versions of 34 examples, 474 caught, 3 named by a warning, 14 by a note, 64 never ran in the scripted run, 31 survivors, all reset values, extra safety lines or effects that need a second boot; the 6 SPI examples: 110 versions, 91 caught, 17 survivors of the same kinds). It also runs a copy with a marker before every mutated statement to tell which statements really ran, and compares the parts' memories (TFT frame buffer, flash, SD card).
 
 ## Input / output devices
 Add them with the **+** button. Each one is tested against real compiled firmware, and the examples come with the wiring already done (pick one from the project list).
@@ -148,7 +148,7 @@ Add them with the **+** button. Each one is tested against real compiled firmwar
 * **Waveforms are cycle-accurate** for GPIO edges (1 kHz toggling measured at 1.000 ms), true timer **PWM** (period and duty measured to 0.1 %), and **UART TX** frames at the programmed baud rate (decoded back to the right byte). Analog nets (potentiometer) are drawn as analog traces with a voltage readout. Undriven nets are drawn dashed.
 * Windows from 1 ms to 10 s, a **Hold** checkbox to freeze the view, a hover cursor with time readout, and frequency / duty cycle shown for periodic signals.
 * **I2C:** SCL and SDA are recorded as real waveforms (SCL period from the programmed CCR, START / STOP / repeated START, 9 clocks per byte, data changes after SCL falls) and named `PB10 · I2C2 SCL` etc. The **I²C Monitor** tab decodes the same traffic: time, bus, S / Sr, address, R/W, ACK/NACK, bytes (a `!` marks a NACKed byte) and P. History is the last ~90 000 edges per channel (about 0.3 s of 100 kHz traffic).
-* Limits: no trigger; SPI (LPC1768 SSP) is drawn as waveforms but not decoded (the Blue Pill has no SPI yet); signals changing faster than one pixel per window merge visually - zoom in with a shorter window.
+* Limits: no trigger; SPI (LPC1768 SSP, Blue Pill SPI1 / SPI2) is drawn as waveforms but not decoded; signals changing faster than one pixel per window merge visually - zoom in with a shorter window.
 
 ## Security notes (read before exposing publicly)
 Compiling strangers' C code is risky. Protections in `server.js`: source size cap; the code is preprocessed first and the
@@ -159,8 +159,8 @@ builds are rate-limited per IP and at most two run at once. This is defence in d
 out of the container and let the platform's container isolation be the final barrier.
 
 ## Emulator coverage
-Cortex-M3 (Thumb/Thumb-2 incl. IT blocks, UDIV/SDIV, 64-bit multiply, LDRD/STRD, TBB/TBH, bitfields), GPIO A/B/C,
-RCC clocks (HSI, HSE, PLL -> up to 72 MHz), TIM2-4 (update + compare interrupts, PWM), USART1-3 (TX/RX), ADC1 (software-triggered).
+Cortex-M3 (Thumb/Thumb-2 incl. IT blocks, UDIV/SDIV, 64-bit multiply, LDRD/STRD, TBB/TBH, bitfields), shared by both chips. The Blue Pill model is
+described in **Blue Pill status** below.
 
 **Interrupts:** NVIC enable/disable/set-pending/clear-pending, 4-bit priorities with preemption (a more urgent interrupt
 interrupts a running ISR; equal priority waits), tail-chaining, PRIMASK (`__disable_irq`), SysTick, SVC, PendSV,
@@ -174,7 +174,7 @@ Header helpers: `NVIC_EnableIRQ/DisableIRQ/SetPriority/SetPendingIRQ/ClearPendin
 * **Clocking is checked like the chip does it.** `CR2.FREQ` must be 2..50 (MHz) and PCLK1 must be at least 2 MHz (standard mode), 4 MHz (fast mode) or 10 MHz (fast mode with DUTY=1); otherwise START never completes. SCL period is `2 x CCR` (standard) or `3 x CCR` / `25 x CCR` (fast, DUTY) PCLK1 cycles plus the real rise and fall time of the bus, so 100 kHz / 400 kHz code runs at the right speed and an out-of-spec divider gives an out-of-spec clock.
 * **The bus has electrical rules** (see *I2C bus model* below). Without pull-up resistors a transfer cannot finish: no pull-up on SCL hangs the peripheral, no pull-up on SDA loses arbitration (`ARLO`) as soon as the address contains a 1; SCL or SDA shorted to GND (or driven low by another pin) makes `BUSY` read 1 and START wait; pins that are not alternate-function open-drain cannot drive the bus.
 * The peripheral supports slave clock stretching (extra cycles after a byte), but no shipped part stretches yet.
-* Not modelled: slave mode, 10-bit addressing, general call, SMBus/PEC, DMA requests, BERR and TIMEOUT flags, multi-master arbitration with another master.
+* Not modelled: slave mode, 10-bit addressing, general call, SMBus/PEC, BERR and TIMEOUT flags, multi-master arbitration with another master. DMA requests (CR2.DMAEN) reach DMA1 since 14 Dec 2026; LAST does not generate the NACK by itself.
 `stm32f1.h` has the `I2C_TypeDef`, bit names (`I2C_CR1_START`, `I2C_SR1_TXE`, ...), `RCC_APB1ENR_I2C1EN`, IRQ numbers and `GPIO_AF_OD_*MHZ`.
 
 **I2C bus model (what a real board would do):**
@@ -197,14 +197,14 @@ Header helpers: `NVIC_EnableIRQ/DisableIRQ/SetPriority/SetPendingIRQ/ClearPendin
 | AT24C02 / C32 / C256 EEPROM | 0x50-0x57 (A0-A2, unwired = low) | 1- and 2-byte addressing, page buffer with wrap inside the page, 5 ms write cycle (NACK while busy), `WP`, sequential and random reads. Contents survive Stop/Run |
 | LCD 16x2 + PCF8574 backpack | 0x27 (or 0x3F, 0x20, 0x38) | HD44780 over P4-P7 / E / RS / backlight; the LCD needs 5 V, the expander works from 2.5 V |
 
-Not modelled yet on the Blue Pill: BASEPRI and priority sub-grouping (PRIGROUP), USART error flags/idle line, DMA, SPI, watchdogs, ST's HAL / CubeMX projects, RTC,
-flash/power control registers (so ST's HAL start-up code may hang), timer input capture, USB, CAN. `WFI` behaves like `NOP`.
+Blue Pill: see **Blue Pill status** below (since 14 Dec 2026 BASEPRI / PRIGROUP / WFI / WFE are checked on the Blue Pill too: they come from the shared core).
 
 ## Tests
 `tests/` compiles real firmware with `arm-none-eabi-gcc` and runs it against the emulator and the real page (jsdom, headless). Needs `arm-none-eabi-gcc` and `npm i --no-save jsdom`.
 ```
 sh tests/run-all.sh      # or: npm test
 ```
+* `t_bp`: the Blue Pill chip against RM0008 with real firmware (`tests/fw/bp`): RCC, GPIO / AFIO / EXTI, TIM1-4, ADC1/2, the core features, flash, RTC / backup domain / low-power modes / watchdogs, SPI, DMA1, the USART additions, I2C master sequences and TRISE, CRC (about 150 checks, 25 s). `e2e_bp_spi`: the SPI parts on the Blue Pill (the six `spi_*` examples, SPI1 remap, the register names in the messages, NSS output with SSOE). `tools/f1-coverage` checks every register bit against the manual.
 * `t_core1/2/3`: the I2C peripheral against a mock bus (writes, NACK, 1/2/5-byte reads, interrupts, fast mode, `PE`/`SWRST`, invalid FREQ/PCLK1, arbitration loss, hangs, bus held low, rise time, clock stretching).
 * `t_ssd`: the SSD1306 model. `t_isa`: executes every distinct instruction in every compiled binary once, so an instruction the emulator lacks is found here and not in your program.
 * `e2e_i2c`, `e2e_more`: the page end to end (OLED pixels read back, SCL/SDA waveforms decoded independently and compared with the monitor, scanner, I2C1 remap, probes, diagram.json).
@@ -216,6 +216,27 @@ sh tests/run-all.sh      # or: npm test
 * Website and labs: `t_site` (builds the pages into a temp folder: page count, theme set before the CSS, every internal link and image, every simulator link names a real example, locked lessons never open the simulator, the published pages are up to date), `e2e_url` (the simulator's URL settings, theme switch, Debug button), `e2e_problems` (every lab's starter builds and fails, every reference solution passes, and 16 typical mistakes fail the right check with the right advice; needs the toolchain).
 * `tests/browser/b_site.js`: the website in real Chrome (theme across pages, tabs and search, progress, accordions, New project → simulator, a lab from starter to solved and back on the course page, no sideways scrolling on a 390 px phone).
 * `tests/browser/b_layout.js`, `b_parts_menu.js` and `b_wires.js`: the layout controls, the parts menu and wire drawing / editing (mouse and touch) in real Chrome (needs `npm i --no-save playwright-core` and Chrome; not part of run-all).
+
+## Blue Pill status
+Rebuilt from RM0008 Rev 21 and the STM32F103x8 data sheet on 13-14 Dec 2026 (`docs/bluepill-coverage.md`: every register and bit checked against
+the manual, 226 registers match, data registers covered by the firmware tests; what each block does and does not do is listed at its end).
+Implemented: RCC (clock tree, oscillator start-up times, switch-when-ready, PLL locks, ready interrupts, reset flags, peripheral resets and clock
+gates), GPIO A-E (pin modes for IDR, LCKR, JTAG / SWD pins owned by the debug port until AFIO_MAPR.SWJ_CFG releases them), AFIO (clock needed,
+all remaps), EXTI (lines 0-17, events), TIM1-4 (preloads, all count, output, input capture, slave / master and encoder modes, TIM1 MOE /
+dead time / repetition, DMA bursts), ADC1 / ADC2 (timing, sequences, injected, watchdog, calibration, sample-and-hold charging), USART1-3
+(timing, errors, idle line, mute mode, LIN break, CTS / RTS, DMA), I2C1-2 (master), SPI1-2, DMA1, the flash interface (erase / program,
+latency check), PWR (Sleep / Stop / Standby), the backup domain and RTC, IWDG, WWDG, CRC. The toolchain header `stm32f1.h` carries ST's full
+register and bit names (`stm32f103xb.h`, Apache-2.0) and the startup code the full vector table. Not simulated: USB, CAN (reported when
+used), dual ADC modes, I2C slave / SMBus, USART IrDA / smartcard / half-duplex / synchronous mode, flash wait states, option bytes. Nothing has been
+checked on a real Blue Pill yet: the BP lines in `tests/hw-validation/BOARD_CHECKLIST.md` say what to measure.
+Wrong code fails like on a board (some examples): SWSTART without EXTTRIG converts nothing; AFIO / EXTI registers written before AFIOEN are lost;
+PB3 / PB4 / PA15 stay JTAG pins until SWJ_CFG; TIM1 outputs need BDTR.MOE; a timer's new PSC waits for an update event; the RTC needs PWR_CR.DBP,
+configuration mode and RSF; 72 MHz with too few flash wait states, an ADC clock above 14 MHz or PCLK1 above 36 MHz are reported; a high-impedance
+source sampled too briefly reads low; an EXTI handler that only clears IMR (not PR) is entered again; I2C TRISE below the bus's rise time stretches
+every SCL clock, STOP before the last byte left DR, an ACK on the last received byte and CR1 written while START / STOP is pending are named.
+SPI parts (74HC595, W25Q, MAX7219, MCP3008, SD card, ST7735 / ILI9341) work on SPI1 (PA4-PA7, or PA15 / PB3-PB5 remapped) and SPI2 (PB12-PB15);
+examples `spi_595`, `spi_max7219`, `spi_mcp3008`, `spi_flash`, `spi_sd` (SPI2), `spi_tft`. NSS as a hardware output (SSOE) stays low while SPE = 1,
+as on the chip, so a part that latches on CS rising (MAX7219, 74HC595 RCLK) needs SPE cleared or a GPIO chip select.
 
 ## LPC1768 status
 Implemented: Cortex-M3 core with 5 priority bits, 512 KB flash at 0 + 32 KB local SRAM + two 16 KB AHB SRAM banks, boot-ROM checksum, system control (IRC / main oscillator, PLL0 with feed sequence and lock time, CCLKCFG, FLASHCFG, PCONP, PCLKSEL0/1), pin connect (PINSEL / PINMODE / open drain), fast GPIO with FIOMASK, GPIO interrupts (ports 0 and 2), EINT0-3, Timer0-3 (match / reset / stop, prescaler, match outputs, capture inputs CAPk.0 / CAPk.1, counter mode), PWM1 (with capture inputs PCAP1.0 / PCAP1.1 and counter mode), the watchdog (interrupt and reset mode, a real chip reset that keeps RAM, the RTC and WDTOF, RSID = WDTR), the RTC (calendar with leap years, CIIR and alarm interrupts, calibration, GPREG, battery domain kept through resets), UART0-3 (fractional baud, FIFOs, THRE / RDA / timeout / overrun interrupts), ADC, DAC, I2C0-2 (master), SSP0/1 (SPI master and slave), GPDMA (8 channels, linked lists, all LPC17xx request sources except I2S).

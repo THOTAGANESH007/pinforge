@@ -1,15 +1,34 @@
-/* AFIO (EXTI line selection, remap) + EXTI. cfg: {afio, exti, irqOf:line=>irq number, ports} */
+/* EXTI, STM32F1 (RM0008 chapter 10.2-10.3): IMR, EMR, RTSR, FTSR, SWIER, PR for lines 0-18 (19 exists on connectivity-line parts only).
+   cfg: {base, ports, irqOf: line => IRQ number}
+   - Lines 0-15 follow the pin AFIO_EXTICRx selects. The EXTI sees the pin through its input Schmitt trigger, which also works for an output
+     pin (toggling an output fires its line) but not for an analog pin.
+   - An edge (or a 1 written to SWIER) sets PR only while the line's IMR bit is set (Figure 20); PR is cleared by writing 1. SWIER reads back
+     and clears with its PR bit. The interrupt request is PR itself: clearing IMR afterwards does not remove it.
+   - Event mode (EMR): the edge sends an event pulse (wakes WFE) without setting PR.
+   - Lines 16-18 (PVD, RTC alarm, USB wake-up) are driven by those peripherals through T.extiLine(n, level). */
 function ExtiF1(T,c){
- T.afio={exticr:[0,0,0,0],mapr:0};T.exti={imr:0,emr:0,rtsr:0,ftsr:0,pr:0};T.lastIn=new Array(16).fill(-1);
- T.setPin=function(){
-  for(let i=0;i<16;i++){const sel=(T.afio.exticr[i>>2]>>((i&3)*4))&15;if(sel>=c.ports)continue;const g=T.gp[sel],cfg=(i<8?g.crl>>>(i*4):g.crh>>>((i-8)*4))&15;
-   if(cfg&3){T.lastIn[i]=-1;continue}const v=T.host.readPin?T.host.readPin(sel,i,cfg>>2,(g.odr>>i)&1):0;
-   if(T.lastIn[i]>=0&&T.lastIn[i]!=v){const e=T.exti;if(((e.rtsr>>i)&1&&v)||((e.ftsr>>i)&1&&!v)){if((e.imr>>i)&1){e.pr|=1<<i;T.irq(c.irqOf(i))}}}T.lastIn[i]=v}};
- T.extiIrq=function(){const e=T.exti;for(let l=0;l<16;l++)if((e.pr>>l)&1)T.irq(c.irqOf(l))};
- return{name:'exti',regions:[[c.afio,c.afio+0x400],[c.exti,c.exti+0x400]],
-  rd(a){if(a<c.exti){const o=a&0xFF;return o==4?T.afio.mapr:o>=8&&o<=0x14?T.afio.exticr[(o-8)>>2]:0}
-   const o=a&0xFF,e=T.exti;return o==0?e.imr:o==4?e.emr:o==8?e.rtsr:o==0xC?e.ftsr:o==0x14?e.pr:0},
-  wr(a,n,v){if(a<c.exti){const o=a&0xFF;if(o==4)T.afio.mapr=v;else if(o>=8&&o<=0x14)T.afio.exticr[(o-8)>>2]=v;return}
-   const o=a&0xFF,e=T.exti;if(o==0){e.imr=v;T.level()}else if(o==4)e.emr=v;else if(o==8)e.rtsr=v;else if(o==0xC)e.ftsr=v;else if(o==0x10){e.pr|=v&e.imr;T.level()}else if(o==0x14)e.pr&=~v},
-  reset(){T.afio.exticr=[0,0,0,0];T.afio.mapr=0;T.exti={imr:0,emr:0,rtsr:0,ftsr:0,pr:0};T.lastIn.fill(-1)},
-  level(){const e=T.exti,m=e.pr&e.imr;if(m)for(let l=0;l<16;l++)if((m>>l)&1)T.irq(c.irqOf(l))}}}
+ const M19=0x7FFFF;
+ T.exti={imr:0,emr:0,rtsr:0,ftsr:0,swier:0,pr:0};T.lastIn=new Array(19).fill(-1);
+ const e=()=>T.exti;
+ const edge=(l,v)=>{const x=e(),b=1<<l;if(!((x.rtsr&b)&&v)&&!((x.ftsr&b)&&!v))return;
+  if(x.imr&b){x.pr|=b;T.irq(c.irqOf(l))}if(x.emr&b)T.event=1};
+ const lvl=l=>{const sel=(T.afio.exticr[l>>2]>>((l&3)*4))&15;if(sel>=c.ports)return -1;const cfg=T.pinCfg(sel,l);if(cfg==0)return 0;return T.pinIn(sel,l)};
+ // only lines that can do something (IMR or EMR, and an edge selected) are watched; a line starts from the level it has when it becomes active
+ T.extiScan=function(port){const x=e(),act=(x.imr|x.emr)&(x.rtsr|x.ftsr);for(let l=0;l<16;l++){if(!((act>>l)&1)){T.lastIn[l]=-1;continue}
+   if(port!=null&&((T.afio.exticr[l>>2]>>((l&3)*4))&15)!==port)continue;const v=lvl(l);if(T.lastIn[l]>=0&&v>=0&&T.lastIn[l]!=v)edge(l,v);T.lastIn[l]=v}};
+ T.extiSel=()=>{for(let l=0;l<16;l++)T.lastIn[l]=lvl(l)};
+ const prime=()=>{const x=e(),act=(x.imr|x.emr)&(x.rtsr|x.ftsr);for(let l=0;l<16;l++)if((act>>l)&1&&T.lastIn[l]<0)T.lastIn[l]=lvl(l)};
+ T.extiLine=(l,v)=>{v=v?1:0;if(T.lastIn[l]>=0&&T.lastIn[l]!=v)edge(l,v);T.lastIn[l]=v};
+ T.hook('gpio',p=>T.extiScan(p));
+ T.extiIrq=function(){const x=e();for(let l=0;l<19;l++)if((x.pr>>l)&1)T.irq(c.irqOf(l))};
+ return{name:'exti',regions:[[c.base,c.base+0x400]],
+  rd(a){const o=a-c.base,x=e();return o==0?x.imr:o==4?x.emr:o==8?x.rtsr:o==0xC?x.ftsr:o==0x10?x.swier:o==0x14?x.pr:0},
+  wr(a,n,v){const o=a-c.base,x=e();v=(v>>>0)&M19;
+   if(o<=0xC){if(o==0){x.imr=v;T.level()}else if(o==4)x.emr=v;else if(o==8)x.rtsr=v;else x.ftsr=v;prime()}
+   else if(o==0x10){const nw=v&~x.swier;x.swier|=v;if(nw&x.imr){x.pr|=nw&x.imr;T.level()}if(nw&x.emr)T.event=1}
+   else if(o==0x14){x.pr&=~v;x.swier&=~v}},
+  reset(){T.exti={imr:0,emr:0,rtsr:0,ftsr:0,swier:0,pr:0};T.lastIn.fill(-1);T.lastIn[16]=T.lastIn[17]=T.lastIn[18]=0},   // the internal lines (PVD, RTC alarm, USB wake-up) are low
+  post(){T.extiSel()},
+  // the request to the NVIC is the pending bit itself (RM0008 figure 21: the mask gates what sets PR, not PR's output): a handler that only
+  // masks the line in IMR and leaves PR set is entered again and again
+  level(){const m=e().pr;if(m)for(let l=0;l<19;l++)if((m>>l)&1)T.irq(c.irqOf(l))}}}

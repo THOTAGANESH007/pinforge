@@ -9,6 +9,7 @@
 #define GPIOC_BSRR  (*(volatile unsigned *)0x40011010)
 #define ADC1_SR     (*(volatile unsigned *)0x40012400)
 #define ADC1_CR2    (*(volatile unsigned *)0x40012408)
+#define ADC1_SMPR2  (*(volatile unsigned *)0x40012410)
 #define ADC1_SQR3   (*(volatile unsigned *)0x40012434)
 #define ADC1_DR     (*(volatile unsigned *)0x4001244C)
 #define USART1_SR   (*(volatile unsigned *)0x40013800)
@@ -23,7 +24,7 @@ static void delay(volatile unsigned n) { while (n--); }
 
 static unsigned adc_read(unsigned ch) {
     ADC1_SQR3 = ch;
-    ADC1_CR2 |= (1u << 22);                                        /* start conversion */
+    ADC1_CR2 |= (1u << 22);                                        /* SWSTART: works because EXTTRIG = 1 and EXTSEL = 111 (see main) */
     while (!(ADC1_SR & 2));
     return ADC1_DR;
 }
@@ -41,7 +42,10 @@ int main(void) {
     GPIOA_CRH = (GPIOA_CRH & ~0xF0u) | 0xB0u;
     GPIOC_CRH = (GPIOC_CRH & ~0x00F00000u) | 0x00200000u;
     USART1_BRR = 69; USART1_CR1 = (1u << 13) | (1u << 3);
-    ADC1_CR2 = 1; ADC1_CR2 |= 4; while (ADC1_CR2 & 4);             /* power up + calibrate */
+    ADC1_SMPR2 = 7u | (7u << 3);                                   /* 239.5 ADC cycles on ch0 / ch1: the modules are 5-10 kOhm sources */
+    ADC1_CR2 = 1; delay(100);                                      /* power up, wait tSTAB (1 us) */
+    ADC1_CR2 |= 4; while (ADC1_CR2 & 4);                           /* calibrate */
+    ADC1_CR2 |= (1u << 20) | (7u << 17);                           /* EXTTRIG, EXTSEL = SWSTART: needed for SWSTART to start a conversion */
     say("LDR on PA0, NTC on PA1\r\n");
     for (;;) {
         unsigned l = adc_read(0), n = adc_read(1);

@@ -88,7 +88,7 @@ const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return
   if((a-RB)>>>0<RS){wrMem(T.ram,a-RB,n,v);return}
   for(const b of T.banks)if((a-b.base)>>>0<b.size){wrMem(b.data,a-b.base,n,v);return}
   if(a>=0x40000000||inHi(a)){T.pwr(a,n,n==1?v&255:n==2?v&0xFFFF:v>>>0);return}
-  if((a-FB)>>>0<FS||(AL>=0&&(a-AL)>>>0<FS))return;
+  if((a-FB)>>>0<FS||(AL>=0&&(a-AL)>>>0<FS)){if(T.flashWr)T.flashWr(a,n,v);return}   // the chip's flash interface decides (STM32F1: FPEC programming)
   T.berr(a,true,n)};
  T.rd32=a=>T.rd(a,4);T.fault=m=>{if(!T.halted)T.halted=m};   // stops the simulation: only for what the simulator cannot do
  // A bus error (nothing answers the address, or a peripheral refuses the access). Outside an instruction (a debugger view, a test) it does
@@ -132,7 +132,7 @@ const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return
   if(cfg.periphBusErr&&a<0xE0000000)return T.berr(a,w,n);return 0};
  // ---- System Control Space: SysTick, NVIC, SCB subset
  const scsRd=(a,n)=>{
-  if(a>=0xE000E010&&a<=0xE000E01C){const s=T.st;if(a==0xE000E010){const v=s.ctrl|(s.flag<<16);s.flag=0;return v}if(a==0xE000E014)return s.load;if(a==0xE000E018)return s.val;return 0}
+  if(a>=0xE000E010&&a<=0xE000E01C){const s=T.st;if(a==0xE000E010){const v=s.ctrl|(s.flag<<16);s.flag=0;return v}if(a==0xE000E014)return s.load;if(a==0xE000E018)return s.val;return T.stCalib||0}   // CALIB: per chip (T.stCalib), 0 if the chip does not say
   if(a>=0xE000E400&&a<0xE000E460){let v=0;for(let i=0;i<n;i++)v|=T.ipr[a-0xE000E400+i]<<(8*i);return v>>>0}
   if(a>=0xE000ED18&&a<0xE000ED24){let v=0;for(let i=0;i<n;i++)v|=T.shp[a-0xE000ED18+i]<<(8*i);return v>>>0}
   if(a>=0xE000E100&&a<0xE000E10C)return T.nvEn[(a-0xE000E100)>>2];
@@ -272,12 +272,15 @@ const expand=(i,i3,i8)=>{const x=(i<<11)|(i3<<8)|i8;if((x>>10)==0){switch((x>>8)
 T.un=function(h,h2,a){T.usage(16,'the instruction 0x'+h.toString(16).toUpperCase()+(h2>=0?' 0x'+h2.toString(16).toUpperCase().padStart(4,'0'):'')+' is undefined on the Cortex-M3 (if your compiler made it, PinForge may not support it yet: please report it)')};
 // ---- step
 const IDLE=4;   // cycles per step while the core sleeps or is locked up: the same cost as a busy-wait loop, and wake-up is that exact
+// in a deep low-power mode (T.lp; the chip sets T.lpSkip) nothing but scheduled events can happen: go straight to the next one (at most 2^16 cycles,
+// so that a host polling the pins between steps still sees them in time)
+const lpStep=()=>{const q=T.evq;const d=q.length?q[0].at-T.cy:65536;return Math.max(IDLE,Math.min(65536,d))};
 T.step=function(){
  if(T.halted)return 0;
  if(T.resetReq){T.reset(T.resetReq);return 1}   // requested inside an instruction (watchdog time-out, SYSRESETREQ): done between instructions
- if(T.locked||T.lp=='dpd'){if(T.lp=='dpd'&&T.dpdWake&&T.dpdWake()){T.reset('dpd');return 1}T.adv(IDLE);return IDLE}
+ if(T.locked||T.lp=='dpd'){if(T.lp=='dpd'&&T.dpdWake&&T.dpdWake()){T.reset('dpd');return 1}const c=T.lpSkip&&T.lp?lpStep():IDLE;T.adv(c);return c}
  if(T.pendImp){T.pendImp=false;T.raise(5);if(T.diag)T.diag('impr','BusFault (imprecise): a '+T.fltNote+' got an error response (BFSR.IMPRECISERR). The Cortex-M3 reports a failed write a few instructions later, without the address.')}
- if(T.sleeping){if(!wakes()){T.adv(IDLE);return IDLE}T.sleeping=null;const lp=T.lp;T.lp=null;if(T.onWake)T.onWake(lp)}
+ if(T.sleeping){if(!wakes()){const c=T.lpSkip&&T.lp?lpStep():IDLE;T.adv(c);return c}T.sleeping=null;const lp=T.lp;T.lp=null;if(T.onWake)T.onWake(lp)}
  if(T.pend.length||T.nvPend[0]|T.nvPend[1]|T.nvPend[2]){const b=T.best();
   if(b&&T.grp(b[1])<T.execPrio()){const e=b[0];if(e>=16)T.nvPend[(e-16)>>5]&=~(1<<((e-16)&31));
    if(e==5&&!(T.scb.shcsr&(1<<17))){unpend(5);T.takeFault(5,0,T.r[15],'a bus error ('+(T.fltNote||'stacking')+')');return 12}   // a pending BusFault that is not enabled escalates when it comes
@@ -434,5 +437,5 @@ function msr(sy,mask,v){if(sy<4){if(mask&2){T.N=v>>>31;T.Z=(v>>>30)&1;T.C=(v>>>2
   case 19:if(!(v&1))T.faultmask=0;else if(T.execPrio()>-1)T.faultmask=1;break;   // set only below priority -1 (not in NMI / HardFault); clearing always works here (board line R29 checks it)
   case 20:T.spOut();T.control=(T.control&2&(T.ipsr?~0:0))|(v&1)|(T.ipsr?T.control&2:v&2);T.spIn();break}}   // SPSEL can only change in thread mode
 function cps(dis,fi){if(T.ipsr==0&&(T.control&1))return;if(fi&2)T.primask=dis;if((fi&1)&&(!dis||T.execPrio()>-1))T.faultmask=dis}
-function hint(op){if(op==2){if(T.event)T.event=0;else T.sleep('wfe')}else if(op==3)T.sleep('wfi');else if(op==4)T.event=1}   // 0 NOP, 1 YIELD, 2 WFE, 3 WFI, 4 SEV
+function hint(op){if(op==2){if(T.event)T.event=0;else T.sleep('wfe')}else if(op==3)T.sleep('wfi');else if(op==4){T.event=1;if(T.onSev)T.onSev()}}   // 0 NOP, 1 YIELD, 2 WFE, 3 WFI, 4 SEV
 }

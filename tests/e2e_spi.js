@@ -10,7 +10,7 @@ const sample=(T,tEnd,f)=>{const o=[];for(let i=0;i<400000&&T.ev('simT')<tEnd&&!T
  T.ev('setBoard("lpc1768")');
  ck('LPC1768 parts menu offers the 74HC595',(T.ev('$("q").value="";menu();$("pl").textContent')).includes('74HC595'));
  T.ev('setBoard("bluepill")');
- ck('Blue Pill parts menu hides SPI parts (STM32 SPI is not modelled)',!(T.ev('$("q").value="";menu();$("pl").textContent')).includes('74HC595'));
+ ck('Blue Pill parts menu offers SPI parts too (SPI1 / SPI2 of the STM32F103)',(T.ev('$("q").value="";menu();$("pl").textContent')).includes('74HC595'));
  T.ev('setBoard("lpc1768")');
  start(T,'lpc_spi_595');
  const q=sample(T,2.2,()=>T.ev('devOf(part("hc1")).q'));
@@ -84,7 +84,7 @@ const sample=(T,tEnd,f)=>{const o=[];for(let i=0;i<400000&&T.ev('simT')<tEnd&&!T
  const chips=()=>T.ev('JSON.stringify(devOf(part("mx1")).c.map(c=>({d:c.dig.slice(0,2),i:c.inten,s:c.scan,sh:c.shut})))');
  const want='[{"d":[17,0],"i":15,"s":7,"sh":0},{"d":[34,102],"i":0,"s":7,"sh":0},{"d":[51,119],"i":5,"s":7,"sh":0},{"d":[68,136],"i":9,"s":7,"sh":0}]';
  T.ev('setBoard("bluepill")');
- ck('Blue Pill parts menu hides the MAX7219 modules',!(T.ev('$("q").value="";menu();$("pl").textContent')).includes('MAX7219'));
+ ck('Blue Pill parts menu offers the MAX7219 modules',(T.ev('$("q").value="";menu();$("pl").textContent')).includes('MAX7219'));
  T.ev('setBoard("lpc1768")');
  ck('LPC1768 parts menu offers the three MAX7219 modules',(()=>{const m=T.ev('$("q").value="max7219";menu();$("pl").textContent');return/7-segment/.test(m)&&/8x8 LED matrix/.test(m)&&/4 x 8x8/.test(m)})());
  // the example
@@ -145,7 +145,7 @@ const sample=(T,tEnd,f)=>{const o=[];for(let i=0;i<400000&&T.ev('simT')<tEnd&&!T
    ck('MAX7219 with a wrong SPI mode (CPHA = 1): the counter freezes and the page explains why',a===b&&/SPI mode 1/.test(T.ev('$("con").textContent')),a+' '+b) }
  // ---------------- MCP3008
  T.ev('setBoard("bluepill")');
- ck('Blue Pill parts menu hides the MCP3008',!(T.ev('$("q").value="";menu();$("pl").textContent')).includes('MCP3008'));
+ ck('Blue Pill parts menu offers the MCP3008',(T.ev('$("q").value="";menu();$("pl").textContent')).includes('MCP3008'));
  T.ev('setBoard("lpc1768")');
  ck('LPC1768 parts menu offers the MCP3008',T.ev('$("q").value="mcp3008";menu();$("pl").textContent').includes('MCP3008'));
  T.ev('if(run)stopSim()');pick(T,'lpc_spi_mcp3008');T.ev('$("con").textContent=""');T.ev('doRun()');T.ev('clearInterval(fwTimer)');sample(T,0.6,()=>0);
@@ -192,7 +192,7 @@ const sample=(T,tEnd,f)=>{const o=[];for(let i=0;i<400000&&T.ev('simT')<tEnd&&!T
    ck('MCP3008 with a wrong SPI mode (CPHA = 1 is mode 1): the part ignores the frames and the page explains',/SPI mode 1/.test(con8())&&!/CH0 = 512/.test(con8()),con8().slice(-200)) }
  // ---------------- SD card (SPI mode)
  T.ev('setBoard("bluepill")');
- ck('Blue Pill parts menu hides the SD card',!(T.ev('$("q").value="";menu();$("pl").textContent')).includes('SD card'));
+ ck('Blue Pill parts menu offers the SD card',(T.ev('$("q").value="";menu();$("pl").textContent')).includes('SD card'));
  T.ev('setBoard("lpc1768")');
  ck('LPC1768 parts menu offers the SD card',T.ev('$("q").value="sd card";menu();$("pl").textContent').includes('SD card'));
  T.ev(`window.SDU=(type,pre)=>{const d=I2CD.sdcard,p={id:'u',type:'sdcard',attrs:{type}},st=d.state(p);st.pre=pre===undefined?80:pre;let now=0;st.armed=true;d.csOn(p,st);

@@ -6,7 +6,7 @@ function regsDraw(){if(dockT!='regs')return;const el=$('regs');if(!M){el.textCon
  t+='cycles '+M.cy+'   clock '+(M.sysclk()/1e6)+' MHz   SysTick '+(M.st.ctrl&1?'on':'off')+' load '+M.st.load+'\n\n';
  t+=BRD.id=='lpc1768'?lpcRegs():f1Regs();
  t+='\nNVIC enabled '+hx(M.nvEn[0])+' '+hx(M.nvEn[1])+'   pending '+hx(M.nvPend[0])+' '+hx(M.nvPend[1])+'   active '+(M.act.length?M.act.join(','):'none');el.textContent=t}
-function f1Regs(){let t='';['A','B','C'].forEach((n,p)=>{const g=M.gp[p];t+='GPIO'+n+'  CRL '+hx(g.crl)+'  CRH '+hx(g.crh)+'  ODR 0x'+g.odr.toString(16).padStart(4,'0')+'  IDR 0x'+(()=>{let v=0;for(let i=0;i<16;i++)v|=M.pinIn(p,i)<<i;return v})().toString(16).padStart(4,'0')+((M.rcc.apb2&M.gate[p])?'':'   (clock off)')+'\n'});return t}
+function f1Regs(){let t='';['A','B','C'].forEach((n,p)=>{const g=M.gp[p];t+='GPIO'+n+'  CRL '+hx(g.crl)+'  CRH '+hx(g.crh)+'  ODR 0x'+g.odr.toString(16).padStart(4,'0')+'  IDR 0x'+(()=>{let v=0;for(let i=0;i<16;i++)v|=M.pinIn(p,i)<<i;return v})().toString(16).padStart(4,'0')+(M.clkOn(2,2+p)?'':'   (clock off)')+'\n'});return t}
 function lpcRegs(){const sc=M.sc;let t='SC    PCONP '+hx(sc.pconp)+'  PLL0STAT '+hx(M.rd(0x400FC088,4))+'  CCLKCFG '+sc.cclkcfg+'  FLASHCFG '+hx(sc.flashcfg)+'\n';
  for(let p=0;p<5;p++){let v=0;for(let i=0;i<32;i++)v|=M.pinIn(p,i)<<i;t+='FIO'+p+'  DIR '+hx(M.gp.dir[p])+'  PIN '+hx(v)+'  SET '+hx(M.gp.out[p])+'  MASK '+hx(M.gp.mask[p])+'\n'}
  M.tmr.forEach((x,k)=>{t+='TIMER'+k+'  TCR '+x.tcr+'  TC '+hx(x.tc)+'  PR '+x.pr+'  MCR '+x.mcr.toString(16)+'  IR '+x.ir.toString(16)+((sc.pconp>>[1,2,22,23][k])&1?'':'   (power off)')+'\n'});

@@ -61,7 +61,7 @@ const near=(a,b,tol)=>Math.abs(a-b)<=tol;
  // ===== AT24C256 EEPROM
  {const [rp,rw]=pu();let T=await sim('t_eep',[part('at24',{size:'24C256'})].concat(rp),wires('dev1',V33).concat(rw),{secs:3});let o=T.out;
   ck('AT24C256: page write wraps inside the 64-byte page (0x00 holds 17, 0x30 was overwritten by 65)',/WRAP\[0\]=17/.test(o)&&/\[0x30\]=65/.test(o)&&/\[0x3F\]=16/.test(o)&&/\[0x40\]=255/.test(o),o);
-  ck('  the 5 ms write cycle is visible through ACK polling',/POLL_MS=5 POLLS>1=1/.test(o),o);
+  ck('  the 5 ms write cycle is visible through ACK polling (5 or 6 counted 1 ms ticks: the count depends on the phase of SysTick)',/POLL_MS=[56] POLLS>1=1/.test(o),o);
   T=await sim('t_eep',[part('at24',{size:'24C256'})].concat(rp),wires('dev1',V33,[['dev1:WP',V33,'red']]).concat(rw),{secs:3});o=T.out;
   ck('  WP high: writes are acknowledged but ignored',/WR=0/.test(o)&&/\[0x30\]=255 \[0x3F\]=255/.test(o),o);
   T=await sim('t_eep',[part('at24',{size:'24C256'})].concat(rp),wires('dev1',V33,[['dev1:A0',V33,'red']]).concat(rw),{secs:2});

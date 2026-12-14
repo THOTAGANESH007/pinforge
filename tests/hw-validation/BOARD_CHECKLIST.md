@@ -96,3 +96,60 @@ real module and in the simulator with the model; the outputs must match. Not the
 - [ ] Sensors: HC-SR04, DHT11, DHT22, PIR HC-SR501, LDR module, NTC module
 - [ ] SPI: 74HC595, W25Q flash, MAX7219 (7-segment, 8x8, 4 chained), MCP3008, SD card, ST7735, ILI9341
 
+
+# Blue Pill (STM32F103C8T6) board checklist
+
+Added 14 Dec 2026, all unticked: the Blue Pill model was rebuilt from RM0008 Rev 21 and the data sheet (DS5319), not yet from a board. There
+is no single board-check firmware for the Blue Pill yet: the chip firmware of `tests/t_bp.js` (`tests/fw/bp/bp_*.c`, results in `res[]`, read
+them with the ST-Link debugger) covers most lines below; a board-check firmware that prints them on USART1 is to be written for the round.
+Values the model had to guess are marked (estimate). Same rule as above: when the board and the simulator disagree, the board is right.
+
+## 6. The chip (Blue Pill)
+
+- [ ] BP-R1: RCC reset values: CR = 0x....83 (HSICAL is factory data), CFGR = 0, AHBENR = 0x14, CSR = 0x0C000000 after power-on (PORRSTF + PINRSTF)
+- [ ] BP-R2: start-up times: HSE about 2 ms, PLL lock (model 200 us: the data sheet gives only a maximum, estimate), HSI 2 us, LSI 85 us, LSE about 2.5 s
+- [ ] BP-R3: LSI frequency (model exactly 40 kHz, data sheet 30-60 kHz): measure an IWDG time-out
+- [ ] BP-R4: ready interrupts (CIR), "cannot stop a clock in use", PLLMUL locked while the PLL runs, MCO output on PA8
+- [ ] BP-G1: GPIO: IDR in analog mode reads 0, open-drain reads the pin, LCKR sequence, byte / half-word writes to ODR / BSRR
+- [ ] BP-G2: PB3, PB4, PA15 stay JTAG pins (with their pulls) until AFIO_MAPR.SWJ_CFG releases them; AFIO writes are lost without AFIOEN
+- [ ] BP-X1: EXTI: an edge sets PR only while IMR is set; a handler that clears IMR but not PR is entered again (RM0008 figure 21)
+- [ ] BP-X2: EXTI event mode wakes WFE without setting PR; SWIER reads back and clears with PR
+- [ ] BP-T1: TIM2-4 PWM edges and periods, PSC taking effect only at the next update, one-pulse mode, centre-aligned counting
+- [ ] BP-T2: input capture with filter and prescaler, encoder mode, gated / trigger / external clock slave modes
+- [ ] BP-T3: TIM1: outputs need BDTR.MOE, dead time, break input, repetition counter
+- [ ] BP-T4: an ADC external trigger from a timer CC event: is CCxE needed (open question)?
+- [ ] BP-A1: ADC: tSTAB (1 us) after ADON, calibration time (83 ADC clocks), SWSTART starts only with EXTTRIG = 1 and EXTSEL = 111
+- [ ] BP-A2: ADC reading without calibration (model offsets +13 / -9 LSB: estimate)
+- [ ] BP-A3: ADC sample-and-hold with a high source resistance read too briefly (model 8 pF, 1 kOhm: data sheet values); temperature sensor 1.43 V at 25 C, VREFINT 1.20 V
+- [ ] BP-A4: EOC also set at the end of an injected group (model; check against JEOC only)
+- [ ] BP-U1: USART: TXE / TC timing, ORE, NE / FE / PE, IDLE, LIN break, CTS / RTS flow control
+- [ ] BP-I1: I2C SCL period with TRISE = 9 and with TRISE = 2 on a slow (10k) pull-up (scope on PB10 / PB6): the model lengthens every clock only when the rise is longer than TRISE
+- [ ] BP-I2: I2C: STOP set while the last byte still waits in DR (TxE = 0): is that byte sent or lost (open question; the model sends it and warns)?
+- [ ] BP-I3: I2C: the last received byte ACKed, then STOP: what the bus does when the slave's next bit is 0 (open question; the model warns)
+- [ ] BP-I4: I2C: START set while STOP is still pending (a second STOP?)
+- [ ] BP-S1: SPI: SCK rates of BR 0-7, modes 0-3, DFF, LSBFIRST, OVR, CRC, MODF
+- [ ] BP-S2: SPI NSS output (SSOE = 1): NSS low while SPE = 1, high only after SPE is cleared (not after every frame)
+- [ ] BP-S3: SPI: BSY right after a DR write; BR changed during a frame (the model only notes it)
+- [ ] BP-D1: DMA1: cycles per transfer (model 5 AHB cycles: estimate), priorities, circular mode, HT / TC / TE
+- [ ] BP-F1: flash: half-word program 52.5 us, page erase 20 ms, mass erase 40 ms (data sheet typical values), PGERR, the system memory (UID, F_SIZE)
+- [ ] BP-F2: 72 MHz with 0 flash wait states: what really happens (the model only warns; wait states are not simulated)
+- [ ] BP-P1: Stop mode wake-up time (model 3.6 us / 5.4 us with the regulator in low-power mode), Standby wake-up by WKUP (PA0), RAM lost in Standby
+- [ ] BP-P2: RTC: RSF after a reset, PRL / ALR read back (the model reads 0: write-only per RM0008), alarm on EXTI line 17, BKP registers kept over a reset
+- [ ] BP-W1: IWDG and WWDG time-outs, WWDG early wake-up (EWI) and window reset; RCC_CSR reset flags after each
+- [ ] BP-C1: core: SysTick CALIB = 0x2328, SysTick VAL = 0 after reset (PM0056), 4 priority bits, BASEPRI / PRIGROUP, WFI / WFE
+- [ ] BP-C2: DBGMCU_IDCODE reads 0 without a debugger (errata ES096) and the real value with the ST-Link attached
+- [ ] BP-M1: CRC unit result for a known word; USB and CAN registers (not simulated) do not hang the program
+
+## 7. The Blue Pill examples (last: a smoke test only)
+
+- [ ] hdr, blank, blink, button, systick, uart, adc, irq, exti, demo (start-up group)
+- [ ] lcd_clock, keypad_lcd, seg7_count, seg4_count, knight_rider, switch_led, buzzer_melody, rgb_fade, servo_sweep
+- [ ] oled_hello, oled_anim, i2c_scan, mpu6050_read, bme280_oled, ds3231_lcd_clock, eeprom_counter (I2C2)
+- [ ] hcsr04_distance, dht11_read, pir_motion, analog_sensors, scope_demo, relay_module, motor_l298n, stepper_28byj48
+- [ ] spi_595, spi_max7219, spi_mcp3008, spi_flash, spi_tft (SPI1) and spi_sd (SPI2)
+
+## 8. Parts on the Blue Pill
+
+- [ ] HC-SR501 PIR: OUT high is 3.3 V (its own regulator) with VCC = 5 V, so PB0 is safe
+- [ ] MAX7219 on 5 V driven by 3.3 V logic (VIH is 3.5 V in its data sheet): does it work reliably?
+- [ ] SPI parts on SPI1 / SPI2 at the examples' clock rates (74HC595 1 MHz, MAX7219 1 MHz, MCP3008 500 kHz, W25Q 2 MHz, SD 250 kHz / 2 MHz, ST7735 4 MHz)

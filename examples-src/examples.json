@@ -3168,5 +3168,1468 @@
         ]
       ]
     }
+  },
+  {
+    "id": "hdr",
+    "title": "Start here: blink + button + UART (stm32f1.h)",
+    "file": "hdr.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "btn1",
+          "type": "btn",
+          "x": 360,
+          "y": 100,
+          "attrs": {
+            "color": "green"
+          }
+        },
+        {
+          "id": "led1",
+          "type": "led",
+          "x": 360,
+          "y": 240,
+          "attrs": {
+            "color": "red"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "led1:A",
+          "bluepill:PA5",
+          "green"
+        ],
+        [
+          "led1:C",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "btn1:1.l",
+          "bluepill:PA0",
+          "blue"
+        ],
+        [
+          "btn1:2.l",
+          "bluepill:GND.2",
+          "black"
+        ]
+      ]
+    },
+    "baud": 115200
+  },
+  {
+    "id": "blank",
+    "title": "Blank project (edit me)",
+    "file": "blank.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "btn1",
+          "type": "btn",
+          "x": 360,
+          "y": 100,
+          "attrs": {
+            "color": "green"
+          }
+        },
+        {
+          "id": "led1",
+          "type": "led",
+          "x": 360,
+          "y": 240,
+          "attrs": {
+            "color": "red"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "led1:A",
+          "bluepill:PA5",
+          "green"
+        ],
+        [
+          "led1:C",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "btn1:1.l",
+          "bluepill:PA0",
+          "blue"
+        ],
+        [
+          "btn1:2.l",
+          "bluepill:GND.2",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lcd_clock",
+    "title": "LCD 16x2: hello + uptime (HD44780)",
+    "file": "lcd_clock.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "lcd1",
+          "type": "lcd",
+          "x": 260,
+          "y": 320,
+          "attrs": {}
+        }
+      ],
+      "wires": [
+        [
+          "lcd1:VSS",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "lcd1:V0",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "lcd1:RW",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "lcd1:RS",
+          "bluepill:PA0",
+          "green"
+        ],
+        [
+          "lcd1:E",
+          "bluepill:PA1",
+          "yellow"
+        ],
+        [
+          "lcd1:D4",
+          "bluepill:PA2",
+          "blue"
+        ],
+        [
+          "lcd1:D5",
+          "bluepill:PA3",
+          "blue"
+        ],
+        [
+          "lcd1:D6",
+          "bluepill:PA4",
+          "blue"
+        ],
+        [
+          "lcd1:D7",
+          "bluepill:PA5",
+          "blue"
+        ],
+        [
+          "lcd1:VDD",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "lcd1:A",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "lcd1:K",
+          "bluepill:GND.3",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "keypad_lcd",
+    "title": "Keypad 4x4 + LCD: type on the display",
+    "file": "keypad_lcd.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "lcd1",
+          "type": "lcd",
+          "x": 250,
+          "y": 200,
+          "attrs": {}
+        },
+        {
+          "id": "kp1",
+          "type": "kp",
+          "x": 480,
+          "y": 500,
+          "attrs": {}
+        }
+      ],
+      "wires": [
+        [
+          "lcd1:VSS",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "lcd1:V0",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "lcd1:RW",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "lcd1:RS",
+          "bluepill:PA0",
+          "green"
+        ],
+        [
+          "lcd1:E",
+          "bluepill:PA1",
+          "yellow"
+        ],
+        [
+          "lcd1:D4",
+          "bluepill:PA2",
+          "blue"
+        ],
+        [
+          "lcd1:D5",
+          "bluepill:PA3",
+          "blue"
+        ],
+        [
+          "lcd1:D6",
+          "bluepill:PA4",
+          "blue"
+        ],
+        [
+          "lcd1:D7",
+          "bluepill:PA5",
+          "blue"
+        ],
+        [
+          "lcd1:VDD",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "lcd1:A",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "lcd1:K",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "kp1:R1",
+          "bluepill:PB12",
+          "blue"
+        ],
+        [
+          "kp1:R2",
+          "bluepill:PB13",
+          "blue"
+        ],
+        [
+          "kp1:R3",
+          "bluepill:PB14",
+          "blue"
+        ],
+        [
+          "kp1:R4",
+          "bluepill:PB15",
+          "blue"
+        ],
+        [
+          "kp1:C1",
+          "bluepill:PA6",
+          "green"
+        ],
+        [
+          "kp1:C2",
+          "bluepill:PA7",
+          "green"
+        ],
+        [
+          "kp1:C3",
+          "bluepill:PB0",
+          "green"
+        ],
+        [
+          "kp1:C4",
+          "bluepill:PB1",
+          "green"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "seg7_count",
+    "title": "7-segment digit: counter with decimal point",
+    "file": "seg7_count.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "seg1",
+          "type": "seg7",
+          "x": 400,
+          "y": 120,
+          "attrs": {
+            "common": "cathode",
+            "color": "red"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "seg1:A",
+          "bluepill:PA0",
+          "green"
+        ],
+        [
+          "seg1:B",
+          "bluepill:PA1",
+          "green"
+        ],
+        [
+          "seg1:C",
+          "bluepill:PA2",
+          "green"
+        ],
+        [
+          "seg1:D",
+          "bluepill:PA3",
+          "green"
+        ],
+        [
+          "seg1:E",
+          "bluepill:PA4",
+          "green"
+        ],
+        [
+          "seg1:F",
+          "bluepill:PA5",
+          "green"
+        ],
+        [
+          "seg1:G",
+          "bluepill:PA6",
+          "green"
+        ],
+        [
+          "seg1:DP",
+          "bluepill:PA7",
+          "green"
+        ],
+        [
+          "seg1:COM.1",
+          "bluepill:GND.2",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "seg4_count",
+    "title": "4-digit 7-segment: multiplexed counter",
+    "file": "seg4_count.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "seg1",
+          "type": "seg4",
+          "x": 300,
+          "y": 280,
+          "attrs": {
+            "common": "cathode",
+            "color": "red"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "seg1:A",
+          "bluepill:PA0",
+          "green"
+        ],
+        [
+          "seg1:B",
+          "bluepill:PA1",
+          "green"
+        ],
+        [
+          "seg1:C",
+          "bluepill:PA2",
+          "green"
+        ],
+        [
+          "seg1:D",
+          "bluepill:PA3",
+          "green"
+        ],
+        [
+          "seg1:E",
+          "bluepill:PA4",
+          "green"
+        ],
+        [
+          "seg1:F",
+          "bluepill:PA5",
+          "green"
+        ],
+        [
+          "seg1:G",
+          "bluepill:PA6",
+          "green"
+        ],
+        [
+          "seg1:DP",
+          "bluepill:PA7",
+          "green"
+        ],
+        [
+          "seg1:DIG1",
+          "bluepill:PB12",
+          "yellow"
+        ],
+        [
+          "seg1:DIG2",
+          "bluepill:PB13",
+          "yellow"
+        ],
+        [
+          "seg1:DIG3",
+          "bluepill:PB14",
+          "yellow"
+        ],
+        [
+          "seg1:DIG4",
+          "bluepill:PB15",
+          "yellow"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "buzzer_melody",
+    "title": "Buzzer: C-major scale (PWM tones)",
+    "file": "buzzer_melody.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "buz1",
+          "type": "buzz",
+          "x": 400,
+          "y": 200,
+          "attrs": {}
+        }
+      ],
+      "wires": [
+        [
+          "buz1:1",
+          "bluepill:PA6",
+          "orange"
+        ],
+        [
+          "buz1:2",
+          "bluepill:GND.2",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "rgb_fade",
+    "title": "RGB LED: colour wheel (PWM mixing)",
+    "file": "rgb_fade.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "rgb1",
+          "type": "rgb",
+          "x": 400,
+          "y": 200,
+          "attrs": {
+            "common": "cathode"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "rgb1:R",
+          "bluepill:PA6",
+          "red"
+        ],
+        [
+          "rgb1:G",
+          "bluepill:PA7",
+          "green"
+        ],
+        [
+          "rgb1:B",
+          "bluepill:PB0",
+          "blue"
+        ],
+        [
+          "rgb1:COM",
+          "bluepill:GND.2",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "servo_sweep",
+    "title": "Servo: sweep 0 to 180 degrees",
+    "file": "servo_sweep.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "srv1",
+          "type": "servo",
+          "x": 400,
+          "y": 240,
+          "attrs": {
+            "min": "1000",
+            "max": "2000"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "srv1:PWM",
+          "bluepill:PA6",
+          "orange"
+        ],
+        [
+          "srv1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "srv1:V+",
+          "bluepill:5V",
+          "red"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "knight_rider",
+    "title": "LED bar graph: Knight Rider",
+    "file": "knight_rider.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "bar1",
+          "type": "bar",
+          "x": 300,
+          "y": 200,
+          "attrs": {
+            "color": "green"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "bar1:A1",
+          "bluepill:PA0",
+          "green"
+        ],
+        [
+          "bar1:A2",
+          "bluepill:PA1",
+          "green"
+        ],
+        [
+          "bar1:A3",
+          "bluepill:PA2",
+          "green"
+        ],
+        [
+          "bar1:A4",
+          "bluepill:PA3",
+          "green"
+        ],
+        [
+          "bar1:A5",
+          "bluepill:PA4",
+          "green"
+        ],
+        [
+          "bar1:A6",
+          "bluepill:PA5",
+          "green"
+        ],
+        [
+          "bar1:A7",
+          "bluepill:PA6",
+          "green"
+        ],
+        [
+          "bar1:A8",
+          "bluepill:PA7",
+          "green"
+        ],
+        [
+          "bar1:A9",
+          "bluepill:PB0",
+          "green"
+        ],
+        [
+          "bar1:A10",
+          "bluepill:PB1",
+          "green"
+        ],
+        [
+          "bar1:C1",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "bar1:C2",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "bar1:C3",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "bar1:C4",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "bar1:C5",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "bar1:C6",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "bar1:C7",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "bar1:C8",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "bar1:C9",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "bar1:C10",
+          "bluepill:GND.2",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "switch_led",
+    "title": "Slide switch controls an LED",
+    "file": "switch_led.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "sw1",
+          "type": "sw",
+          "x": 400,
+          "y": 200,
+          "pos": 0,
+          "attrs": {}
+        },
+        {
+          "id": "led1",
+          "type": "led",
+          "x": 400,
+          "y": 340,
+          "attrs": {
+            "color": "red"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "sw1:1",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "sw1:3",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "sw1:2",
+          "bluepill:PA0",
+          "green"
+        ],
+        [
+          "led1:A",
+          "bluepill:PA5",
+          "green"
+        ],
+        [
+          "led1:C",
+          "bluepill:GND.3",
+          "black"
+        ]
+      ]
+    },
+    "baud": 115200
+  },
+  {
+    "id": "blink",
+    "title": "Blink PC13 (register level)",
+    "file": "blink.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "btn1",
+          "type": "btn",
+          "x": 360,
+          "y": 100,
+          "attrs": {
+            "color": "green"
+          }
+        },
+        {
+          "id": "led1",
+          "type": "led",
+          "x": 360,
+          "y": 240,
+          "attrs": {
+            "color": "red"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "led1:A",
+          "bluepill:PA5",
+          "green"
+        ],
+        [
+          "led1:C",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "btn1:1.l",
+          "bluepill:PA0",
+          "blue"
+        ],
+        [
+          "btn1:2.l",
+          "bluepill:GND.2",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "button",
+    "title": "Button to LED (polling)",
+    "file": "button.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "btn1",
+          "type": "btn",
+          "x": 360,
+          "y": 100,
+          "attrs": {
+            "color": "green"
+          }
+        },
+        {
+          "id": "led1",
+          "type": "led",
+          "x": 360,
+          "y": 240,
+          "attrs": {
+            "color": "red"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "led1:A",
+          "bluepill:PA5",
+          "green"
+        ],
+        [
+          "led1:C",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "btn1:1.l",
+          "bluepill:PA0",
+          "blue"
+        ],
+        [
+          "btn1:2.l",
+          "bluepill:GND.2",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "systick",
+    "title": "SysTick millisecond timer",
+    "file": "systick.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "btn1",
+          "type": "btn",
+          "x": 360,
+          "y": 100,
+          "attrs": {
+            "color": "green"
+          }
+        },
+        {
+          "id": "led1",
+          "type": "led",
+          "x": 360,
+          "y": 240,
+          "attrs": {
+            "color": "red"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "led1:A",
+          "bluepill:PA5",
+          "green"
+        ],
+        [
+          "led1:C",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "btn1:1.l",
+          "bluepill:PA0",
+          "blue"
+        ],
+        [
+          "btn1:2.l",
+          "bluepill:GND.2",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "uart",
+    "title": "UART hello (USART1)",
+    "file": "uart.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "btn1",
+          "type": "btn",
+          "x": 360,
+          "y": 100,
+          "attrs": {
+            "color": "green"
+          }
+        },
+        {
+          "id": "led1",
+          "type": "led",
+          "x": 360,
+          "y": 240,
+          "attrs": {
+            "color": "red"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "led1:A",
+          "bluepill:PA5",
+          "green"
+        ],
+        [
+          "led1:C",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "btn1:1.l",
+          "bluepill:PA0",
+          "blue"
+        ],
+        [
+          "btn1:2.l",
+          "bluepill:GND.2",
+          "black"
+        ]
+      ]
+    },
+    "baud": 115200
+  },
+  {
+    "id": "adc",
+    "title": "ADC + potentiometer (PA1)",
+    "file": "adc.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "btn1",
+          "type": "btn",
+          "x": 360,
+          "y": 100,
+          "attrs": {
+            "color": "green"
+          }
+        },
+        {
+          "id": "led1",
+          "type": "led",
+          "x": 360,
+          "y": 240,
+          "attrs": {
+            "color": "red"
+          }
+        },
+        {
+          "id": "pot1",
+          "type": "pot",
+          "x": 300,
+          "y": 380,
+          "attrs": {}
+        }
+      ],
+      "wires": [
+        [
+          "led1:A",
+          "bluepill:PA5",
+          "green"
+        ],
+        [
+          "led1:C",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "btn1:1.l",
+          "bluepill:PA0",
+          "blue"
+        ],
+        [
+          "btn1:2.l",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "pot1:SIG",
+          "bluepill:PA1",
+          "orange"
+        ],
+        [
+          "pot1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "pot1:GND",
+          "bluepill:GND.3",
+          "black"
+        ]
+      ]
+    },
+    "baud": 115200
+  },
+  {
+    "id": "spi_595",
+    "title": "Blue Pill SPI1: 74HC595 shift register with 8 LEDs",
+    "file": "spi_595.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "hc1",
+          "type": "hc595",
+          "x": 360,
+          "y": 160,
+          "attrs": {}
+        },
+        {
+          "id": "bar1",
+          "type": "bar",
+          "x": 360,
+          "y": 340,
+          "attrs": {
+            "color": "green"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "hc1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "hc1:GND",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "hc1:OE",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "hc1:SRCLR",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "hc1:SRCLK",
+          "bluepill:PA5",
+          "yellow"
+        ],
+        [
+          "hc1:SER",
+          "bluepill:PA7",
+          "green"
+        ],
+        [
+          "hc1:RCLK",
+          "bluepill:PA4",
+          "blue"
+        ],
+        [
+          "bar1:A1",
+          "hc1:Q0",
+          "green"
+        ],
+        [
+          "bar1:C1",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "bar1:A2",
+          "hc1:Q1",
+          "green"
+        ],
+        [
+          "bar1:C2",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "bar1:A3",
+          "hc1:Q2",
+          "green"
+        ],
+        [
+          "bar1:C3",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "bar1:A4",
+          "hc1:Q3",
+          "green"
+        ],
+        [
+          "bar1:C4",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "bar1:A5",
+          "hc1:Q4",
+          "green"
+        ],
+        [
+          "bar1:C5",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "bar1:A6",
+          "hc1:Q5",
+          "green"
+        ],
+        [
+          "bar1:C6",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "bar1:A7",
+          "hc1:Q6",
+          "green"
+        ],
+        [
+          "bar1:C7",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "bar1:A8",
+          "hc1:Q7",
+          "green"
+        ],
+        [
+          "bar1:C8",
+          "bluepill:GND.1",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "spi_max7219",
+    "title": "Blue Pill SPI1: MAX7219 8-digit 7-segment counter",
+    "file": "spi_max7219.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "mx1",
+          "type": "max7219seg",
+          "x": 320,
+          "y": 340,
+          "attrs": {
+            "color": "red"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "mx1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "mx1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "mx1:DIN",
+          "bluepill:PA7",
+          "green"
+        ],
+        [
+          "mx1:CS",
+          "bluepill:PA4",
+          "blue"
+        ],
+        [
+          "mx1:CLK",
+          "bluepill:PA5",
+          "yellow"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "spi_mcp3008",
+    "title": "Blue Pill SPI1: MCP3008 ADC with a pot (CH0) and an LDR (CH1)",
+    "file": "spi_mcp3008.c",
+    "baud": 115200,
+    "circuit": {
+      "parts": [
+        {
+          "id": "mcp1",
+          "type": "mcp3008",
+          "x": 340,
+          "y": 200,
+          "attrs": {}
+        },
+        {
+          "id": "pot1",
+          "type": "pot",
+          "x": 320,
+          "y": 60,
+          "attrs": {}
+        },
+        {
+          "id": "ldr1",
+          "type": "ldr",
+          "x": 560,
+          "y": 120,
+          "attrs": {
+            "lux": "500",
+            "threshold": "200"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "mcp1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "mcp1:VREF",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "mcp1:AGND",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "mcp1:GND",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "mcp1:CLK",
+          "bluepill:PA5",
+          "yellow"
+        ],
+        [
+          "mcp1:DIN",
+          "bluepill:PA7",
+          "green"
+        ],
+        [
+          "mcp1:DOUT",
+          "bluepill:PA6",
+          "orange"
+        ],
+        [
+          "mcp1:CS",
+          "bluepill:PA4",
+          "blue"
+        ],
+        [
+          "pot1:SIG",
+          "mcp1:CH0",
+          "orange"
+        ],
+        [
+          "pot1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "pot1:GND",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "ldr1:AO",
+          "mcp1:CH1",
+          "orange"
+        ],
+        [
+          "ldr1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "ldr1:GND",
+          "bluepill:GND.3",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "spi_flash",
+    "title": "Blue Pill SPI1: W25Q32 flash, erase / program / read back",
+    "file": "spi_flash.c",
+    "baud": 115200,
+    "circuit": {
+      "parts": [
+        {
+          "id": "fl1",
+          "type": "w25q",
+          "x": 320,
+          "y": 340,
+          "attrs": {
+            "model": "W25Q32"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "fl1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "fl1:GND",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "fl1:WP",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "fl1:HOLD",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "fl1:CLK",
+          "bluepill:PA5",
+          "yellow"
+        ],
+        [
+          "fl1:DI",
+          "bluepill:PA7",
+          "green"
+        ],
+        [
+          "fl1:DO",
+          "bluepill:PA6",
+          "blue"
+        ],
+        [
+          "fl1:CS",
+          "bluepill:PA4",
+          "orange"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "spi_sd",
+    "title": "Blue Pill SPI2: SD / SDHC card, init, write and read back a block",
+    "file": "spi_sd.c",
+    "baud": 115200,
+    "circuit": {
+      "parts": [
+        {
+          "id": "sd1",
+          "type": "sdcard",
+          "x": 320,
+          "y": 340,
+          "attrs": {
+            "type": "SDHC 4 GB",
+            "board": "bare card"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "sd1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "sd1:GND",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "sd1:CLK",
+          "bluepill:PB13",
+          "yellow"
+        ],
+        [
+          "sd1:DI",
+          "bluepill:PB15",
+          "green"
+        ],
+        [
+          "sd1:DO",
+          "bluepill:PB14",
+          "orange"
+        ],
+        [
+          "sd1:CS",
+          "bluepill:PB12",
+          "blue"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "spi_tft",
+    "title": "Blue Pill SPI1: ST7735 1.8\" TFT, colour bars, text and an animation",
+    "file": "spi_tft.c",
+    "baud": 115200,
+    "circuit": {
+      "parts": [
+        {
+          "id": "tft1",
+          "type": "tft7735",
+          "x": 340,
+          "y": 160,
+          "attrs": {
+            "board": "bare 3.3 V"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "tft1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "tft1:LED",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "tft1:GND",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "tft1:SCK",
+          "bluepill:PA5",
+          "yellow"
+        ],
+        [
+          "tft1:MOSI",
+          "bluepill:PA7",
+          "green"
+        ],
+        [
+          "tft1:CS",
+          "bluepill:PA4",
+          "blue"
+        ],
+        [
+          "tft1:DC",
+          "bluepill:PB0",
+          "orange"
+        ],
+        [
+          "tft1:RST",
+          "bluepill:PB1",
+          "purple"
+        ]
+      ]
+    }
   }
 ]
