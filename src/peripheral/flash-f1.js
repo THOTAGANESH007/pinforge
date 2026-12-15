@@ -2,7 +2,8 @@
    data sheet DS5319 table 28) and the system memory area at 0x1FFFF000 (option bytes, flash size, unique ID).
    cfg: {base: 0x40022000, page: 1024}
    - FLASH_ACR: LATENCY must be 0 up to 24 MHz, 1 up to 48 MHz, 2 up to 72 MHz (PM0075 3.1); too few wait states is reported (a real chip
-     fetches wrong instructions now and then). Prefetch (PRFTBE / PRFTBS) and the half-cycle bit are stored; the wait states themselves do not
+     fetches wrong instructions now and then), and so are a reserved LATENCY (3 to 7), HLFCYA above 8 MHz, PRFTBE changed above 24 MHz or
+     with an AHB prescaler, and PRFTBE off with an AHB prescaler. Prefetch (PRFTBE / PRFTBS) and the half-cycle bit are stored; the wait states themselves do not
      slow the simulated CPU (not modelled).
    - Unlock: KEYR 0x45670123 then 0xCDEF89AB clears LOCK; a wrong key locks the FPEC until the next reset. OPTKEYR the same for OPTWRE.
    - PG: a half-word write to flash programs it in 52.5 us (BSY); the location must read 0xFFFF (else PGERR, nothing written, except writing
@@ -16,7 +17,8 @@ function FlashF1(T,c){
  const diag=(k,m,n)=>{if(T.diag)T.diag(k,m,n)};
  const need=()=>{const f=T.sysclkHz();return f>48e6?2:f>24e6?1:0};
  const latCheck=()=>{const n=need();if((F.acr&7)<n)diag('flashlat','FLASH: SYSCLK is '+(T.sysclkHz()/1e6)+' MHz but FLASH_ACR.LATENCY = '+(F.acr&7)+' (PM0075: '+n+' wait state'+(n>1?'s':'')+' needed above '+(n==2?48:24)+' MHz). A real chip reads wrong instructions now and then: set FLASH->ACR before switching to the faster clock.')};
- T.hook('clock',latCheck);
+ const hlfCheck=()=>{if((F.acr&8)&&T.sysclkHz()>8e6)diag('hlfcya','FLASH: the half-cycle access (HLFCYA) is meant only for a system clock of 8 MHz or less, from the HSI or HSE, never the PLL (RM0008): clear it before going faster.')};
+ T.hook('clock',()=>{latCheck();hlfCheck();if(!(F.acr&0x10)&&T.rcc&&T.rcc.hpre>=8)diag('prftahb','FLASH: the prefetch buffer must stay on when the AHB prescaler divides (RM0008, flash memory chapter): keep PRFTBE = 1.')});
  const busy=()=>T.cy<F.busyTo;
  const stall=s=>{const cyc=Math.round(s*T.sysclk());F.busyTo=T.cy+cyc;T.adv(cyc)};   // the CPU waits: it fetches its code from the flash being programmed
  const eop=()=>{F.sr|=0x20;T.level()};
@@ -35,7 +37,10 @@ function FlashF1(T,c){
    const o=a-c.base;switch(o){case 0:return F.acr|(F.acr&0x10?0x20:0);case 0xC:return F.sr|(busy()?1:0);case 0x10:return F.cr|(F.lock?0x80:0)|(F.optwre?0x200:0);
     case 0x1C:return 0x03FFFFFC;case 0x20:return 0xFFFFFFFF}return 0},
   wr(a,n,v){if(a<0x40000000)return;const o=a-c.base;v>>>=0;
-   if(o==0){F.acr=v&0x1F;latCheck();return}
+   if(o==0){const old=F.acr;F.acr=v&0x1F;
+    if((v&7)>2)diag('flashlatres','FLASH: LATENCY = '+(v&7)+' is a reserved value (RM0008: 0, 1 or 2 wait states only). FLASH_ACR_LATENCY_2 is the bit worth 4, not "2 wait states": write the number 2 (or FLASH_ACR_LATENCY_1).');
+    if(((old^v)&0x10)&&(T.sysclkHz()>24e6||(T.rcc&&T.rcc.hpre>=8)))diag('prftbe','FLASH: the prefetch buffer (PRFTBE) may be switched on or off only while SYSCLK is 24 MHz or less and HCLK = SYSCLK (RM0008, flash memory chapter): change it before raising the clock.');
+    latCheck();hlfCheck();return}
    if(o==4){if(F.klock)return;if(F.kstep==0&&v==K1)F.kstep=1;else if(F.kstep==1&&v==K2){F.kstep=0;F.lock=0}else{F.klock=1;F.kstep=0;diag('fkey','FLASH: a wrong key was written to FLASH->KEYR: the FPEC stays locked until the next reset (PM0075 2.3.1).')}return}
    if(o==8){if(F.ostep==0&&v==K1)F.ostep=1;else if(F.ostep==1&&v==K2){F.ostep=0;F.optwre=1}else F.ostep=0;return}
    if(o==0xC){F.sr&=~(v&0x34);T.level();return}

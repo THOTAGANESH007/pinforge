@@ -11,7 +11,7 @@ function ExtiF1(T,c){
  T.exti={imr:0,emr:0,rtsr:0,ftsr:0,swier:0,pr:0};T.lastIn=new Array(19).fill(-1);
  const e=()=>T.exti;
  const edge=(l,v)=>{const x=e(),b=1<<l;if(!((x.rtsr&b)&&v)&&!((x.ftsr&b)&&!v))return;
-  if(x.imr&b){x.pr|=b;T.irq(c.irqOf(l))}if(x.emr&b)T.event=1};
+  if(x.imr&b){x.pr|=b;T.irq(c.irqOf(l));const n=c.irqOf(l);if(T.diag&&T.nvEn&&!((T.nvEn[n>>5]>>(n&31))&1))T.diag('extinvic'+l,'EXTI line '+l+' saw its edge (PR'+l+' = 1), but its interrupt (IRQ '+n+') is not enabled in the NVIC, so no handler runs. For the interrupt, call NVIC_EnableIRQ() for it; for polling, read and clear EXTI->PR yourself.',true)}if(x.emr&b)T.event=1};
  const lvl=l=>{const sel=(T.afio.exticr[l>>2]>>((l&3)*4))&15;if(sel>=c.ports)return -1;const cfg=T.pinCfg(sel,l);if(cfg==0)return 0;return T.pinIn(sel,l)};
  // only lines that can do something (IMR or EMR, and an edge selected) are watched; a line starts from the level it has when it becomes active
  T.extiScan=function(port){const x=e(),act=(x.imr|x.emr)&(x.rtsr|x.ftsr);for(let l=0;l<16;l++){if(!((act>>l)&1)){T.lastIn[l]=-1;continue}

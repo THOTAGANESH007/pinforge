@@ -33,7 +33,8 @@ function makeI2C(T,k){
  I.fail=(p,bits,c0,tb,a)=>{I.busy=true;
   if(p.f=='hang'){ev({ev:'hang',c0,tb});diag('hang'+k,'SCL cannot rise: no pull-up resistor on SCL, so the peripheral waits forever (the firmware hangs, like real hardware)');return true}
   if(p.f=='arlo'){const bi=Math.max(0,p.bit!=null?p.bit:firstOne(bits));at((bi+1)*tb,()=>{I.busy=false;I.sr1|=ARLO;I.sr2&=~5;I.mode='arlo';ev({ev:'arlo',c0,tb,a:bits,bit:bi});
-    diag('arlo'+k,'arbitration lost (ARLO): SDA cannot go high, so the bus has no working pull-up on SDA (or the rise time is far too slow). The peripheral dropped out of master mode');I.after()});return true}
+    if(p.pins)diag('arlopin'+k,'arbitration lost (ARLO): SCL and SDA are not set to alternate-function open-drain outputs (CNF = 11, MODE not 00: for example GPIO_AF_OD_2MHZ), so the I2C block\'s signals never reach the pins. The peripheral dropped out of master mode');
+    else diag('arlo'+k,'arbitration lost (ARLO): SDA cannot go high, so the bus has no working pull-up on SDA (or the rise time is far too slow). The peripheral dropped out of master mode');I.after()});return true}
   I.busy=false;return false};
  I.tryStart=()=>{if(!I.startReq||I.busy||!(I.cr1&1))return;
   const why=I.check();if(why){diag('chk'+k,'START ignored: '+why);return}

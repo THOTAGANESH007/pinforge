@@ -1000,12 +1000,976 @@
    "title": "STM32 Blue Pill from the registers up",
    "cat": "stm32",
    "price": "Free to start",
-   "level": "All levels",
+   "level": "Beginner to advanced",
    "board": "STM32 Blue Pill",
    "cover": "course-stm32-blue-pill.png",
-   "card": "RCC, GPIO, EXTI, timers, PWM, USART, ADC and I²C on the STM32F103. One module per peripheral.",
-   "lessons": 71,
-   "labs": 18
+   "card": "RCC, clocks, GPIO, EXTI, timers, PWM, ADC, USART, I²C, SPI, DMA, the RTC and both watchdogs on the STM32F103, from its registers. Every lesson runs in the simulator.",
+   "lessons": 106,
+   "labs": 26,
+   "intro": "Program the STM32F103 on the Blue Pill one peripheral at a time, straight from its registers and the reference manual RM0008. Each lesson explains how the thing works inside, what every register field does, then the code you run on the simulated board. No board and no experience needed.",
+   "hours": "About 22 hours",
+   "freeNote": "Modules 0 to 2 free",
+   "priceTag": "Free to start",
+   "curriculum": {
+    "title": "Build your skills, module by module.",
+    "intro": "Open a module to see its lessons. Your progress is saved as you move through the course."
+   },
+   "outcomes": [
+    "Blink LEDs, read buttons and scan a keypad with RCC and GPIO registers",
+    "Run the core at 72 MHz from the crystal and use interrupts from any pin",
+    "Use timers, PWM, the ADC, USART, I²C and SPI with real parts",
+    "Build products with DMA, the RTC, the backup domain and the watchdogs"
+   ],
+   "before": {
+    "text": "Basic C helps. If you are new to electricity or bit operations, the first module of the LPC1768 course covers them, and everything runs in the simulator.",
+    "links": [
+     {
+      "title": "Embedded C for microcontrollers",
+      "course": "embedded-c"
+     },
+     {
+      "title": "Electronics for embedded engineers",
+      "course": "electronics"
+     }
+    ]
+   },
+   "boardCard": {
+    "img": "board-bluepill.png",
+    "alt": "STM32 Blue Pill board",
+    "rows": [
+     [
+      "Core",
+      "Arm Cortex-M3"
+     ],
+     [
+      "Clock",
+      "8 MHz HSI, up to 72 MHz"
+     ],
+     [
+      "Memory",
+      "64 KB flash, 20 KB RAM"
+     ]
+    ]
+   },
+   "unlock": "Unlock all modules · [YOUR PRICE]",
+   "short": "Blue Pill",
+   "parts": [
+    {
+     "title": "Part 1 · Beginner",
+     "modules": [
+      {
+       "n": 0,
+       "slug": "meet-the-blue-pill",
+       "title": "Meet the Blue Pill",
+       "free": true,
+       "desc": "The board, the chip inside, its memory map, and how a program gets from reset to main().",
+       "lessons": [
+        {
+         "n": "0.1",
+         "id": "stm32-blue-pill-0-1",
+         "title": "The Blue Pill and the STM32F103",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "0.2",
+         "id": "stm32-blue-pill-0-2",
+         "title": "The memory map: flash, RAM and peripherals",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "0.3",
+         "id": "stm32-blue-pill-0-3",
+         "title": "Registers in C: the CMSIS header",
+         "type": "article",
+         "minutes": 9
+        },
+        {
+         "n": "0.4",
+         "id": "stm32-blue-pill-0-4",
+         "title": "From reset to main(): vector table and start-up code",
+         "type": "article",
+         "minutes": 10
+        },
+        {
+         "n": "0.5",
+         "id": "stm32-blue-pill-0-5",
+         "title": "Reading RM0008 and the data sheet",
+         "type": "article",
+         "minutes": 7
+        },
+        {
+         "n": "0.6",
+         "id": "stm32-blue-pill-0-6",
+         "title": "Using PinForge with the Blue Pill",
+         "type": "article",
+         "minutes": 8
+        }
+       ]
+      },
+      {
+       "n": 1,
+       "slug": "gpio-outputs",
+       "title": "First blink: RCC and GPIO outputs",
+       "free": true,
+       "desc": "Switch on a port's clock, configure pins with CRL and CRH, and drive LEDs with ODR, BSRR and BRR.",
+       "lessons": [
+        {
+         "n": "1.1",
+         "id": "stm32-blue-pill-1-1",
+         "title": "RCC: every peripheral starts with its clock off",
+         "type": "article",
+         "minutes": 7
+        },
+        {
+         "n": "1.2",
+         "id": "stm32-blue-pill-1-2",
+         "title": "CRL and CRH: four bits per pin",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "1.3",
+         "id": "stm32-blue-pill-1-3",
+         "title": "Blink the PC13 LED",
+         "type": "article",
+         "minutes": 10
+        },
+        {
+         "n": "1.4",
+         "id": "stm32-blue-pill-1-4",
+         "title": "ODR, BSRR and BRR",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "1.5",
+         "id": "stm32-blue-pill-1-5",
+         "title": "Push-pull, open-drain and output speed",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "1.6",
+         "id": "stm32-blue-pill-1-6",
+         "title": "Lab: knight-rider on eight LEDs",
+         "type": "lab",
+         "minutes": 12
+        }
+       ]
+      },
+      {
+       "n": 2,
+       "slug": "gpio-inputs",
+       "title": "Inputs: buttons, switches and keypads",
+       "free": true,
+       "desc": "Read pins with IDR, choose pull-ups and pull-downs, debounce a button and scan a keypad.",
+       "lessons": [
+        {
+         "n": "2.1",
+         "id": "stm32-blue-pill-2-1",
+         "title": "Reading a pin with IDR",
+         "type": "article",
+         "minutes": 7
+        },
+        {
+         "n": "2.2",
+         "id": "stm32-blue-pill-2-2",
+         "title": "Pull-up and pull-down through ODR",
+         "type": "article",
+         "minutes": 7
+        },
+        {
+         "n": "2.3",
+         "id": "stm32-blue-pill-2-3",
+         "title": "Switch bounce and debouncing",
+         "type": "article",
+         "minutes": 9
+        },
+        {
+         "n": "2.4",
+         "id": "stm32-blue-pill-2-4",
+         "title": "Reading a 4x4 keypad",
+         "type": "article",
+         "minutes": 10
+        },
+        {
+         "n": "2.5",
+         "id": "stm32-blue-pill-2-5",
+         "title": "Lab: button-controlled LED",
+         "type": "lab",
+         "minutes": 8
+        },
+        {
+         "n": "2.6",
+         "id": "stm32-blue-pill-2-6",
+         "title": "Module test: count button presses",
+         "type": "lab",
+         "minutes": 12,
+         "problem": "bp-2-6"
+        }
+       ]
+      },
+      {
+       "n": 3,
+       "slug": "clocks",
+       "title": "The clock tree: HSI, HSE and the PLL",
+       "free": false,
+       "desc": "Start the crystal, multiply it to 72 MHz, set the flash wait states and the bus prescalers.",
+       "lessons": [
+        {
+         "n": "3.1",
+         "id": "stm32-blue-pill-3-1",
+         "title": "The clock tree of the STM32F103",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "3.2",
+         "id": "stm32-blue-pill-3-2",
+         "title": "HSI and HSE: starting an oscillator",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "3.3",
+         "id": "stm32-blue-pill-3-3",
+         "title": "The PLL to 72 MHz",
+         "type": "article",
+         "minutes": 9
+        },
+        {
+         "n": "3.4",
+         "id": "stm32-blue-pill-3-4",
+         "title": "Flash wait states: FLASH_ACR",
+         "type": "article",
+         "minutes": 7
+        },
+        {
+         "n": "3.5",
+         "id": "stm32-blue-pill-3-5",
+         "title": "AHB, APB1 and APB2 prescalers",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "3.6",
+         "id": "stm32-blue-pill-3-6",
+         "title": "Lab: run at 72 MHz",
+         "type": "lab",
+         "minutes": 10
+        }
+       ]
+      },
+      {
+       "n": 4,
+       "slug": "systick",
+       "title": "SysTick and time",
+       "free": false,
+       "desc": "A millisecond tick, delays that do not drift, and short delays with a timer.",
+       "lessons": [
+        {
+         "n": "4.1",
+         "id": "stm32-blue-pill-4-1",
+         "title": "SysTick: a millisecond tick",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "4.2",
+         "id": "stm32-blue-pill-4-2",
+         "title": "Delays that do not drift",
+         "type": "article",
+         "minutes": 7
+        },
+        {
+         "n": "4.3",
+         "id": "stm32-blue-pill-4-3",
+         "title": "Microsecond delays with a timer",
+         "type": "article",
+         "minutes": 7
+        },
+        {
+         "n": "4.4",
+         "id": "stm32-blue-pill-4-4",
+         "title": "Lab: a millisecond clock",
+         "type": "lab",
+         "minutes": 10,
+         "problem": "bp-4-4"
+        }
+       ]
+      },
+      {
+       "n": 5,
+       "slug": "interrupts",
+       "title": "Interrupts: NVIC and EXTI",
+       "free": false,
+       "desc": "How the core takes an interrupt, priorities, an interrupt from any pin, and sharing data safely.",
+       "lessons": [
+        {
+         "n": "5.1",
+         "id": "stm32-blue-pill-5-1",
+         "title": "What an interrupt is",
+         "type": "article",
+         "minutes": 7
+        },
+        {
+         "n": "5.2",
+         "id": "stm32-blue-pill-5-2",
+         "title": "The NVIC: enable, pending and priority",
+         "type": "article",
+         "minutes": 9
+        },
+        {
+         "n": "5.3",
+         "id": "stm32-blue-pill-5-3",
+         "title": "EXTI and AFIO: an interrupt from any pin",
+         "type": "article",
+         "minutes": 9
+        },
+        {
+         "n": "5.4",
+         "id": "stm32-blue-pill-5-4",
+         "title": "Writing a safe interrupt handler",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "5.5",
+         "id": "stm32-blue-pill-5-5",
+         "title": "Sharing data with an interrupt",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "5.6",
+         "id": "stm32-blue-pill-5-6",
+         "title": "Lab: toggle the LED from an interrupt",
+         "type": "lab",
+         "minutes": 10,
+         "problem": "bp-5-6"
+        },
+        {
+         "n": "5.7",
+         "id": "stm32-blue-pill-5-7",
+         "title": "Module test: interrupt-driven pedestrian crossing",
+         "type": "lab",
+         "minutes": 12,
+         "problem": "bp-5-7"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Part 2 · Intermediate",
+     "modules": [
+      {
+       "n": 6,
+       "slug": "timers",
+       "title": "General-purpose timers",
+       "free": false,
+       "desc": "TIM2 to TIM4: the time base, the update interrupt, output compare, input capture, PWM input and encoders.",
+       "lessons": [
+        {
+         "n": "6.1",
+         "id": "stm32-blue-pill-6-1",
+         "title": "How TIM2 to TIM4 count",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "6.2",
+         "id": "stm32-blue-pill-6-2",
+         "title": "PSC, ARR and the update event",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "6.3",
+         "id": "stm32-blue-pill-6-3",
+         "title": "The update interrupt",
+         "type": "article",
+         "minutes": 7
+        },
+        {
+         "n": "6.4",
+         "id": "stm32-blue-pill-6-4",
+         "title": "Output compare: a pin toggled by hardware",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "6.5",
+         "id": "stm32-blue-pill-6-5",
+         "title": "Input capture: measuring a pulse",
+         "type": "article",
+         "minutes": 9
+        },
+        {
+         "n": "6.6",
+         "id": "stm32-blue-pill-6-6",
+         "title": "PWM input mode",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "6.7",
+         "id": "stm32-blue-pill-6-7",
+         "title": "Encoder mode",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "6.8",
+         "id": "stm32-blue-pill-6-8",
+         "title": "Lab: blink from a timer interrupt",
+         "type": "lab",
+         "minutes": 10,
+         "problem": "bp-6-8"
+        },
+        {
+         "n": "6.9",
+         "id": "stm32-blue-pill-6-9",
+         "title": "Module test: ultrasonic distance meter",
+         "type": "lab",
+         "minutes": 12,
+         "problem": "bp-6-9"
+        }
+       ]
+      },
+      {
+       "n": 7,
+       "slug": "pwm",
+       "title": "PWM",
+       "free": false,
+       "desc": "PWM modes, duty cycle with preload, center-aligned PWM, and TIM1's complementary outputs with dead time.",
+       "lessons": [
+        {
+         "n": "7.1",
+         "id": "stm32-blue-pill-7-1",
+         "title": "PWM mode 1 and mode 2",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "7.2",
+         "id": "stm32-blue-pill-7-2",
+         "title": "Duty cycle, CCR and preload",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "7.3",
+         "id": "stm32-blue-pill-7-3",
+         "title": "Center-aligned PWM",
+         "type": "article",
+         "minutes": 7
+        },
+        {
+         "n": "7.4",
+         "id": "stm32-blue-pill-7-4",
+         "title": "TIM1: complementary outputs and dead time",
+         "type": "article",
+         "minutes": 9
+        },
+        {
+         "n": "7.5",
+         "id": "stm32-blue-pill-7-5",
+         "title": "Lab: dim an LED",
+         "type": "lab",
+         "minutes": 10,
+         "problem": "bp-7-5"
+        },
+        {
+         "n": "7.6",
+         "id": "stm32-blue-pill-7-6",
+         "title": "Lab: DC motor speed and direction",
+         "type": "lab",
+         "minutes": 12
+        },
+        {
+         "n": "7.7",
+         "id": "stm32-blue-pill-7-7",
+         "title": "Module test: servo sweep",
+         "type": "lab",
+         "minutes": 12,
+         "problem": "bp-7-7"
+        }
+       ]
+      },
+      {
+       "n": 8,
+       "slug": "adc",
+       "title": "ADC",
+       "free": false,
+       "desc": "The 12-bit ADC: single conversions, calibration, sample time, scan mode with DMA, injected channels and the analog watchdog.",
+       "lessons": [
+        {
+         "n": "8.1",
+         "id": "stm32-blue-pill-8-1",
+         "title": "How the SAR ADC works",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "8.2",
+         "id": "stm32-blue-pill-8-2",
+         "title": "One conversion: ADON, SQR3 and DR",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "8.3",
+         "id": "stm32-blue-pill-8-3",
+         "title": "Calibration",
+         "type": "article",
+         "minutes": 6
+        },
+        {
+         "n": "8.4",
+         "id": "stm32-blue-pill-8-4",
+         "title": "Sample time and source resistance",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "8.5",
+         "id": "stm32-blue-pill-8-5",
+         "title": "Scan mode with DMA",
+         "type": "article",
+         "minutes": 9
+        },
+        {
+         "n": "8.6",
+         "id": "stm32-blue-pill-8-6",
+         "title": "Injected channels",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "8.7",
+         "id": "stm32-blue-pill-8-7",
+         "title": "The temperature sensor and VREFINT",
+         "type": "article",
+         "minutes": 7
+        },
+        {
+         "n": "8.8",
+         "id": "stm32-blue-pill-8-8",
+         "title": "The analog watchdog",
+         "type": "article",
+         "minutes": 7
+        },
+        {
+         "n": "8.9",
+         "id": "stm32-blue-pill-8-9",
+         "title": "Lab: read a potentiometer",
+         "type": "lab",
+         "minutes": 10,
+         "problem": "bp-8-9"
+        }
+       ]
+      },
+      {
+       "n": 9,
+       "slug": "usart",
+       "title": "USART",
+       "free": false,
+       "desc": "Frames and baud rates, polling, interrupts with a ring buffer, printf, DMA and RS-485.",
+       "lessons": [
+        {
+         "n": "9.1",
+         "id": "stm32-blue-pill-9-1",
+         "title": "How serial data travels",
+         "type": "article",
+         "minutes": 7
+        },
+        {
+         "n": "9.2",
+         "id": "stm32-blue-pill-9-2",
+         "title": "BRR: the baud rate",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "9.3",
+         "id": "stm32-blue-pill-9-3",
+         "title": "Send and receive by polling",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "9.4",
+         "id": "stm32-blue-pill-9-4",
+         "title": "Interrupts and a ring buffer",
+         "type": "article",
+         "minutes": 9
+        },
+        {
+         "n": "9.5",
+         "id": "stm32-blue-pill-9-5",
+         "title": "printf over the USART",
+         "type": "article",
+         "minutes": 7
+        },
+        {
+         "n": "9.6",
+         "id": "stm32-blue-pill-9-6",
+         "title": "Sending with DMA",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "9.7",
+         "id": "stm32-blue-pill-9-7",
+         "title": "RS-485 and half-duplex",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "9.8",
+         "id": "stm32-blue-pill-9-8",
+         "title": "Module test: a command line",
+         "type": "lab",
+         "minutes": 12,
+         "problem": "bp-9-8"
+        }
+       ]
+      },
+      {
+       "n": 10,
+       "slug": "i2c",
+       "title": "I2C",
+       "free": false,
+       "desc": "The I2C bus and the STM32F103's I2C block: events, reading 1, 2 or N bytes, NACKs, time-outs and a stuck bus.",
+       "lessons": [
+        {
+         "n": "10.1",
+         "id": "stm32-blue-pill-10-1",
+         "title": "How I2C works",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "10.2",
+         "id": "stm32-blue-pill-10-2",
+         "title": "The I2C block of the STM32F103",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "10.3",
+         "id": "stm32-blue-pill-10-3",
+         "title": "Writing: SB, ADDR, TXE and BTF",
+         "type": "article",
+         "minutes": 9
+        },
+        {
+         "n": "10.4",
+         "id": "stm32-blue-pill-10-4",
+         "title": "Reading one, two or more bytes",
+         "type": "article",
+         "minutes": 10
+        },
+        {
+         "n": "10.5",
+         "id": "stm32-blue-pill-10-5",
+         "title": "NACKs, time-outs and a stuck bus",
+         "type": "article",
+         "minutes": 9
+        },
+        {
+         "n": "10.6",
+         "id": "stm32-blue-pill-10-6",
+         "title": "Lab: scan the bus",
+         "type": "lab",
+         "minutes": 10
+        },
+        {
+         "n": "10.7",
+         "id": "stm32-blue-pill-10-7",
+         "title": "Lab: EEPROM boot counter",
+         "type": "lab",
+         "minutes": 12
+        },
+        {
+         "n": "10.8",
+         "id": "stm32-blue-pill-10-8",
+         "title": "Module test: weather station",
+         "type": "lab",
+         "minutes": 14,
+         "problem": "bp-10-8"
+        }
+       ]
+      },
+      {
+       "n": 11,
+       "slug": "spi",
+       "title": "SPI",
+       "free": false,
+       "desc": "SPI modes, SPI1 as a master, TXE, RXNE and BSY, and real parts: a shift register, an ADC and a TFT display.",
+       "lessons": [
+        {
+         "n": "11.1",
+         "id": "stm32-blue-pill-11-1",
+         "title": "How SPI works",
+         "type": "article",
+         "minutes": 7
+        },
+        {
+         "n": "11.2",
+         "id": "stm32-blue-pill-11-2",
+         "title": "Clock polarity and phase",
+         "type": "article",
+         "minutes": 7
+        },
+        {
+         "n": "11.3",
+         "id": "stm32-blue-pill-11-3",
+         "title": "Setting up SPI1: master, NSS, SSM and SSI",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "11.4",
+         "id": "stm32-blue-pill-11-4",
+         "title": "Sending and receiving: TXE, RXNE and BSY",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "11.5",
+         "id": "stm32-blue-pill-11-5",
+         "title": "Lab: 8 LEDs on a 74HC595",
+         "type": "lab",
+         "minutes": 10
+        },
+        {
+         "n": "11.6",
+         "id": "stm32-blue-pill-11-6",
+         "title": "Lab: read an MCP3008",
+         "type": "lab",
+         "minutes": 12
+        },
+        {
+         "n": "11.7",
+         "id": "stm32-blue-pill-11-7",
+         "title": "Module test: TFT colour bars",
+         "type": "lab",
+         "minutes": 14,
+         "problem": "bp-11-7"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Part 3 · Advanced",
+     "modules": [
+      {
+       "n": 12,
+       "slug": "dma",
+       "title": "DMA",
+       "free": false,
+       "desc": "DMA1's channels and requests, memory-to-memory copies, circular buffers and half-transfer interrupts.",
+       "lessons": [
+        {
+         "n": "12.1",
+         "id": "stm32-blue-pill-12-1",
+         "title": "What DMA does",
+         "type": "article",
+         "minutes": 7
+        },
+        {
+         "n": "12.2",
+         "id": "stm32-blue-pill-12-2",
+         "title": "DMA1 channels and requests",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "12.3",
+         "id": "stm32-blue-pill-12-3",
+         "title": "Memory to memory",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "12.4",
+         "id": "stm32-blue-pill-12-4",
+         "title": "Circular mode and half-transfer",
+         "type": "article",
+         "minutes": 9
+        },
+        {
+         "n": "12.5",
+         "id": "stm32-blue-pill-12-5",
+         "title": "Lab: ADC samples to memory",
+         "type": "lab",
+         "minutes": 12
+        },
+        {
+         "n": "12.6",
+         "id": "stm32-blue-pill-12-6",
+         "title": "Lab: USART output by DMA",
+         "type": "lab",
+         "minutes": 10
+        }
+       ]
+      },
+      {
+       "n": 13,
+       "slug": "rtc-power",
+       "title": "RTC, backup domain, watchdogs and power",
+       "free": false,
+       "desc": "The backup registers, the RTC, both watchdogs, and the Sleep, Stop and Standby modes.",
+       "lessons": [
+        {
+         "n": "13.1",
+         "id": "stm32-blue-pill-13-1",
+         "title": "The backup domain and the BKP registers",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "13.2",
+         "id": "stm32-blue-pill-13-2",
+         "title": "The RTC: a seconds counter with an alarm",
+         "type": "article",
+         "minutes": 9
+        },
+        {
+         "n": "13.3",
+         "id": "stm32-blue-pill-13-3",
+         "title": "The independent watchdog",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "13.4",
+         "id": "stm32-blue-pill-13-4",
+         "title": "The window watchdog",
+         "type": "article",
+         "minutes": 8
+        },
+        {
+         "n": "13.5",
+         "id": "stm32-blue-pill-13-5",
+         "title": "Sleep, Stop and Standby",
+         "type": "article",
+         "minutes": 9
+        },
+        {
+         "n": "13.6",
+         "id": "stm32-blue-pill-13-6",
+         "title": "Lab: a clock with an alarm",
+         "type": "lab",
+         "minutes": 12
+        },
+        {
+         "n": "13.7",
+         "id": "stm32-blue-pill-13-7",
+         "title": "Module test: recover from a hang",
+         "type": "lab",
+         "minutes": 12,
+         "problem": "bp-13-7"
+        }
+       ]
+      },
+      {
+       "n": 14,
+       "slug": "system",
+       "title": "Flash, faults and the system",
+       "free": false,
+       "desc": "Writing the flash, option bytes, finding the cause of a HardFault, the CRC unit and the unique ID.",
+       "lessons": [
+        {
+         "n": "14.1",
+         "id": "stm32-blue-pill-14-1",
+         "title": "Writing the flash: unlock, erase, program",
+         "type": "article",
+         "minutes": 9
+        },
+        {
+         "n": "14.2",
+         "id": "stm32-blue-pill-14-2",
+         "title": "Option bytes and read protection",
+         "type": "article",
+         "minutes": 7
+        },
+        {
+         "n": "14.3",
+         "id": "stm32-blue-pill-14-3",
+         "title": "HardFault: finding the crash",
+         "type": "article",
+         "minutes": 9
+        },
+        {
+         "n": "14.4",
+         "id": "stm32-blue-pill-14-4",
+         "title": "The CRC unit and the unique ID",
+         "type": "article",
+         "minutes": 6
+        },
+        {
+         "n": "14.5",
+         "id": "stm32-blue-pill-14-5",
+         "title": "Lab: settings saved in flash",
+         "type": "lab",
+         "minutes": 12
+        }
+       ]
+      },
+      {
+       "n": 15,
+       "slug": "projects",
+       "title": "Projects",
+       "free": false,
+       "desc": "Whole products from the parts of the course, ending with the final test.",
+       "lessons": [
+        {
+         "n": "15.1",
+         "id": "stm32-blue-pill-15-1",
+         "title": "Project: temperature controller",
+         "type": "article",
+         "minutes": 12
+        },
+        {
+         "n": "15.2",
+         "id": "stm32-blue-pill-15-2",
+         "title": "Project: environment data logger",
+         "type": "article",
+         "minutes": 12
+        },
+        {
+         "n": "15.3",
+         "id": "stm32-blue-pill-15-3",
+         "title": "Project: stepper positioning",
+         "type": "article",
+         "minutes": 12
+        },
+        {
+         "n": "15.4",
+         "id": "stm32-blue-pill-15-4",
+         "title": "Project: motor control panel",
+         "type": "article",
+         "minutes": 12
+        },
+        {
+         "n": "15.5",
+         "id": "stm32-blue-pill-15-5",
+         "title": "Final test: watchdog-protected tank controller",
+         "type": "lab",
+         "minutes": 15,
+         "problem": "bp-15-5"
+        }
+       ]
+      }
+     ]
+    }
+   ]
   },
   {
    "slug": "embedded-c",

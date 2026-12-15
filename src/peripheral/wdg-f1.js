@@ -8,7 +8,7 @@
    gives the early-wakeup interrupt (WWDG_IRQn 0) at 0x40. */
 function WdgF1(T,c){
  const I={},W={};
- const freshI=()=>Object.assign(I,{on:0,acc:0,unlock:0,pr:0,rlr:0xFFF,cnt:0xFFF,pvuTo:0,rvuTo:0,lastCy:T.cy,gen:0});
+ const freshI=()=>Object.assign(I,{on:0,acc:0,unlock:0,pr:0,rlr:0xFFF,cnt:0xFFF,pvuTo:0,rvuTo:0,lastCy:T.cy,gen:(I.gen||0)+1,due:null});   // gen goes on: an event from before a reset never matches
  const freshW=()=>Object.assign(W,{cr:0x7F,cfr:0x7F,ewif:0,acc:0,lastCy:T.cy,gen:0});
  freshI();freshW();
  const diag=(k,m,n)=>{if(T.diag)T.diag(k,m,n)};
@@ -17,7 +17,11 @@ function WdgF1(T,c){
  // ---- IWDG: the reset comes at a known time; one scheduled event, re-planned at every reload / clock change
  const div=()=>4<<Math.min(6,I.pr);
  const isync=()=>{if(!I.on){I.lastCy=T.cy;return}const dc=T.cy-I.lastCy;I.lastCy=T.cy;if(dc<=0)return;I.acc+=dc/T.sysclk()*LSI/div();const n=Math.floor(I.acc);if(n){I.acc-=n;I.cnt=Math.max(0,I.cnt-n)}};
- const iplan=()=>{const g=++I.gen;if(!I.on)return;const left=(I.cnt+1-I.acc)*div()/LSI;(T.schedExt||T.sched)(T.cy+Math.max(1,Math.ceil(left*T.sysclk())),()=>{if(I.gen!==g)return;isync();if(I.cnt<=0){
+ // A reload only moves the time-out later, so the event already waiting stays: when it comes early it finds the counter above 0 and plans
+ // again. Only an earlier time-out (a shorter PR / RLR, a faster clock) schedules a new event. A program that reloads in a tight loop
+ // would otherwise queue one stale event per reload.
+ const iplan=()=>{if(!I.on){++I.gen;I.due=null;return}const left=(I.cnt+1-I.acc)*div()/LSI,at=T.cy+Math.max(1,Math.ceil(left*T.sysclk()));
+  if(I.due!=null&&I.due<=at&&I.due>T.cy)return;const g=++I.gen;I.due=at;(T.schedExt||T.sched)(at,()=>{if(I.gen!==g)return;I.due=null;isync();if(I.cnt<=0){
    if(T.diag)T.diag('iwdgrst','IWDG: the independent watchdog was not reloaded in time (KR = 0xAAAA): the chip resets (RCC_CSR.IWDGRSTF).',true);T.chipReset(0,'iwdg')}else iplan()})};
  T.hook('clockpre',()=>{isync();wsync()});T.hook('clock',()=>{isync();iplan();wsync();wplan()});
  // ---- WWDG

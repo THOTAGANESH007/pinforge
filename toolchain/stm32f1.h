@@ -8512,6 +8512,12 @@ typedef struct { volatile uint32_t CTRL, LOAD, VAL; volatile const uint32_t CALI
 typedef SysTick_Type SysTick_TypeDef;
 #define NVIC    ((NVIC_Type *)0xE000E100)
 #define SCB     ((SCB_Type *)0xE000ED00)
+typedef struct { volatile uint32_t CTRL, CYCCNT, CPICNT, EXCCNT, SLEEPCNT, LSUCNT, FOLDCNT; volatile const uint32_t PCSR; } DWT_Type;
+#define DWT     ((DWT_Type *)0xE0001000)
+#define DWT_CTRL_CYCCNTENA_Msk     (1u<<0)
+typedef struct { volatile uint32_t DHCSR, DCRSR, DCRDR, DEMCR; } CoreDebug_Type;
+#define CoreDebug ((CoreDebug_Type *)0xE000EDF0)
+#define CoreDebug_DEMCR_TRCENA_Msk (1u<<24)
 #define SysTick ((SysTick_Type *)0xE000E010)
 #define SysTick_CTRL_ENABLE_Msk    (1u<<0)
 #define SysTick_CTRL_TICKINT_Msk   (1u<<1)

@@ -45,6 +45,7 @@ function CortexM(host,cfg){
  const STKRESET=(((cfg.cpuid||0x411FC231)>>>20)&15)>=2?0x200:0;   // CCR.STKALIGN resets to 1 on Cortex-M3 r2p0 and later, 0 on r1
  T.scb={vtor:0,prigroup:0,scr:0,ccr:STKRESET,shcsr:0,cfsr:0,hfsr:0,dfsr:0,mmfar:0,bfar:0,afsr:0};
  T.st={ctrl:0,load:0,val:0,flag:0,acc:0};
+ T.dwt={demcr:0,ctrl:0,val:0,base:0,run:false};
  T.evq=[];T.sched=function(at,f,ext){const q=T.evq;let i=q.length;while(i>0&&q[i-1].at>at)i--;q.splice(i,0,{at,f,ext:!!ext})};
  T.schedExt=(at,f)=>T.sched(at,f,true);   // for the parts outside the chip: their events survive an internal chip reset
  T.runEv=function(){const q=T.evq;while(q.length&&q[0].at<=T.cy){const e=q.shift();e.f()}};
@@ -65,7 +66,7 @@ function CortexM(host,cfg){
   T.control=0;T.basepri=0;T.faultmask=0;T.excl=null;T.event=0;T.sleeping=null;T.locked=false;T.lp=null;T.inExec=false;T.pendImp=false;
   T.scb={vtor:0,prigroup:0,scr:0,ccr:STKRESET,shcsr:0,cfsr:0,hfsr:0,dfsr:0,mmfar:0,bfar:0,afsr:0};
   T.msp=(T.rd32(FB)&~3)|0;T.psp=0;T.r[13]=T.msp;const rv=T.rd32(FB+4);T.r[15]=rv&~1;T.tbit=rv&1;T.r[14]=-1;
-  T.st={ctrl:0,load:0,val:0,flag:0,acc:0};if(por||kind=='dpd'){ramNoise(T.ram,T.ramSeed);T.banks.forEach((b,i)=>ramNoise(b.data,T.ramSeed+i+1))}   // deep power-down cuts the power to RAM too
+  T.st={ctrl:0,load:0,val:0,flag:0,acc:0};T.dwt={demcr:0,ctrl:0,val:0,base:0,run:false};if(por||kind=='dpd'){ramNoise(T.ram,T.ramSeed);T.banks.forEach((b,i)=>ramNoise(b.data,T.ramSeed+i+1))}   // deep power-down cuts the power to RAM too
   T.nvEn=[0,0,0];T.nvPend=[0,0,0];T.evq=por?[]:T.evq.filter(e=>e.ext);
   for(const m of T.periph)if(m.reset)m.reset(kind);
   for(const f of T.postHooks)f()};
@@ -120,16 +121,25 @@ const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return
  // peripheral window (0x4000_0000 and up): the System Control Space is the core's own, everything else is routed to attached modules
  T.prd=function(a,n){
   if(a>=0xE000E000&&a<0xE000F000){if(unpriv()&&T.inExec)return T.berr(a,false,n);return scsRd(a,n)}
+  if(a>=0xE0001000&&a<0xE0002000)return dwtRd(a);
   for(const g of T.regions)if(a>=g.lo&&a<g.hi)return g.m.rd(a,n);
   return noPeriph(a,false,n)};
  T.pwr=function(a,n,v){
   if(a>=0xE000E000&&a<0xE000F000){if(unpriv()&&T.inExec&&!(a==0xE000EF00&&(T.scb.ccr&2)))return T.berr(a,true,n);scsWr(a,n,v);return}
+  if(a>=0xE0001000&&a<0xE0002000){dwtWr(a,v>>>0);return}
   for(const g of T.regions)if(a>=g.lo&&a<g.hi){g.m.wr(a,n,v);return}
   noPeriph(a,true,n)};
  const unpriv=()=>T.ipsr==0&&(T.control&1)!=0;
  // nothing answers: a peripheral of the chip that is not simulated is reported (and reads 0); the rest of the space is a bus error if the chip says so
  const noPeriph=(a,w,n)=>{for(const u of cfg.unmodelled||[])if(a>=u[0]&&a<u[1]){if(T.diag)T.diag('nomodel'+u[2],u[2]+' (at '+hx8(u[0])+') exists on this chip but PinForge does not simulate it yet: its registers read 0 and writes are ignored.');return 0}
   if(cfg.periphBusErr&&a<0xE0000000)return T.berr(a,w,n);return 0};
+ // ---- DWT cycle counter (ARMv7-M ARM C1.8; Cortex-M3 TRM): CYCCNT counts core clock cycles while DEMCR.TRCENA (bit 24) and DWT_CTRL.CYCCNTENA
+ //      (bit 0) are both 1. While TRCENA is 0 the DWT is powered down: it reads 0 and ignores writes (reported). DWT_CTRL reads NUMCOMP = 4.
+ const dwtCnt=()=>{const d=T.dwt;return(d.run?d.val+(T.cy-d.base):d.val)>>>0};
+ const dwtSync=()=>{const d=T.dwt,on=!!((d.ctrl&1)&&((d.demcr>>>24)&1));if(on&&!d.run){d.base=T.cy;d.run=true}else if(!on&&d.run){d.val=dwtCnt();d.run=false}};
+ const dwtRd=a=>{const d=T.dwt;if(!((d.demcr>>>24)&1))return 0;if(a==0xE0001000)return(0x40000000|d.ctrl)>>>0;if(a==0xE0001004)return dwtCnt();return 0};
+ const dwtWr=(a,v)=>{const d=T.dwt;if(!((d.demcr>>>24)&1)){if(T.diag)T.diag('dwtoff','The DWT (at '+hx8(a)+') was written while CoreDebug->DEMCR bit 24 (TRCENA) is 0: the DWT is switched off and ignores writes. Set CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk first.');return}
+  if(a==0xE0001000){d.ctrl=v&1;dwtSync()}else if(a==0xE0001004){d.val=v;d.base=T.cy}};
  // ---- System Control Space: SysTick, NVIC, SCB subset
  const scsRd=(a,n)=>{
   if(a>=0xE000E010&&a<=0xE000E01C){const s=T.st;if(a==0xE000E010){const v=s.ctrl|(s.flag<<16);s.flag=0;return v}if(a==0xE000E014)return s.load;if(a==0xE000E018)return s.val;return T.stCalib||0}   // CALIB: per chip (T.stCalib), 0 if the chip does not say
@@ -152,6 +162,7 @@ const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return
    case 0xE000ED10:return B.scr;case 0xE000ED14:return B.ccr;
    case 0xE000ED24:{const act=e=>T.act.includes(e),pend=e=>T.pend.includes(e);
     return(B.shcsr&0x70000)|(act(4)?1:0)|(act(5)?2:0)|(act(6)?8:0)|(act(11)?0x80:0)|(act(12)?0x100:0)|(act(14)?0x400:0)|(act(15)?0x800:0)|(pend(6)?0x1000:0)|(pend(4)?0x2000:0)|(pend(5)?0x4000:0)|(pend(11)?0x8000:0)}
+   case 0xE000EDFC:return T.dwt.demcr;
    case 0xE000ED2C:return B.hfsr;case 0xE000ED30:return B.dfsr;case 0xE000ED34:return B.mmfar;case 0xE000ED38:return B.bfar;case 0xE000ED3C:return B.afsr;
   }
   // ID registers (Cortex-M3 Technical Reference Manual; board-check lines R15-R27 compare them with a real chip)
@@ -167,6 +178,7 @@ const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return
   if(a>=0xE000E180&&a<0xE000E18C){T.nvEn[(a-0xE000E180)>>2]&=~v;return}
   if(a>=0xE000E200&&a<0xE000E20C){T.nvPend[(a-0xE000E200)>>2]|=v;return}
   if(a>=0xE000E280&&a<0xE000E28C){T.nvPend[(a-0xE000E280)>>2]&=~v;return}
+  if(a==0xE000EDFC){T.dwt.demcr=(v&0x010F07F1)>>>0;dwtSync();return}
   if(a==0xE000EF00){const n=v&511;if(n<T.ipr.length){T.nvPend[n>>5]|=1<<(n&31);sevOnPend()}return}   // STIR: software trigger
   const B=T.scb;
   if(a>=0xE000ED28&&a<0xE000ED2C){B.cfsr=(B.cfsr&~((v<<(8*(a-0xE000ED28)))>>>0))>>>0;return}   // write 1 to clear

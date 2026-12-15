@@ -32,10 +32,12 @@ function AdcF1(T,c){
  // the voltage on the sample capacitor at the end of the sample time, as a 12-bit code
  const sampleCode=(k,ch)=>{const a=A[k];let v,r;
   if(ch==16||ch==17){if(k!=0||!(A[0].cr2&(1<<23))){diag('tsv'+ch,name(k)+': channel '+ch+' ('+(ch==16?'temperature sensor':'VREFINT')+') needs TSVREFE (ADC1->CR2 bit 23) and exists on ADC1 only: it reads 0.');return 0}
-   const t=T.dieTemp==null?25:T.dieTemp;v=ch==16?(1.43+(t-25)*-0.0043)/3.3*4095:1.20/3.3*4095;r=ch==16?10e3:1e3;
+   const t=T.host&&T.host.dieTemp?T.host.dieTemp():25;   // the chip's temperature (the simulator's "chip temperature" control, 25 C by default)
+  v=ch==16?(1.43+(t-25)*-0.0043)/3.3*4095:1.20/3.3*4095;r=ch==16?10e3:1e3;
    if(ch==16&&smp(a,ch)/T.adcclk()<17.1e-6)diag('tsmp','ADC: the temperature sensor needs a sample time of at least 17.1 us (data sheet: TS_temp); with '+smp(a,ch)+' cycles at '+(T.adcclk()/1e6)+' MHz it reads too low.')}
   else if(ch>17){return 0}
-  else{v=T.host.analog?T.host.analog(ch):0;r=T.host.analogR?T.host.analogR(ch):0}
+  else{v=T.host.analog?T.host.analog(ch):0;r=T.host.analogR?T.host.analogR(ch):0;
+   if(ch<10&&T.pinCfg){const pp=ch<8?[0,ch]:[1,ch-8];if(T.pinCfg(pp[0],pp[1])!==0)diag('adcpin'+ch,name(k)+': channel '+ch+' (P'+'AB'[pp[0]]+pp[1]+') is converted while its pin is not in analog mode: the digital input stays connected and loads it. Set the pin to analog (gpio_cfg(..., GPIO_ANALOG), CNF/MODE = 0000).',true)}}
   const ts=smp(a,ch)/T.adcclk(),tau=((isFinite(r)?r:1e12)+1e3)*8e-12;
   a.vcap=isFinite(r)?v+(a.vcap-v)*Math.exp(-ts/tau):a.vcap;
   let code=Math.round(a.vcap);if(!a.calOk)code+=UNCAL[k]||0;return Math.max(0,Math.min(4095,code))};
@@ -58,7 +60,7 @@ function AdcF1(T,c){
    if(last){a.sr|=6;T.level()}                                                   // RM0008 11.12.1: EOC is set at the end of a group, injected too
    if(job.left>0&&!last){run(k,job);return}
    if(job.resume){run(k,job.resume);return}if(a.rpend){a.rpend=0;startRegular(k)}
-   else if(!job.auto&&(a.cr2&2)&&(a.cr1&(1<<10)))startRegular(k);return}
+   else if(job.auto&&(a.cr2&2))startRegular(k);return}       // JAUTO + CONT: regular, injected, regular... (RM0008 11.3.8)
   a.dr=left?(code<<4)&0xFFFF:code;awd(k,ch,code,0);if((a.cr2&(1<<8))&&k==0)T.fire('dmareq','ADC1');else if(a.cr2&(1<<8))diag('adc2dma','ADC2 cannot make DMA requests (RM0008: only ADC1 and ADC3): the DMA bit has no effect.');
   a.rseq++;const lastR=a.rseq>=L(a);if(lastR)a.rseq=0;job.left--;
   const disc=a.cr1&(1<<11);if(disc||lastR||!(a.cr1&(1<<8))){a.sr|=2;T.level()}

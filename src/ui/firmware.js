@@ -19,6 +19,7 @@ function doRun(){audioEnsure();if(run||building||!FW||!FW.bytes)return;if(FW.dir
 function initS(){S={};BN.forEach(b=>{if(BRD.gpio.test(b.l))S[b.l]={m:'INPUT',o:0,pw:null}})}
 function refreshLV(){const f=netf();for(let p=0;p<BRD.ports;p++)for(let i=0;i<BRD.npins;i++){const n=pn(p,i);if(!S[n]){LV[p][i]=0;continue}const o=sense(f,BID+':'+n);LV[p][i]=o.lo?0:o.hi?1:o.an!=null?(o.an>2047?1:0):i2cPulled(f,BID+':'+n)?1:2}lvv=ver}
 const simNow=()=>M?simT+(M.cy-tickC0)/tickClk:simT;
+let chipTemp=25;   // C: the Blue Pill's die temperature, changed with the "chip temperature" slider (works while running)
 const HOST={
  gpio(p,i,q){const s=S[pn(p,i)];if(!s)return;let m='INPUT',o=q.odr;if(q.mode){if(q.cnf&1){if(q.odr)m='INPUT';else{m='OUTPUT';o=0}}else m='OUTPUT'}else if(q.cnf==2)m=q.odr?'INPUT_PULLUP':'INPUT';
   s.m=m;s.o=o;s.af=!!(q.mode&&q.cnf>=2);s.od=!!(q.mode&&q.cnf==3);if(s.od){s.m='OUTPUT';s.o=1}s.pd=!q.mode&&q.cnf==2&&!q.odr;if(m!='OUTPUT')s.pw=null;ver++;laSample();scSample();devStep(simNow());rdraw()},
@@ -27,7 +28,8 @@ const HOST={
  uartTx(k,c,brr,fmt){if(!M||!brr)return;const n=UTX[k],bit=brr/M.sysclk(),t=Math.max(simNow(),txEnd[k]),f={...fmtOf(fmt),c},nb=fBits(f);termTx(k,c,t,bit,fmt);if(!S[n]){txEnd[k]=t+nb*bit;return}UARTON[n]=1;laRec(n,Math.max(0,t-bit),1);for(let b=0;b<=nb-f.sb;b++)laRec(n,t+b*bit,fBit(f,b));txEnd[k]=t+nb*bit},   // fmt: the chip's frame format (8N1 if not given)
  readPin(p,i,cnf,odr){if(lvv!==ver||(DRVP&&(M.cy>>9)!==drvC)){drvC=M.cy>>9;if(DRVP)NCv=-1;refreshLV()}const v=LV[p][i];return v==2?(cnf==2?odr:0):v},
  analog(ch){const n=BRD.adcPin(ch);return n?aread(n):0},
- analogR(ch){const n=BRD.adcPin(ch);return n?ares(n):Infinity},   // source resistance (ohms) of what drives that ADC pin; Infinity = floating
+ analogR(ch){const n=BRD.adcPin(ch);return n?ares(n):Infinity},
+ dieTemp(){return chipTemp},          // the chip's temperature in C (Blue Pill: the ADC's temperature sensor, channel 16); set in the bar under the board   // source resistance (ohms) of what drives that ADC pin; Infinity = floating
  aout(){scSample()},                   // an analog output (the DAC) changed: a scope probe on that net records the new level
  serial(){},   // shown through uartTx: the Serial Monitor samples the TX line at its own baud rate (terminal.js)
  diag(m,note){if(note)return;const c=$('con');if(sbuf){c.textContent+=sbuf;sbuf=''}if(c.textContent&&!c.textContent.endsWith('\n'))c.textContent+='\n';log('⚠ '+m)}};   // the chip's notes on mistakes real silicon punishes (and events such as a watchdog reset)

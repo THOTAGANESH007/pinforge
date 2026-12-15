@@ -35,6 +35,11 @@ int main(void) {
   /* continuous mode: back-to-back conversions, 252 ADC clocks = 63 us each */
   ADC1->CR2 = (ADC1->CR2 & ~(ADC_CR2_EXTSEL | ADC_CR2_EXTTRIG)) | ADC_CR2_CONT; ADC1->SMPR2 = 7; eocs = 0; res[31] = 7; ADC1->CR2 |= ADC_CR2_ADON;
   while (eocs < 10); res[31] = 8; ADC1->CR2 &= ~ADC_CR2_CONT;
+  /* auto-injection (JAUTO) + CONT: regular, injected, regular, injected... for ever (RM0008 11.3.8) */
+  delay(10); ADC1->JSQR = 2u << ADC_JSQR_JSQ4_Pos; ADC1->JOFR1 = 0; ADC1->SR = 0;
+  ADC1->CR1 = ADC_CR1_EOCIE | ADC_CR1_JAUTO; eocs = 0; res[31] = 9; ADC1->CR2 |= ADC_CR2_CONT; ADC1->CR2 |= ADC_CR2_ADON;
+  for (res[16] = 0; res[16] < 5; res[16]++) { while (!(ADC1->SR & ADC_SR_JEOC)); ADC1->SR = ~ADC_SR_JEOC; }
+  res[15] = eocs; ADC1->CR2 &= ~ADC_CR2_CONT; ADC1->CR1 = ADC_CR1_EOCIE;
   res[31] = 99;
   for (;;);
 }

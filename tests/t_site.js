@@ -20,9 +20,10 @@ const C = site.COURSES || site.DATA.courses;
 const lpc = C.find(c => c.slug === 'lpc1768');
 const nLessons = C.reduce((a, c) => a + (c.parts ? c.parts.reduce((b, p) => b + p.modules.reduce((x, m) => x + m.lessons.length, 0), 0) : 0), 0);
 const nModules = C.reduce((a, c) => a + (c.parts ? c.parts.reduce((b, p) => b + p.modules.length, 0) : 0), 0);
-// home, community, reference, simulator/new, debugger, courses list, one page per course, module and lesson (+ the stand-in simulator)
-const want = 5 + 1 + C.length + nModules + nLessons + 1;
-ck(`page count: ${pages.length} pages (5 site pages, courses list, ${C.length} courses, ${nModules} modules, ${nLessons} lessons, simulator)`, pages.length === want, { got: pages.length, want });
+// home, community, reference, simulator/new, debugger, courses list, one page per course, module and lesson (+ the stand-in simulator),
+// and the two Practice pages
+const want = 5 + 1 + C.length + nModules + nLessons + 1 + 2;
+ck(`page count: ${pages.length} pages (5 site pages, courses list, ${C.length} courses, ${nModules} modules, ${nLessons} lessons, simulator, 2 practice)`, pages.length === want, { got: pages.length, want });
 
 // every page: a full HTML shell with the theme script before the stylesheet, a title, the site script
 const bad = [];
@@ -67,6 +68,22 @@ for (const p of pages) {
   }
 }
 ck('every simulator link names an example that exists', badEx.size === 0, [...badEx]);
+
+// Practice: /practice/ lists every practice problem once, in order, each linking to a variant the simulator has; the topic counts add up;
+// every site page's header links to it
+{
+  const ctx = {}; vm.runInNewContext(['problems-data.js', 'practice-data.js'].map(f => fs.readFileSync(path.join(ROOT, 'src/ui', f), 'utf8')).join('\n;\n') + ';this.P=PROBLEMS;this.M=PRACTICE_META', ctx);
+  const pl = fs.readFileSync(path.join(OUT, 'practice/index.html'), 'utf8');
+  const rows = [...pl.matchAll(/<a class="px-row" data-p="([^"]+)"[^>]*href="\/simulator\/\?problem=([^"&]+)&amp;board=([a-z0-9]+)">\s*<span>[\s\S]*?<b>(\d+)\. /g)].map(m => ({ id: m[1], link: m[2], board: m[3], n: +m[4] }));
+  ck(`Practice: all ${ctx.M.length} problems listed in order, each opening a problem the simulator has on that board`, rows.length === ctx.M.length && rows.every((r, i) => r.id === ctx.M[i].id && r.n === i + 1 && r.link === r.id && ctx.P[r.id + '--' + r.board]), rows.slice(0, 3));
+  const tc = [...pl.matchAll(/<button type="button" data-topic="([^"]*)"[^>]*>[^<]*<i>(\d+)<\/i>/g)].map(m => [m[1], +m[2]]);
+  ck('Practice: the topic counts add up to the number of problems', tc.length > 2 && tc[0][1] === ctx.M.length && tc.slice(1).reduce((a, x) => a + x[1], 0) === ctx.M.length, tc);
+  ck('Practice: every problem has a board, and one-board problems say why', ctx.M.every(m => m.boards.length && (m.boards.length > 1 || m.why)));
+  const pp = fs.readFileSync(path.join(OUT, 'practice/progress/index.html'), 'utf8');
+  ck('Practice: the progress page has the solved ring, the year grid, badges and recent solves', ['id="pxring"', 'id="pxheat"', 'id="pxbadges"', 'id="pxrecent"'].every(x => pp.includes(x)));
+  const noNav = pages.filter(p => !p.endsWith('simulator/index.html') && !/<a class="nl" href="\/practice\/"/.test(fs.readFileSync(p, 'utf8')) && /data-pf-header/.test(fs.readFileSync(p, 'utf8'))).map(rel);
+  ck('every page header links to Practice', noNav.length === 0, noNav.slice(0, 5));
+}
 
 // the examples live on the Community page: one card per example (not the blank one), with its board, opening it in the simulator;
 // the New project dialog has no example list any more

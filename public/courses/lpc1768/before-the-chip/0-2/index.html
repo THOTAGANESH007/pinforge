@@ -54,6 +54,7 @@ html,body{background:var(--vf6f8f7)}</style>
 <nav data-pf-nav aria-label="Main">
 <a class="nl" href="/courses/" aria-current="page" style="color: var(--v10201a); box-shadow: inset 0 -3px 0 var(--v0e6b4f)">Courses</a>
 <a class="nl" href="/simulator/new/">Simulator</a>
+<a class="nl" href="/practice/">Practice</a>
 <a class="nl" href="/community/">Community</a>
 <a class="nl" href="/reference/">Reference</a>
 </nav>
@@ -61,7 +62,7 @@ html,body{background:var(--vf6f8f7)}</style>
 <button type="button" data-pf-toggle="" aria-label="Switch theme" style="width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--bd); border-radius: 8px; background: var(--sf); color: var(--tx); box-sizing: border-box; cursor: pointer; padding: 0"><svg class="pf-moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M13.2 9.6A5.5 5.5 0 0 1 6.4 2.8 5.5 5.5 0 1 0 13.2 9.6z"></path></svg><svg class="pf-sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3"></circle><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M3.4 12.6l1.3-1.3M11.3 4.7l1.3-1.3"></path></svg></button>
 <a href="#" class="pf-hx" style="display: inline-flex; align-items: center; gap: 10px; font-weight: 500; color: var(--v33453e); text-decoration: none; margin-left: 8px"><span style="width: 34px; height: 34px; border-radius: 50%; background: var(--ve3f1eb); color: var(--v0a4f3b); display: inline-flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="5.5" r="2.8"></circle><path d="M2.8 14c.6-2.8 2.7-4.2 5.2-4.2s4.6 1.4 5.2 4.2"></path></svg></span>My learning</a>
 <button type="button" class="pf-menu" data-pf-menu aria-expanded="false" aria-controls="pf-panel" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5h12M3 9h12M3 13h12"/></svg></button>
-<nav class="pf-panel" id="pf-panel" aria-label="Menu"><a href="/courses/" aria-current="page">Courses</a><a href="/simulator/new/">Simulator</a><a href="/community/">Community</a><a href="/reference/">Reference</a><a href="#">My learning</a></nav>
+<nav class="pf-panel" id="pf-panel" aria-label="Menu"><a href="/courses/" aria-current="page">Courses</a><a href="/simulator/new/">Simulator</a><a href="/practice/">Practice</a><a href="/community/">Community</a><a href="/reference/">Reference</a><a href="#">My learning</a></nav>
 </header>
 <script>(function(){function fit(){var hs=document.querySelectorAll('[data-pf-header]');for(var i=0;i<hs.length;i++){var h=hs[i],n=h.querySelector('[data-pf-nav]');h.classList.remove('pf-compact');if(h.scrollWidth>h.clientWidth+1||n.scrollWidth>n.clientWidth+1)h.classList.add('pf-compact');else h.classList.remove('pf-open')}}window.pfHeaderFit=fit;fit();var t;addEventListener('resize',function(){cancelAnimationFrame(t);t=requestAnimationFrame(fit)});addEventListener('load',fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit)})()</script>
 <div style="display: flex; flex-direction: row-reverse; flex-wrap: wrap; align-items: stretch">
@@ -111,13 +112,7 @@ html,body{background:var(--vf6f8f7)}</style>
 <p>The LED also only works one way round. Current flows from the <strong>anode</strong> (A, the long leg) to the <strong>cathode</strong> (C, the short leg, near the flat edge of the case). Reversed, it simply stays dark.</p>
 <h4>The resistor sets the current</h4>
 <p>Put a resistor in series with the LED and the loop looks like this:</p>
-<pre class="md-code"><code>   P1.18 (3.3 V when HIGH)
-     |
-   [330 ohm]   resistor: takes what is left, 1.3 V
-     |
-   (LED)       red LED: takes its forward voltage, about 2.0 V
-     |
-    GND (0 V)</code></pre>
+<figure class="dg dg-schematic"><div class="dg-scroll"><svg viewBox="0 0 359 150" width="359" style="--dgw:359px" role="img" aria-label="The LED loop: the pin gives 3.3 V, the red LED takes about 2.0 V and the resistor takes the 1.3 V that is left" xmlns="http://www.w3.org/2000/svg"><defs><marker id="dgA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="dg-ah"></path></marker><pattern id="dgX" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" class="dg-hatch"></line></pattern></defs><text x="120" y="20.5" class="dg-tx dg-b" text-anchor="middle">P1.18 (3.3 V when HIGH)</text><path d="M120 26L120 40" class="dg-ln" stroke-linejoin="round"></path><path d="M120 40V50M120 70V80" class="dg-ln"></path><rect x="114" y="50" width="12" height="20" rx="2" class="dg-part"></rect><text x="136" y="64" class="dg-tx dg-sm" text-anchor="start">330 Ω: takes what is left, 1.3 V</text><path d="M120 80V90M120 110V120" class="dg-ln"></path><path d="M112 93h16l-8 13z M112 107h16" class="dg-ln dg-ledf"></path><path d="M131 98l6 -5m-3 0h3v3M131 104l6 -5m-3 0h3v3" class="dg-ln dg-acc"></path><text x="146" y="104" class="dg-tx dg-sm" text-anchor="start">red LED: about 2.0 V</text><path d="M120 120v6M108 126h24M113 131h14M117 136h6" class="dg-ln"></path><text x="140" y="136.5" class="dg-tx dg-sm" text-anchor="start">GND (0 V)</text></svg></div><figcaption>The LED loop: the pin gives 3.3 V, the red LED takes about 2.0 V and the resistor takes the 1.3 V that is left</figcaption></figure>
 <p>The voltages around the loop must add up to the supply: 3.3 V = 1.3 V (resistor) + 2.0 V (LED). The LED takes its fixed forward voltage, so the resistor gets the rest, and the resistor's 1.3 V sets the current through Ohm's law. Since it is a series loop, the same current flows through the LED.</p>
 <h4>Choosing the resistor, step by step</h4>
 <p><strong>Step 1: the supply voltage.</strong> A HIGH pin of the LPC1768 is at 3.3 V.</p>
@@ -195,7 +190,7 @@ html,body{background:var(--vf6f8f7)}</style>
 </aside>
 </div>
 
-<footer style="background: var(--vffffff); border-top: 1px solid var(--vdce4e0)"><div class="pf-pad" style="max-width: clamp(1312px, 86vw, 1758px); margin: 0 auto; padding: clamp(12px, 1.304vw + 7.3px, 24px) clamp(16px, 1.739vw + 9.74px, 32px); display: flex; flex-wrap: wrap; gap: clamp(12px, 1.304vw + 7.3px, 24px); color: var(--v4b5b55); font-size: 14px"><span style="font-family: Archivo, sans-serif; font-weight: 800; color: var(--v10201a)">PinForge</span><a href="/courses/" style="color: var(--v4b5b55); text-decoration: none">Courses</a><a href="/simulator/new/" style="color: var(--v4b5b55); text-decoration: none">Simulator</a><a href="/community/" style="color: var(--v4b5b55); text-decoration: none">Community</a><a href="/reference/" style="color: var(--v4b5b55); text-decoration: none">Reference</a><span style="margin-left: auto">© 2026 PinForge</span></div></footer>
+<footer style="background: var(--vffffff); border-top: 1px solid var(--vdce4e0)"><div class="pf-pad" style="max-width: clamp(1312px, 86vw, 1758px); margin: 0 auto; padding: clamp(12px, 1.304vw + 7.3px, 24px) clamp(16px, 1.739vw + 9.74px, 32px); display: flex; flex-wrap: wrap; gap: clamp(12px, 1.304vw + 7.3px, 24px); color: var(--v4b5b55); font-size: 14px"><span style="font-family: Archivo, sans-serif; font-weight: 800; color: var(--v10201a)">PinForge</span><a href="/courses/" style="color: var(--v4b5b55); text-decoration: none">Courses</a><a href="/simulator/new/" style="color: var(--v4b5b55); text-decoration: none">Simulator</a><a href="/practice/" style="color: var(--v4b5b55); text-decoration: none">Practice</a><a href="/community/" style="color: var(--v4b5b55); text-decoration: none">Community</a><a href="/reference/" style="color: var(--v4b5b55); text-decoration: none">Reference</a><span style="margin-left: auto">© 2026 PinForge</span></div></footer>
 
 </div>
 </div>

@@ -27,22 +27,32 @@
      relay P0.4         a relay module set to high-level trigger (IN HIGH = on), powered from a 5 V supply; its NO contact switches
                         a lamp (a yellow LED with 220 ohm) from the 5 V supply
      stepper P0.6       a 28BYJ-48 stepper on a ULN2003 board: IN1 to IN4 on the pin given and the next three, powered from a 5 V supply
-   A colour may follow led, bar, seg7 and btn. */
+   A colour may follow led, bar, seg7 and btn.
+   The same parts work on the Blue Pill (parse(spec, 'bluepill')), with its pin names: "led PA5", "lux PB7 PB6" (SDA, SCL of I2C1). */
 const LPC_PINS = new Set([
   ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30].map(n => 'P0.' + n),
   ...[0, 1, 4, 8, 9, 10, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31].map(n => 'P1.' + n),
   ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map(n => 'P2.' + n), 'P3.25', 'P3.26', 'P4.28', 'P4.29']);
-const BOARDS = { lpc1768: { pins: LPC_PINS, gnd: 'GND.3', v33: '3V3.3' } };
-const RY = 380, PY = 480;   // resistors stand in a row under the board, the parts sit under them
+// the Blue Pill's header pins (src/ui/board-bluepill.js): PA0-PA12, PA15, PB0-PB15 but PB2 (BOOT1), PC13-PC15
+const BP_PINS = new Set([...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15].map(n => 'PA' + n), ...[0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(n => 'PB' + n), 'PC13', 'PC14', 'PC15']);
+// re / name: how a pin is written; x0: where the first part goes; RY / PY: the rows of resistors and parts (LPC1768: under the wide board,
+// Blue Pill: to the right of the tall narrow one)
+const BOARDS = {
+  lpc1768: { pins: LPC_PINS, gnd: 'GND.3', v33: '3V3.3', re: /^P([0-4])\.(\d{1,2})$/, name: m => 'P' + m[1] + '.' + (+m[2]), x0: 80, RY: 380, PY: 480,
+    i2cHelp: 'P0.27 P0.28, P0.0 P0.1, P0.19 P0.20 or P0.10 P0.11' },
+  bluepill: { pins: BP_PINS, gnd: 'GND.3', v33: '3V3.2', re: /^P([A-C])(\d{1,2})$/, name: m => 'P' + m[1] + (+m[2]), x0: 300, RY: 120, PY: 220,
+    i2cHelp: 'PB7 PB6 (I2C1), PB9 PB8 (I2C1 remapped) or PB11 PB10 (I2C2)' } };
+const boardOf = p => /^P[A-C]/i.test(String(p || '')) ? 'bluepill' : 'lpc1768';
 const COLORS = ['red', 'green', 'yellow', 'blue', 'orange', 'white', 'purple'];
 
 function parse(spec, board = 'lpc1768') {
   const B = BOARDS[board]; if (!B) throw new Error('No circuits for the board "' + board + '" yet.');
+  const { RY, PY } = B, BNAME = board === 'bluepill' ? 'Blue Pill' : board.toUpperCase();
   const parts = [], wires = [], used = new Map(), count = {};
   const id = t => t + (count[t] = (count[t] || 0) + 1);
   const pin = (s, why) => {
-    const m = String(s || '').toUpperCase().match(/^P([0-4])\.(\d{1,2})$/), p = m && 'P' + m[1] + '.' + (+m[2]);
-    if (!p || !B.pins.has(p)) throw new Error(`"${s}" is not a pin of the ${board.toUpperCase()} board.`);
+    const m = String(s || '').toUpperCase().match(B.re), p = m && B.name(m);
+    if (!p || !B.pins.has(p)) throw new Error(`"${s}" is not a pin of the ${BNAME} board.`);
     if (used.has(p)) {
       const was = used.get(p), bus = x => /^the I2C bus/.test(x), spi = x => /^the SPI bus/.test(x);
       if (spi(was) && was === why) return p;                         // SPI parts share SCK, MOSI and MISO
@@ -55,14 +65,14 @@ function parse(spec, board = 'lpc1768') {
   // the two pins of an I2C module: they must be an I2C pair, and every module on them is on the same bus
   const i2cPair = (a, b_, what) => {
     const sda = pin(a, 'the I2C bus SDA'), scl = pin(b_, 'the I2C bus SCL'), bus = i2cBus(sda, scl);
-    if (bus < 0) throw new Error(`${sda} and ${scl} are not an I2C pair (SDA, SCL) for the ${what}: use P0.27 P0.28, P0.0 P0.1, P0.19 P0.20 or P0.10 P0.11.`);
+    if (bus < 0) throw new Error(`${sda} and ${scl} are not an I2C pair (SDA, SCL) for the ${what}: use ${B.i2cHelp}.`);
     return { sda, scl };
   };
-  const probe = s => { const m = String(s || '').toUpperCase().match(/^P([0-4])\.(\d{1,2})$/), p = m && 'P' + m[1] + '.' + (+m[2]); if (!p || !B.pins.has(p)) throw new Error(`"${s}" is not a pin of the ${board.toUpperCase()} board.`); return p; };
-  const next = (p, k) => { const [port, n] = p.slice(1).split('.'); return 'P' + port + '.' + (+n + k); };
+  const probe = s => { const m = String(s || '').toUpperCase().match(B.re), p = m && B.name(m); if (!p || !B.pins.has(p)) throw new Error(`"${s}" is not a pin of the ${BNAME} board.`); return p; };
+  const next = (p, k) => { const m = p.match(B.re); return B.name([0, m[1], +m[2] + k]); };
   const run = (first, n, why) => { const p0 = pin(first, why); const out = [p0]; for (let k = 1; k < n; k++) out.push(pin(next(p0, k), why)); return out; };
   const B_ = p => `${board}:${p}`, GND = B_(B.gnd), V33 = B_(B.v33);
-  let x = 80;
+  let x = B.x0;
   const slot = w => { const at = x; x += w; return at; };
   // a resistor standing upright above the part, from the board pin down to the part's input
   const resistor = (p, to, rx) => { const r = id('res'); parts.push({ id: r, type: 'res', x: rx, y: RY, rot: 1, attrs: { value: '330' } }); wires.push([`${r}:1`, B_(p), 'green'], [`${r}:2`, to, 'green']); };
@@ -158,10 +168,16 @@ function parse(spec, board = 'lpc1768') {
   }
   return { parts, wires };
 }
-// the I2C block whose SDA and SCL these pins are (LPC1768), or -1
+// the I2C block whose SDA and SCL these pins are (LPC1768: I2C0-2; Blue Pill: I2C1 = 0, I2C2 = 1), or -1
 function i2cBus(sda, scl) {
   const pair = sda + ' ' + scl;
-  return pair === 'P0.27 P0.28' ? 0 : pair === 'P0.0 P0.1' || pair === 'P0.19 P0.20' ? 1 : pair === 'P0.10 P0.11' ? 2 : -1;
+  return pair === 'P0.27 P0.28' ? 0 : pair === 'P0.0 P0.1' || pair === 'P0.19 P0.20' ? 1 : pair === 'P0.10 P0.11' ? 2
+    : pair === 'PB7 PB6' || pair === 'PB9 PB8' ? 0 : pair === 'PB11 PB10' ? 1 : -1;
+}
+// a pin as the tests key it: "P1.18" -> "1.18", "PA5" -> "0.5" (port A, B, C = 0, 1, 2)
+function pinKey(s) {
+  const u = String(s || '').toUpperCase(), a = u.match(/^P([0-4])\.(\d{1,2})$/), b = u.match(/^P([A-C])(\d{1,2})$/);
+  if (a) return a[1] + '.' + (+a[2]); if (b) return 'ABC'.indexOf(b[1]) + '.' + (+b[2]); return null;
 }
 // the I2C devices of a circuit, for the test: [{ type, bus, addr }]
 function i2cDevices(spec) {
@@ -177,7 +193,7 @@ function i2cDevices(spec) {
 }
 // the SPI parts of a circuit, for the test: [{ type, sck, mosi, miso, cs, latch }] (pins as "0.15")
 function spiDevices(spec) {
-  const out = [], k = p => p ? p.toUpperCase().replace(/^P/, '') : null;
+  const out = [], k = p => p ? pinKey(p) : null;
   for (const item of String(spec || '').split(';').map(s => s.trim()).filter(Boolean)) {
     const w = item.split(/\s+/), t = w[0].toLowerCase();
     if (t === 'hc595') out.push({ type: 'hc595', sck: k(w[1]), mosi: k(w[2]), latch: k(w[3]), miso: k(w[4]), cs: null });
@@ -203,4 +219,4 @@ function analogParts(spec) {
   }
   return out;
 }
-module.exports = { parse, buttons, i2cDevices, spiDevices, analogParts, LPC_PINS };
+module.exports = { parse, buttons, i2cDevices, spiDevices, analogParts, pinKey, boardOf, LPC_PINS, BP_PINS };

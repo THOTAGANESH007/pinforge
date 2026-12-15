@@ -32,4 +32,11 @@ const SR=M=>M.rd(U1,4);
  ck('USART2 on APB1 divided by 2 (PCLK1 = 4 MHz): BRR 417 = 9600 baud, so a bit is 834 CPU cycles',h.tx.length===1&&h.tx[0][0]===1&&h.tx[0][2]===834,JSON.stringify(h.tx));}
 {const h=chip(),M=h.M;setup(M,{pin:false});M.wr(RCC+0x18,4,M.rd(RCC+0x18,4)|(1<<3)|1);M.wr(AFIO+4,4,1<<2);M.wr(GB,4,(M.rd(GB,4)&~0x0F000000)|0x0B000000);M.wr(U1+4,4,0x5A);
  ck('remapped (AFIO_MAPR bit 2): USART1 TX is on PB6, set as alternate function there',h.tx.length===1&&h.tx[0][1]===0x5A,h.dg.join('|'));}
+// single-wire half-duplex (CR3.HDSEL, bit 3): TX and RX are joined inside the chip, so a byte sent is also received (RM0008 27.3.10)
+{const h=chip(),M=h.M;setup(M);M.wr(U1+0x14,4,8);M.wr(U1+4,4,0x42);run(M,M.cy+69*12);const sr=SR(M),d=M.rd(U1+4,4);
+ ck('half-duplex (HDSEL, RE = 1): the byte sent comes back: RXNE = 1 and DR = 0x42 once the frame is out',h.tx.length===1&&(sr&0x20)&&d===0x42,'SR '+sr.toString(16)+' DR '+d.toString(16));}
+{const h=chip(),M=h.M;setup(M,{re:false});M.wr(U1+0x14,4,8);M.wr(U1+4,4,0x42);run(M,M.cy+69*12);
+ ck('half-duplex with RE = 0: nothing is received and no warning (the receiver is off on purpose)',!(SR(M)&0x20)&&!h.dg.some(m=>/receiver is off/.test(m)),SR(M).toString(16)+' '+h.dg.join('|'));}
+{const h=chip(),M=h.M;setup(M);M.wr(U1+4,4,0x42);run(M,M.cy+69*12);
+ ck('full duplex (HDSEL = 0): the byte sent is not received',!(SR(M)&0x20),SR(M).toString(16));}
 console.log(fails?'FAIL USART: '+fails:'PASS all '+P+' USART checks');process.exit(fails?1:0);

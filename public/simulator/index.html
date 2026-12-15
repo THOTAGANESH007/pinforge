@@ -119,6 +119,20 @@ html,body{overflow-x:hidden}
 #plist li>svg{flex:none;margin-top:2px;color:var(--mu)}#plist li.ok>svg{color:var(--ok)}#plist li.no>svg{color:var(--er)}#plist b{font-weight:600}
 #plist p{margin:5px 0 0;padding:8px 10px;border-radius:8px;background:var(--ib);color:var(--pre);font-size:12.5px;line-height:1.5}
 .pbtns{display:flex;gap:8px}.pbtns .btn{flex:1;justify-content:center;height:38px}.pgo{background:var(--ac);color:var(--act)}.pghost{background:var(--pn);color:var(--tx);border:1px solid var(--bd2)}
+/* practice problems: board switch, pins, result pop-up */
+.pboard{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:12.5px;color:var(--mu)}.pseg{display:inline-flex;padding:3px;border-radius:9px;background:var(--ib);gap:2px}
+.pseg a{padding:5px 12px;border-radius:7px;color:var(--mu);font-weight:600;font-size:13px;text-decoration:none}.pseg a:hover{color:var(--tx)}.pseg a[aria-current]{background:var(--pn);color:var(--tx);box-shadow:0 1px 2px var(--sh)}
+.ppins{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 14px;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;font-size:12.5px}.ppins b{grid-column:1/-1;font-size:12.5px;margin-bottom:2px}
+.ppins span{color:var(--mu)}.ppins code{justify-self:start}
+#pmodal{position:fixed;inset:0;z-index:95;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(9,12,11,.45)}
+.pm{width:min(420px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--pn);color:var(--tx);border:1px solid var(--bd);border-radius:16px;padding:20px;box-shadow:var(--shd);font-size:14px}
+.pmh{display:flex;gap:12px;align-items:center;margin-bottom:14px}.pmh h2{margin:0;font:700 19px/1.25 Archivo,Inter,system-ui,sans-serif}.pmh p{margin:2px 0 0;color:var(--mu);font-size:13px}
+.pmok{flex:none;width:38px;height:38px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--oks);color:var(--ok)}.pmok svg{width:20px;height:20px}
+.pmbox{border:1px solid var(--bd);border-radius:12px;padding:4px 14px;margin-bottom:12px}.pmbox>div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--bd)}.pmbox>div:last-child{border:0}
+.pmbox span:first-child{color:var(--mu)}.pmbox i{font-style:normal;color:var(--mu)}.pmbox b{font-size:15px}.pmd{flex-direction:column}.pmd>div{display:flex;justify-content:space-between}.pmd>i{font-size:12.5px}
+.pmbar{height:6px;border-radius:4px;background:var(--ib);overflow:hidden}.pmbar span{display:block;height:100%;background:var(--ac);border-radius:4px}
+.pmstreak{margin:0 0 8px;font-size:13.5px}.pmnote{margin:0 0 14px;font-size:12.5px;color:var(--mu)}
+.pmbtns{display:flex;flex-wrap:wrap;gap:8px}.pmbtns .btn{flex:1 1 auto;justify-content:center;height:38px;text-decoration:none;white-space:nowrap}
 #views .pv{display:none}
 @media(max-width:900px){#prob{display:none}#views .pv{display:block}#pbody:has(#work[data-v=problem]) #prob{display:flex;flex:1;border:0}#pbody:has(#work[data-v=problem]) #pcol{display:none}}
 /* the bottom panel tabs slide sideways on narrow screens without showing a scrollbar */
@@ -202,6 +216,7 @@ function CortexM(host,cfg){
  const STKRESET=(((cfg.cpuid||0x411FC231)>>>20)&15)>=2?0x200:0;   // CCR.STKALIGN resets to 1 on Cortex-M3 r2p0 and later, 0 on r1
  T.scb={vtor:0,prigroup:0,scr:0,ccr:STKRESET,shcsr:0,cfsr:0,hfsr:0,dfsr:0,mmfar:0,bfar:0,afsr:0};
  T.st={ctrl:0,load:0,val:0,flag:0,acc:0};
+ T.dwt={demcr:0,ctrl:0,val:0,base:0,run:false};
  T.evq=[];T.sched=function(at,f,ext){const q=T.evq;let i=q.length;while(i>0&&q[i-1].at>at)i--;q.splice(i,0,{at,f,ext:!!ext})};
  T.schedExt=(at,f)=>T.sched(at,f,true);   // for the parts outside the chip: their events survive an internal chip reset
  T.runEv=function(){const q=T.evq;while(q.length&&q[0].at<=T.cy){const e=q.shift();e.f()}};
@@ -222,7 +237,7 @@ function CortexM(host,cfg){
   T.control=0;T.basepri=0;T.faultmask=0;T.excl=null;T.event=0;T.sleeping=null;T.locked=false;T.lp=null;T.inExec=false;T.pendImp=false;
   T.scb={vtor:0,prigroup:0,scr:0,ccr:STKRESET,shcsr:0,cfsr:0,hfsr:0,dfsr:0,mmfar:0,bfar:0,afsr:0};
   T.msp=(T.rd32(FB)&~3)|0;T.psp=0;T.r[13]=T.msp;const rv=T.rd32(FB+4);T.r[15]=rv&~1;T.tbit=rv&1;T.r[14]=-1;
-  T.st={ctrl:0,load:0,val:0,flag:0,acc:0};if(por||kind=='dpd'){ramNoise(T.ram,T.ramSeed);T.banks.forEach((b,i)=>ramNoise(b.data,T.ramSeed+i+1))}   // deep power-down cuts the power to RAM too
+  T.st={ctrl:0,load:0,val:0,flag:0,acc:0};T.dwt={demcr:0,ctrl:0,val:0,base:0,run:false};if(por||kind=='dpd'){ramNoise(T.ram,T.ramSeed);T.banks.forEach((b,i)=>ramNoise(b.data,T.ramSeed+i+1))}   // deep power-down cuts the power to RAM too
   T.nvEn=[0,0,0];T.nvPend=[0,0,0];T.evq=por?[]:T.evq.filter(e=>e.ext);
   for(const m of T.periph)if(m.reset)m.reset(kind);
   for(const f of T.postHooks)f()};
@@ -277,16 +292,25 @@ const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return
  // peripheral window (0x4000_0000 and up): the System Control Space is the core's own, everything else is routed to attached modules
  T.prd=function(a,n){
   if(a>=0xE000E000&&a<0xE000F000){if(unpriv()&&T.inExec)return T.berr(a,false,n);return scsRd(a,n)}
+  if(a>=0xE0001000&&a<0xE0002000)return dwtRd(a);
   for(const g of T.regions)if(a>=g.lo&&a<g.hi)return g.m.rd(a,n);
   return noPeriph(a,false,n)};
  T.pwr=function(a,n,v){
   if(a>=0xE000E000&&a<0xE000F000){if(unpriv()&&T.inExec&&!(a==0xE000EF00&&(T.scb.ccr&2)))return T.berr(a,true,n);scsWr(a,n,v);return}
+  if(a>=0xE0001000&&a<0xE0002000){dwtWr(a,v>>>0);return}
   for(const g of T.regions)if(a>=g.lo&&a<g.hi){g.m.wr(a,n,v);return}
   noPeriph(a,true,n)};
  const unpriv=()=>T.ipsr==0&&(T.control&1)!=0;
  // nothing answers: a peripheral of the chip that is not simulated is reported (and reads 0); the rest of the space is a bus error if the chip says so
  const noPeriph=(a,w,n)=>{for(const u of cfg.unmodelled||[])if(a>=u[0]&&a<u[1]){if(T.diag)T.diag('nomodel'+u[2],u[2]+' (at '+hx8(u[0])+') exists on this chip but PinForge does not simulate it yet: its registers read 0 and writes are ignored.');return 0}
   if(cfg.periphBusErr&&a<0xE0000000)return T.berr(a,w,n);return 0};
+ // ---- DWT cycle counter (ARMv7-M ARM C1.8; Cortex-M3 TRM): CYCCNT counts core clock cycles while DEMCR.TRCENA (bit 24) and DWT_CTRL.CYCCNTENA
+ //      (bit 0) are both 1. While TRCENA is 0 the DWT is powered down: it reads 0 and ignores writes (reported). DWT_CTRL reads NUMCOMP = 4.
+ const dwtCnt=()=>{const d=T.dwt;return(d.run?d.val+(T.cy-d.base):d.val)>>>0};
+ const dwtSync=()=>{const d=T.dwt,on=!!((d.ctrl&1)&&((d.demcr>>>24)&1));if(on&&!d.run){d.base=T.cy;d.run=true}else if(!on&&d.run){d.val=dwtCnt();d.run=false}};
+ const dwtRd=a=>{const d=T.dwt;if(!((d.demcr>>>24)&1))return 0;if(a==0xE0001000)return(0x40000000|d.ctrl)>>>0;if(a==0xE0001004)return dwtCnt();return 0};
+ const dwtWr=(a,v)=>{const d=T.dwt;if(!((d.demcr>>>24)&1)){if(T.diag)T.diag('dwtoff','The DWT (at '+hx8(a)+') was written while CoreDebug->DEMCR bit 24 (TRCENA) is 0: the DWT is switched off and ignores writes. Set CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk first.');return}
+  if(a==0xE0001000){d.ctrl=v&1;dwtSync()}else if(a==0xE0001004){d.val=v;d.base=T.cy}};
  // ---- System Control Space: SysTick, NVIC, SCB subset
  const scsRd=(a,n)=>{
   if(a>=0xE000E010&&a<=0xE000E01C){const s=T.st;if(a==0xE000E010){const v=s.ctrl|(s.flag<<16);s.flag=0;return v}if(a==0xE000E014)return s.load;if(a==0xE000E018)return s.val;return T.stCalib||0}   // CALIB: per chip (T.stCalib), 0 if the chip does not say
@@ -309,6 +333,7 @@ const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return
    case 0xE000ED10:return B.scr;case 0xE000ED14:return B.ccr;
    case 0xE000ED24:{const act=e=>T.act.includes(e),pend=e=>T.pend.includes(e);
     return(B.shcsr&0x70000)|(act(4)?1:0)|(act(5)?2:0)|(act(6)?8:0)|(act(11)?0x80:0)|(act(12)?0x100:0)|(act(14)?0x400:0)|(act(15)?0x800:0)|(pend(6)?0x1000:0)|(pend(4)?0x2000:0)|(pend(5)?0x4000:0)|(pend(11)?0x8000:0)}
+   case 0xE000EDFC:return T.dwt.demcr;
    case 0xE000ED2C:return B.hfsr;case 0xE000ED30:return B.dfsr;case 0xE000ED34:return B.mmfar;case 0xE000ED38:return B.bfar;case 0xE000ED3C:return B.afsr;
   }
   // ID registers (Cortex-M3 Technical Reference Manual; board-check lines R15-R27 compare them with a real chip)
@@ -324,6 +349,7 @@ const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return
   if(a>=0xE000E180&&a<0xE000E18C){T.nvEn[(a-0xE000E180)>>2]&=~v;return}
   if(a>=0xE000E200&&a<0xE000E20C){T.nvPend[(a-0xE000E200)>>2]|=v;return}
   if(a>=0xE000E280&&a<0xE000E28C){T.nvPend[(a-0xE000E280)>>2]&=~v;return}
+  if(a==0xE000EDFC){T.dwt.demcr=(v&0x010F07F1)>>>0;dwtSync();return}
   if(a==0xE000EF00){const n=v&511;if(n<T.ipr.length){T.nvPend[n>>5]|=1<<(n&31);sevOnPend()}return}   // STIR: software trigger
   const B=T.scb;
   if(a>=0xE000ED28&&a<0xE000ED2C){B.cfsr=(B.cfsr&~((v<<(8*(a-0xE000ED28)))>>>0))>>>0;return}   // write 1 to clear
@@ -794,7 +820,7 @@ function ExtiF1(T,c){
  T.exti={imr:0,emr:0,rtsr:0,ftsr:0,swier:0,pr:0};T.lastIn=new Array(19).fill(-1);
  const e=()=>T.exti;
  const edge=(l,v)=>{const x=e(),b=1<<l;if(!((x.rtsr&b)&&v)&&!((x.ftsr&b)&&!v))return;
-  if(x.imr&b){x.pr|=b;T.irq(c.irqOf(l))}if(x.emr&b)T.event=1};
+  if(x.imr&b){x.pr|=b;T.irq(c.irqOf(l));const n=c.irqOf(l);if(T.diag&&T.nvEn&&!((T.nvEn[n>>5]>>(n&31))&1))T.diag('extinvic'+l,'EXTI line '+l+' saw its edge (PR'+l+' = 1), but its interrupt (IRQ '+n+') is not enabled in the NVIC, so no handler runs. For the interrupt, call NVIC_EnableIRQ() for it; for polling, read and clear EXTI->PR yourself.',true)}if(x.emr&b)T.event=1};
  const lvl=l=>{const sel=(T.afio.exticr[l>>2]>>((l&3)*4))&15;if(sel>=c.ports)return -1;const cfg=T.pinCfg(sel,l);if(cfg==0)return 0;return T.pinIn(sel,l)};
  // only lines that can do something (IMR or EMR, and an edge selected) are watched; a line starts from the level it has when it becomes active
  T.extiScan=function(port){const x=e(),act=(x.imr|x.emr)&(x.rtsr|x.ftsr);for(let l=0;l<16;l++){if(!((act>>l)&1)){T.lastIn[l]=-1;continue}
@@ -829,7 +855,8 @@ function ExtiF1(T,c){
    - (14 Dec 2026, RM0008 27.3-27.6) IDLE (idle line after a character, IDLEIE), mute mode (RWU with WAKE = idle line or address mark, ADD),
      LIN break detection (LINEN: a received all-zero frame with a framing error sets LBD, LBDIE), hardware flow control (CTSE: the
      transmitter waits while CTS is high, the CTS flag and CTSIE; RTSE: RTS high while RXNE is set), EIE (FE / ORE with DMAR), SBK clears
-     itself after a frame, DMA requests (CR3.DMAT: TXE, CR3.DMAR: RXNE). Stored only: IrDA, smartcard, half-duplex, the synchronous clock.
+     itself after a frame, DMA requests (CR3.DMAT: TXE, CR3.DMAR: RXNE). Single-wire half-duplex (CR3.HDSEL): the receiver hears each byte the transmitter sends (TX and RX joined inside
+     the chip), so with RE = 1 every byte sent comes back in DR. Stored only: IrDA, smartcard, the synchronous clock.
    - T.uartFmt(k): {n: data bits, par: 'N' / 'E' / 'O', sb: stop bits}; host.uartTx(k, data, bitCycles, format); T.rxByte(k, data, parityBit, framingError). */
 function UsartV1(T,c){
  const fresh=()=>({brr:0,cr1:0,cr2:0,cr3:0,gtpr:0,tdr:-1,shift:false,tc:true,rdr:0,rxne:false,ore:false,pe:false,fe:false,idle:false,idleArm:false,lbd:false,cts:false,ctsLv:-1,rxGen:0,srRead:false,gen:0,rts:-1});
@@ -850,7 +877,9 @@ function UsartV1(T,c){
   const f=fmt(u),ch=u.tdr&((1<<f.n)-1),bc=bitCy(k),fb=1+wordBits(u)+f.sb;u.tdr=-1;u.shift=true;u.tc=false;
   if(!c.txOk||c.txOk(k)){if(T.host.serial)T.host.serial(k,ch);if(T.host.uartTx)T.host.uartTx(k,ch,bc,f)}
   else diag('ustx'+k,name(k)+' is transmitting but '+c.txName(k)+' is not set to an alternate-function output (MODE not 00, CNF 10: for example 0xB in its GPIO CRH/CRL nibble, with the port clock on): nothing appears on the pin.');
-  const g=u.gen;T.sched(T.cy+Math.max(1,Math.round(fb*bc)),()=>{if(u.gen!==g)return;u.shift=false;if(u.tdr<0)u.tc=true;send(k);T.level();if(T.dmaKick)T.dmaKick()})};
+  const g=u.gen;T.sched(T.cy+Math.max(1,Math.round(fb*bc)),()=>{if(u.gen!==g)return;u.shift=false;
+   if((u.cr3&8)&&(u.cr1&0x2004)===0x2004)T.rxByte(k,ch);   // HDSEL: TX and RX are joined inside the chip, so the receiver hears every byte sent (RM0008 27.3.10)
+   if(u.tdr<0)u.tc=true;send(k);T.level();if(T.dmaKick)T.dmaKick()})};
  if(T.dmaLevel)c.base.forEach((b,k)=>{const u=()=>T.us[k];T.dmaLevel(name(k)+'_TX',()=>on(k)&&(u().cr3&0x80)&&u().tdr<0&&(u().cr1&0x2008)===0x2008);T.dmaLevel(name(k)+'_RX',()=>on(k)&&(u().cr3&0x40)&&u().rxne)});
  // CTS input (flag + waiting transmitter) and RTS output
  const ctsSample=()=>{for(let k=0;k<T.us.length;k++){const u=T.us[k];if(!(u.cr3&0x200)||!on(k)){u.ctsLv=-1;continue}const pp=pinOf(k,'cts');if(!pp)continue;const v=T.pinIn(pp[0],pp[1])?1:0;if(u.ctsLv>=0&&v!==u.ctsLv){u.cts=true;T.level()}u.ctsLv=v;if(!v)send(k)}};
@@ -868,6 +897,7 @@ function UsartV1(T,c){
    if(f.par!='N'){const want=parity(d,f.n,f.par=='O');if(p9===undefined)p9=want;pe=p9!==want;w|=p9<<f.n}   // the parity bit stays in DR (bit 7 or 8)
    u.rdr=w;u.rxne=true;u.pe=pe;u.fe=!!fe;u.idleArm=true}rtsOut(k);T.level();if(T.dmaKick)T.dmaKick()};
  const sr=u=>(u.cts?0x200:0)|(u.lbd?0x100:0)|(u.tdr<0?0x80:0)|(u.tc?0x40:0)|(u.rxne?0x20:0)|(u.idle?0x10:0)|(u.ore?8:0)|(u.fe?2:0)|(u.pe?1:0);
+ T.usSr=k=>sr(T.us[k]);   // SR as the CPU would read it, without the read's side effect (the CPU Registers tab)
  const off=(k,how)=>diag('usclk'+k,name(k)+' was '+how+' while its clock is off: set '+(k==0?'RCC->APB2ENR bit 14 (USART1EN)':'RCC->APB1ENR bit '+(16+k)+' (USART'+(k+1)+'EN)')+' first. Until then it reads 0 and ignores writes.');
  return{name:'usart',regions:c.base.map(b=>[b,b+0x400]),
   rd(a){const k=kOf(a),u=T.us[k],o=a&0x3FF;if(!on(k)){off(k,'read');return 0}
@@ -880,7 +910,7 @@ function UsartV1(T,c){
     u.tdr=v&0x1FF;if(u.srRead)u.tc=false;u.srRead=false;send(k);T.level();if(T.dmaKick)T.dmaKick();return}
    u.srRead=false;
    if(o==0){if(!(v&0x20))u.rxne=false;if(!(v&0x40))u.tc=false;if(!(v&0x100))u.lbd=false;if(!(v&0x200))u.cts=false;rtsOut(k);T.level()}
-   else if(o==8)u.brr=v&0xFFFF;else if(o==0xC){u.cr1=v&0x3FFF;if(v&1){const g=u.gen;T.sched(T.cy+Math.max(1,Math.round((2+wordBits(u))*bitCy(k))),()=>{if(u.gen===g)u.cr1&=~1})}T.level();if(T.dmaKick)T.dmaKick()}else if(o==0x10)u.cr2=v&0x7F6F;else if(o==0x14){u.cr3=v&0x7FF;u.ctsLv=-1;ctsSample();rtsOut(k);if(v&0x3E)diag('usmode'+k,name(k)+': IrDA, smartcard and half-duplex (CR3 IREN / SCEN / HDSEL) are stored but not simulated yet.');if(T.dmaKick)T.dmaKick()}else if(o==0x18)u.gtpr=v&0xFFFF},
+   else if(o==8)u.brr=v&0xFFFF;else if(o==0xC){u.cr1=v&0x3FFF;if(v&1){const g=u.gen;T.sched(T.cy+Math.max(1,Math.round((2+wordBits(u))*bitCy(k))),()=>{if(u.gen===g)u.cr1&=~1})}T.level();if(T.dmaKick)T.dmaKick()}else if(o==0x10)u.cr2=v&0x7F6F;else if(o==0x14){u.cr3=v&0x7FF;u.ctsLv=-1;ctsSample();rtsOut(k);if(v&0x36)diag('usmode'+k,name(k)+': IrDA and smartcard modes (CR3 IREN / IRLP / NACK / SCEN) are stored but not simulated yet.');if(T.dmaKick)T.dmaKick()}else if(o==0x18)u.gtpr=v&0xFFFF},
   reset(){T.us.forEach((u,k)=>{u.gen++;Object.assign(u,fresh(),{gen:u.gen})})},
   level(){for(let i=0;i<T.us.length;i++){const u=T.us[i];if(!(u.cr1&0x2000))continue;
    if(((u.cr1&0x20)&&(u.rxne||u.ore))||((u.cr1&0x80)&&u.tdr<0)||((u.cr1&0x40)&&u.tc)||((u.cr1&0x100)&&u.pe)||((u.cr1&0x10)&&u.idle)||((u.cr2&0x40)&&u.lbd)||((u.cr3&0x400)&&u.cts)||((u.cr3&1)&&(u.cr3&0x40)&&(u.fe||u.ore)))T.irq(c.irq[i])}}}}
@@ -918,10 +948,12 @@ function AdcF1(T,c){
  // the voltage on the sample capacitor at the end of the sample time, as a 12-bit code
  const sampleCode=(k,ch)=>{const a=A[k];let v,r;
   if(ch==16||ch==17){if(k!=0||!(A[0].cr2&(1<<23))){diag('tsv'+ch,name(k)+': channel '+ch+' ('+(ch==16?'temperature sensor':'VREFINT')+') needs TSVREFE (ADC1->CR2 bit 23) and exists on ADC1 only: it reads 0.');return 0}
-   const t=T.dieTemp==null?25:T.dieTemp;v=ch==16?(1.43+(t-25)*-0.0043)/3.3*4095:1.20/3.3*4095;r=ch==16?10e3:1e3;
+   const t=T.host&&T.host.dieTemp?T.host.dieTemp():25;   // the chip's temperature (the simulator's "chip temperature" control, 25 C by default)
+  v=ch==16?(1.43+(t-25)*-0.0043)/3.3*4095:1.20/3.3*4095;r=ch==16?10e3:1e3;
    if(ch==16&&smp(a,ch)/T.adcclk()<17.1e-6)diag('tsmp','ADC: the temperature sensor needs a sample time of at least 17.1 us (data sheet: TS_temp); with '+smp(a,ch)+' cycles at '+(T.adcclk()/1e6)+' MHz it reads too low.')}
   else if(ch>17){return 0}
-  else{v=T.host.analog?T.host.analog(ch):0;r=T.host.analogR?T.host.analogR(ch):0}
+  else{v=T.host.analog?T.host.analog(ch):0;r=T.host.analogR?T.host.analogR(ch):0;
+   if(ch<10&&T.pinCfg){const pp=ch<8?[0,ch]:[1,ch-8];if(T.pinCfg(pp[0],pp[1])!==0)diag('adcpin'+ch,name(k)+': channel '+ch+' (P'+'AB'[pp[0]]+pp[1]+') is converted while its pin is not in analog mode: the digital input stays connected and loads it. Set the pin to analog (gpio_cfg(..., GPIO_ANALOG), CNF/MODE = 0000).',true)}}
   const ts=smp(a,ch)/T.adcclk(),tau=((isFinite(r)?r:1e12)+1e3)*8e-12;
   a.vcap=isFinite(r)?v+(a.vcap-v)*Math.exp(-ts/tau):a.vcap;
   let code=Math.round(a.vcap);if(!a.calOk)code+=UNCAL[k]||0;return Math.max(0,Math.min(4095,code))};
@@ -944,7 +976,7 @@ function AdcF1(T,c){
    if(last){a.sr|=6;T.level()}                                                   // RM0008 11.12.1: EOC is set at the end of a group, injected too
    if(job.left>0&&!last){run(k,job);return}
    if(job.resume){run(k,job.resume);return}if(a.rpend){a.rpend=0;startRegular(k)}
-   else if(!job.auto&&(a.cr2&2)&&(a.cr1&(1<<10)))startRegular(k);return}
+   else if(job.auto&&(a.cr2&2))startRegular(k);return}       // JAUTO + CONT: regular, injected, regular... (RM0008 11.3.8)
   a.dr=left?(code<<4)&0xFFFF:code;awd(k,ch,code,0);if((a.cr2&(1<<8))&&k==0)T.fire('dmareq','ADC1');else if(a.cr2&(1<<8))diag('adc2dma','ADC2 cannot make DMA requests (RM0008: only ADC1 and ADC3): the DMA bit has no effect.');
   a.rseq++;const lastR=a.rseq>=L(a);if(lastR)a.rseq=0;job.left--;
   const disc=a.cr1&(1<<11);if(disc||lastR||!(a.cr1&(1<<8))){a.sr|=2;T.level()}
@@ -1004,7 +1036,8 @@ function AdcF1(T,c){
    Master mode (MMS): reset, enable, update, compare pulse, OC1REF-OC4REF on TRGO. Events for the ADC (TIMx_CCy, TIMx_TRGO) go out through
    T.fire('trig', name); DMA requests (UDE, CCxDE, TDE, CCDS) through T.fire('dmareq', name).
    TIM1 outputs: complementary outputs CHxN with dead time (DTG), main output enable MOE (none of TIM1's outputs is driven while MOE = 0, a
-   common surprise), AOE, OSSR / OSSI, break input (BKE / BKP, BIF), CCPC preloaded control bits with COM events.
+   common surprise), AOE, OSSR / OSSI, the break input (the BKIN pin with BKE / BKP, and BG; BIF; MOE held at 0 while the input is active),
+   CCPC preloaded control bits with COM events. The PWM duty reported for TIM1's outputs subtracts the dead time when CHx and CHxN are both on.
    Output pins follow AFIO_MAPR (T.pinsOf); a channel drives its pin only when that pin is an alternate-function output. The counter is advanced
    lazily to T.cy (sync), so CNT reads and captures are exact to the cycle. */
 function TimerF1(T,c){
@@ -1045,7 +1078,12 @@ function TimerF1(T,c){
  const dutyOf=(k,ch)=>{const t=tm[k],m=ocm(t,ch);if(!(t.cr1&1))return null;if(m==6||m==7){const c3=cms(t),a=t.arrA||1;let d=c3?Math.min(1,t.ccrA[ch]/a):Math.min(1,t.ccrA[ch]/(a+1));if(m==7)d=1-d;return d}
   if(m==3)return 0.5;return null};
  const duties=k=>{if(!T.host.pwm)return;const pp=outPins(k);for(let ch=0;ch<4;ch++)for(const neg of [0,1]){const p=pp[neg?'ch'+(ch+1)+'n':'ch'+(ch+1)];if(!p)continue;const key=p[0]+'.'+p[1],s=sent[key];
-   if(!s||s.k!==k)continue;let d=dutyOf(k,ch);const lv=chLevel(k,ch,neg);if(lv==null)d=0;else if(d!=null){const pol=neg?(((tm[k].ccer>>(ch*4+3))&1)^1):((tm[k].ccer>>(ch*4+1))&1);if(pol)d=1-d}T.host.pwm(p[0],p[1],d)}};
+   if(!s||s.k!==k)continue;let d=dutyOf(k,ch);const lv=chLevel(k,ch,neg),t=tm[k];
+   if(lv==null)d=0;else if(!mainOn(k,t))d=lv;   // TIM1 with MOE = 0 (stopped, or after a break): the idle level, steady
+   else if(d!=null){const pol=neg?(((t.ccer>>(ch*4+3))&1)^1):((t.ccer>>(ch*4+1))&1);if(pol)d=1-d;
+    // TIM1 with both CHx and CHxN on: each rising edge waits the dead time, so each output is high that much less per period
+    if(U[k].adv&&ch<3&&chLevel(k,ch,!neg)!=null&&d>0&&d<1){const per=(cms(t)?2*t.arrA:t.arrA+1)*(t.pscA+1)/T.timclk(U[k].apb),dt=deadCy(k)/T.sysclk();d=Math.max(0,d-dt/per)}}
+   T.host.pwm(p[0],p[1],d)}};
  const outAll=(k,force)=>{for(let ch=0;ch<4;ch++){emit(k,ch,0,force);if(U[k].adv&&ch<3)emit(k,ch,1,force)}duties(k)};
  T.afLevel=(p,i)=>{const s=sent[p+'.'+i];if(!s)return null;const lv=chLevel(s.k,s.ch,s.neg);return lv==null?0:lv};
  // ---- master mode: TRGO and the events other blocks listen to
@@ -1058,6 +1096,7 @@ function TimerF1(T,c){
  const uev=(k,src)=>{const t=tm[k];if(t.cr1&2)return;   // UDIS: no update event (UG and a slave reset still restart the counter and the prescaler)
   t.pscA=t.psc;t.arrA=t.arr;t.rcrA=t.rcr;for(let ch=0;ch<4;ch++)if(ccs(t,ch)==0&&((t.ccmr[ch>>1]>>((ch&1)*8+3))&1))t.ccrA[ch]=t.ccr[ch];
   if(U[k].adv&&(t.cr2&1)&&(t.cr2&4)&&src=='ovf')com(k);
+  if(U[k].adv&&(t.bdtr&0x4000)&&!(t.bdtr&0x8000)&&!bkActive(k))t.bdtr|=0x8000;   // AOE: MOE back on at the update once the break input is inactive
   if(!(t.cr1&4)||src=='ovf'){t.sr|=1;if(t.dier&0x100)dreq(k,'_UP');if((t.dier&0x1000)===0&&(t.cr2&8))ccDmaUp(k)}
   if(mms(t)==2)trgoSet(k,0,true);if(mms(t)==0&&src=='ug')trgoSet(k,0,true);
   if(t.cr1&8&&src=='ovf'){t.cr1&=~1;refTrgo(k)}
@@ -1070,7 +1109,7 @@ function TimerF1(T,c){
  const pwmRef=(t,ch,cnt,down)=>{const m=ocm(t,ch),c=t.ccrA[ch];let a=down?!(cnt>c):cnt<c;if(!cms(t)&&!down&&c>t.arrA)a=true;return (m==6?a:!a)?1:0};
  const setRef=(k,ch,v)=>{const t=tm[k];if(t.ref[ch]===v)return;t.ref[ch]=v;emit(k,ch,0);if(U[k].adv&&ch<3)emit(k,ch,1);const m=mms(t);if(m>=4&&m-4==ch)trgoSet(k,v)};
  const match=(k,ch)=>{const t=tm[k],c3=cms(t);if(c3==1&&!t.down||c3==2&&t.down){}else{t.sr|=2<<ch;if(t.dier&(0x200<<ch)&&!(t.cr2&8))dreq(k,'_CH'+(ch+1));
-   T.fire('trig',U[k].name+'_CC'+(ch+1));if(ch==0&&mms(t)==3)trgoSet(k,0,true)}
+   T.fire('trig',U[k].name+'_CC'+(ch+1));if(ch==0&&mms(t)==3)trgoSet(k,0,true);T.level()}   // CCxIE: the interrupt is requested at the match itself
   const m=ocm(t,ch);if(m==1)setRef(k,ch,1);else if(m==2)setRef(k,ch,0);else if(m==3)setRef(k,ch,t.ref[ch]^1)};
  // one counter step (CK_CNT): returns after flags / outputs are updated
  const step1=k=>{const t=tm[k],c3=cms(t);let ev=null;
@@ -1104,6 +1143,11 @@ function TimerF1(T,c){
  const fltCy=(k,f)=>{if(!f)return 0;const t=tm[k],ck=T.timclk(U[k].apb),dts=ck/[1,2,4,1][(t.cr1>>8)&3],[dv,n]=FLT[f],fs=f<4?ck:dts/dv;return Math.round(n/fs*T.sysclk())};
  const icf=(t,ch)=>(t.ccmr[ch>>1]>>((ch&1)*8+4))&15;
  const rawTi=(k,ch)=>{const pp=tiPin(k,ch);if(!pp||pp[0]>=T.gp.length)return 0;if(T.pinCfg(pp[0],pp[1])==0)return 0;return T.pinIn(pp[0],pp[1])?1:0};
+ // TIM1's break input (BKIN pin, AFIO_MAPR picks PB12 or PA6): with BKE = 1 its active level (BKP) clears MOE at once and sets BIF;
+ // while it stays active MOE cannot be set and BIF cannot be cleared (RM0008 14.3.12); AOE sets MOE again at the next update once it is inactive
+ const bkActive=k=>{const t=tm[k];if(!U[k].adv||!(t.bdtr&0x1000))return false;const pp=outPins(k).bkin;if(!pp||pp[0]>=T.gp.length)return false;
+  if(T.pinCfg(pp[0],pp[1])==0)return false;return (T.pinIn(pp[0],pp[1])?1:0)===((t.bdtr>>13)&1)};
+ const bkSample=k=>{const t=tm[k];if(!bkActive(k))return;if((t.sr&0x80)&&!(t.bdtr&0x8000))return;t.sr|=0x80;if(t.bdtr&0x8000){t.bdtr&=~0x8000;outAll(k,true)}T.level()};
  const tiNow=(k,ch)=>{const t=tm[k];if(ch==0&&(t.cr2&0x80))return rawTi(k,0)^rawTi(k,1)^rawTi(k,2);return rawTi(k,ch)};
  // the TI inputs something listens to: a capture channel, the slave mode controller (TI1F_ED / TI1FP1 / TI2FP2, encoder), TI1S
  const tiUsed=(t,ch)=>{if(ccs(t,0)&&ch==0||ccs(t,1)&&ch==1||ccs(t,2)&&ch==2||ccs(t,3)&&ch==3)return true;const ts=(t.smcr>>4)&7,s=sms(t);
@@ -1113,7 +1157,7 @@ function TimerF1(T,c){
      const f=icf(t,ch),d=fltCy(k,f);if(!d){tiEdge(k,ch,v);continue}
      if(t.flt[ch]!=null&&t.flt[ch].v!==v){t.flt[ch]=null;continue}   // back to the old level before the filter accepted the change: a glitch
      const g={v};t.flt[ch]=g;T.sched(T.cy+d,()=>{if(t.flt[ch]===g){t.flt[ch]=null;tiEdge(k,ch,v)}})}
-    etrSample(k)}};
+    etrSample(k);if(U[k].adv)bkSample(k)}};
  T.capSamplers=T.capSamplers||[];T.capSamplers.push(sample);
  // a TI input that starts being used takes the pin's level as its start (no edge)
  const primeTi=k=>{const t=tm[k];for(let ch=0;ch<4;ch++)if(tiUsed(t,ch)&&t.raw[ch]<0&&!t.flt[ch]){const v=tiNow(k,ch);t.raw[ch]=v;t.ti[ch]=v}};
@@ -1174,18 +1218,19 @@ function TimerF1(T,c){
    if(o==8){const was=t.smcr;t.smcr=v&0xFFF7;if(((was>>4)&7)!=((t.smcr>>4)&7)){t.trgi=0;t.gate=sms(t)==5?0:1}if(sms(t)!=5)t.gate=1;
     primeTi(k);if(sms(t)==5){const ts=(t.smcr>>4)&7;if(ts<4){const src=idx(U[k].itr[ts]);t.gate=src>=0?tm[src].trgo:0}else if(ts==5)t.gate=t.ti[0]^((t.ccer>>1)&1);else if(ts==6)t.gate=t.ti[1]^((t.ccer>>5)&1)}t.etr=-1;return}
    if(o==0xC){t.dier=v&(adv?0x7FFF:0x5F5F);T.level();return}
-   if(o==0x10){t.sr&=v|~(adv?0x1EFF:0x1E5F);T.level();return}
+   if(o==0x10){t.sr&=v|~(adv?0x1EFF:0x1E5F);if(adv&&bkActive(k))t.sr|=0x80;T.level();return}
    if(o==0x14){if(v&1)reinit(k,'ug');for(let ch=0;ch<4;ch++)if(v&(2<<ch)){if(ccs(t,ch)){capture(k,ch)}else{if(t.sr&(2<<ch)&&0)t.sr|=0x200<<ch;t.sr|=2<<ch;if(t.dier&(0x200<<ch))dreq(k,'_CH'+(ch+1))}}
     if(v&0x40){t.sr|=0x40;tdma(k)}if(adv&&(v&0x20))com(k);if(adv&&(v&0x80)){t.sr|=0x80;brk(k)}T.level();return}
    if(o==0x18||o==0x1C){wrCcmr(k,(o-0x18)>>2,v);primeTi(k);return}
    if(o==0x20){t.ccer=v&(adv?0xBFFF:0x3333);for(let ch=0;ch<4;ch++){const m=ocm(t,ch);if(m==6||m==7)setRef(k,ch,pwmRef(t,ch,t.cnt,cms(t)?t.down:(t.cr1>>4)&1))}outAll(k);t.raw=[-1,-1,-1,-1];primeTi(k);return}
    if(o==0x24){t.cnt=v&0xFFFF;for(let ch=0;ch<4;ch++){const m=ocm(t,ch);if(m==6||m==7)setRef(k,ch,pwmRef(t,ch,t.cnt,cms(t)?t.down:(t.cr1>>4)&1))}return}
+   if((o==0x28||o==0x2C||(o>=0x34&&o<=0x40))&&v>0xFFFF&&n==4)diag('tim16'+k+'_'+o,U[k].name+'_'+(o==0x28?'PSC':o==0x2C?'ARR':'CCR'+((o-0x30)>>2))+' is 16 bits wide (0 to 65535): '+v+' was cut to '+(v&0xFFFF)+'. Split the division between PSC and ARR, for example PSC + 1 = 7200 and ARR + 1 = 5000 for 0.5 s at 72 MHz.');
    if(o==0x28){t.psc=v&0xFFFF;return}
    if(o==0x2C){t.arr=v&0xFFFF;if(!(t.cr1&0x80))t.arrA=t.arr;duties(k);return}
    if(o==0x30){if(adv)t.rcr=v&0xFF;return}
    if(o>=0x34&&o<=0x40){const ch=(o-0x34)>>2;if(ccs(t,ch))return;t.ccr[ch]=v&0xFFFF;if(!((t.ccmr[ch>>1]>>((ch&1)*8+3))&1))t.ccrA[ch]=t.ccr[ch];
     const m=ocm(t,ch);if((m==6||m==7)&&!((t.ccmr[ch>>1]>>((ch&1)*8+3))&1))setRef(k,ch,pwmRef(t,ch,t.cnt,cms(t)?t.down:(t.cr1>>4)&1));duties(k);return}
-   if(o==0x44){if(adv){const lock=(t.bdtr>>8)&3;if(lock==3)return;t.bdtr=v&0xFFFF;outAll(k,true)}return}
+   if(o==0x44){if(adv){const lock=(t.bdtr>>8)&3;if(lock==3)return;t.bdtr=v&0xFFFF;if(bkActive(k)){t.bdtr&=~0x8000;t.sr|=0x80;T.level()}outAll(k,true)}return}
    if(o==0x48){t.dcr=v&0x1F1F;return}
    if(o==0x4C){const o2=((t.dcr&31)+t.dbi)*4;t.dbi=(t.dbi+1)%(((t.dcr>>8)&31)+1);if(o2<0x4C)this.wrx(U[k].base+o2,4,v);return}},
   reset(){tm.forEach((t,k)=>Object.assign(t,fresh(U[k])));for(const key in sent)delete sent[key];reclk()},
@@ -1231,7 +1276,8 @@ function makeI2C(T,k){
  I.fail=(p,bits,c0,tb,a)=>{I.busy=true;
   if(p.f=='hang'){ev({ev:'hang',c0,tb});diag('hang'+k,'SCL cannot rise: no pull-up resistor on SCL, so the peripheral waits forever (the firmware hangs, like real hardware)');return true}
   if(p.f=='arlo'){const bi=Math.max(0,p.bit!=null?p.bit:firstOne(bits));at((bi+1)*tb,()=>{I.busy=false;I.sr1|=ARLO;I.sr2&=~5;I.mode='arlo';ev({ev:'arlo',c0,tb,a:bits,bit:bi});
-    diag('arlo'+k,'arbitration lost (ARLO): SDA cannot go high, so the bus has no working pull-up on SDA (or the rise time is far too slow). The peripheral dropped out of master mode');I.after()});return true}
+    if(p.pins)diag('arlopin'+k,'arbitration lost (ARLO): SCL and SDA are not set to alternate-function open-drain outputs (CNF = 11, MODE not 00: for example GPIO_AF_OD_2MHZ), so the I2C block\'s signals never reach the pins. The peripheral dropped out of master mode');
+    else diag('arlo'+k,'arbitration lost (ARLO): SDA cannot go high, so the bus has no working pull-up on SDA (or the rise time is far too slow). The peripheral dropped out of master mode');I.after()});return true}
   I.busy=false;return false};
  I.tryStart=()=>{if(!I.startReq||I.busy||!(I.cr1&1))return;
   const why=I.check();if(why){diag('chk'+k,'START ignored: '+why);return}
@@ -1310,7 +1356,7 @@ function I2CModule(T,c){
    with PINC / MINC. CNDTR counts down; HTIF at half, TCIF at 0; CIRC reloads CNDTR and the addresses. A transfer to an address nothing
    answers (reserved space) sets TEIF and turns the channel off, as on the chip. */
 function DmaF1(T,c){
- const CH=7,MAP=[['ADC1','TIM2_CH3','TIM4_CH1'],['SPI1_RX','USART3_TX','TIM1_CH1','TIM2_UP','TIM3_CH3'],['SPI1_TX','USART3_RX','TIM3_CH4','TIM3_UP'],
+ const CH=7,MAP=[['ADC1','TIM2_CH3','TIM4_CH1'],['SPI1_RX','USART3_TX','TIM1_CH1','TIM2_UP','TIM3_CH3'],['SPI1_TX','USART3_RX','TIM1_CH2','TIM3_CH4','TIM3_UP'],
   ['SPI2_RX','USART1_TX','I2C2_TX','TIM1_CH4','TIM1_TRIG','TIM1_COM','TIM4_CH2'],['SPI2_TX','USART1_RX','I2C2_RX','TIM1_UP','TIM2_CH1','TIM4_CH3'],
   ['USART2_RX','I2C1_TX','TIM1_CH3','TIM3_CH1','TIM3_TRIG'],['USART2_TX','I2C1_RX','TIM2_CH2','TIM2_CH4','TIM4_UP']];
  const chOf={};MAP.forEach((l,i)=>l.forEach(n=>chOf[n]=i));
@@ -1427,7 +1473,8 @@ function SpiF1(T,c){
    data sheet DS5319 table 28) and the system memory area at 0x1FFFF000 (option bytes, flash size, unique ID).
    cfg: {base: 0x40022000, page: 1024}
    - FLASH_ACR: LATENCY must be 0 up to 24 MHz, 1 up to 48 MHz, 2 up to 72 MHz (PM0075 3.1); too few wait states is reported (a real chip
-     fetches wrong instructions now and then). Prefetch (PRFTBE / PRFTBS) and the half-cycle bit are stored; the wait states themselves do not
+     fetches wrong instructions now and then), and so are a reserved LATENCY (3 to 7), HLFCYA above 8 MHz, PRFTBE changed above 24 MHz or
+     with an AHB prescaler, and PRFTBE off with an AHB prescaler. Prefetch (PRFTBE / PRFTBS) and the half-cycle bit are stored; the wait states themselves do not
      slow the simulated CPU (not modelled).
    - Unlock: KEYR 0x45670123 then 0xCDEF89AB clears LOCK; a wrong key locks the FPEC until the next reset. OPTKEYR the same for OPTWRE.
    - PG: a half-word write to flash programs it in 52.5 us (BSY); the location must read 0xFFFF (else PGERR, nothing written, except writing
@@ -1441,7 +1488,8 @@ function FlashF1(T,c){
  const diag=(k,m,n)=>{if(T.diag)T.diag(k,m,n)};
  const need=()=>{const f=T.sysclkHz();return f>48e6?2:f>24e6?1:0};
  const latCheck=()=>{const n=need();if((F.acr&7)<n)diag('flashlat','FLASH: SYSCLK is '+(T.sysclkHz()/1e6)+' MHz but FLASH_ACR.LATENCY = '+(F.acr&7)+' (PM0075: '+n+' wait state'+(n>1?'s':'')+' needed above '+(n==2?48:24)+' MHz). A real chip reads wrong instructions now and then: set FLASH->ACR before switching to the faster clock.')};
- T.hook('clock',latCheck);
+ const hlfCheck=()=>{if((F.acr&8)&&T.sysclkHz()>8e6)diag('hlfcya','FLASH: the half-cycle access (HLFCYA) is meant only for a system clock of 8 MHz or less, from the HSI or HSE, never the PLL (RM0008): clear it before going faster.')};
+ T.hook('clock',()=>{latCheck();hlfCheck();if(!(F.acr&0x10)&&T.rcc&&T.rcc.hpre>=8)diag('prftahb','FLASH: the prefetch buffer must stay on when the AHB prescaler divides (RM0008, flash memory chapter): keep PRFTBE = 1.')});
  const busy=()=>T.cy<F.busyTo;
  const stall=s=>{const cyc=Math.round(s*T.sysclk());F.busyTo=T.cy+cyc;T.adv(cyc)};   // the CPU waits: it fetches its code from the flash being programmed
  const eop=()=>{F.sr|=0x20;T.level()};
@@ -1460,7 +1508,10 @@ function FlashF1(T,c){
    const o=a-c.base;switch(o){case 0:return F.acr|(F.acr&0x10?0x20:0);case 0xC:return F.sr|(busy()?1:0);case 0x10:return F.cr|(F.lock?0x80:0)|(F.optwre?0x200:0);
     case 0x1C:return 0x03FFFFFC;case 0x20:return 0xFFFFFFFF}return 0},
   wr(a,n,v){if(a<0x40000000)return;const o=a-c.base;v>>>=0;
-   if(o==0){F.acr=v&0x1F;latCheck();return}
+   if(o==0){const old=F.acr;F.acr=v&0x1F;
+    if((v&7)>2)diag('flashlatres','FLASH: LATENCY = '+(v&7)+' is a reserved value (RM0008: 0, 1 or 2 wait states only). FLASH_ACR_LATENCY_2 is the bit worth 4, not "2 wait states": write the number 2 (or FLASH_ACR_LATENCY_1).');
+    if(((old^v)&0x10)&&(T.sysclkHz()>24e6||(T.rcc&&T.rcc.hpre>=8)))diag('prftbe','FLASH: the prefetch buffer (PRFTBE) may be switched on or off only while SYSCLK is 24 MHz or less and HCLK = SYSCLK (RM0008, flash memory chapter): change it before raising the clock.');
+    latCheck();hlfCheck();return}
    if(o==4){if(F.klock)return;if(F.kstep==0&&v==K1)F.kstep=1;else if(F.kstep==1&&v==K2){F.kstep=0;F.lock=0}else{F.klock=1;F.kstep=0;diag('fkey','FLASH: a wrong key was written to FLASH->KEYR: the FPEC stays locked until the next reset (PM0075 2.3.1).')}return}
    if(o==8){if(F.ostep==0&&v==K1)F.ostep=1;else if(F.ostep==1&&v==K2){F.ostep=0;F.optwre=1}else F.ostep=0;return}
    if(o==0xC){F.sr&=~(v&0x34);T.level();return}
@@ -1577,7 +1628,7 @@ function RtcF1(T,c){
    gives the early-wakeup interrupt (WWDG_IRQn 0) at 0x40. */
 function WdgF1(T,c){
  const I={},W={};
- const freshI=()=>Object.assign(I,{on:0,acc:0,unlock:0,pr:0,rlr:0xFFF,cnt:0xFFF,pvuTo:0,rvuTo:0,lastCy:T.cy,gen:0});
+ const freshI=()=>Object.assign(I,{on:0,acc:0,unlock:0,pr:0,rlr:0xFFF,cnt:0xFFF,pvuTo:0,rvuTo:0,lastCy:T.cy,gen:(I.gen||0)+1,due:null});   // gen goes on: an event from before a reset never matches
  const freshW=()=>Object.assign(W,{cr:0x7F,cfr:0x7F,ewif:0,acc:0,lastCy:T.cy,gen:0});
  freshI();freshW();
  const diag=(k,m,n)=>{if(T.diag)T.diag(k,m,n)};
@@ -1586,7 +1637,11 @@ function WdgF1(T,c){
  // ---- IWDG: the reset comes at a known time; one scheduled event, re-planned at every reload / clock change
  const div=()=>4<<Math.min(6,I.pr);
  const isync=()=>{if(!I.on){I.lastCy=T.cy;return}const dc=T.cy-I.lastCy;I.lastCy=T.cy;if(dc<=0)return;I.acc+=dc/T.sysclk()*LSI/div();const n=Math.floor(I.acc);if(n){I.acc-=n;I.cnt=Math.max(0,I.cnt-n)}};
- const iplan=()=>{const g=++I.gen;if(!I.on)return;const left=(I.cnt+1-I.acc)*div()/LSI;(T.schedExt||T.sched)(T.cy+Math.max(1,Math.ceil(left*T.sysclk())),()=>{if(I.gen!==g)return;isync();if(I.cnt<=0){
+ // A reload only moves the time-out later, so the event already waiting stays: when it comes early it finds the counter above 0 and plans
+ // again. Only an earlier time-out (a shorter PR / RLR, a faster clock) schedules a new event. A program that reloads in a tight loop
+ // would otherwise queue one stale event per reload.
+ const iplan=()=>{if(!I.on){++I.gen;I.due=null;return}const left=(I.cnt+1-I.acc)*div()/LSI,at=T.cy+Math.max(1,Math.ceil(left*T.sysclk()));
+  if(I.due!=null&&I.due<=at&&I.due>T.cy)return;const g=++I.gen;I.due=at;(T.schedExt||T.sched)(at,()=>{if(I.gen!==g)return;I.due=null;isync();if(I.cnt<=0){
    if(T.diag)T.diag('iwdgrst','IWDG: the independent watchdog was not reloaded in time (KR = 0xAAAA): the chip resets (RCC_CSR.IWDGRSTF).',true);T.chipReset(0,'iwdg')}else iplan()})};
  T.hook('clockpre',()=>{isync();wsync()});T.hook('clock',()=>{isync();iplan();wsync();wplan()});
  // ---- WWDG
@@ -1618,7 +1673,7 @@ function WdgF1(T,c){
   unitReset(){freshW()},
   level(){if(W.ewif&&(W.cfr&0x200))T.irq(0)}}}
 /* Small STM32F1 blocks: the CRC calculation unit (RM0008 chapter 4: DR takes 32-bit words, CRC-32 polynomial 0x04C11DB7, initial value
-   0xFFFFFFFF, no reflection; IDR an 8-bit scratch register; CR.RESET; clock RCC_AHBENR.CRCEN) and DBGMCU (0xE0042000): its IDCODE reads 0
+   0xFFFFFFFF, no reflection; IDR an 8-bit scratch register; CR.RESET; clock RCC_AHBENR.CRCEN: a write with the clock off is reported) and DBGMCU (0xE0042000): its IDCODE reads 0
    without a debugger attached (STM32F10x errata ES096: "the debug registers are not accessible by user software"), CR is stored. */
 function MiscF1(T,c){
  const C={dr:0xFFFFFFFF,idr:0},D={cr:0};
@@ -1626,7 +1681,7 @@ function MiscF1(T,c){
  const crc=(x,w)=>{x^=w;for(let i=0;i<32;i++)x=(x&0x80000000)?((x<<1)^0x04C11DB7):(x<<1);return x>>>0};
  return{name:'crc',regions:[[0x40023000,0x40023400],[0xE0042000,0xE0042008]],
   rd(a){if(a>=0xE0042000)return a==0xE0042004?D.cr:0;if(!on())return 0;const o=a-0x40023000;return o==0?C.dr:o==4?C.idr:0},
-  wr(a,n,v){if(a>=0xE0042000){if(a==0xE0042004)D.cr=v&0x7FFF27;return}if(!on())return;const o=a-0x40023000;v>>>=0;if(o==0)C.dr=crc(C.dr,v);else if(o==4)C.idr=v&0xFF;else if(o==8&&(v&1))C.dr=0xFFFFFFFF},
+  wr(a,n,v){if(a>=0xE0042000){if(a==0xE0042004)D.cr=v&0x7FFF27;return}if(!on()){if(T.diag)T.diag('crcclk','The CRC unit was written while its clock is off: set RCC->AHBENR bit 6 (CRCEN) first. Until then it ignores writes and reads 0.');return}const o=a-0x40023000;v>>>=0;if(o==0)C.dr=crc(C.dr,v);else if(o==4)C.idr=v&0xFF;else if(o==8&&(v&1))C.dr=0xFFFFFFFF},
   reset(){C.dr=0xFFFFFFFF;C.idr=0;D.cr=0}}}
 /* STM32F103 (Blue Pill, medium density): Cortex-M3 core + memory map + the F1 peripheral set (RM0008).
    Memory: 64 KB flash at 0x08000000 (aliased at 0), 20 KB SRAM at 0x20000000.
@@ -3100,7 +3155,7 @@ function applyDiagram(d){const T=Object.fromEntries(Object.entries(D).map(([k,v]
  (d.parts||[]).forEach(q=>{const k=T[q.type];if(k&&partOk(k))np.push({id:q.id,type:k,x:snap(q.left||0),y:snap(q.top||0),rot:(((q.rotate||0)/90|0)%4+4)%4,attrs:q.attrs||{},val:2048,down:false})});
  const ok=n=>n.startsWith(BID+':')||np.some(t=>n.startsWith(t.id+':'));parts=np;wires=(d.connections||[]).filter(c=>ok(c[0])&&ok(c[1])).map(c=>{const w=[c[0],c[1],c[2]||'green'],p=wFromWokwi(c[0],c[1],c[3]);if(p)w.pts=p;return w});sel=null;draw()}
 // ---------- inspector
-function bar(){const key=JSON.stringify(sel)+parts.length+wires.length+(sel&&sel.k=='w'&&wires[sel.i]?wires[sel.i][2]+!!wires[sel.i].pts:'')+locked()+(pend||'')+pendN.length;if(key==barKey)return;barKey=key;let h='';const dis=locked()?' disabled':'';
+function bar(){const key=BRD.id+JSON.stringify(sel)+parts.length+wires.length+(sel&&sel.k=='w'&&wires[sel.i]?wires[sel.i][2]+!!wires[sel.i].pts:'')+locked()+(pend||'')+pendN.length;if(key==barKey)return;barKey=key;let h='';const dis=locked()?' disabled':'';
  if(pend&&!locked()){const n=pendN.length;h=`<b>new wire</b><span>from ${pend}${n?' · '+n+' bend'+(n>1?'s':''):''}</span><button data-act="wundo"${n?'':' disabled'}>Undo bend</button><button data-act="wcancel">Cancel</button><span>tap empty spots to bend it, tap the target pin to finish</span>`}
  else if(sel&&sel.k=='p'&&part(sel.id)){const t=part(sel.id),a=t.attrs||(t.attrs={});h=`<b>${t.id}</b><span>${D[t.type].t}</span>`;
   if(t.type=='led')h+=`<select data-a="color"${dis}>${Object.keys(LC).map(c=>`<option${a.color==c?' selected':''}>${c}</option>`).join('')}</select>`;
@@ -3120,11 +3175,13 @@ function bar(){const key=JSON.stringify(sel)+parts.length+wires.length+(sel&&sel
   if(t.type=='pot')h+=`<input type="range" min="0" max="4095" value="${t.val??2048}" data-v="1" title="Turn the knob (works while running)">`;
   h+=`<button data-act="rot"${dis}>Rotate (R)</button><button data-act="del"${dis}>Delete</button>`}
  else if(sel&&sel.k=='w'&&wires[sel.i]){h=`<b>wire</b>`+Object.keys(COL).map(c=>`<button class="sw" data-wc="${c}" title="${c}" style="background:${COL[c]}"${dis}></button>`).join('')+`${wires[sel.i].pts?`<button data-act="autor"${dis}>Auto route</button>`:''}<button data-act="del"${dis}>Delete</button><span>drag a segment sideways to move it · double-click deletes</span>`}
- else h=locked()?'The circuit is locked while the simulation runs. You can still press buttons and turn potentiometers.':'Select a part or wire to edit it · + adds parts · Delete removes · R rotates';$('insp').innerHTML=h}
+ else{h=locked()?'The circuit is locked while the simulation runs. You can still press buttons and turn potentiometers.':'Select a part or wire to edit it · + adds parts · Delete removes · R rotates';
+  if(BRD.id=='bluepill')h+=`<span title="The STM32F103's own temperature, read by its ADC temperature sensor (channel 16). Works while running.">chip temperature</span><input type="range" min="-40" max="105" value="${chipTemp}" data-ct="1" style="width:110px"><span id="ctv">${chipTemp} °C</span>`}
+ $('insp').innerHTML=h}
 function delSel(){if(locked()||!sel)return;if(sel.k=='w')wires.splice(sel.i,1);else{const id=sel.id;parts=parts.filter(t=>t.id!=id);wires=wires.filter(w=>!w[0].startsWith(id+':')&&!w[1].startsWith(id+':'))}sel=null;draw()}
 function rotSel(){if(locked()||!sel||sel.k!='p')return;const t=part(sel.id),r0=t.rot||0,b0=wBadSet();t.rot=(r0+1)%4;if(wNewBad(b0)){t.rot=r0;wFlash('Not rotated: its wires would lie on top of other wires')}draw()}
 $('insp').addEventListener('click',e=>{const g=e.target;if(g.dataset.act=='del')delSel();if(g.dataset.act=='rot')rotSel();if(g.dataset.act=='wundo')wUndoBend();if(g.dataset.act=='wcancel')wCancel();if(g.dataset.act=='autor'&&sel&&sel.k=='w'&&!locked())wAutoRoute(wires[sel.i]);if(g.dataset.act=='eeclear'&&!locked()){const q=sel&&sel.k=='p'&&part(sel.id);if(q){q.mem=null;draw()}}if(g.dataset.wc&&sel&&!locked()){wires[sel.i][2]=g.dataset.wc;draw()}});
-$('insp').addEventListener('input',e=>{const g=e.target,t=sel&&sel.k=='p'&&part(sel.id);if(!t)return;if(g.dataset.v){t.val=+g.value;draw();return}if(g.dataset.sv){(t.attrs=t.attrs||{})[g.dataset.sv]=g.value;ver++;if(M&&M.setPin)M.setPin();draw();return}if(locked())return;if(g.dataset.a){(t.attrs=t.attrs||{})[g.dataset.a]=g.value;delete DV[t.id];draw()}});
+$('insp').addEventListener('input',e=>{const g=e.target,t=sel&&sel.k=='p'&&part(sel.id);if(g.dataset.ct){chipTemp=+g.value;const v=$('ctv');if(v)v.textContent=chipTemp+' °C';return}if(!t)return;if(g.dataset.v){t.val=+g.value;draw();return}if(g.dataset.sv){(t.attrs=t.attrs||{})[g.dataset.sv]=g.value;ver++;if(M&&M.setPin)M.setPin();draw();return}if(locked())return;if(g.dataset.a){(t.attrs=t.attrs||{})[g.dataset.a]=g.value;delete DV[t.id];draw()}});
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key=='Enter'){e.preventDefault();doRun();return}if((e.ctrlKey||e.metaKey)&&(e.key=='b'||e.key=='B')){e.preventDefault();doBuild();return}
  if(pend&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){if(e.key=='Escape'){wCancel();return}if(e.key=='Backspace'||e.key=='Delete'){e.preventDefault();if(pendN.length)wUndoBend();else wCancel();return}}
  if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||!sel)return;if(e.key=='Delete'||e.key=='Backspace'){e.preventDefault();delSel()}if((e.key=='r'||e.key=='R'))rotSel();if(e.key=='Escape'){sel=null;pend=null;draw()}});
@@ -3290,6 +3347,7 @@ function doRun(){audioEnsure();if(run||building||!FW||!FW.bytes)return;if(FW.dir
 function initS(){S={};BN.forEach(b=>{if(BRD.gpio.test(b.l))S[b.l]={m:'INPUT',o:0,pw:null}})}
 function refreshLV(){const f=netf();for(let p=0;p<BRD.ports;p++)for(let i=0;i<BRD.npins;i++){const n=pn(p,i);if(!S[n]){LV[p][i]=0;continue}const o=sense(f,BID+':'+n);LV[p][i]=o.lo?0:o.hi?1:o.an!=null?(o.an>2047?1:0):i2cPulled(f,BID+':'+n)?1:2}lvv=ver}
 const simNow=()=>M?simT+(M.cy-tickC0)/tickClk:simT;
+let chipTemp=25;   // C: the Blue Pill's die temperature, changed with the "chip temperature" slider (works while running)
 const HOST={
  gpio(p,i,q){const s=S[pn(p,i)];if(!s)return;let m='INPUT',o=q.odr;if(q.mode){if(q.cnf&1){if(q.odr)m='INPUT';else{m='OUTPUT';o=0}}else m='OUTPUT'}else if(q.cnf==2)m=q.odr?'INPUT_PULLUP':'INPUT';
   s.m=m;s.o=o;s.af=!!(q.mode&&q.cnf>=2);s.od=!!(q.mode&&q.cnf==3);if(s.od){s.m='OUTPUT';s.o=1}s.pd=!q.mode&&q.cnf==2&&!q.odr;if(m!='OUTPUT')s.pw=null;ver++;laSample();scSample();devStep(simNow());rdraw()},
@@ -3298,7 +3356,8 @@ const HOST={
  uartTx(k,c,brr,fmt){if(!M||!brr)return;const n=UTX[k],bit=brr/M.sysclk(),t=Math.max(simNow(),txEnd[k]),f={...fmtOf(fmt),c},nb=fBits(f);termTx(k,c,t,bit,fmt);if(!S[n]){txEnd[k]=t+nb*bit;return}UARTON[n]=1;laRec(n,Math.max(0,t-bit),1);for(let b=0;b<=nb-f.sb;b++)laRec(n,t+b*bit,fBit(f,b));txEnd[k]=t+nb*bit},   // fmt: the chip's frame format (8N1 if not given)
  readPin(p,i,cnf,odr){if(lvv!==ver||(DRVP&&(M.cy>>9)!==drvC)){drvC=M.cy>>9;if(DRVP)NCv=-1;refreshLV()}const v=LV[p][i];return v==2?(cnf==2?odr:0):v},
  analog(ch){const n=BRD.adcPin(ch);return n?aread(n):0},
- analogR(ch){const n=BRD.adcPin(ch);return n?ares(n):Infinity},   // source resistance (ohms) of what drives that ADC pin; Infinity = floating
+ analogR(ch){const n=BRD.adcPin(ch);return n?ares(n):Infinity},
+ dieTemp(){return chipTemp},          // the chip's temperature in C (Blue Pill: the ADC's temperature sensor, channel 16); set in the bar under the board   // source resistance (ohms) of what drives that ADC pin; Infinity = floating
  aout(){scSample()},                   // an analog output (the DAC) changed: a scope probe on that net records the new level
  serial(){},   // shown through uartTx: the Serial Monitor samples the TX line at its own baud rate (terminal.js)
  diag(m,note){if(note)return;const c=$('con');if(sbuf){c.textContent+=sbuf;sbuf=''}if(c.textContent&&!c.textContent.endsWith('\n'))c.textContent+='\n';log('⚠ '+m)}};   // the chip's notes on mistakes real silicon punishes (and events such as a watchdog reset)
@@ -3322,11 +3381,23 @@ $('fl').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;try{const im
 const hx=v=>'0x'+(v>>>0).toString(16).padStart(8,'0');
 function regsDraw(){if(dockT!='regs')return;const el=$('regs');if(!M){el.textContent=run?'':'Not running. Press Run to see live CPU state.';return}const r=M.r;let t='';
  for(let i=0;i<13;i+=2)t+=('R'+i).padEnd(4)+hx(r[i])+(i<12?'   '+('R'+(i+1)).padEnd(4)+hx(r[i+1]):'')+'\n';
- t+='SP  '+hx(r[13])+'   LR  '+hx(r[14])+'\nPC  '+hx(r[15])+'   xPSR flags  N'+M.N+' Z'+M.Z+' C'+M.C+' V'+M.V+'   IPSR '+M.ipsr+'\n';
+ t+='SP  '+hx(r[13])+'   LR  '+hx(r[14])+'\nPC  '+hx(r[15])+'   xPSR flags  N'+M.N+' Z'+M.Z+' C'+M.C+' V'+M.V+'   IPSR '+M.ipsr+'   PRIMASK '+(M.primask?1:0)+'   BASEPRI 0x'+((M.basepri||0)>>>0).toString(16)+'\n';
  t+='cycles '+M.cy+'   clock '+(M.sysclk()/1e6)+' MHz   SysTick '+(M.st.ctrl&1?'on':'off')+' load '+M.st.load+'\n\n';
  t+=BRD.id=='lpc1768'?lpcRegs():f1Regs();
  t+='\nNVIC enabled '+hx(M.nvEn[0])+' '+hx(M.nvEn[1])+'   pending '+hx(M.nvPend[0])+' '+hx(M.nvPend[1])+'   active '+(M.act.length?M.act.join(','):'none');el.textContent=t}
-function f1Regs(){let t='';['A','B','C'].forEach((n,p)=>{const g=M.gp[p];t+='GPIO'+n+'  CRL '+hx(g.crl)+'  CRH '+hx(g.crh)+'  ODR 0x'+g.odr.toString(16).padStart(4,'0')+'  IDR 0x'+(()=>{let v=0;for(let i=0;i<16;i++)v|=M.pinIn(p,i)<<i;return v})().toString(16).padStart(4,'0')+(M.clkOn(2,2+p)?'':'   (clock off)')+'\n'});return t}
+function f1Regs(){let t='';['A','B','C'].forEach((n,p)=>{const g=M.gp[p];t+='GPIO'+n+'  CRL '+hx(g.crl)+'  CRH '+hx(g.crh)+'  ODR 0x'+g.odr.toString(16).padStart(4,'0')+'  IDR 0x'+(()=>{let v=0;for(let i=0;i<16;i++)v|=M.pinIn(p,i)<<i;return v})().toString(16).padStart(4,'0')+(M.clkOn(2,2+p)?'':'   (clock off)')+'\n'});
+ // the clock tree and the timers: registers whose reading changes nothing (no status registers with read-to-clear sequences)
+ const R=a=>M.rd(a,4)>>>0,mhz=f=>+(f/1e6).toFixed(3)+' MHz';
+ t+='\nRCC    CR '+hx(R(0x40021000))+'  CFGR '+hx(R(0x40021004))+'  AHBENR '+hx(R(0x40021014))+'  APB2ENR '+hx(R(0x40021018))+'  APB1ENR '+hx(R(0x4002101C))+'\n';
+ if(M.pclk1)t+='       HCLK '+mhz(M.sysclk())+'  PCLK1 '+mhz(M.pclk1())+'  PCLK2 '+mhz(M.pclk2())+'  timers APB1 '+mhz(M.timclk(1))+'  APB2 '+mhz(M.timclk(2))+'\n';
+ t+='FLASH  ACR '+hx(R(0x40022000))+'  (LATENCY '+(R(0x40022000)&7)+')  SR '+hx(R(0x4002200C))+'  CR '+hx(R(0x40022010))+'  OBR '+hx(R(0x4002201C))+'  WRPR '+hx(R(0x40022020))+'\n';
+ [['TIM1',0x40012C00,2,11],['TIM2',0x40000000,1,0],['TIM3',0x40000400,1,1],['TIM4',0x40000800,1,2]].forEach(([n,b,bus,bit])=>{if(!M.clkOn(bus,bit))return;
+  t+=n.padEnd(7)+'CR1 '+hx(R(b))+'  PSC '+R(b+0x28)+'  ARR '+R(b+0x2C)+'  CNT '+R(b+0x24)+'  SR '+hx(R(b+0x10))+'\n'});
+ // the ADCs: read from the model's state, not through M.rd (reading ADC_DR would clear EOC)
+ // the USARTs (SR without the read that starts the ORE / FE / NE / PE clearing sequence)
+ if(M.us&&M.usSr)[[2,14],[1,17],[1,18]].forEach(([bus,bit],k)=>{const u=M.us[k];if(!u||!M.clkOn(bus,bit))return;t+=('USART'+(k+1)).padEnd(7)+'CR1 '+hx(u.cr1)+'  BRR '+u.brr+'  SR '+hx(M.usSr(k))+'  CR2 '+hx(u.cr2)+'  CR3 '+hx(u.cr3)+'\n'});
+ if(M.adcs)M.adcs.forEach((a,k)=>{if(!M.clkOn(2,9+k))return;t+=('ADC'+(k+1)).padEnd(7)+'CR1 '+hx(a.cr1)+'  CR2 '+hx(a.cr2|(a.cal?4:0)|(a.pon?1:0))+'  SR '+hx(a.sr)+'  DR '+a.dr+'  HTR '+a.htr+'  LTR '+a.ltr+'  SQR3 '+hx(a.sqr[2])+'\n'});
+ return t}
 function lpcRegs(){const sc=M.sc;let t='SC    PCONP '+hx(sc.pconp)+'  PLL0STAT '+hx(M.rd(0x400FC088,4))+'  CCLKCFG '+sc.cclkcfg+'  FLASHCFG '+hx(sc.flashcfg)+'\n';
  for(let p=0;p<5;p++){let v=0;for(let i=0;i<32;i++)v|=M.pinIn(p,i)<<i;t+='FIO'+p+'  DIR '+hx(M.gp.dir[p])+'  PIN '+hx(v)+'  SET '+hx(M.gp.out[p])+'  MASK '+hx(M.gp.mask[p])+'\n'}
  M.tmr.forEach((x,k)=>{t+='TIMER'+k+'  TCR '+x.tcr+'  TC '+hx(x.tc)+'  PR '+x.pr+'  MCR '+x.mcr.toString(16)+'  IR '+x.ir.toString(16)+((sc.pconp>>[1,2,22,23][k])&1?'':'   (power off)')+'\n'});
@@ -6029,9 +6100,892 @@ int main(void) {
 // (0 for 0.4 ms, 1 for 0.3 ms, then 0) and each release (1 for 0.5 ms, 0 for 0.3 ms, then 1): code that counts every edge moves 3 LEDs.
 function pbButton(t,presses){for(const [t0,d] of presses){const a=t-t0,r=t-t0-d;if(a<0)break;
   if(a<d)return a<0.0004?0:a<0.0007?1:0;if(r<0.0008)return r<0.0005?1:0}return 1}
+// the time of the button's next change after t (null: no more), for inputs that should be seen at once (pbNextIn)
+function pbButtonNext(t,presses){for(const [t0,d] of presses)for(const x of [t0,t0+0.0004,t0+0.0007,t0+d,t0+d+0.0005,t0+d+0.0008])if(x>t)return x;return null}
 // which chaser LED is lit at time t: '0' to '3', '' for none, or the list like '0,2'
 function pbLit(H,t){const on=['P1.18','P1.19','P1.20','P1.21'].map((p,i)=>H.levelAt(p,t)===1?i:-1).filter(i=>i>=0);return on.join(',')}
 function pbLitText(l){if(!l)return 'no LED is lit';const p=l.split(',').map(i=>'P1.'+(18+ +i));return (p.length>1?p.join(' and ')+' are':p[0]+' is')+' lit'}
+// ---------- Practice problems (the website's Practice tab): each problem works on more than one board, like a LeetCode problem in any
+// language. A problem has one PROBLEMS entry per board, id "<base>--<board>" (e.g. pr-blink--bluepill); problem-mode.js opens
+// /simulator/?problem=<base>&board=<board>. The checks are written once, from the board's pins (PRB), so both boards are judged alike.
+// PRACTICE_META is the list the website shows, in order; each entry's boards are filled in at the end from the variants that exist.
+// tools/build-site.js loads this file (with problems-data.js) in a sandbox to build /practice/.
+
+const PRB={
+ lpc1768:{name:'LPC1768',short:'LPC1768',hz:4e6,led:'P1.18',btn:'P2.11',btnHow:'P2.11 (EINT1), to GND',tx:'P0.2 (TXD0)',rx:'P0.3 (RXD0)',baud:9600,
+  pwm:'P1.18',pwmHow:'P1.18 (PWM1.1)',adc:'P1.31',adcCh:5,adcHow:'P1.31 (AD0.5)',v33:'lpc1768:3V3.3',gnd:'lpc1768:GND.3',x:150,y:380,dx:70},
+ bluepill:{name:'STM32 Blue Pill',short:'Blue Pill',hz:8e6,led:'PA5',btn:'PA0',btnHow:'PA0 (EXTI0), to GND',tx:'PA9 (USART1 TX)',rx:'PA10 (USART1 RX)',baud:115200,
+  pwm:'PA6',pwmHow:'PA6 (TIM3_CH1)',adc:'PA1',adcCh:1,adcHow:'PA1 (ADC1_IN1)',v33:'bluepill:3V3.2',gnd:'bluepill:GND.3',x:360,y:240,dx:70}};
+
+const PRACTICE_META=[
+ {id:'pr-blink',n:1,title:'Blink an LED',topic:'GPIO',diff:'Easy'},
+ {id:'pr-button-led',n:2,title:'Light the LED while the button is held',topic:'GPIO',diff:'Easy'},
+ {id:'pr-count-presses',n:3,title:'Count button presses',topic:'GPIO',diff:'Easy'},
+ {id:'pr-hello',n:4,title:'Hello over the serial port',topic:'UART',diff:'Easy'},
+ {id:'pr-echo',n:5,title:'Echo in capitals',topic:'UART',diff:'Easy'},
+ {id:'pr-systick',n:6,title:'A millisecond clock with SysTick',topic:'Timers',diff:'Easy'},
+ {id:'pr-pwm-led',n:7,title:'Dim an LED with PWM',topic:'PWM',diff:'Easy'},
+ {id:'pr-pot',n:8,title:'Read a potentiometer',topic:'ADC and DAC',diff:'Easy'},
+ {id:'pr-button-irq',n:9,title:'Toggle the LED from an interrupt',topic:'Interrupts',diff:'Medium'},
+ {id:'pr-timer-blink',n:10,title:'Blink from a timer interrupt',topic:'Timers',diff:'Medium'},
+ {id:'pr-traffic',n:11,title:'Interrupt-driven pedestrian crossing',topic:'Interrupts',diff:'Medium'},
+ {id:'pr-sonar',n:12,title:'Ultrasonic distance meter',topic:'Timers',diff:'Medium'},
+ {id:'pr-servo',n:13,title:'Servo sweep',topic:'PWM',diff:'Medium'},
+ {id:'pr-dac-sine',n:14,title:'A sine wave from the DAC',topic:'ADC and DAC',diff:'Medium',why:'the STM32F103 on the Blue Pill has no DAC.'},
+ {id:'pr-cli',n:15,title:'A command line over the serial port',topic:'UART',diff:'Medium'},
+ {id:'pr-hang',n:16,title:'Recover from a hang with the watchdog',topic:'Watchdog and power',diff:'Medium'},
+ {id:'pr-weather',n:17,title:'Weather station on I2C',topic:'I2C',diff:'Hard'},
+ {id:'pr-tft',n:18,title:'Colour bars on a TFT display',topic:'SPI',diff:'Hard'},
+ {id:'pr-dac-dma',n:19,title:'A sine wave by DMA',topic:'ADC and DAC',diff:'Hard',why:'the STM32F103 on the Blue Pill has no DAC.'},
+ {id:'pr-process',n:20,title:'Watchdog-protected tank controller',topic:'Watchdog and power',diff:'Hard'}];
+
+// --- small helpers shared by the checks
+const prBtn=(b,presses)=>{const f=t=>pbButton(t,presses);f.next=t=>pbButtonNext(t,presses);return{[PRB[b].btn]:f}};
+function prCircuit(b,parts){const B=PRB[b],ps=[],ws=[];parts.forEach((p,i)=>{const x=B.x+i*B.dx,id=p.id||p.type+(i+1);
+  ps.push({id,type:p.type,x:p.x!=null?p.x:x,y:p.y!=null?p.y:B.y,attrs:p.attrs||{}});for(const [a,pin,c] of p.wires)ws.push([id+':'+a,pin.includes(':')?pin:b+':'+pin,c||'green'])});
+ return{parts:ps,wires:ws}}
+const prLedPart=(b,pin,color)=>({type:'led',attrs:{color:color||'red'},wires:[['A',pin,'green'],['C',PRB[b].gnd,'black']]});
+const prBtnPart=b=>({type:'btn',attrs:{color:'blue'},wires:[['1.l',PRB[b].btn,'blue'],['2.l',PRB[b].gnd,'black']]});
+const prPotPart=b=>({type:'pot',wires:[['SIG',PRB[b].adc,'orange'],['VCC',PRB[b].v33,'red'],['GND',PRB[b].gnd,'black']]});
+const prSer=s=>s.replace(/\n/g,'\\n').slice(0,60);
+function prBaud(H,b){const want=PRB[b].baud,got=H.baud.length?pbMed(H.baud):null;if(got==null)return 'The serial port never sent a character.';
+ return Math.abs(got-want)/want<0.025||'The serial port runs at '+Math.round(got)+' baud; it should be '+want+' (within 2.5 %).'}
+
+// register one problem on the given boards: def(b) returns the board's PROBLEMS entry (text, starter, circuit, run, checks, pins)
+function prDefine(base,boards,def){const meta=PRACTICE_META.find(x=>x.id===base);
+ for(const b of boards){const P=def(b);P.board=b;P.title=meta.title;P.lab=true;P.url='/practice/';
+  P.tags=['Practice',meta.diff,meta.topic];P.practice={base,board:b,boards:null,n:meta.n,diff:meta.diff,topic:meta.topic,why:meta.why};
+  P.hints=P.hints||[];P.steps=P.steps||[];PROBLEMS[base+'--'+b]=P}}
+// a lab of the LPC1768 course as a practice problem: the same text, circuit, starter and checks; its reference solution is reused (sol)
+function prFromLab(lab,pins){return()=>{const L=PROBLEMS[lab],P=Object.assign({},L,{sol:lab,pins});delete P.course;delete P.lesson;delete P.note;if(L.note)P.note=L.note;return P}}
+const BOTH=['lpc1768','bluepill'];
+
+// ---------- 1. Blink an LED
+prDefine('pr-blink',BOTH,b=>{const B=PRB[b],lpc=b==='lpc1768';return{
+ pins:[['LED',B.led]],
+ text:`Make the LED on <code>${B.led}</code> blink: 250 ms on, 250 ms off, for ever. The core runs at ${B.hz/1e6} MHz from its internal oscillator.`,
+ steps:[`Make <code>${B.led}</code> an output.`,`Start SysTick so it counts one tick every millisecond (${B.hz/1000} cycles).`,'In the loop: LED on, wait 250 ms, LED off, wait 250 ms.'],
+ hints:[`SysTick counts LOAD + 1 cycles per tick, so LOAD = ${B.hz/1000} − 1 for 1 ms.`,lpc?'On the LPC1768, FIODIR makes a pin an output; FIOSET and FIOCLR switch it.':'On the Blue Pill, each pin has 4 bits in CRL or CRH; 0x2 is a 2 MHz push-pull output. ODR switches the pin.'],
+ circuit:prCircuit(b,[prLedPart(b,B.led)]),run:{tmax:2.0},
+ starter:lpc?`#include <stdint.h>
+#include "lpc17xx.h"
+
+/* LED on P1.18. The core runs at 4 MHz (internal oscillator). */
+static volatile uint32_t ms;
+void SysTick_Handler(void) { ms++; }
+
+static void delay_ms(uint32_t n) { uint32_t s = ms; while (ms - s < n); }
+
+int main(void) {
+    /* TODO 1: make P1.18 an output */
+    /* TODO 2: SysTick: one tick every 1 ms, with its interrupt */
+    for (;;) {
+        /* TODO 3: LED on, wait 250 ms, LED off, wait 250 ms */
+    }
+}
+`:`#include <stdint.h>
+#include "stm32f1.h"
+
+/* LED on PA5. The core runs at 8 MHz (HSI). */
+static volatile uint32_t ms;
+void SysTick_Handler(void) { ms++; }
+
+static void delay_ms(uint32_t n) { uint32_t s = ms; while (ms - s < n); }
+
+int main(void) {
+    /* TODO 1: clock GPIOA and make PA5 an output */
+    /* TODO 2: SysTick: one tick every 1 ms, with its interrupt */
+    for (;;) {
+        /* TODO 3: LED on, wait 250 ms, LED off, wait 250 ms */
+    }
+}
+`,
+ checks:[
+  {t:`${B.led} is an output`,f:H=>H.isOut(B.led)||`${B.led} is not an output, so the LED can never light.`},
+  {t:'About 250 ms on and 250 ms off',f:H=>{const h=H.halves(B.led);if(h.length<2)return `${B.led} changed ${H.edges(B.led).length} times in 2 s. Switch it, wait 250 ms, and switch it back. If your code does, the wait is far too long: SysTick LOAD should be ${B.hz/1000} - 1 for 1 ms.`;const m=pbMed(h);
+    return Math.abs(m-0.25)<=0.005||`The LED changes every ${pbMs(m)}; it should be 250 ms. ${m<0.01?'That is too fast to see: wait between on and off.':'Check SysTick LOAD.'}`}},
+  {t:'It keeps blinking',f:H=>H.edges(B.led).length>=6||`Only ${H.edges(B.led).length} changes in 2 s: the blinking stops.`}]}});
+
+// ---------- 2. Light the LED while the button is held
+prDefine('pr-button-led',BOTH,b=>{const B=PRB[b],lpc=b==='lpc1768',P=[[0.15,0.20],[0.50,0.10],[0.75,0.15]];return{
+ pins:[['LED',B.led],['Button',B.btnHow]],
+ text:`The button on <code>${B.btn}</code> connects the pin to GND when pressed. Keep the LED on <code>${B.led}</code> lit exactly while the button is held, and off the rest of the time.`,
+ steps:[`Make <code>${B.led}</code> an output.`,`Make <code>${B.btn}</code> an input with its pull-up on, so it reads 1 when the button is up.`,'In the loop, read the button and copy it (inverted) to the LED.'],
+ hints:['Pressed reads 0 (the button pulls the pin to GND); released reads 1 (the pull-up).',lpc?'At reset P2.11 is already an input with its pull-up on (PINMODE = 00). Read it with LPC_GPIO2->FIOPIN.':'An input with a pull-up is CNF/MODE = 0x8 (GPIO_IN_PULL) with the pin\'s ODR bit set to 1. Read it with GPIOA->IDR.'],
+ circuit:prCircuit(b,[prLedPart(b,B.led),prBtnPart(b)]),run:{tmax:1.0,inputs:prBtn(b,P)},
+ starter:lpc?`#include <stdint.h>
+#include "lpc17xx.h"
+
+/* LED on P1.18, button on P2.11 (to GND). */
+int main(void) {
+    /* TODO 1: P1.18 output (P2.11 is an input with a pull-up after reset) */
+    for (;;) {
+        /* TODO 2: LED on while P2.11 reads 0, off while it reads 1 */
+    }
+}
+`:`#include <stdint.h>
+#include "stm32f1.h"
+
+/* LED on PA5, button on PA0 (to GND). */
+int main(void) {
+    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN;
+    /* TODO 1: PA5 output; PA0 input with its pull-up */
+    for (;;) {
+        /* TODO 2: LED on while PA0 reads 0, off while it reads 1 */
+    }
+}
+`,
+ checks:[
+  {t:`${B.led} is an output`,f:H=>H.isOut(B.led)||`${B.led} is not an output.`},
+  prPullCheck(b),
+  {t:'The LED is off while the button is up',f:H=>{for(const t of [0.10,0.40,0.65,0.95]){const v=H.levelAt(B.led,t);if(v!==0)return `At ${pbMs(t)} the button is up but the LED is ${v===1?'on':'not driven'}.${v===1?' Is the logic the wrong way round? Pressed reads 0.':''}`}return true}},
+  {t:'The LED is on while the button is held',f:H=>{for(const [t0,d] of P){const t=t0+d/2,v=H.levelAt(B.led,t);if(v!==1)return `At ${pbMs(t)} the button is held but the LED is off. ${lpc?'Read LPC_GPIO2->FIOPIN bit 11.':'Is the pull-up on? PA0 needs CNF = input with pull, and ODR bit 0 = 1.'}`}return true}},
+  {t:'It follows the button within 5 ms',f:H=>{for(const [t0,d] of P){const on=H.edges(B.led).find(e=>e>=t0-0.001&&e<t0+0.05);if(on==null||on-t0>0.005)return `The LED came on ${on==null?'late or never':pbMs(on-t0)+' after the press'}; read the button in a fast loop.`}return true}}]}});
+
+// ---------- 3. Count button presses
+prDefine('pr-count-presses',BOTH,b=>{const B=PRB[b],lpc=b==='lpc1768',P=[[0.20,0.10],[0.50,0.10],[0.80,0.30]];return{
+ pins:[['Button',B.btnHow],['Serial out',B.tx+', '+B.baud+' baud']],
+ text:`Count the presses of the button on <code>${B.btn}</code> and print the count after each press, like <code>presses = 1</code>. A real button bounces: one press gives several quick edges, but it must count once.`,
+ steps:['Set up the serial port.',`Watch <code>${B.btn}</code>: when it goes from 1 to 0, a press may be starting.`,'Wait 20 ms; if it is still 0, count it, print the count, then wait for the release and 20 ms more.'],
+ hints:['Counting every falling edge counts 2 or 3 per press, because the contacts bounce for about a millisecond.','Print with \\r\\n at the end of each line.'],
+ expect:'presses = 1\npresses = 2\npresses = 3',
+ circuit:prCircuit(b,[prBtnPart(b)]),run:{tmax:1.4,inputs:prBtn(b,P)},
+ starter:prUartStarter(b,{what:`Button on ${B.btn} (to GND).`,setup:lpc?'    /* P2.11 is an input with its pull-up after reset */':'    /* TODO 1: PA0 input with its pull-up */',
+  loop:'        /* TODO 2: when the button reads 0, wait 20 ms and look again; if still 0: add one to a count,\n           print "presses = <n>" and \\r\\n, wait for the release, then wait 20 ms more */'}),
+ checks:[
+  {t:'The serial port runs at '+B.baud+' baud',f:H=>prBaud(H,b)},
+  prPullCheck(b),
+  {t:'Three presses print 1, 2 and 3',f:H=>{const want='presses = 1\npresses = 2\npresses = 3\n';if(H.ser===want)return true;
+    if(!H.ser)return 'Nothing arrived on the Serial Monitor.';const n=(H.ser.match(/presses = /g)||[]).length;
+    return n>3?`${n} lines for 3 presses: each bounce is counted. Wait 20 ms and check the pin again before counting.`:`The Serial Monitor shows "${prSer(H.ser)}"; expected presses = 1, 2 and 3, one per line.`}},
+  {t:'Each line comes soon after its press',f:H=>{for(let i=0;i<3;i++){const at=H.serAt('presses = '+(i+1)+'\n');if(at==null)return 'Line '+(i+1)+' is missing.';const d=at-P[i][0];
+    if(d<0||d>0.06)return `presses = ${i+1} came ${pbMs(d)} after the press; it should be within about 20–40 ms.`}return true}}]}});
+// a starter with the serial port and a millisecond clock already written: o = {what, setup, loop, systick (default true), top}
+function prUartStarter(b,o){const lpc=b==='lpc1768',L=PRB[b].hz/1000,st=o.systick!==false;
+ const head=lpc?`#include <stdint.h>
+#include "lpc17xx.h"
+
+/* ${o.what} Serial on UART0 (P0.2 TX, P0.3 RX), 9600 baud: PCLK is 1 MHz after reset. */`:`#include <stdint.h>
+#include "stm32f1.h"
+
+/* ${o.what} Serial on USART1 (PA9 TX, PA10 RX), 115200 baud at 8 MHz. */`;
+ const uart=lpc?`static void uart_init(void) {
+    LPC_PINCON->PINSEL0 = (LPC_PINCON->PINSEL0 & ~(0xFu << 4)) | (1u << 4) | (1u << 6);   /* P0.2 TXD0, P0.3 RXD0 */
+    LPC_UART0->LCR = 0x83;                       /* 8N1, divisor latch open */
+    LPC_UART0->DLL = 6; LPC_UART0->DLM = 0;
+    LPC_UART0->FDR = (12u << 4) | 1u;            /* 1 MHz / (16 x 6 x 13/12) = 9615 baud */
+    LPC_UART0->LCR = 0x03;                       /* close the latch */
+    LPC_UART0->FCR = 7;                          /* FIFOs on */
+}
+static void uart_putc(char c) { while (!(LPC_UART0->LSR & 0x20)); LPC_UART0->THR = c; }`:`static void uart_init(void) {
+    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_USART1EN;
+    gpio_cfg(GPIOA, 9, GPIO_AF_PP_2MHZ);         /* TX; RX (PA10) is a floating input after reset */
+    USART1->BRR = 69;                            /* 8 MHz / 115200 */
+    USART1->CR1 = (1u << 13) | (1u << 3) | (1u << 2);   /* UE, TE, RE */
+}
+static void uart_putc(char c) { while (!(USART1->SR & 0x80)); USART1->DR = c; }`;
+ return `${head}
+${st?`static volatile uint32_t ms;
+void SysTick_Handler(void) { ms++; }
+static void delay_ms(uint32_t n) { uint32_t s = ms; while (ms - s < n); }
+`:''}${o.top||''}
+${uart}
+static void uart_puts(const char *s) { while (*s) uart_putc(*s++); }
+static void uart_num(uint32_t v) { char b[11]; int i = 0; do { b[i++] = '0' + v % 10; v /= 10; } while (v); while (i) uart_putc(b[--i]); }
+
+int main(void) {
+${st?`    SysTick->LOAD = ${L} - 1; SysTick->VAL = 0; SysTick->CTRL = 7;   /* 1 ms */
+`:''}    uart_init();
+${o.setup?o.setup+'\n':''}    for (;;) {
+${o.loop}
+    }
+}
+`}
+// the button pin must have its pull-up on: without it a real board reads noise while the button is up (the simulator cannot show that)
+function prPullCheck(b){const B=PRB[b];return{t:`${B.btn} is an input with its pull-up`,f:H=>{
+ if(b==='lpc1768'){const m=(H.reg(0x4002C050)>>22)&3;return m===0||`PINMODE4 bits 23:22 are ${m.toString(2).padStart(2,'0')}: P2.11 needs 00 (pull-up), or it floats while the button is up.`}
+ const nib=H.reg(0x40010800)&15,od=H.reg(0x4001080C)&1;if(nib!==8)return `PA0 is set to 0x${nib.toString(16)}; it should be 0x8 (input with pull-up/down): gpio_cfg(GPIOA, 0, GPIO_IN_PULL).`;
+ return od===1||'PA0 has a pull-DOWN: set ODR bit 0 to 1 for a pull-up, or the pin reads 0 with the button up.'}}}
+
+// ---------- 4. Hello over the serial port
+prDefine('pr-hello',BOTH,b=>{const B=PRB[b],lpc=b==='lpc1768';return{
+ pins:[['Serial out',B.tx+', '+B.baud+' baud']],
+ text:`Send <code>Hello, PinForge!</code> and a new line once, over the serial port at ${B.baud} baud, 8 data bits, no parity, 1 stop bit.`,
+ steps:[lpc?'Give P0.2 to UART0 (PINSEL0).':'Clock GPIOA and USART1; PA9 is an alternate-function push-pull output.',lpc?'Set the baud rate: PCLK is 1 MHz after reset.':'Set the baud rate: BRR = 8 MHz / 115200.','Send each character when the transmitter has room, then \\r\\n.'],
+ hints:[lpc?'With PCLK = 1 MHz, DLL = 6 and FDR = 0xC1 (MULVAL 12, DIVADDVAL 1) give 9615 baud, 0.2 % off.':'8 000 000 / 115 200 = 69.4, so BRR = 69 (0.6 % off).',lpc?'Wait for LSR bit 5 (THRE) before writing THR.':'Wait for SR bit 7 (TXE) before writing DR.'],
+ expect:'Hello, PinForge!',
+ circuit:{parts:[],wires:[]},run:{tmax:0.3},
+ starter:lpc?`#include <stdint.h>
+#include "lpc17xx.h"
+
+/* Serial on UART0: TXD0 is P0.2. PCLK = 1 MHz after reset. */
+int main(void) {
+    /* TODO 1: P0.2 = TXD0 */
+    /* TODO 2: 8N1 at 9600 baud (divisor latch, DLL, DLM, FDR) */
+    /* TODO 3: send "Hello, PinForge!\\r\\n" */
+    for (;;);
+}
+`:`#include <stdint.h>
+#include "stm32f1.h"
+
+/* Serial on USART1: TX is PA9. The core runs at 8 MHz. */
+int main(void) {
+    /* TODO 1: clock GPIOA and USART1; PA9 alternate-function push-pull */
+    /* TODO 2: 115200 baud, transmitter on */
+    /* TODO 3: send "Hello, PinForge!\\r\\n" */
+    for (;;);
+}
+`,
+ checks:[
+  {t:'The serial port runs at '+B.baud+' baud',f:H=>prBaud(H,b)},
+  {t:'It sends Hello, PinForge! once',f:H=>H.ser==='Hello, PinForge!\n'||(H.ser?`The Serial Monitor shows "${prSer(H.ser)}".${/Hello, PinForge!\nHello/.test(H.ser)?' It is sent more than once: send it before the loop.':''}`:'Nothing arrived on the Serial Monitor.')}]}});
+
+// ---------- 5. Echo in capitals
+prDefine('pr-echo',BOTH,b=>{const B=PRB[b],lpc=b==='lpc1768';return{
+ pins:[['Serial out',B.tx],['Serial in',B.rx+', '+B.baud+' baud']],
+ text:'Send back every character you receive, with small letters turned into capitals (a to z become A to Z); everything else comes back unchanged.',
+ steps:['Set up the serial port with its receiver on.','In the loop, wait for a character, change a–z into A–Z, and send it back.'],
+ hints:['A small letter c becomes a capital with c − 32 (or c − \'a\' + \'A\').',lpc?'LSR bit 0 (RDR) says a character is waiting in RBR.':'SR bit 5 (RXNE) says a character is waiting in DR.'],
+ expect:'ABCHI 5!',
+ circuit:{parts:[],wires:[]},run:{tmax:0.8,type:[[0.2,'abc'],[0.5,'Hi 5!']]},
+ starter:prUartStarter(b,{what:'Echo what arrives.',systick:false,loop:'        /* TODO: wait for a character, make a-z capitals, send it back */'}),
+ checks:[
+  {t:'The serial port runs at '+B.baud+' baud',f:H=>prBaud(H,b)},
+  {t:'Every character comes back in capitals',f:H=>H.ser==='ABCHI 5!'||(H.ser?(H.ser.toUpperCase()==='ABCHI 5!'?'The characters come back, but the small letters are not turned into capitals.':`Typed "abc" then "Hi 5!" and got back "${prSer(H.ser)}"; expected "ABCHI 5!".`):'Nothing came back: read each character and send it back.')},
+  {t:'Each character comes back at once',f:H=>{const t=H.serAt('A');return t!=null&&t-0.2<0.005||'The first character came back late: send it as soon as it arrives.'}}]}});
+
+// ---------- 6. A millisecond clock with SysTick
+prDefine('pr-systick',BOTH,b=>{const B=PRB[b],lpc=b==='lpc1768',L=B.hz/1000;return{
+ pins:[['LED',B.led],['Serial out',B.tx+', '+B.baud+' baud']],
+ text:`Make SysTick interrupt every millisecond (the core runs at ${B.hz/1e6} MHz), count in <code>SysTick_Handler</code>, change the LED on <code>${B.led}</code> every 500 ms, and print the time every second as <code>ms = 1000</code>, <code>ms = 2000</code>, …`,
+ steps:[`<code>SysTick-&gt;LOAD</code>: one tick every ${L} cycles is 1 ms.`,'<code>SysTick-&gt;CTRL = 7</code>: processor clock, interrupt, enable.','In the handler, add 1 to <code>ms</code>.','In the loop, flip the LED every 500 ms and print every 1000 ms.'],
+ hints:[`SysTick counts LOAD + 1 cycles per tick, so LOAD = ${L} − 1.`,'With CLKSOURCE (CTRL bit 2) at 0 the tick is slower than you think.'],
+ expect:'ms = 1000\nms = 2000',
+ circuit:prCircuit(b,[prLedPart(b,B.led)]),run:{tmax:2.06},
+ starter:prUartStarter(b,{what:`LED on ${B.led}.`,systick:false,top:'static volatile uint32_t ms;\n/* TODO 2: void SysTick_Handler(void) that adds 1 to ms */\n',setup:'    /* TODO 1: SysTick every 1 ms with its interrupt, and the LED pin as an output */\n    uint32_t led_at = 500, print_at = 1000;',
+  loop:'        /* TODO 3: flip the LED when ms reaches led_at (then add 500),\n           print "ms = <print_at>" and \\r\\n when ms reaches print_at (then add 1000) */'}),
+ checks:[
+  {t:'SysTick ticks every 1 ms with its interrupt',f:H=>{const c=H.reg(0xE000E010),l=H.reg(0xE000E014)&0xFFFFFF;if(!(c&1))return 'SysTick is off: set CTRL bit 0 (ENABLE).';if(!(c&2))return 'TICKINT (CTRL bit 1) is off, so SysTick_Handler never runs.';
+    if(!(c&4))return 'CLKSOURCE (CTRL bit 2) is 0, so SysTick counts slower than the core. Use CTRL = 7.';return l==L-1||`LOAD is ${l}: a tick every ${l+1} cycles = ${((l+1)/L).toFixed(3)} ms. Use ${L} - 1.`}},
+  {t:`${B.led} changes every 500 ms`,f:H=>{if(!H.isOut(B.led))return `${B.led} is not an output.`;const h=H.halves(B.led);if(h.length<2)return `${B.led} changed ${H.edges(B.led).length} times in 2 s.`;const m=pbMed(h);return Math.abs(m-0.5)<=0.012||`${B.led} changes every ${pbMs(m)}; it should be 500 ms.`}},
+  {t:'Prints ms = 1000 and ms = 2000 on time',f:H=>{const a=H.serAt('ms = 1000\n'),c=H.serAt('ms = 2000\n');if(a==null)return H.ser?`The Serial Monitor shows "${prSer(H.ser)}"; expected ms = 1000.`:'Nothing arrived on the Serial Monitor.';
+    if(Math.abs(a-1)>0.02)return `ms = 1000 arrived at ${pbMs(a)} of real time: the count runs ${a>1?'slow':'fast'}.`;return c!=null&&Math.abs(c-2)<0.02||'ms = 2000 did not follow one second later.'}}]}});
+
+// ---------- 7. Dim an LED with PWM
+prDefine('pr-pwm-led',BOTH,b=>{const B=PRB[b],lpc=b==='lpc1768';return{
+ pins:[['LED (PWM)',B.pwmHow]],
+ text:`Dim the LED on <code>${B.pwm}</code> with hardware PWM: a 1 kHz square wave that is HIGH 25 % of the time. The timer does the work: the loop stays empty.`,
+ steps:lpc?['Give P1.18 to PWM1.1 (PINSEL3).','PCLK is 1 MHz: MR0 = 999 gives 1 ms (the period is MR0 + 1 counts); MR1 = 250 sets when the output goes LOW.','Latch MR0 and MR1 (LER), enable output 1 (PCR), then start the counter in PWM mode (TCR).']:['Clock GPIOA and TIM3; PA6 is an alternate-function push-pull output.','PSC = 7 makes the timer count at 1 MHz; ARR = 999 gives 1 ms.','CCR1 = 250, PWM mode 1 on channel 1 (CCMR1), output on (CCER), counter on (CR1).'],
+ hints:lpc?['P1.18 is PWM1.1 when PINSEL3 bits 5:4 are 10.','The PWM output goes HIGH when the counter resets and LOW when it reaches MR1.','Nothing changes until LER has the bits of the match registers you wrote.']:['TIM3_CH1 is on PA6 without any remapping.','PWM mode 1 is OC1M = 110 in CCMR1; CC1E in CCER connects the pin.','Write ARR - 1 = 999, not 1000: the timer counts 0 to ARR.'],
+ circuit:prCircuit(b,[prLedPart(b,B.pwm)]),run:{tmax:0.05},
+ starter:lpc?`#include <stdint.h>
+#include "lpc17xx.h"
+
+/* LED on P1.18 = PWM1.1. PCLK for PWM1 = 1 MHz after reset. */
+int main(void) {
+    /* TODO 1: P1.18 = PWM1.1 */
+    /* TODO 2: 1 kHz period (MR0) and 25 % HIGH (MR1), latch them */
+    /* TODO 3: output PWM1.1 on, counter on in PWM mode */
+    for (;;);
+}
+`:`#include <stdint.h>
+#include "stm32f1.h"
+
+/* LED on PA6 = TIM3_CH1. The core runs at 8 MHz. */
+int main(void) {
+    /* TODO 1: clock GPIOA and TIM3; PA6 alternate-function push-pull */
+    /* TODO 2: 1 MHz count (PSC), 1 kHz period (ARR), 25 % HIGH (CCR1) */
+    /* TODO 3: PWM mode 1 on channel 1, output on, counter on */
+    for (;;);
+}
+`,
+ checks:[
+  {t:`${B.pwm} carries a 1 kHz signal`,f:H=>{const e=H.pwmEdges(B.pwm).filter(x=>x[1]===1).map(x=>x[0]);if(e.length<3)return `${B.pwm} has no PWM signal. ${lpc?'Is P1.18 set to PWM1.1, and PCR bit 9 on?':'Is PA6 alternate-function, and CC1E on?'}`;
+    const p=pbMed(e.slice(1).map((t,i)=>t-e[i]));return Math.abs(p-0.001)/0.001<0.02||`The period is ${(p*1e6).toFixed(0)} µs; it should be 1000 µs (1 kHz).`}},
+  {t:'HIGH for 25 % of each period',f:H=>{const e=H.pwmEdges(B.pwm);let hi=[],per=[];for(let i=1;i+1<e.length;i++)if(e[i][1]===1&&e[i+1][1]===0){hi.push(e[i+1][0]-e[i][0]);const nx=e.slice(i+1).find(x=>x[1]===1);if(nx)per.push(nx[0]-e[i][0])}
+    if(!hi.length||!per.length)return 'No complete period was seen.';const d=pbMed(hi)/pbMed(per);return Math.abs(d-0.25)<0.02||`The output is HIGH ${(d*100).toFixed(1)} % of the time; it should be 25 %.`}}]}});
+
+// ---------- 8. Read a potentiometer
+prDefine('pr-pot',BOTH,b=>{const B=PRB[b],lpc=b==='lpc1768',f=t=>1000+2000*t;return{
+ pins:[['Potentiometer',B.adcHow],['Serial out',B.tx+', '+B.baud+' baud']],
+ text:`Read the potentiometer on <code>${B.adc}</code> with the 12-bit ADC every 200 ms and print the value, like <code>pot = 1400</code> (0 to 4095).`,
+ steps:lpc?['Power the ADC (PCONP bit 12) and give P1.31 to AD0.5 (PINSEL3). Turn the pin\'s pull resistor off (PINMODE3).','Start a conversion on channel 5 and wait for DONE.','Every 200 ms, print the 12-bit result.']:['Clock GPIOA and ADC1; PA1 is an analog input (GPIO_ANALOG).','Turn the ADC on (ADON = 1), wait a moment, calibrate (CAL), and pick channel 1 (SQR3 = 1).','Every 200 ms, start a conversion (write ADON = 1 again), wait for EOC, and print DR.'],
+ hints:lpc?['The ADC result is in bits 15:4 of the data register.','A pull-up left on the pin pulls the reading up: set PINMODE to 10 (neither).']:['Writing ADON a second time starts a conversion.','The result is DR (12 bits, right-aligned). Without calibration it reads about 10 counts off.'],
+ expect:'pot = 1400\npot = 1800\n…',
+ circuit:prCircuit(b,[prPotPart(b)]),run:{tmax:1.25,analog:{[B.adcCh]:f}},
+ starter:prUartStarter(b,{what:`Potentiometer on ${B.adcHow}.`,setup:'    /* TODO 1: set up the ADC and its pin */\n    uint32_t next = 200;',loop:'        /* TODO 2: when ms reaches next (then add 200): read the ADC, print "pot = <value>" and \\r\\n */'}),
+ checks:[
+  {t:'The serial port runs at '+B.baud+' baud',f:H=>prBaud(H,b)},
+  {t:'A value every 200 ms',f:H=>{const ts=[];let i=-1;while((i=H.ser.indexOf('pot = ',i+1))>=0)ts.push(H.serTime(i));if(ts.length<4)return H.ser?`Only ${ts.length} values in 1.2 s; print one every 200 ms.`:'Nothing arrived on the Serial Monitor.';
+    const g=pbMed(ts.slice(1).map((t,k)=>t-ts[k]));return Math.abs(g-0.2)<0.01||`The values come every ${pbMs(g)}; they should come every 200 ms.`}},
+  {t:'The values follow the knob',f:H=>{const re=/pot = (\d+)\n/g;let m,bad=null,n=0;while((m=re.exec(H.ser))){const t=H.serTime(m.index),want=f(t);n++;if(Math.abs(+m[1]-want)>60)bad=[+m[1],Math.round(want),t]}
+    if(!n)return 'No line looks like "pot = <number>".';return !bad||`At ${pbMs(bad[2])} the value was ${bad[0]}, but the knob was at about ${bad[1]}.${lpc&&bad[0]>bad[1]?' Is the pin\'s pull-up still on (PINMODE3)?':''}`}}]}});
+
+// ---------- 9. Toggle the LED from an interrupt
+// A bouncing button gives a falling edge on the press AND one on the release bounce, so "ignore 50 ms after a flip" is not enough for a
+// long press. The rule taught: SysTick counts how long the button has been up; the handler flips only if it was up for 20 ms or more.
+prDefine('pr-button-irq',BOTH,b=>{const B=PRB[b],lpc=b==='lpc1768',P=[[0.2006,0.10],[0.6007,0.10],[1.0004,0.20]];return{
+ pins:[['LED',B.led],['Button',B.btnHow]],
+ text:`Each press of the button on <code>${B.btn}</code> must flip the LED on <code>${B.led}</code> once. Do it in the button's interrupt handler: the main loop stays empty. The button bounces when it is pressed and when it is let go, so a falling edge counts only if the button had been up for at least 20 ms before it.`,
+ steps:[...(lpc?['Make P1.18 an output; give P2.11 to EINT1 (PINSEL4 bits 23:22 = 01).','EINT1 on a falling edge: EXTMODE bit 1 = 1, EXTPOLAR bit 1 = 0; clear EXTINT bit 1; enable EINT1_IRQn.']:['Make PA5 an output; PA0 an input with pull-up. Clock AFIO; EXTICR[0] = 0 picks port A for line 0.','EXTI line 0 on a falling edge: FTSR bit 0, IMR bit 0; enable EXTI0_IRQn.']),
+  'In SysTick_Handler (every 1 ms): if the button reads 1, add 1 to <code>up_ms</code>, else set it to 0.',`In ${lpc?'EINT1_IRQHandler':'EXTI0_IRQHandler'}: clear the flag; if <code>up_ms</code> ≥ 20, flip the LED; then set <code>up_ms</code> to 0.`],
+ hints:['One press gives two or three falling edges in a millisecond, and letting go gives one more. Only the first edge after a quiet 20 ms is a real press.','Set up_ms to 0 in the handler every time, used or not: the bounces that follow then find it small.',lpc?'EXTINT is cleared by writing 1 to the bit.':'PR is cleared by writing 1 to the bit, not 0.'],
+ circuit:prCircuit(b,[prLedPart(b,B.led),prBtnPart(b)]),run:{tmax:1.6,inputs:prBtn(b,P)},
+ starter:lpc?`#include <stdint.h>
+#include "lpc17xx.h"
+
+/* LED on P1.18, button on P2.11 = EINT1 (to GND). The core runs at 4 MHz. */
+static volatile uint32_t up_ms = 100;     /* how long the button has been up */
+
+void SysTick_Handler(void) {
+    /* TODO 3: up_ms + 1 while P2.11 reads 1, else 0 */
+}
+
+void EINT1_IRQHandler(void) {
+    /* TODO 4: clear the flag; flip the LED if up_ms >= 20; then up_ms = 0 */
+}
+
+int main(void) {
+    SysTick->LOAD = 4000 - 1; SysTick->VAL = 0; SysTick->CTRL = 7;   /* 1 ms */
+    /* TODO 1: P1.18 output; P2.11 = EINT1 */
+    /* TODO 2: EINT1 on a falling edge, flag cleared, interrupt enabled */
+    for (;;);
+}
+`:`#include <stdint.h>
+#include "stm32f1.h"
+
+/* LED on PA5, button on PA0 = EXTI line 0 (to GND). The core runs at 8 MHz. */
+static volatile uint32_t up_ms = 100;     /* how long the button has been up */
+
+void SysTick_Handler(void) {
+    /* TODO 3: up_ms + 1 while PA0 reads 1, else 0 */
+}
+
+void EXTI0_IRQHandler(void) {
+    /* TODO 4: clear the flag; flip the LED if up_ms >= 20; then up_ms = 0 */
+}
+
+int main(void) {
+    SysTick->LOAD = 8000 - 1; SysTick->VAL = 0; SysTick->CTRL = 7;   /* 1 ms */
+    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_AFIOEN;
+    /* TODO 1: PA5 output; PA0 input with pull-up; EXTI line 0 from port A */
+    /* TODO 2: falling edge, unmasked, interrupt enabled */
+    for (;;);
+}
+`,
+ checks:[
+  {t:`${B.led} is an output`,f:H=>H.isOut(B.led)||`${B.led} is not an output.`},
+  prPullCheck(b),
+  {t:'The button interrupt is used',f:H=>{const iser=H.reg(0xE000E100);if(lpc){if(((H.reg(0x4002C010)>>22)&3)!==1)return 'P2.11 is not EINT1: set PINSEL4 bits 23:22 to 01.';return !!(iser&(1<<19))||'EINT1_IRQn (19) is not enabled in the NVIC.'}
+    if(!(H.reg(0x40010400)&1))return 'EXTI line 0 is masked: set IMR bit 0.';return !!(iser&(1<<6))||'EXTI0_IRQn (6) is not enabled in the NVIC.'}},
+  {t:'Each press flips the LED exactly once',f:H=>{const e=H.edges(B.led);for(let i=0;i<P.length;i++){const [t0,d]=P[i],n=e.filter(t=>t>=t0-0.001&&t<t0+d+0.05).length;
+    if(n!==1)return n===0?`Press ${i+1} (at ${pbMs(t0)}) did not change the LED. ${lpc?'Is EINT1 edge-sensitive (EXTMODE bit 1)?':'Is FTSR bit 0 set, and PA0 an input with its pull-up?'}`:`Press ${i+1} changed the LED ${n} times: bounces are counted too. Flip only when the button had been up for 20 ms.`}
+    return e.length===3||`The LED changed ${e.length} times for 3 presses.`}},
+  {t:'The LED flips within 2 ms of the press',f:H=>{const e=H.edges(B.led);for(const [t0] of P){const x=e.find(t=>t>=t0-0.001);if(x==null||x-t0>0.002)return `The LED flipped ${x==null?'never':pbMs(x-t0)+' after a press'}; an interrupt should react at once.`}return true}}]}});
+
+// ---------- 10. Blink from a timer interrupt
+prDefine('pr-timer-blink',BOTH,b=>{const B=PRB[b],lpc=b==='lpc1768';return{
+ pins:[['LED',B.led]],
+ text:`Make the LED on <code>${B.led}</code> change every 500 ms exactly, from a hardware timer's interrupt (${lpc?'Timer0':'TIM2'}). SysTick stays off and the main loop stays empty.`,
+ steps:lpc?['Timer0 counts PCLK = 1 MHz. PR = 999 makes TC count milliseconds.','MR0 = 499 with "interrupt and reset on MR0" (MCR = 3) gives an interrupt every 500 ms.','Enable TIMER0_IRQn and start the timer (TCR = 1). In TIMER0_IRQHandler, clear IR bit 0 and flip the LED.']:['Clock TIM2 (APB1). PSC = 7999 makes it count milliseconds at 8 MHz.','ARR = 499 gives an update every 500 ms; turn on its interrupt (DIER bit 0).','Enable TIM2_IRQn and start the counter (CR1 bit 0). In TIM2_IRQHandler, clear SR bit 0 and flip the LED.'],
+ hints:lpc?['The period is MR0 + 1 ticks.','Clear the interrupt by writing 1 to IR bit 0; a flag left set calls the handler again at once.']:['The period is ARR + 1 counts.','Clear UIF by writing 0 to SR bit 0; a flag left set calls the handler again at once.'],
+ circuit:prCircuit(b,[prLedPart(b,B.led)]),run:{tmax:2.1},
+ starter:lpc?`#include <stdint.h>
+#include "lpc17xx.h"
+
+/* LED on P1.18. Timer0 counts PCLK = 1 MHz. */
+void TIMER0_IRQHandler(void) {
+    /* TODO 3: clear the MR0 flag and flip the LED */
+}
+
+int main(void) {
+    /* TODO 1: P1.18 output */
+    /* TODO 2: Timer0: count ms, interrupt and reset every 500 ms, interrupt enabled, timer on */
+    for (;;);
+}
+`:`#include <stdint.h>
+#include "stm32f1.h"
+
+/* LED on PA5. TIM2 counts at 8 MHz. */
+void TIM2_IRQHandler(void) {
+    /* TODO 3: clear the update flag and flip the LED */
+}
+
+int main(void) {
+    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN;
+    /* TODO 1: PA5 output */
+    /* TODO 2: TIM2: count ms, update every 500 ms, interrupt enabled, timer on */
+    for (;;);
+}
+`,
+ checks:[
+  {t:`${B.led} is an output`,f:H=>H.isOut(B.led)||`${B.led} is not an output.`},
+  {t:'A timer interrupt does the work',f:H=>{if(H.reg(0xE000E010)&1)return 'SysTick is running: use '+(lpc?'Timer0':'TIM2')+' for this one.';
+    if(lpc){const mcr=H.reg(0x40004014),iser=H.reg(0xE000E100);if(!(mcr&1))return 'MCR bit 0 (interrupt on MR0) is off.';return !!(iser&2)||'TIMER0_IRQn is not enabled in the NVIC.'}
+    const dier=H.reg(0x4000000C),iser=H.reg(0xE000E100);if(!(dier&1))return 'TIM2 DIER bit 0 (update interrupt) is off.';return !!(iser&(1<<28))||'TIM2_IRQn is not enabled in the NVIC.'}},
+  {t:'The LED changes every 500 ms',f:H=>{const h=H.halves(B.led);if(h.length<2)return `${B.led} changed ${H.edges(B.led).length} times in 2 s.`;const m=pbMed(h);return Math.abs(m-0.5)<=0.0004||`The LED changes every ${(m*1000).toFixed(1)} ms; it should be 500 ms. The period is ${lpc?'MR0 + 1':'ARR + 1'} counts.`}}]}});
+
+// ---------- 11 to 20: the module tests of the LPC1768 course, on that board (Blue Pill versions follow)
+prDefine('pr-traffic',['lpc1768'],prFromLab('lpc1768-5-7',[['Car red, yellow, green','P1.18, P1.19, P1.20'],['Walk red, green','P1.21, P1.23'],['Button','P2.11 (EINT1), to GND']]));
+prDefine('pr-sonar',['lpc1768'],prFromLab('lpc1768-6-9',[['HC-SR04 TRIG','P1.27'],['HC-SR04 ECHO','P1.26 (CAP0.0)'],['Serial out','P0.2 (TXD0), 9600 baud']]));
+prDefine('pr-servo',['lpc1768'],prFromLab('lpc1768-7-7',[['Servo signal','P1.20 (PWM1.2)']]));
+prDefine('pr-dac-sine',['lpc1768'],prFromLab('lpc1768-8-7',[['DAC out','P0.26 (AOUT)']]));
+prDefine('pr-cli',['lpc1768'],prFromLab('lpc1768-9-8',[['LED','P1.18'],['Serial','P0.2 / P0.3 (UART0), 9600 baud']]));
+prDefine('pr-hang',['lpc1768'],prFromLab('lpc1768-13-7',[['Heartbeat LED','P1.18'],['COUNT button','P2.11'],['FAULT button','P2.12'],['Serial out','P0.2 (TXD0), 9600 baud']]));
+prDefine('pr-weather',['lpc1768'],prFromLab('lpc1768-10-9',[['I2C2 SDA, SCL','P0.10, P0.11'],['DS3231','0x68'],['BH1750','0x23'],['Serial out','P0.2 (TXD0), 9600 baud']]));
+prDefine('pr-tft',['lpc1768'],prFromLab('lpc1768-11-8',[['SCK0, MOSI0','P0.15, P0.18'],['CS, DC, RST','P0.16, P0.4, P0.5']]));
+prDefine('pr-dac-dma',['lpc1768'],prFromLab('lpc1768-12-7',[['DAC out','P0.26 (AOUT)']]));
+prDefine('pr-process',['lpc1768'],prFromLab('lpc1768-14-6',[['Level sensor','P1.31 (AD0.5)'],['Pump relay','P0.4'],['Alarm LED','P1.18'],['Serial','P0.2 / P0.3 (UART0), 9600 baud']]));
+
+
+// ---------- Blue Pill versions of the module tests (11 to 20)
+const prOut=(H,ps)=>{const n=ps.filter(p=>!H.isOut(p));return !n.length||n.join(', ')+(n.length>1?' stay inputs':' stays an input')+': configure '+(n.length>1?'them':'it')+' as push-pull outputs with gpio_cfg().'};
+
+// 11. Interrupt-driven pedestrian crossing: car red PB10, yellow PB11, green PB12; walk red PB13, green PB14; button PA0 = EXTI line 0
+const PRT_BP=[['PB10','car red'],['PB11','car yellow'],['PB12','car green'],['PB13','walk red'],['PB14','walk green']];
+function prTraffic(H,t,L){return L.filter(x=>H.levelAt(x[0],t)===1).map(x=>x[1]).join(', ')||'nothing lit'}
+prDefine('pr-traffic',['bluepill'],()=>{const L=PRT_BP,lt=(H,t)=>prTraffic(H,t,L),P=[[2.40,0.04],[5.40,0.04],[8.40,0.04]];return{
+ pins:[['Car red, yellow, green','PB10, PB11, PB12'],['Walk red, green','PB13, PB14'],['Button','PA0 (EXTI0), to GND']],
+ text:'A pedestrian crossing. Car lights: red PB10, yellow PB11, green PB12. Pedestrian lights: red PB13, green PB14. The pedestrian button is on PA0 (to GND), which is <b>EXTI line 0</b>. At the start the cars have green and the pedestrians red. A press of the button must be caught by the EXTI0 interrupt, even a short one while the program is busy, and then: car yellow 500 ms, all red 300 ms, walk green 1500 ms, all red 300 ms, car green again. The cars keep green for at least 2 s before the next cycle, and a press while people are crossing is ignored.',
+ steps:['Make PB10 to PB14 outputs and show car green, walk red. PA0 is an input with its pull-up.','Clock AFIO; <code>AFIO-&gt;EXTICR[0]</code> bits 3:0 = 0 connect line 0 to port A. Set <code>EXTI-&gt;FTSR</code> bit 0 (falling edge) and <code>EXTI-&gt;IMR</code> bit 0, then <code>NVIC_EnableIRQ(EXTI0_IRQn)</code>.','In <code>EXTI0_IRQHandler</code> clear the flag (<code>EXTI-&gt;PR = 1</code>) and set a request flag, unless people are crossing.','In the main loop: when there is a request and the cars have had green for 2 s, run the sequence, then clear the request.'],
+ hints:['The button bounces, so the interrupt may come several times for one press. That is fine: it only sets a flag.','A handler that does not clear <code>EXTI-&gt;PR</code> bit 0 is called again at once, for ever. PR is cleared by writing 1.','<code>lights(CAR_Y | WALK_R)</code> in the starter turns those two on and every other light off (BSRR sets and clears in one write).','Clear the request after the walk phase too, so a press during the crossing does not start another cycle.'],
+ note:'On the real board put a 330 Ω resistor in series with each LED.',
+ circuit:{parts:[['red','PB10'],['yellow','PB11'],['green','PB12'],['red','PB13'],['green','PB14']].map(([c,p],i)=>({id:'led'+(i+1),type:'led',x:560+i*50,y:200+(i>2?120:0),attrs:{color:c}})).concat([{id:'btn1',type:'btn',x:560,y:420,attrs:{color:'blue'}}]),
+  wires:[['led1:A','bluepill:PB10','green'],['led2:A','bluepill:PB11','green'],['led3:A','bluepill:PB12','green'],['led4:A','bluepill:PB13','green'],['led5:A','bluepill:PB14','green'],
+   ...[1,2,3,4,5].map(i=>['led'+i+':C','bluepill:GND.3','black']),['btn1:1.l','bluepill:PA0','blue'],['btn1:2.l','bluepill:GND.3','black']]},
+ run:{tmax:12.0,inputs:prBtn('bluepill',P)},
+ starter:`#include <stdint.h>
+#include "stm32f1.h"
+
+/* Car lights: red PB10, yellow PB11, green PB12. Pedestrian lights: red PB13, green PB14.
+   Pedestrian button on PA0 (EXTI line 0) to GND. 8 MHz HSI. */
+#define CAR_R (1u << 10)
+#define CAR_Y (1u << 11)
+#define CAR_G (1u << 12)
+#define WALK_R (1u << 13)
+#define WALK_G (1u << 14)
+#define ALL (CAR_R | CAR_Y | CAR_G | WALK_R | WALK_G)
+
+static volatile uint32_t ms, request;
+void SysTick_Handler(void) { ms++; }
+static void delay_ms(uint32_t n) { uint32_t t = ms; while (ms - t < n); }
+static void lights(uint32_t on) { GPIOB->BSRR = on | ((ALL & ~on) << 16); }   /* set "on", clear the rest, in one write */
+
+/* TODO 3: void EXTI0_IRQHandler(void) { clear the EXTI line 0 flag, set request unless people are crossing } */
+
+int main(void) {
+    SysTick->LOAD = 8000 - 1; SysTick->VAL = 0; SysTick->CTRL = 7;   /* 1 ms */
+    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_IOPBEN | RCC_APB2ENR_AFIOEN;
+    for (int p = 10; p <= 14; p++) gpio_cfg(GPIOB, p, GPIO_OUT_PP_2MHZ);
+    gpio_cfg(GPIOA, 0, GPIO_IN_PULL); GPIOA->BSRR = 1u << 0;          /* PA0: input with pull-up */
+    lights(CAR_G | WALK_R);
+
+    /* TODO 1: EXTI line 0 from port A, falling edge, unmasked; enable EXTI0_IRQn in the NVIC */
+
+    for (;;) {
+        /* TODO 2: when there is a request and the cars have had green for 2 s:
+                   yellow 500 ms, all red 300 ms, walk green 1500 ms, all red 300 ms, car green */
+    }
+}
+`,checks:[
+ {t:'The five lights are outputs',f:H=>prOut(H,L.map(x=>x[0]))},
+ {t:'At the start: car green, walk red',f:H=>{const l=lt(H,0.3);return l==='car green, walk red'||'At the start the lights show '+l+'.'}},
+ {t:'EXTI line 0 is set up on PA0, falling edge',f:H=>{if(H.reg(0x40010008)&15)return 'EXTI line 0 is connected to port '+'ABCDEFG'[H.reg(0x40010008)&15]+': AFIO->EXTICR[0] bits 3:0 must be 0 for port A.';
+   if(!(H.reg(0x4001040C)&1))return 'EXTI line 0 has no falling edge: set EXTI->FTSR bit 0.';if(H.reg(0x40010408)&1)return 'EXTI line 0 also reacts to the rising edge (the release): clear EXTI->RTSR bit 0.';
+   if(!(H.reg(0x40010400)&1))return 'EXTI line 0 is masked: set EXTI->IMR bit 0.';return !!(H.reg(0xE000E100)&(1<<6))||'EXTI0_IRQn (6) is not enabled in the NVIC: NVIC_EnableIRQ(EXTI0_IRQn).'}},
+ {t:'A press turns the car light yellow at once',f:H=>{const l=lt(H,2.46);if(l==='car yellow, walk red')return true;
+   if(H.reg(0x40010414)&1)return 'The EXTI0 handler runs again and again and the main loop never gets a turn: clear the flag in the handler with EXTI->PR = 1u << 0.';
+   if(l==='car green, walk red')return 'Still car green 60 ms after the press: the EXTI0 handler must set the request, and the main loop must start the sequence.';return 'Just after the press the lights show '+l+'; it should be car yellow, walk red.'}},
+ {t:'Yellow 500 ms, all red 300 ms, walk green 1500 ms, all red 300 ms',f:H=>{const w=[[2.7,'car yellow, walk red'],[3.05,'car red, walk red'],[3.4,'car red, walk green'],[4.6,'car red, walk green'],[4.85,'car red, walk red'],[5.1,'car green, walk red']];
+   for(const [t,want] of w){const l=lt(H,t);if(l!==want)return Math.round((t-2.4)*1000)+' ms after the press the lights show '+l+'; it should be '+want+'.'}return true}},
+ {t:'Cars and pedestrians never have green together',f:H=>{for(let t=0;t<H.tEnd;t+=0.005)if(H.levelAt('PB12',t)===1&&H.levelAt('PB14',t)===1)return 'At '+Math.round(t*1000)+' ms car green and walk green are on together: always switch the car light to red before walk green.';return true}},
+ {t:'A press during the crossing is ignored',f:H=>{const l=lt(H,11.8);return l==='car green, walk red'||'After the crossing the lights show '+l+' at 11.8 s: the press while people crossed started a new cycle. Clear the request after the walk phase, or ignore presses during it.'}},
+ {t:'The cars keep green for at least 2 s',f:H=>{const e=lt(H,5.8),f=lt(H,6.9),g=lt(H,7.25);
+   if(e!=='car green, walk red'||f!=='car green, walk red')return 'The press at 5.4 s started the next cycle before the cars had green for 2 s (green came back at 5.0 s).';
+   return g==='car yellow, walk red'||'The cars had their 2 s of green at 7.0 s, but then the lights show '+g+' instead of car yellow: a press made while the cars wait must be remembered.'}}]}});
+
+
+// 12. Ultrasonic distance meter: TRIG PB8, ECHO PB6 = TIM4_CH1 (PB6 is 5 V tolerant; PA0 to PA7 are not)
+prDefine('pr-sonar',['bluepill'],()=>({
+ pins:[['HC-SR04 TRIG','PB8'],['HC-SR04 ECHO','PB6 (TIM4_CH1)'],['Serial out','PA9 (USART1 TX), 115200 baud']],
+ text:'Build a distance meter with an HC-SR04 ultrasonic sensor: TRIG on PB8, ECHO on PB6, which is <b>TIM4_CH1</b>. Every 100 ms send a TRIG pulse of at least 10 µs. The sensor answers with an ECHO pulse that lasts 58 µs per cm of distance (38 ms when nothing is within 4 m). Measure the ECHO pulse with TIM4\'s input capture, not by watching the pin, and print <code>distance N cm</code> (whole cm, rounded), or <code>out of range</code> above 400 cm.',
+ steps:['TIM4 counts microseconds: <code>PSC = 7</code> (8 MHz / 8), <code>ARR = 0xFFFF</code>, then <code>EGR = 1</code> and start it.','Channel 1 as an input from TI1: <code>CCMR1</code> CC1S = 01. Enable it (<code>CCER</code> CC1E) and its interrupt (<code>DIER</code> CC1IE); <code>NVIC_EnableIRQ(TIM4_IRQn)</code>. PB8 is an output, LOW.','In <code>TIM4_IRQHandler</code>: read <code>CCR1</code> (that clears the flag). On the rising edge keep it and set CC1P (falling edge next); on the falling edge, width = CCR1 − rise, clear CC1P, done.','Every 100 ms: a 12 µs TRIG pulse, wait for the result (at most 60 ms), print it.'],
+ hints:['The counter is 16 bit: do the subtraction in <code>uint16_t</code> and a wrap in the middle of a pulse does not matter (an echo is at most 38 ms).','cm = (width + 29) / 58 rounds to the nearest cm.','CC1P = 0 captures rising edges, CC1P = 1 falling ones. You may change it while the channel is on.'],
+ note:'The HC-SR04 runs from 5 V and its ECHO is a 5 V signal: on the Blue Pill only the pins marked FT take 5 V. PB6 is one; PA6 is not.',
+ circuit:{parts:[{id:'us1',type:'hcsr04',x:600,y:300,attrs:{distance:'20'}},{id:'psu1',type:'psu5',x:820,y:330,attrs:{}}],
+  wires:[['psu1:5V','us1:VCC','red'],['psu1:GND','bluepill:GND.3','black'],['us1:GND','bluepill:GND.3','black'],['us1:TRIG','bluepill:PB8','yellow'],['us1:ECHO','bluepill:PB6','green']]},
+ run:{tmax:2.05,sonar:{trig:'PB8',echo:'PB6',dist:pbSonarDist}},
+ starter:prUartStarter('bluepill',{what:'HC-SR04: TRIG on PB8, ECHO on PB6 = TIM4_CH1. TIM4 counts microseconds.',
+  top:'static volatile uint16_t t_rise, width;\nstatic volatile uint32_t done;\n/* TODO 3: void TIM4_IRQHandler(void) { read CCR1; rising edge: keep it, capture the falling edge next;\n                                      falling edge: width = CCR1 - t_rise, back to rising, done = 1 } */\n',
+  setup:'    RCC->APB2ENR |= RCC_APB2ENR_IOPBEN;\n    RCC->APB1ENR |= RCC_APB1ENR_TIM4EN;\n    /* TODO 1: PB8 output LOW; TIM4 at 1 us per count, started; channel 1 captures TI1 with its interrupt; TIM4_IRQn enabled */\n    uart_puts("distance meter\\r\\n");\n    uint32_t next = 0;',
+  loop:'        /* TODO 2: every 100 ms (ms >= next): a 12 us TRIG pulse, wait for done (at most 60 ms),\n                   print "distance N cm" or "out of range" (width above 400 x 58 us) */'}),
+ checks:[
+ {t:'TRIG pulses of 10 µs or more, every 100 ms',f:H=>{if(!H.isOut('PB8'))return 'PB8 (TRIG) is not an output.';const e=H.edges('PB8');if(e.length<6)return 'TRIG hardly pulses: '+e.length+' edges.';
+   const hi=[],per=[];for(let i=0;i+1<e.length;i+=2){hi.push(e[i+1]-e[i]);if(i>=2)per.push(e[i]-e[i-2])}const w=Math.min(...hi),p=pbMed(per);
+   if(w<9.5e-6)return 'A TRIG pulse lasts only '+(w*1e6).toFixed(1)+' µs: the sensor needs at least 10 µs.';return Math.abs(p-0.1)<0.005||'The measurements come every '+(p*1000).toFixed(1)+' ms: one every 100 ms.'}},
+ {t:'ECHO is measured with TIM4 input capture',f:H=>{if((H.reg(0x40000818)&3)!==1)return 'TIM4 channel 1 is not an input from TI1: set CCMR1 bits 1:0 (CC1S) to 01.';if(!(H.reg(0x40000820)&1))return 'Channel 1 is not enabled: set CCER bit 0 (CC1E).';
+   if(!(H.reg(0x4000080C)&2))return 'The capture interrupt is off: set DIER bit 1 (CC1IE).';return !!(H.reg(0xE000E100)&(1<<30))||'TIM4_IRQn (30) is not enabled in the NVIC.'}},
+ {t:'20 cm',f:H=>{const v=pbCm(H,0.1,0.5);if(!v.length)return 'No "distance N cm" line in the first 0.5 s.';return v.every(x=>Math.abs(x-20)<=1)||'The object is at 20 cm but the output says '+v[0]+' cm: cm = (width + 29) / 58, with the counter at 1 µs (PSC = 7).'}},
+ {t:'100 cm and 5 cm',f:H=>{const a=pbCm(H,0.6,1.0),b=pbCm(H,1.1,1.5);if(!a.length||!a.every(x=>Math.abs(x-100)<=1))return 'Between 0.5 s and 1 s the object is at 100 cm; the output says '+(a.length?a[0]+' cm':'nothing')+'.';
+   return (b.length&&b.every(x=>Math.abs(x-5)<=1))||'Between 1 s and 1.5 s the object is at 5 cm; the output says '+(b.length?b[0]+' cm':'nothing')+'.'}},
+ {t:'Nothing in range',f:H=>{const s=H.ser,i=s.lastIndexOf('distance 5 cm');return /out of range\n/.test(s.slice(i))||'After 1.5 s nothing is within 4 m and the echo lasts 38 ms: print "out of range" for more than 400 cm.'}},
+ {t:'One line per measurement',f:H=>{const n=(H.ser.match(/\n(distance \d+ cm|out of range)/g)||[]).length,m=H.sonar.length;return (m>=15&&Math.abs(n-m)<=1)||'The sensor was triggered '+m+' times and the program printed '+n+' results.'}}]}));
+
+// 13. Servo sweep: the servo signal on PA6 = TIM3_CH1
+prDefine('pr-servo',['bluepill'],()=>{const SP='PA6';return{
+ pins:[['Servo signal','PA6 (TIM3_CH1)']],
+ text:'A hobby servo turns to the angle given by the width of a pulse sent every 20 ms: 1000 µs for 0°, 2000 µs for 180°. Its signal wire is on PA6, which is <b>TIM3_CH1</b>. Make it sweep: start at 1000 µs, add 20 µs every period until 2000 µs (that takes 1 s), then go back down to 1000 µs in the same way, for ever. Every pulse must have a clean width: no glitches when the width changes.',
+ steps:['Clock GPIOA and TIM3; PA6 is an alternate-function push-pull output.','The core runs at 8 MHz: <code>PSC = 7</code> makes one tick 1 µs, <code>ARR = 20000 - 1</code> gives 20 ms, <code>CCR1 = 1000</code> the first pulse.','PWM mode 1 with preload on channel 1 (<code>CCMR1</code> OC1M = 110, OC1PE = 1), the output on (<code>CCER</code> CC1E), <code>EGR = 1</code> to load it all, then the counter on (<code>CR1</code> CEN).','In the loop: wait for the update flag (<code>SR</code> bit 0, UIF), clear it, change the width by 20 µs and write <code>CCR1</code>.'],
+ hints:['With OC1PE = 1 a new CCR1 only takes effect at the next update event, the start of the next period: that is what keeps every pulse clean.','Turn round when the width reaches 2000 or 1000: <code>if (pulse &gt;= 2000 || pulse &lt;= 1000) step = -step;</code>','UIF is cleared by writing 0 to it: <code>TIM3-&gt;SR = ~1u;</code>'],
+ note:'On the real board power the servo from 5 V, not from the board\'s 3.3 V, and join the grounds. A 3.3 V signal is enough for most servos.',
+ circuit:{parts:[{id:'sv1',type:'servo',x:620,y:300,attrs:{min:'1000',max:'2000'}},{id:'psu1',type:'psu5',x:860,y:330,attrs:{}}],
+  wires:[['psu1:5V','sv1:V+','red'],['psu1:GND','bluepill:GND.3','black'],['sv1:GND','bluepill:GND.3','black'],['sv1:PWM','bluepill:PA6','orange']]},
+ run:{tmax:2.6},
+ starter:`#include <stdint.h>
+#include "stm32f1.h"
+
+/* Servo signal on PA6 = TIM3_CH1. 50 Hz; the pulse sweeps 1000 us to 2000 us and back. 8 MHz HSI. */
+int main(void) {
+    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN;
+    RCC->APB1ENR |= RCC_APB1ENR_TIM3EN;
+    /* TODO 1: PA6 alternate-function push-pull */
+
+    /* TODO 2: TIM3: PSC for 1 us, ARR for 20 ms, CCR1 = 1000, PWM mode 1 with preload on channel 1,
+               output on (CC1E), EGR = 1, counter on */
+
+    int pulse = 1000, step = 20;
+    for (;;) {
+        /* TODO 3: wait for SR bit 0 (UIF), clear it; pulse += step; turn round at 2000 and 1000; CCR1 = pulse */
+    }
+}
+`,checks:[
+ {t:'PA6 is TIM3 channel 1',f:H=>{const c=(H.reg(0x40010800)>>24)&15;if(c!==0xA&&c!==0xB&&c!==0x9)return 'PA6 is set to 0x'+c.toString(16)+': it should be an alternate-function push-pull output (GPIO_AF_PP_2MHZ, 0xA).';return !!(H.reg(0x40000420)&1)||'TIM3 channel 1 is not connected to the pin: set CCER bit 0 (CC1E).'}},
+ {t:'A pulse every 20 ms',f:H=>{const p=pbPulses(H,SP);if(p.length<5)return 'There are no pulses on PA6: PWM mode 1 is OC1M = 110 in CCMR1, and the counter needs CR1 bit 0.';
+   const d=[];for(let i=1;i<p.length;i++)d.push(p[i][0]-p[i-1][0]);const m=pbMed(d);return Math.abs(m-0.02)<0.0002||'The pulses come every '+(m*1000).toFixed(2)+' ms: PSC = 7 and ARR = 20000 - 1 give 20 ms at 8 MHz.'}},
+ {t:'The width goes from 1000 µs to 2000 µs',f:H=>{const w=pbPulses(H,SP).map(x=>x[1]*1e6);if(!w.length)return 'No pulses yet.';const lo=Math.min(...w),hi=Math.max(...w);
+   if(lo<980||hi>2020)return 'The widths go from '+Math.round(lo)+' to '+Math.round(hi)+' µs: keep them between 1000 and 2000 µs.';return (lo<1030&&hi>1970)||'The widths only go from '+Math.round(lo)+' to '+Math.round(hi)+' µs: sweep the whole way, 1000 to 2000 µs.'}},
+ {t:'Up in 1 s, down in 1 s',f:H=>{const p=pbPulses(H,SP);let a=null,b=null,c=null;for(const [t,w] of p){const u=w*1e6;if(a===null&&u<1030)a=t;else if(a!==null&&b===null&&u>1970)b=t;else if(b!==null&&c===null&&u<1030)c=t}
+   if(a===null||b===null||c===null)return 'The width does not go up to 2000 µs and back down within the run.';return (Math.abs(b-a-1)<0.1&&Math.abs(c-b-1)<0.1)||'Up takes '+(b-a).toFixed(2)+' s and down '+(c-b).toFixed(2)+' s: 20 µs per 20 ms period gives 1 s each way.'}},
+ {t:'Every pulse is clean',f:H=>{const w=pbPulses(H,SP).map(x=>x[1]*1e6);if(w.length<5)return 'No pulses yet.';for(let i=1;i<w.length;i++)if(Math.abs(w[i]-w[i-1])>40)
+   return 'Two pulses in a row are '+Math.round(w[i-1])+' and '+Math.round(w[i])+' µs: a jump or a glitch. Change CCR1 once per period, after the update flag, with preload on (OC1PE).';return true}}]}});
+
+// 15. A command line over the serial port: USART1 (PA9 / PA10, 115200 baud) with its receive interrupt; the LED on PA5
+prDefine('pr-cli',['bluepill'],()=>({
+ pins:[['LED','PA5'],['Serial','PA9 TX / PA10 RX (USART1), 115200 baud']],
+ text:'Build a small command line on USART1 (115200 baud, 8N1) that controls the LED on PA5. Print <code>command line ready</code>, then the prompt <code>&gt; </code>. Echo every character typed. Backspace (0x08 or 0x7F) removes the last character, on the screen too. At Enter, run the command and print a new prompt: <code>led on</code>, <code>led off</code>, <code>status</code> (prints the LED state) and <code>help</code>. Anything else gets <code>unknown command: </code> and the text. A line longer than 32 characters gets <code>line too long</code> and is not run. Characters must arrive through the USART1 receive interrupt.',
+ steps:['USART1 at 115200 baud is in the starter. Turn on its receive interrupt: <code>CR1</code> bit 5 (RXNEIE), and <code>NVIC_EnableIRQ(USART1_IRQn)</code>.','In <code>USART1_IRQHandler</code> read every waiting character (<code>SR</code> bit 5, RXNE) from <code>DR</code> into a ring buffer.','In the main loop take characters out of the buffer: store and echo ordinary ones, handle Backspace, run the line at Enter.','Compare the line with each command; print the replies exactly as given.'],
+ hints:['Reading <code>DR</code> clears RXNE, and with it the interrupt.','To remove a character on the screen send <code>"\\b \\b"</code>: back, a space over it, back again.','The Serial Monitor sends Enter as <code>\\r</code>.','Keep a flag for an overlong line, so the rest of it is thrown away until Enter.'],
+ expect:'command line ready\n> led on\nLED is on\n> led off\nLED is off\n> blink\nunknown command: blink\n> ',
+ circuit:prCircuit('bluepill',[prLedPart('bluepill','PA5')]),
+ run:{tmax:2.3,type:[[0.30,'led on\r'],[0.60,'led off\r'],[0.90,'lex\bd on\r'],[1.20,'blink\r'],[1.50,'status\r'],[1.80,'a'.repeat(40)+'\r'],[2.10,'help\r']]},
+ starter:`#include <stdint.h>
+#include "stm32f1.h"
+
+/* A command line over USART1 (PA9 TX, PA10 RX), 115200 baud, 8N1. LED on PA5. 8 MHz HSI. */
+#define LED (1u << 5)
+
+static volatile char rx[64];
+static volatile uint32_t rx_in, rx_out;
+/* TODO 2: void USART1_IRQHandler(void) { while SR bit 5 (RXNE) is set: put DR into rx[rx_in], move rx_in on } */
+
+static void putc_(char c) { while (!(USART1->SR & 0x80)); USART1->DR = c; }
+static void puts_(const char *s) { while (*s) putc_(*s++); }
+
+int main(void) {
+    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_USART1EN;
+    gpio_cfg(GPIOA, 5, GPIO_OUT_PP_2MHZ);
+    gpio_cfg(GPIOA, 9, GPIO_AF_PP_2MHZ);                 /* TX; RX (PA10) is a floating input after reset */
+    USART1->BRR = 69;                                    /* 8 MHz / 115200 */
+    USART1->CR1 = (1u << 13) | (1u << 3) | (1u << 2);    /* UE, TE, RE */
+    /* TODO 1: the receive interrupt: CR1 bit 5 (RXNEIE) and the NVIC */
+    puts_("command line ready\\r\\n> ");
+
+    for (;;) {
+        /* TODO 3: take characters from rx[]: echo, Backspace, Enter runs the line, then "> " again */
+    }
+}
+`,checks:[
+ {t:'The banner and the prompt',f:H=>/^command line ready\n> /.test(H.ser)||'The output should start with "command line ready", a new line and "> "; it starts '+JSON.stringify(H.ser.slice(0,30))+'.'},
+ {t:'Characters come in by the receive interrupt',f:H=>{if(!(H.reg(0x4001380C)&(1<<5)))return 'USART1 CR1 bit 5 (RXNEIE) is 0: enable the receive interrupt.';return !!(H.reg(0xE000E104)&(1<<5))||'USART1_IRQn (37) is not enabled in the NVIC.'}},
+ {t:'Typed characters are echoed',f:H=>/> led on\n/.test(H.ser)||(/> \n|> LED/.test(H.ser)?'"led on" was typed but not echoed: send each character back as it comes.':'"led on" was typed at 0.3 s and nothing came back.')},
+ {t:'led on and led off switch the LED',f:H=>{const a=H.levelAt('PA5',0.45),b=H.levelAt('PA5',0.75);if(a!==1)return 'After "led on" the LED on PA5 is off.';if(b!==0)return 'After "led off" the LED is still on.';
+   return /led on\nLED is on\n> led off\nLED is off\n> /.test(H.ser)||'The replies should be "LED is on" and "LED is off", each followed by a new prompt.'}},
+ {t:'Backspace edits the line',f:H=>{if(H.levelAt('PA5',1.05)!==1)return '"lex", Backspace, "d on" should run "led on": remove the last character from the line when 0x08 comes.';
+   return /lex\x08 \x08d on\n/.test(H.ser)||'The LED is right, but the screen still shows the x: send "\\b \\b" for a Backspace.'}},
+ {t:'An unknown command is reported',f:H=>/unknown command: blink\n> /.test(H.ser)||'"blink" should get "unknown command: blink" and a new prompt.'},
+ {t:'status reports the LED',f:H=>/status\nLED is on\n> /.test(H.ser)||'"status" (with the LED on) should print "LED is on".'},
+ {t:'An overlong line is refused',f:H=>{const s=H.ser;if(/line too long\n> /.test(s))return true;return /unknown command: a{20}/.test(s)?'A 40-character line was cut and run as a command: refuse it with "line too long".':'A 40-character line should get "line too long" and a new prompt (the program must not write past its 32-byte line).'}},
+ {t:'help lists the commands',f:H=>/help\ncommands: led on, led off, status, help\n> /.test(H.ser)||'"help" should print "commands: led on, led off, status, help".'}]}));
+
+// 16. Recover from a hang with the watchdog: heartbeat PA5, COUNT button PA0, FAULT button PA1; IWDG; the count in BKP_DR1
+const prIwdgT=H=>{const pr=H.reg(0x40003004)&7,rl=H.reg(0x40003008)&0xFFF;return (rl+1)*(4<<Math.min(pr,6))/40000};
+prDefine('pr-hang',['bluepill'],()=>({
+ pins:[['Heartbeat LED','PA5'],['COUNT button','PA0, to GND'],['FAULT button','PA1, to GND'],['Serial out','PA9 (USART1 TX), 115200 baud']],
+ text:'A small controller blinks a heartbeat LED on PA5 and counts presses of the COUNT button (PA0), printing <code>count N</code> on USART1. The FAULT button (PA1) triggers a bug: the program hangs. Make it recover by itself: the independent watchdog (IWDG, clocked by the 40 kHz LSI) resets the chip 0.5 s after the main loop stops reloading it. After the restart the program must say <code>recovered from a hang (watchdog), resets: N</code>, and the count must go on where it was, so keep it in the backup register <code>BKP-&gt;DR1</code>.',
+ steps:['Open the backup domain: clock PWR and BKP (<code>RCC-&gt;APB1ENR</code> PWREN, BKPEN) and set <code>PWR-&gt;CR</code> bit 8 (DBP).','Read <code>RCC-&gt;CSR</code>, then clear its flags (RMVF, bit 24). After a power-on (PORRSTF, bit 27) clear DR1 (the count) and DR2 (the resets). If IWDGRSTF (bit 29) is set, add one to DR2 and print the recovery line; otherwise print <code>power-on</code>.','Keep the count in <code>BKP-&gt;DR1</code> instead of a RAM variable, and print it at start.','Start the IWDG: <code>KR = 0xCCCC</code>, <code>KR = 0x5555</code> (unlock), <code>PR</code> and <code>RLR</code> for 0.5 s, <code>KR = 0xAAAA</code>.','Reload it (<code>KR = 0xAAAA</code>) once per pass of the main loop, and nowhere else.'],
+ hints:['The LSI is 40 kHz. PR = 3 divides by 32: 1250 counts a second, so RLR = 624 times out after (624 + 1) / 1250 = 0.5 s.','Reloading in <code>SysTick_Handler</code> would keep the watchdog happy while the main loop hangs: the interrupt still runs.','Variables in RAM start again at every reset. The ten backup registers keep their values through it (and through a power-off, with a battery on VBAT).','A reset stops the IWDG (unless the option bytes make it a hardware watchdog), so the program starts it again after the restart.'],
+ expect:'power-on\ncount 0\ncount 1\ncount 2\nfault: hanging\nrecovered from a hang (watchdog), resets: 1\ncount 2\ncount 3',
+ circuit:{parts:[{id:'led1',type:'led',x:600,y:240,attrs:{color:'green'}},{id:'btn1',type:'btn',x:600,y:360,attrs:{color:'blue'}},{id:'btn2',type:'btn',x:720,y:360,attrs:{color:'red'}}],
+  wires:[['led1:A','bluepill:PA5','green'],['led1:C','bluepill:GND.3','black'],['btn1:1.l','bluepill:PA0','blue'],['btn1:2.l','bluepill:GND.3','black'],['btn2:1.l','bluepill:PA1','orange'],['btn2:2.l','bluepill:GND.3','black']]},
+ run:{tmax:3.1,inputs:{PA0:t=>pbButton(t,[[0.60,0.08],[1.00,0.08],[2.60,0.08]]),PA1:t=>pbButton(t,[[1.50,0.08]])}},
+ starter:`#include <stdint.h>
+#include "stm32f1.h"
+
+/* Heartbeat LED on PA5 (every 250 ms), COUNT button on PA0, FAULT button on PA1 (makes the program hang),
+   both to GND. USART1 (PA9) at 115200 baud. 8 MHz HSI. */
+#define LED   (1u << 5)
+#define COUNT (1u << 0)
+#define FAULT (1u << 1)
+
+static volatile uint32_t ms, presses;
+static uint32_t level = 1, n = 10;              /* the COUNT button, debounced: 10 ms of the same level */
+void SysTick_Handler(void) {
+    ms++;
+    if (GPIOA->IDR & COUNT) { if (n < 10) n++; } else if (n > 0) n--;
+    if (n == 0 && level) { level = 0; presses++; } else if (n == 10) level = 1;
+}
+
+static void putc_(char c) { while (!(USART1->SR & 0x80)); USART1->DR = c; }
+static void puts_(const char *s) { while (*s) putc_(*s++); }
+static void put_uint(uint32_t v) { char b[10]; int k = 0; do { b[k++] = '0' + v % 10; v /= 10; } while (v); while (k) putc_(b[--k]); }
+
+int main(void) {
+    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_USART1EN;
+    gpio_cfg(GPIOA, 5, GPIO_OUT_PP_2MHZ);
+    gpio_cfg(GPIOA, 0, GPIO_IN_PULL); gpio_cfg(GPIOA, 1, GPIO_IN_PULL); GPIOA->BSRR = COUNT | FAULT;   /* pull-ups */
+    gpio_cfg(GPIOA, 9, GPIO_AF_PP_2MHZ); USART1->BRR = 69; USART1->CR1 = (1u << 13) | (1u << 3);
+    SysTick->LOAD = 8000 - 1; SysTick->VAL = 0; SysTick->CTRL = 7;
+    uint32_t count = 0;                         /* TODO 2: keep the count in BKP->DR1 instead */
+
+    /* TODO 1: open the backup domain. Read RCC->CSR and clear its flags: power-on? clear DR1 and DR2.
+               IWDGRSTF? DR2 + 1 and print the recovery line, else "power-on" */
+    puts_("power-on\\r\\n");
+    puts_("count "); put_uint(count); puts_("\\r\\n");
+
+    /* TODO 3: start the IWDG: 0.5 s, then a first reload */
+
+    uint32_t seen = 0, next = 250;
+    for (;;) {
+        if (ms >= next) { next += 250; GPIOA->ODR ^= LED; }
+        if (presses != seen) {
+            seen = presses;
+            count++;
+            puts_("count "); put_uint(count); puts_("\\r\\n");
+        }
+        if (!(GPIOA->IDR & FAULT)) { puts_("fault: hanging\\r\\n"); for (;;) { } }   /* the bug */
+        /* TODO 4: reload the watchdog */
+    }
+}
+`,checks:[
+ {t:'The heartbeat blinks every 250 ms',f:H=>{const h=H.halves('PA5');if(h.length<3)return 'The LED on PA5 does not blink: keep the heartbeat code from the starter.';const m=pbMed(h);return Math.abs(m-0.25)<0.03||'The heartbeat changes every '+pbMs(m)+'; it should be 250 ms.'}},
+ {t:'Power-on: "power-on" and count 0',f:H=>{const s=H.ser;if(/^recovered/.test(s))return 'The first start says recovered: check RCC->CSR bit 29 (IWDGRSTF), and clear the flags with RMVF.';
+   return /^power-on\ncount 0\n/.test(s)||'The output should start with "power-on" and "count 0"; it starts '+JSON.stringify(s.slice(0,40))+'.'}},
+ {t:'Each press of COUNT adds one',f:H=>{const a=H.serAt('count 1\n'),b=H.serAt('count 2\n');return (a&&a>0.6&&a<0.75&&b&&b>1.0&&b<1.15)||'Presses at 0.6 s and 1.0 s should print "count 1" and "count 2".'}},
+ {t:'The watchdog resets the hung program after 0.5 s',f:H=>{const h=H.serAt('fault: hanging\n'),r=H.diag(/independent watchdog was not reloaded/);
+   if(!h)return r?'The watchdog reset the chip before the fault, while the program was working: the time-out is '+prIwdgT(H).toFixed(2)+' s or the loop does not reload it.':'The FAULT press at 1.5 s did not make the program hang: keep the starter\'s fault line.';
+   if(!r)return 'The program hung at 1.5 s and nothing reset it: start the IWDG (KR = 0xCCCC). If it is started, something still reloads it: reload only in the main loop, never in an interrupt handler.';
+   const t=prIwdgT(H);return Math.abs(t-0.5)<=0.03||'The IWDG times out after '+t.toFixed(3)+' s: for 0.5 s use PR = 3 (divide by 32) and RLR = 624.'}},
+ {t:'No reset while the program works',f:H=>{const s=H.ser,i=s.indexOf('fault: hanging');
+   if(i<0)return H.diag(/independent watchdog was not reloaded/)?'The chip resets again and again while the program works: the time-out is too short, or the loop does not reload the IWDG.':'The run never got to the fault.';
+   return !/recovered|power-on[\s\S]*power-on/.test(s.slice(0,i))||'The chip reset before the fault, while the program was healthy: the time-out is too short, or the main loop does not reload the watchdog.'}},
+ {t:'After the restart it says why',f:H=>{const s=H.ser;if(/\nrecovered from a hang \(watchdog\), resets: 1\n/.test(s))return true;
+   return /fault: hanging\npower-on/.test(s)?'After the watchdog reset the program says power-on: check RCC->CSR bit 29 (IWDGRSTF) and print the recovery line.':'After the reset the output should be "recovered from a hang (watchdog), resets: 1".'}},
+ {t:'The count goes on after the reset',f:H=>{const s=H.ser;if(/resets: 1\ncount 2\ncount 3\n/.test(s))return true;
+   const m=s.match(/resets: 1\ncount (\d+)/);return m?'After the reset the count is '+m[1]+' instead of 2: keep it in BKP->DR1, which survives the reset (a RAM variable starts again from 0). Writing it needs PWR->CR bit 8 (DBP).':'After the reset the program should print "count 2", then "count 3" for the next press.'}}]}));
+
+// 17. Weather station on I2C: I2C1 (SCL PB6, SDA PB7), a DS3231 at 0x68 and a BH1750 at 0x23
+prDefine('pr-weather',['bluepill'],()=>({
+ pins:[['I2C1 SCL, SDA','PB6, PB7'],['DS3231','0x68'],['BH1750','0x23'],['Serial out','PA9 (USART1 TX), 115200 baud']],
+ text:'Two modules share I2C1 (SCL PB6, SDA PB7): a DS3231 at 0x68, whose temperature is in registers 0x11 (whole degrees, signed) and 0x12 (bits 7:6, quarters of a degree), and a BH1750 light sensor at 0x23. Run the bus at 100 kHz. Half a second after start and then every second, print one line: <code>temp 21.25 C, light 340 lx</code>. If a sensor does not answer, print <code>sensor missing</code> in its place and carry on. The light sensor is unplugged for a while during the test: when it answers again it has forgotten its settings, so set it up again and print <code>sensor starting</code> for that second.',
+ steps:['Clock GPIOB and I2C1; PB6 and PB7 are alternate-function <b>open-drain</b> outputs (the modules have the pull-ups). <code>CR2</code> FREQ = 8 (PCLK1 is 8 MHz), <code>CCR = 40</code> for 100 kHz, <code>TRISE = 9</code>, then <code>CR1</code> PE.','Write one I2C function that writes some bytes and then reads two, checking every flag (SB, ADDR, TXE, BTF), and returns an error instead of hanging: a NACK sets AF in <code>SR1</code>; time out after a few ms too.','At start send 0x10 to the BH1750 (continuous measurement, 1 lx resolution).','Each second: write 0x11 to the DS3231 and read 2 bytes; read 2 bytes from the BH1750 (lux = count × 10 / 12); print the line.'],
+ hints:['ADDR is cleared by reading SR1 and then SR2. After a NACK, clear AF (write 0 to it), send STOP, and report the error.','Reading exactly 2 bytes on this I2C needs the POS method: set ACK and POS before START; after ADDR clear ACK, wait for BTF, set STOP, then read DR twice.','The temperature is a 10-bit two\'s complement number of quarter degrees: <code>(int8_t)r[0] * 4 + (r[1] &gt;&gt; 6)</code>. Print negative ones with a minus sign.','Remember that the BH1750 failed; next time, send 0x10 again before reading it.'],
+ expect:'weather station\ntemp 21.25 C, light 340 lx\ntemp 21.25 C, light 340 lx\ntemp -5.75 C, light 12000 lx\ntemp -5.75 C, light sensor missing\ntemp -5.75 C, light sensor starting\ntemp -5.75 C, light 80 lx',
+ circuit:{parts:[{id:'rtc1',type:'ds3231',x:600,y:240,attrs:{}},{id:'lux1',type:'bh1750',x:600,y:420,attrs:{}}],
+  wires:[['rtc1:VCC','bluepill:3V3.2','red'],['rtc1:GND','bluepill:GND.3','black'],['rtc1:SCL','bluepill:PB6','yellow'],['rtc1:SDA','bluepill:PB7','blue'],
+   ['lux1:VCC','bluepill:3V3.2','red'],['lux1:GND','bluepill:GND.3','black'],['lux1:SCL','bluepill:PB6','yellow'],['lux1:SDA','bluepill:PB7','blue']]},
+ run:{tmax:5.8,i2c:()=>[pbDS3231(0,pbWxTemp),pbBH1750(0,pbWxLux,pbWxHere)]},
+ starter:`#include <stdint.h>
+#include "stm32f1.h"
+
+/* Weather station: I2C1 (SCL PB6, SDA PB7), DS3231 at 0x68 (temperature in 0x11 and 0x12), BH1750 at 0x23.
+   USART1 (PA9) at 115200 baud. 8 MHz HSI, PCLK1 = 8 MHz. */
+static volatile uint32_t ms;
+void SysTick_Handler(void) { ms++; }
+static void putc_(char c) { while (!(USART1->SR & 0x80)); USART1->DR = c; }
+static void puts_(const char *s) { while (*s) putc_(*s++); }
+static void put_uint(uint32_t v) { char b[10]; int n = 0; do { b[n++] = '0' + v % 10; v /= 10; } while (v); while (n) putc_(b[--n]); }
+
+/* TODO 2: int i2c_xfer(uint8_t addr, const uint8_t *w, int nw, uint8_t *r, int nr): START, address + W, nw bytes,
+           then (if nr is 2) repeated START, address + R, 2 bytes (the POS method), STOP; return 0 or an error, never hang */
+
+int main(void) {
+    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_IOPBEN | RCC_APB2ENR_USART1EN;
+    gpio_cfg(GPIOA, 9, GPIO_AF_PP_2MHZ); USART1->BRR = 69; USART1->CR1 = (1u << 13) | (1u << 3);
+    SysTick->LOAD = 8000 - 1; SysTick->VAL = 0; SysTick->CTRL = 7;
+    /* TODO 1: I2C1 clock, PB6 / PB7 alternate-function open-drain, FREQ, CCR and TRISE for 100 kHz, enable */
+    puts_("weather station\\r\\n");
+
+    /* TODO 3: start the BH1750 (0x10) */
+    uint32_t next_at = 500;
+    for (;;) {
+        while (ms < next_at) { }
+        next_at += 1000;
+        /* TODO 4: read both sensors and print "temp T C, light L lx" (or "sensor missing" / "sensor starting") */
+    }
+}
+`,checks:[
+ {t:'I2C1 on PB6 and PB7, open-drain, enabled',f:H=>{const c=H.reg(0x40010C00);for(const [p,sh] of [['PB6',24],['PB7',28]]){const n=(c>>>sh)&15;if(n<0xD)return p+' is set to 0x'+n.toString(16)+': I2C pins must be alternate-function open-drain (GPIO_AF_OD_2MHZ, 0xE).'}
+   return !!(H.reg(0x40005400)&1)||'I2C1 is not enabled: set CR1 bit 0 (PE) after the timing registers.'}},
+ {t:'The bus runs at 100 kHz',f:H=>{const fr=H.reg(0x40005404)&0x3F,cc=H.reg(0x4000541C);if(fr!==8)return 'CR2 FREQ is '+fr+': it must be the APB1 clock in MHz, 8.';if(cc&0x8000)return 'CCR has F/S set (fast mode): for 100 kHz use standard mode.';
+   const n=cc&0xFFF;if(!n)return 'CCR is 0: set it for 100 kHz.';const f=8e6/(2*n);return Math.abs(f-100000)<=5000||'CCR = '+n+' gives '+Math.round(f/1000)+' kHz: in standard mode f = 8 MHz / (2 x CCR), so CCR = 40.'}},
+ {t:'A line every second',f:H=>{const n=(H.ser.match(/\ntemp /g)||[]).length;return (n>=5&&n<=6)||'There are '+n+' lines in '+H.tEnd.toFixed(1)+' s: one at 0.5 s and then one every second.'}},
+ {t:'temp 21.25 C, light 340 lx',f:H=>/\ntemp 21\.25 C, light 340 lx\n/.test(H.ser)||'The first line should be "temp 21.25 C, light 340 lx"; it is '+JSON.stringify((H.ser.split('\n')[1]||'').slice(0,60))+'.'},
+ {t:'Below zero and bright',f:H=>{if(!/\ntemp -5\.75 C/.test(H.ser))return (/\ntemp 250\.25 C/.test(H.ser)?'-5.75 C comes out as 250.25 C: register 0x11 is signed, use (int8_t).':'At 2.5 s it is -5.75 C; the output never says "temp -5.75 C".');
+   return /light 12000 lx\n/.test(H.ser)||'At 2.5 s the light is 12000 lx; the output never says "light 12000 lx".'}},
+ {t:'A missing sensor is reported, and the station goes on',f:H=>{if(/temp -5\.75 C, light sensor missing\n/.test(H.ser))return true;const t=H.serAt('light 12000 lx\n');
+   if(t&&!/\ntemp /.test(H.ser.slice(H.ser.indexOf('light 12000 lx')+15)))return 'After the light sensor was unplugged (3 to 4 s) the station printed nothing more: a NACK (AF in SR1) must end the transfer with STOP and return an error.';
+   return 'With the light sensor unplugged the line should be "temp -5.75 C, light sensor missing".'}},
+ {t:'The sensor is set up again when it comes back',f:H=>{if(/light 80 lx\n/.test(H.ser))return true;return /light 0 lx\n/.test(H.ser)?'After it came back the sensor reads 0: it forgot its settings while unplugged. Send 0x10 again, and skip its reading for that second ("sensor starting").':'After 4 s the light is 80 lx; the output never says "light 80 lx".'}}]}));
+
+// 18. Colour bars on a TFT display: SPI1 (SCK PA5, MOSI PA7), CS PA4, DC PA3, RST PA2
+prDefine('pr-tft',['bluepill'],()=>({
+ pins:[['SPI1 SCK, MOSI','PA5, PA7'],['CS, DC, RST','PA4, PA3, PA2']],
+ text:'A 1.8" ST7735 colour display (128 × 160 pixels) is on SPI1: SCK on PA5, MOSI on PA7, chip select on PA4, DC on PA3 (LOW = a command byte, HIGH = data) and RST on PA2. Start the display and fill it with eight vertical colour bars, 16 pixels wide and the full 160 pixels high, from left to right: white, yellow, cyan, green, magenta, red, blue, black. Pixels are 16 bit (RGB565), high byte first.',
+ steps:['Clock GPIOA and SPI1. PA5 and PA7 are alternate-function push-pull outputs; CS, DC and RST are ordinary outputs, HIGH.','SPI1 as master, 8-bit frames, SPI mode 0, SCK = 8 MHz / 2: <code>CR1</code> = MSTR | SSM | SSI | SPE (BR = 000).','Reset the display: RST LOW for 10 ms, then HIGH and wait 120 ms. Pull CS LOW. Send SLPOUT (0x11) and wait 120 ms; COLMOD (0x3A) with 0x05; then DISPON (0x29).','For each bar: CASET (0x2A) with the first and last column, RASET (0x2B) with rows 0 to 159, RAMWR (0x2C), then 16 × 160 pixels of its colour.'],
+ hints:['DC must not change while a byte is still being sent: wait until <code>SR</code> bit 7 (BSY) is 0 before you switch it. TXE alone only says the buffer is free.','With SSM = 1 the chip ignores the NSS pin; SSI = 1 keeps it from thinking another master took the bus (MODF).','After power-up the ST7735 uses 18-bit pixels (3 bytes each): without COLMOD = 0x05, every colour comes out wrong.','The colours in RGB565: white 0xFFFF, yellow 0xFFE0, cyan 0x07FF, green 0x07E0, magenta 0xF81F, red 0xF800, blue 0x001F, black 0x0000.'],
+ circuit:{parts:[{id:'tft1',type:'tft7735',x:620,y:300,attrs:{board:'bare 3.3 V'}}],wires:[['tft1:VCC','bluepill:3V3.2','red'],['tft1:LED','bluepill:3V3.2','red'],['tft1:GND','bluepill:GND.3','black'],
+  ['tft1:SCK','bluepill:PA5','yellow'],['tft1:MOSI','bluepill:PA7','green'],['tft1:CS','bluepill:PA4','blue'],['tft1:DC','bluepill:PA3','orange'],['tft1:RST','bluepill:PA2','purple']]},
+ run:{tmax:2.0,spi:()=>[pbST7735(0,{cs:'PA4',dc:'PA3',rst:'PA2'})]},
+ starter:`#include <stdint.h>
+#include "stm32f1.h"
+
+/* ST7735 TFT (128 x 160) on SPI1: SCK PA5, MOSI PA7, CS PA4, DC PA3 (0 = command), RST PA2. 8 MHz HSI. */
+#define RST (1u << 2)
+#define DC  (1u << 3)
+#define CS  (1u << 4)
+
+static volatile uint32_t ms;
+void SysTick_Handler(void) { ms++; }
+static void wait(uint32_t t) { uint32_t e = ms + t; while (ms < e) { } }
+
+/* TODO 2: tx(byte) sends one byte; cmd(c) sends a command byte with DC LOW (only change DC when SPI1 is not busy);
+           tx16(v) sends v high byte first; fill(x, y, w, h, colour) draws a rectangle */
+
+int main(void) {
+    SysTick->LOAD = 8000 - 1; SysTick->VAL = 0; SysTick->CTRL = 7;
+    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_SPI1EN;
+    /* TODO 1: CS, DC, RST outputs HIGH; PA5 and PA7 alternate function; SPI1 master, mode 0, 8 bit, enabled */
+
+    /* TODO 3: hardware reset, CS LOW, SLPOUT + 120 ms, COLMOD 0x05, DISPON */
+
+    static const uint16_t bars[8] = { 0xFFFF, 0xFFE0, 0x07FF, 0x07E0, 0xF81F, 0xF800, 0x001F, 0x0000 };
+    /* TODO 4: the eight bars */
+    (void)bars;
+    for (;;) { }
+}
+`,checks:[
+ {t:'SPI1 on PA5 and PA7, master, enabled',f:H=>{const c=H.reg(0x40010800);for(const [p,sh] of [['PA5',20],['PA7',28]]){const n=(c>>>sh)&15;if(n!==0x9&&n!==0xA&&n!==0xB)return p+' is set to 0x'+n.toString(16)+': SPI1 needs it as an alternate-function push-pull output (GPIO_AF_PP_2MHZ, 0xA).'}
+   const r=H.reg(0x40013000);if(!(r&4))return 'SPI1 is not a master: set CR1 bit 2 (MSTR).';if(!(r&0x40))return 'SPI1 is not enabled: set CR1 bit 6 (SPE).';return true}},
+ {t:'The display is reset and woken up',f:H=>{const d=H.spiDev[0],L=d.log;if(!L.some(x=>x[1]==='reset'))return 'The display was never reset: RST LOW for 10 ms, then HIGH.';
+   const so=L.find(x=>x[1]===0x11);if(!so)return 'SLPOUT (0x11) never reached the display as a command: DC must be LOW (and CS LOW) while its last bit is sent. Wait until SPI1 is idle (SR bit 7, BSY = 0) before you change DC.';
+   const on=L.find(x=>x[1]===0x29);if(!on)return 'DISPON (0x29) was never sent: the display stays dark.';return on[0]-so[0]>=0.119||'DISPON came only '+((on[0]-so[0])*1000).toFixed(0)+' ms after SLPOUT: wait 120 ms after SLPOUT.'}},
+ {t:'16-bit pixels',f:H=>{const d=H.spiDev[0];return d.colmod===0x05||'COLMOD is 0x'+d.colmod.toString(16).toUpperCase().padStart(2,'0')+(d.colmod===6?' (the power-up value, 18 bit)':'')+': send 0x3A with 0x05 for 16-bit pixels.'}},
+ {t:'The whole screen is drawn',f:H=>{const d=H.spiDev[0];let n=0;for(let i=0;i<d.wr.length;i++)if(!d.wr[i])n++;if(!n)return true;
+   let x=-1,y=-1;for(let i=0;i<d.wr.length;i++)if(!d.wr[i]){x=i%128;y=(i/128)|0;break}return n+' pixels were never written, the first at x '+x+', y '+y+': each bar is 16 columns by rows 0 to 159.'}},
+ {t:'Eight bars in the right colours',f:H=>{const d=H.spiDev[0];for(let k=0;k<8;k++)for(const [x,y] of [[k*16,0],[k*16+8,80],[k*16+15,159]]){const v=d.fb[y*128+x];if(!d.wr[y*128+x])return 'Nothing was drawn at x '+x+', y '+y+' (bar '+(k+1)+').';if(v!==PB_BARS[k][0])
+   return 'At x '+x+', y '+y+' the colour is '+pbHex(v)+'; bar '+(k+1)+' should be '+PB_BARS[k][1]+' ('+pbHex(PB_BARS[k][0])+')'+(d.colmod!==5?': without COLMOD 0x05 the bytes are read as 18-bit pixels.':(v===((PB_BARS[k][0]>>8)|((PB_BARS[k][0]&255)<<8))?': send the high byte first.':'.'))}return true}}]}));
+
+// 20. Watchdog-protected tank controller: level pot on PA1 (ADC1_IN1), pump relay on PB0, alarm LED on PA5; IWDG 0.5 s
+prDefine('pr-process',['bluepill'],()=>({
+ pins:[['Level sensor','PA1 (ADC1_IN1)'],['Pump relay','PB0 (HIGH = on)'],['Alarm LED','PA5'],['Serial','PA9 / PA10 (USART1), 115200 baud']],
+ text:'Control the level of a tank. The level sensor is the potentiometer on PA1 (ADC1 channel 1): 0 to 4095 is 0 to 100 %. The pump is switched by a relay on PB0 (HIGH = on); the alarm LED is on PA5. Rules: the pump goes on below 40 % and off above 60 %, and keeps its state in between. Above 90 % is HIGH LEVEL: pump off, alarm LED on. A reading below 40 or above 4055 counts is a broken sensor wire, SENSOR FAULT: pump off, alarm LED on. Every 0.5 s print a status line. A 0.5 s independent watchdog (IWDG) must restart a hung program: typing <code>hang</code> (already in the starter) makes it hang, and after the restart the program prints <code>restarted by the watchdog</code> and controls the pump again.',
+ steps:['Make PB0 and PA5 outputs, LOW first, so the pump cannot start while the program starts.','Each pass: read the level, decide fault, high level, and the pump state with the 40 % / 60 % band; drive the pump and the alarm LED.','Every 0.5 s print <code>level N %, pump ON</code> (or <code>off</code>), with <code>, HIGH LEVEL</code> or <code>, SENSOR FAULT</code> when they apply; for a fault print <code>--</code> instead of the level.','At start read <code>RCC-&gt;CSR</code> and clear its flags (RMVF): print <code>restarted by the watchdog</code> after an IWDG reset (bit 29), <code>level controller</code> otherwise. Then start the IWDG for 0.5 s and reload it once per pass.'],
+ hints:['level = count × 100 / 4095 in whole percent.','Keep the pump state in a variable that only changes below 40 % or above 60 %: that is the band.','Check the fault and the high level first: they switch the pump off whatever the level rule says.','The LSI is 40 kHz: PR = 3 (divide by 32) and RLR = 624 give (624 + 1) / 1250 = 0.5 s.'],
+ expect:'level controller\nlevel 20 %, pump ON\nlevel 20 %, pump ON\nlevel 50 %, pump ON\n...',
+ circuit:{parts:[{id:'pot1',type:'pot',x:600,y:200,attrs:{}},{id:'rly1',type:'relay',x:640,y:400,attrs:{trigger:'high',coil:'5V'}},{id:'psu1',type:'psu5',x:880,y:560,attrs:{}},{id:'led1',type:'led',x:860,y:380,attrs:{color:'yellow'}},{id:'res1',type:'res',x:860,y:480,attrs:{value:'220'}},{id:'led2',type:'led',x:760,y:200,attrs:{color:'red'}}],
+  wires:[['pot1:SIG','bluepill:PA1','orange'],['pot1:VCC','bluepill:3V3.2','red'],['pot1:GND','bluepill:GND.3','black'],['psu1:5V','rly1:VCC','red'],['psu1:GND','bluepill:GND.3','black'],['rly1:GND','bluepill:GND.3','black'],['rly1:IN','bluepill:PB0','orange'],['rly1:COM','psu1:5V','red'],['rly1:NO','led1:A','green'],['led1:C','res1:1','green'],['res1:2','bluepill:GND.2','black'],['led2:A','bluepill:PA5','green'],['led2:C','bluepill:GND.3','black']]},
+ run:{tmax:9.2,analog:{1:t=>pbTank(t)},type:[[8.0,'hang']]},
+ starter:`#include <stdint.h>
+#include "stm32f1.h"
+
+/* A tank level controller. Level sensor: the potentiometer on PA1 (ADC1 channel 1). Pump: relay on PB0 (HIGH = on).
+   Alarm LED on PA5. USART1 (PA9 / PA10) at 115200 baud. Typing "hang" makes the program hang. 8 MHz HSI. */
+#define PUMP  (1u << 0)
+#define ALARM (1u << 5)
+
+static volatile uint32_t ms;
+void SysTick_Handler(void) { ms++; }
+
+static void putc_(char c) { while (!(USART1->SR & 0x80)); USART1->DR = c; }
+static void puts_(const char *s) { while (*s) putc_(*s++); }
+static void put_uint(uint32_t v) { char b[10]; int k = 0; do { b[k++] = '0' + v % 10; v /= 10; } while (v); while (k) putc_(b[--k]); }
+static volatile uint32_t hang_req;          /* "hang" typed: the receive interrupt catches it (no FIFO here) */
+void USART1_IRQHandler(void) {
+    static uint32_t match;
+    char ch = USART1->DR;
+    match = ch == "hang"[match] ? match + 1 : ch == 'h';
+    if (match == 4) hang_req = 1;
+}
+static uint32_t adc_level(void) {               /* ADC1 channel 1: 0 to 4095 */
+    ADC1->CR2 |= ADC_CR2_ADON;                  /* ADON again: one conversion */
+    while (!(ADC1->SR & ADC_SR_EOC)) { }
+    return ADC1->DR & 0xFFF;
+}
+
+int main(void) {
+    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_IOPBEN | RCC_APB2ENR_USART1EN | RCC_APB2ENR_ADC1EN;
+    gpio_cfg(GPIOA, 9, GPIO_AF_PP_2MHZ); USART1->BRR = 69; USART1->CR1 = (1u << 13) | (1u << 5) | (1u << 3) | (1u << 2); NVIC_EnableIRQ(USART1_IRQn);
+    gpio_cfg(GPIOA, 1, GPIO_ANALOG);
+    ADC1->SMPR2 = 7u << 3; ADC1->SQR3 = 1;      /* channel 1, the longest sample time */
+    ADC1->CR2 = ADC_CR2_ADON;                   /* wake the ADC up */
+    SysTick->LOAD = 8000 - 1; SysTick->VAL = 0; SysTick->CTRL = 7;
+
+    /* TODO 1: the pump and alarm pins: LOW, then outputs */
+    /* TODO 2: RCC->CSR: "restarted by the watchdog" or "level controller", clear the flags; the 0.5 s IWDG */
+    puts_("level controller\\r\\n");
+
+    for (;;) {
+        uint32_t c = adc_level();
+        put_uint(c);                            /* TODO 3: the rules, the outputs, a status line every 0.5 s */
+        puts_("\\r\\n");
+        if (hang_req) { puts_("hanging\\r\\n"); for (;;) { } }   /* "hang" makes the program hang: a test of the watchdog */
+        /* TODO 4: reload the watchdog */
+    }
+}
+`,checks:[
+ {t:'The pump and the alarm LED are outputs',f:H=>prOut(H,['PB0','PA5'])},
+ {t:'The pump goes on below 40 %',f:H=>H.levelAt('PB0',0.8)===1||'At 20 % (0 to 1 s) the pump on PB0 is off: switch it on below 40 %.'},
+ {t:'The band: on below 40 %, off above 60 %',f:H=>{if(H.levelAt('PB0',1.8)!==1)return 'At 50 % after 20 % the pump went off: between 40 and 60 % it must keep its state.';
+   if(H.levelAt('PB0',2.8)!==0)return 'At 70 % the pump is still on: switch it off above 60 %.';return H.levelAt('PB0',3.8)===0||'At 50 % after 70 % the pump went back on: between 40 and 60 % it must keep its state.'}},
+ {t:'HIGH LEVEL: pump off, alarm on',f:H=>{if(H.levelAt('PB0',4.8)!==0)return 'At 95 % the pump is on.';if(H.levelAt('PA5',4.8)!==1)return 'At 95 % the alarm LED on PA5 is off.';
+   return /level 95 %, pump off, HIGH LEVEL\n/.test(H.ser)||'At 95 % the status line should be "level 95 %, pump off, HIGH LEVEL".'}},
+ {t:'Back to normal: the alarm clears',f:H=>(H.levelAt('PA5',5.8)===0&&H.levelAt('PB0',5.8)===1)||'At 30 % after the high level the alarm should be off and the pump on.'},
+ {t:'SENSOR FAULT: pump off, alarm on',f:H=>{if(H.levelAt('PB0',6.8)!==0)return 'With the sensor wire broken (reading 0) the pump is on: a reading below 40 counts is a fault, pump off.';if(H.levelAt('PA5',6.8)!==1)return 'With the sensor wire broken the alarm LED is off.';
+   return /level --, pump off, SENSOR FAULT\n/.test(H.ser)||'With the wire broken the status line should be "level --, pump off, SENSOR FAULT".'}},
+ {t:'A status line every 0.5 s',f:H=>{const a=H.serAt('level 20 %, pump ON\n');if(!a)return 'There is no line "level 20 %, pump ON" in the first second.';
+   const n=(H.ser.match(/\nlevel /g)||[]).length;return (n>=14&&n<=20)||'There are '+n+' status lines in '+H.tEnd.toFixed(1)+' s: print one every 0.5 s.'}},
+ {t:'The watchdog restarts the hung program',f:H=>{const h=H.serAt('hanging\n');if(!h)return 'Typing "hang" at 8.0 s did not make the program hang: keep the starter\'s hang code.';
+   if(!H.diag(/independent watchdog was not reloaded/))return 'The program hung at 8.0 s and nothing restarted it: a 0.5 s IWDG, reloaded only in the main loop.';
+   const r=H.serAt('restarted by the watchdog\n');if(!r)return 'After the watchdog reset the program should print "restarted by the watchdog" (RCC->CSR bit 29, IWDGRSTF).';
+   if(r-h<0.4||r-h>0.65)return 'The restart came '+((r-h)*1000).toFixed(0)+' ms after the hang: the time-out should be 0.5 s (PR = 3, RLR = 624).';
+   return H.levelAt('PB0',9.1)===1||'After the restart the pump does not come back on at 30 %.'}},
+ {t:'No reset while the program works',f:H=>{const s=H.ser,i=s.indexOf('hanging');return !/restarted/.test(i<0?s:s.slice(0,i))||'The chip was reset before the hang: the time-out is too short, or the loop does not reload the watchdog.'}}]}));
+
+// ---------- the Blue Pill course's labs and module tests are these practice problems: the same text, circuit, starter and checks, but
+// marked as a lesson of the course (passing every check marks the lesson done, like the LPC1768 course's labs)
+const BP_COURSE={slug:'stm32-blue-pill',title:'STM32 Blue Pill from the registers up',url:'/courses/stm32-blue-pill/'};
+function prCourseLab(id,from,lesson,module,title,kind){const S=PROBLEMS[from],P=Object.assign({},S,{title,course:BP_COURSE,lesson,url:BP_COURSE.url+module+'/'+lesson.replace('.','-')+'/',
+  tags:[kind,'Blue Pill',S.practice.topic],sol:S.sol||from,alias:from});delete P.practice;PROBLEMS[id]=P}
+[['bp-2-6','pr-count-presses','2.6','gpio-inputs','Count button presses','Module test'],['bp-4-4','pr-systick','4.4','systick','A millisecond clock','Lab'],
+ ['bp-5-6','pr-button-irq','5.6','interrupts','Toggle the LED from an interrupt','Lab'],['bp-5-7','pr-traffic','5.7','interrupts','Interrupt-driven pedestrian crossing','Module test'],
+ ['bp-6-8','pr-timer-blink','6.8','timers','Blink from a timer interrupt','Lab'],['bp-6-9','pr-sonar','6.9','timers','Ultrasonic distance meter','Module test'],
+ ['bp-7-5','pr-pwm-led','7.5','pwm','Dim an LED','Lab'],['bp-7-7','pr-servo','7.7','pwm','Servo sweep','Module test'],['bp-8-9','pr-pot','8.9','adc','Read a potentiometer','Lab'],
+ ['bp-9-8','pr-cli','9.8','usart','A command line','Module test'],['bp-10-8','pr-weather','10.8','i2c','Weather station','Module test'],['bp-11-7','pr-tft','11.7','spi','TFT colour bars','Module test'],
+ ['bp-13-7','pr-hang','13.7','rtc-power','Recover from a hang','Module test'],['bp-15-5','pr-process','15.5','projects','Final test: watchdog-protected tank controller','Final test']]
+ .forEach(([id,base,n,mod,t,k])=>prCourseLab(id,base+'--bluepill',n,mod,t,k));
+
+// the boards each problem can be solved on (keep this at the very end of the file: every prDefine must come before it)
+for(const m of PRACTICE_META){m.boards=Object.keys(PRB).filter(b=>PROBLEMS[m.id+'--'+b]);for(const b of m.boards)PROBLEMS[m.id+'--'+b].practice.boards=m.boards}
 // ---------- Problem mode (/simulator/?problem=<id>): the lab beside the code and the circuit. "Check my work" builds main.c, runs the build
 // headless on a fresh emulator (its own host: nothing on the screen changes), and hands the record to the checks of PROBLEMS[id].
 // Passing every check marks the lesson done on the website (localStorage pf-progress, the same store the course pages read).
@@ -6075,10 +7029,13 @@ function pbRunner(P,bytes){
   while(m.cy<end&&!over()){
    const ck=m.sysclk();if(ck!==clk){t=now();c0=m.cy;clk=ck;R.clk.push([t,ck])}
    if(m.setPin)m.setPin();
-   const c1=m.cy,chunk=Math.max(64,Math.round(clk*0.00025));while(m.cy-c1<chunk&&!m.halted)m.step();
+   // an input that says when it next changes (f.next(t)) ends the chunk there, so an edge interrupt comes as fast as on the chip
+   const c1=m.cy;let chunk=Math.max(64,Math.round(clk*0.00025));const ni=pbNextIn(IN,t);if(ni!=null){const k=Math.ceil((ni-t)*clk)+1;if(k<chunk)chunk=Math.max(1,k)}
+   while(m.cy-c1<chunk&&!m.halted)m.step();
    t=now();c0=m.cy;R.t=t;while(TQ.length&&TQ[0][0]<=t&&m.rxByte)m.rxByte(0,TQ.shift()[1]);if(m.halted)R.halted='The CPU stopped after '+Math.round(t*1000)+' ms: '+m.halted}
   return over()}
  return{R,H,step}}
+function pbNextIn(IN,t){let n=null;for(const k in IN){const f=IN[k];if(f.next){const x=f.next(t);if(x!=null&&x>t&&(n==null||x<n))n=x}}return n}
 // what the checks can ask about one run
 function pbHelpers(R,m){
  const lv=e=>e[1]>0?(((e[2]&1)&&e[3])||e[2]>=2?null:e[3]):null;     // driven level of an output pin, null when it does not drive
@@ -6119,9 +7076,13 @@ const PBI={ok:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true
  reset:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.5v3h3"/></svg>'};
 const pbStore={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 const pbSolved=()=>{try{return JSON.parse(pbStore.get('pf-solved')||'[]')}catch(e){return[]}};
+function pbBoardSwitch(P){const pr=P.practice;if(!pr)return '';
+ return `<div class="pboard"><span id="pblab">Board</span><div class="pseg" role="group" aria-labelledby="pblab">${pr.boards.map(b=>`<a href="/simulator/?problem=${pr.base}&amp;board=${b}"${b===pr.board?' aria-current="true"':''} data-board="${b}">${pbEsc(PRB[b].short)}</a>`).join('')}</div></div>`+
+  (pr.boards.length<2?`<p class="pnote">Only on ${pbEsc(PRB[pr.board].name)}: ${pbEsc(pr.why||'the other board does not have this hardware.')}</p>`:'')+
+  `<div class="ppins"><b>Pins on ${pbEsc(PRB[pr.board].name)}</b>${(P.pins||[]).map(([k,v])=>`<span>${pbEsc(k)}</span><code>${pbEsc(v)}</code>`).join('')}</div>`}
 function pbPanel(id,P){
- return `<div class="pscroll"><a class="pback" href="${P.url||'/courses/'}">&larr; ${P.course?'Back to the lesson':'All courses and short labs'}</a>
-<span class="pk">${P.course?'Lesson '+P.lesson+' · Lab':'Short lab'}</span><h1>${pbEsc(P.title)}</h1><div class="ptags">${P.tags.map(t=>`<span>${pbEsc(t)}</span>`).join('')}</div>
+ return `<div class="pscroll"><a class="pback" href="${P.practice?'/practice/':P.url||'/courses/'}">&larr; ${P.practice?'All practice problems':P.course?'Back to the lesson':'All courses and short labs'}</a>
+<span class="pk">${P.practice?'Practice · '+P.practice.n+' · '+P.practice.diff:P.course?'Lesson '+P.lesson+' · Lab':'Short lab'}</span><h1>${pbEsc(P.title)}</h1><div class="ptags">${P.tags.map(t=>`<span>${pbEsc(t)}</span>`).join('')}</div>${pbBoardSwitch(P)}
 <div class="ptabs" role="tablist"><button role="tab" data-pt="text" aria-selected="true">Problem</button><button role="tab" data-pt="hints" aria-selected="false">Hints (${P.hints.length})</button><button role="tab" data-pt="sol" aria-selected="false">${PBI.lock} Solution</button></div>
 <div data-pp="text"><p>${P.text}</p><ol>${P.steps.map(s=>`<li>${s}</li>`).join('')}</ol>${P.expect?`<b class="psub">Expected Serial output</b><pre class="pexp">${pbEsc(P.expect)}</pre>`:''}${P.note?`<p class="pnote">${P.note}</p>`:''}</div>
 <div data-pp="hints" hidden><ol>${P.hints.map(h=>`<li>${h}</li>`).join('')}</ol></div>
@@ -6135,13 +7096,15 @@ function pbRender(){if(!PB)return;const r=PB.res,st=r?r.list:PB.P.checks.map(c=>
  $('pstat').textContent=PB.busy||(r?n+' of '+st.length+' passed':'Not checked yet');$('pcheck').disabled=!!PB.busy}
 function pbTab(k){$('prob').querySelectorAll('[data-pt]').forEach(b=>b.setAttribute('aria-selected',b.dataset.pt==k?'true':'false'));$('prob').querySelectorAll('[data-pp]').forEach(d=>d.hidden=d.dataset.pp!=k)}
 function pbUnlock(){const box=$('prob').querySelector('[data-pp="sol"]');box.innerHTML='<p class="plock">Loading the solution…</p>';
- fetch('/solutions/'+PB.id+'.c').then(r=>r.ok?r.text():Promise.reject(new Error(r.status))).then(t=>{box.innerHTML='<p>One way to solve it. Yours passes the same checks.</p><pre class="psol">'+pbEsc(t)+'</pre>'})
+ fetch('/solutions/'+(PB.P.sol||PB.id)+'.c').then(r=>r.ok?r.text():Promise.reject(new Error(r.status))).then(t=>{box.innerHTML='<p>One way to solve it. Yours passes the same checks.</p><pre class="psol">'+pbEsc(t)+'</pre>'})
  .catch(()=>{box.innerHTML='<p class="plock">The solution could not be loaded on this page.</p>'})}
 function pbPassed(){const P=PB.P,s=pbSolved();if(s.indexOf(PB.id)<0){s.push(PB.id);pbStore.set('pf-solved',JSON.stringify(s))}
+ if(P.practice){pbPracticeSolved(P);pbUnlock();return}
  if(P.course){let p={},l={};try{p=JSON.parse(pbStore.get('pf-progress')||'{}');l=JSON.parse(pbStore.get('pf-last')||'{}')}catch(e){}
   const a=p[P.course.slug]||[];if(a.indexOf(P.lesson)<0)a.push(P.lesson);p[P.course.slug]=a;l.course=P.course.slug;pbStore.set('pf-progress',JSON.stringify(p));pbStore.set('pf-last',JSON.stringify(l))}
  pfToast('Every check passed'+(P.course?': lesson '+P.lesson+' is marked as done. <a href="'+P.url+'">Back to the lesson</a>':'. Well done.'));pbUnlock()}
 async function pbCheck(){if(!PB||PB.busy||building)return;
+ if(PB.P.practice){const d=pfPracticeGet();d.tries[PB.P.practice.base]=(d.tries[PB.P.practice.base]||0)+1;pfPracticeSet(d)}
  if(FW.dirty||!FW.bytes){
   if(!CAN){PB.res=null;pbRender();$('pstat').textContent='Checks build your code first, and the compile server cannot be reached from this page.';return}
   PB.busy='Building…';pbRender();await doBuild();
@@ -6153,6 +7116,9 @@ async function pbCheck(){if(!PB||PB.busy||building)return;
  if(!res.halted&&res.list.every(x=>x.ok))pbPassed()}
 function pbReset(){if(!PB)return;const old=$('code').value;setFw({name:PB.id+'.bin',bytes:null,src:PB.P.starter,dirty:true,used:0});pbStore.set('pf-code:'+PB.id,null);PB.res=null;pbRender();
  pfToast('The starter code is back. <a href="#" id="pundo">Undo</a>');const u=$('pundo');if(u)u.onclick=e=>{e.preventDefault();setFw({name:PB.id+'.bin',bytes:null,src:old,dirty:true,used:0});pbStore.set('pf-code:'+PB.id,old);$('pfToast').className=''}}
+// a practice problem is opened by its base id and a board: pr-blink + bluepill -> PROBLEMS['pr-blink--bluepill']
+function pbResolve(id,board){if(PROBLEMS[id])return id;const vs=Object.keys(PROBLEMS).filter(k=>k.startsWith(id+'--'));if(!vs.length)return id;
+ const want=board||pbStore.get('pf-board')||'lpc1768';return vs.includes(id+'--'+want)?id+'--'+want:vs[0]}
 function pfOpenProblem(id){const P=PROBLEMS[id];if(!P){pfToast('There is no lab called "'+pbEsc(id)+'". <a href="/courses/">See the courses</a>');return false}
  PB={id,P,res:null,busy:false};document.body.classList.add('problem');
  if(BRD.id!=P.board)setBoard(P.board);
@@ -6160,8 +7126,8 @@ function pfOpenProblem(id){const P=PROBLEMS[id];if(!P){pfToast('There is no lab 
  EXCUR=-1;
  setFw({name:id+'.bin',bytes:null,src:pbStore.get('pf-code:'+id)||P.starter,dirty:true,used:0});
  blog('Lab: '+P.title+'. Edit main.c, then press Check my work: it builds the code and runs the checks.',true);
- const cr=$('top').querySelector('.crumb');if(cr){cr.firstElementChild.textContent='Courses';cr.firstElementChild.href='/courses/';
-  $('pname').innerHTML=P.course?`<a href="${P.course.url}" style="color:inherit;text-decoration:none">${pbEsc(P.course.title)}</a>`:'Short labs'}
+ const cr=$('top').querySelector('.crumb');if(cr){cr.firstElementChild.textContent=P.practice?'Practice':'Courses';cr.firstElementChild.href=P.practice?'/practice/':'/courses/';
+  $('pname').innerHTML=P.practice?'Problem '+P.practice.n:P.course?`<a href="${P.course.url}" style="color:inherit;text-decoration:none">${pbEsc(P.course.title)}</a>`:'Short labs'}
  document.title=P.title+' · PinForge';
  const a=document.createElement('aside');a.id='prob';a.setAttribute('aria-label','Lab');a.innerHTML=pbPanel(id,P);
  // the lab runs the full height on the left; code, circuit and the bottom panel share the column beside it
@@ -6172,5 +7138,33 @@ function pfOpenProblem(id){const P=PROBLEMS[id];if(!P){pfToast('There is no lab 
  if(pbSolved().indexOf(id)>=0)pbUnlock();
  pbRender();if(matchMedia('(max-width:900px)').matches)setView('problem');return true}
 $('code').addEventListener('input',()=>{if(PB&&fileTab=='c')pbStore.set('pf-code:'+PB.id,$('code').value)});
-{const id=new URLSearchParams(location.search).get('problem');if(id)pfOpenProblem(id)}
+{const q=new URLSearchParams(location.search),id=q.get('problem');if(id){const r=pbResolve(id,q.get('board'));if(PROBLEMS[r]&&PROBLEMS[r].practice)pbStore.set('pf-board',PROBLEMS[r].board);pfOpenProblem(r)}}
+
+// ---------- practice progress (kept in this browser until accounts exist): solved problems, days with a solve, tries
+function pfPracticeGet(){let d;try{d=JSON.parse(pbStore.get('pf-practice')||'{}')}catch(e){d={}}d.solved=d.solved||{};d.days=d.days||{};d.tries=d.tries||{};return d}
+function pfPracticeSet(d){pbStore.set('pf-practice',JSON.stringify(d))}
+const pfDay=t=>{const x=new Date(t);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+// the current streak: days in a row with a solve, ending today (or yesterday, if today has none yet)
+// the problem of the day: the same for everyone on a date, going round the list (site/practice.js has the same rule)
+function pfPotd(day){const [y,m,dd]=day.split('-').map(Number);return PRACTICE_META[Math.floor(Date.UTC(y,m-1,dd)/864e5)%PRACTICE_META.length].id}
+function pfStreak(days,now){let t=now||Date.now(),n=0;if(!days[pfDay(t)])t-=864e5;while(days[pfDay(t)]){n++;t-=864e5}return n}
+function pbPracticeSolved(P){const pr=P.practice,d=pfPracticeGet(),before=Object.keys(d.solved).length,isNew=!d.solved[pr.base],today=pfDay(Date.now());
+ const first=(d.tries[pr.base]||1)===1;
+ if(isNew)d.solved[pr.base]={b:pr.board,at:today,first,diff:pr.diff,topic:pr.topic,boards:{[pr.board]:1}};
+ else{const x=d.solved[pr.base];x.boards=Object.assign(x.boards||{[x.b]:1},{[pr.board]:1})}
+ d.days[today]=(d.days[today]||0)+1;d.log=[{id:pr.base,b:pr.board,t:Date.now()}].concat(d.log||[]).slice(0,50);
+ const potd=pfPotd(today)===pr.base;if(potd){d.potd=d.potd||{};d.potd[today]=1}
+ pfPracticeSet(d);
+ const year=today.slice(0,4),active=Object.keys(d.days).filter(k=>k.startsWith(year)).length,streak=pfStreak(d.days),total=PRACTICE_META.length;
+ const ofDiff=Object.values(d.solved).filter(x=>x.diff===pr.diff).length,allDiff=PRACTICE_META.filter(x=>x.diff===pr.diff).length;
+ const goal=active<50?50:active<100?100:300,next=PRACTICE_META.find(x=>!d.solved[x.id]&&x.boards.includes(pr.board))||PRACTICE_META.find(x=>!d.solved[x.id]);
+ const old=$('pmodal');if(old)old.remove();
+ const m=document.createElement('div');m.id='pmodal';m.innerHTML=`<div class="pm" role="dialog" aria-modal="true" aria-labelledby="pmt">
+<div class="pmh"><span class="pmok">${PBI.check}</span><div><h2 id="pmt">All checks passed</h2><p>Solved on ${pbEsc(PRB[pr.board].name)}${first&&isNew?' · first try':''}</p></div></div>
+<div class="pmbox">${isNew?`<div><span>Problems solved</span><span><i>${before} →</i> <b>${before+1}</b> <i>of ${total}</i></span></div><div><span>${pbEsc(pr.diff)} problems</span><span><b>${ofDiff}</b> <i>of ${allDiff}</i></span></div>`:`<div><span>Solved again</span><span><i>already counted, but it keeps your streak</i></span></div>`}
+<div class="pmd"><div><span>Active days in ${year}</span><span><b>${active}</b> <i>of ${goal}</i></span></div><div class="pmbar"><span style="width:${Math.min(100,Math.round(active/goal*100))}%"></span></div><i>${goal-active>0?(goal-active)+' more days for the '+goal+' Days badge':'You earned the '+goal+' Days badge'}</i></div></div>
+<div class="pmstreak"><b>${streak} day streak.</b> Today is done.${potd?' You solved the problem of the day.':''}</div>
+<p class="pmnote">Practice does not change your contest rating. Weekly contests are coming soon.</p>
+<div class="pmbtns">${next?`<a class="btn pgo" href="/simulator/?problem=${next.id}&amp;board=${next.boards.includes(pr.board)?pr.board:next.boards[0]}">Next problem</a>`:`<a class="btn pgo" href="/practice/">All problems</a>`}<a class="btn pghost" href="/practice/progress/">My progress</a><button class="btn pghost" type="button" id="pmclose">Back to code</button></div></div>`;
+ document.body.appendChild(m);const c=$('pmclose');c.onclick=()=>m.remove();c.focus();m.addEventListener('keydown',e=>{if(e.key==='Escape')m.remove()})}
 </script></body></html>

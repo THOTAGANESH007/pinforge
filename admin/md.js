@@ -1,6 +1,7 @@
 'use strict';
 /* A small, safe Markdown renderer for lesson articles: headings, paragraphs, lists, tables, block quotes, code blocks (C is coloured),
-   register bit pictures (```bits), images and links. Raw HTML is never passed through: every character of the text is escaped. No dependencies. */
+   register bit pictures (```bits), drawn diagrams (```wave, timeline, packet, flow, schematic, levels, formula: see diagrams.js), images and links. Raw HTML is never passed through: every character of the text is escaped. No dependencies. */
+const DG = require('./diagrams.js');
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 // links and images may only point to the web (http/https), to this site (/...) or to a place on the page (#...)
 const safeUrl = u => { u = String(u).trim(); return /^(https?:\/\/|\/(?!\/)|#)/i.test(u) && !/[\s"'<>`]/.test(u) ? u : null; };
@@ -73,6 +74,7 @@ function render(md) {
       while (i < L.length && !/^\s*```\s*$/.test(L[i])) body.push(L[i++]);
       i++;
       if (lang === 'bits') { html += bitsBlock(body) + '\n'; continue; }
+      if (DG.KINDS.includes(lang)) { html += DG.render(lang, body) + '\n'; continue; }
       const src = body.join('\n');
       html += `<pre class="md-code"><code>${lang === '' || lang === 'c' || lang === 'h' ? highlightC(src) : esc(src)}</code></pre>\n`;
       continue;

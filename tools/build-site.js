@@ -35,7 +35,7 @@ function fluid(css) {
 // ---------- the header of every page. When its links do not fit on one line (measured in the page, whatever the screen), they move into a menu.
 const HEADER_LOGO = HEADER.match(/<a href="\/"[\s\S]*?<\/a>/)[0], HEADER_THEME = HEADER.match(/<button type="button" data-pf-toggle[\s\S]*?<\/button>/)[0];
 const HEADER_LEARN = HEADER.match(/<a href="#" style="display: inline-flex; align-items: center; gap: 10px; font-weight: 500[\s\S]*?My learning<\/a>/)[0];
-const NAV = [['courses', '/courses/', 'Courses'], ['simulator', '/simulator/new/', 'Simulator'], ['community', '/community/', 'Community'], ['reference', '/reference/', 'Reference']];
+const NAV = [['courses', '/courses/', 'Courses'], ['simulator', '/simulator/new/', 'Simulator'], ['practice', '/practice/', 'Practice'], ['community', '/community/', 'Community'], ['reference', '/reference/', 'Reference']];
 const HEADER_FIT_JS = "<script>(function(){function fit(){var hs=document.querySelectorAll('[data-pf-header]');for(var i=0;i<hs.length;i++){var h=hs[i],n=h.querySelector('[data-pf-nav]');h.classList.remove('pf-compact');if(h.scrollWidth>h.clientWidth+1||n.scrollWidth>n.clientWidth+1)h.classList.add('pf-compact');else h.classList.remove('pf-open')}}window.pfHeaderFit=fit;fit();var t;addEventListener('resize',function(){cancelAnimationFrame(t);t=requestAnimationFrame(fit)});addEventListener('load',fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit)})()</script>";
 function siteHeader(active, variant) {
   const links = NAV.map(([k, href, label]) => `<a class="nl" href="${href}"${k === active ? ' aria-current="page" style="color: var(--v10201a); box-shadow: inset 0 -3px 0 var(--v0e6b4f)"' : ''}>${label}</a>`).join('\n');
@@ -567,6 +567,7 @@ function build() {
   staticPage('new', 'simulator/new/index.html');
   staticPage('debugger', 'debugger/index.html');
   coursesPage();
+  require('./practice-site.js')({ page, siteHeader, wrap, esc, FOOTER });
   for (const c of COURSES) {
     coursePage(c);
     for (const m of c.modules) { modulePage(c, m); for (const L of m.lessons) lessonPage(c, m, L); }
@@ -575,6 +576,7 @@ function build() {
   const A = path.join(PUB, 'assets'); fs.mkdirSync(path.join(A, 'img'), { recursive: true });
   fs.writeFileSync(path.join(A, 'site.css'), read('theme.css') + '\n' + read('base.css'));
   fs.writeFileSync(path.join(A, 'site.js'), read('site.js'));
+  fs.writeFileSync(path.join(A, 'practice.js'), read('practice.js')); written.push('assets/practice.js');
   for (const f of fs.readdirSync(path.join(SITE, 'img'))) fs.copyFileSync(path.join(SITE, 'img', f), path.join(A, 'img', f));
   written.push('assets/site.css', 'assets/site.js');
   // the admin pages (one page app; its data comes from /admin/api, behind a sign-in)

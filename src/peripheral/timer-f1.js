@@ -12,7 +12,8 @@
    Master mode (MMS): reset, enable, update, compare pulse, OC1REF-OC4REF on TRGO. Events for the ADC (TIMx_CCy, TIMx_TRGO) go out through
    T.fire('trig', name); DMA requests (UDE, CCxDE, TDE, CCDS) through T.fire('dmareq', name).
    TIM1 outputs: complementary outputs CHxN with dead time (DTG), main output enable MOE (none of TIM1's outputs is driven while MOE = 0, a
-   common surprise), AOE, OSSR / OSSI, break input (BKE / BKP, BIF), CCPC preloaded control bits with COM events.
+   common surprise), AOE, OSSR / OSSI, the break input (the BKIN pin with BKE / BKP, and BG; BIF; MOE held at 0 while the input is active),
+   CCPC preloaded control bits with COM events. The PWM duty reported for TIM1's outputs subtracts the dead time when CHx and CHxN are both on.
    Output pins follow AFIO_MAPR (T.pinsOf); a channel drives its pin only when that pin is an alternate-function output. The counter is advanced
    lazily to T.cy (sync), so CNT reads and captures are exact to the cycle. */
 function TimerF1(T,c){
@@ -53,7 +54,12 @@ function TimerF1(T,c){
  const dutyOf=(k,ch)=>{const t=tm[k],m=ocm(t,ch);if(!(t.cr1&1))return null;if(m==6||m==7){const c3=cms(t),a=t.arrA||1;let d=c3?Math.min(1,t.ccrA[ch]/a):Math.min(1,t.ccrA[ch]/(a+1));if(m==7)d=1-d;return d}
   if(m==3)return 0.5;return null};
  const duties=k=>{if(!T.host.pwm)return;const pp=outPins(k);for(let ch=0;ch<4;ch++)for(const neg of [0,1]){const p=pp[neg?'ch'+(ch+1)+'n':'ch'+(ch+1)];if(!p)continue;const key=p[0]+'.'+p[1],s=sent[key];
-   if(!s||s.k!==k)continue;let d=dutyOf(k,ch);const lv=chLevel(k,ch,neg);if(lv==null)d=0;else if(d!=null){const pol=neg?(((tm[k].ccer>>(ch*4+3))&1)^1):((tm[k].ccer>>(ch*4+1))&1);if(pol)d=1-d}T.host.pwm(p[0],p[1],d)}};
+   if(!s||s.k!==k)continue;let d=dutyOf(k,ch);const lv=chLevel(k,ch,neg),t=tm[k];
+   if(lv==null)d=0;else if(!mainOn(k,t))d=lv;   // TIM1 with MOE = 0 (stopped, or after a break): the idle level, steady
+   else if(d!=null){const pol=neg?(((t.ccer>>(ch*4+3))&1)^1):((t.ccer>>(ch*4+1))&1);if(pol)d=1-d;
+    // TIM1 with both CHx and CHxN on: each rising edge waits the dead time, so each output is high that much less per period
+    if(U[k].adv&&ch<3&&chLevel(k,ch,!neg)!=null&&d>0&&d<1){const per=(cms(t)?2*t.arrA:t.arrA+1)*(t.pscA+1)/T.timclk(U[k].apb),dt=deadCy(k)/T.sysclk();d=Math.max(0,d-dt/per)}}
+   T.host.pwm(p[0],p[1],d)}};
  const outAll=(k,force)=>{for(let ch=0;ch<4;ch++){emit(k,ch,0,force);if(U[k].adv&&ch<3)emit(k,ch,1,force)}duties(k)};
  T.afLevel=(p,i)=>{const s=sent[p+'.'+i];if(!s)return null;const lv=chLevel(s.k,s.ch,s.neg);return lv==null?0:lv};
  // ---- master mode: TRGO and the events other blocks listen to
@@ -66,6 +72,7 @@ function TimerF1(T,c){
  const uev=(k,src)=>{const t=tm[k];if(t.cr1&2)return;   // UDIS: no update event (UG and a slave reset still restart the counter and the prescaler)
   t.pscA=t.psc;t.arrA=t.arr;t.rcrA=t.rcr;for(let ch=0;ch<4;ch++)if(ccs(t,ch)==0&&((t.ccmr[ch>>1]>>((ch&1)*8+3))&1))t.ccrA[ch]=t.ccr[ch];
   if(U[k].adv&&(t.cr2&1)&&(t.cr2&4)&&src=='ovf')com(k);
+  if(U[k].adv&&(t.bdtr&0x4000)&&!(t.bdtr&0x8000)&&!bkActive(k))t.bdtr|=0x8000;   // AOE: MOE back on at the update once the break input is inactive
   if(!(t.cr1&4)||src=='ovf'){t.sr|=1;if(t.dier&0x100)dreq(k,'_UP');if((t.dier&0x1000)===0&&(t.cr2&8))ccDmaUp(k)}
   if(mms(t)==2)trgoSet(k,0,true);if(mms(t)==0&&src=='ug')trgoSet(k,0,true);
   if(t.cr1&8&&src=='ovf'){t.cr1&=~1;refTrgo(k)}
@@ -78,7 +85,7 @@ function TimerF1(T,c){
  const pwmRef=(t,ch,cnt,down)=>{const m=ocm(t,ch),c=t.ccrA[ch];let a=down?!(cnt>c):cnt<c;if(!cms(t)&&!down&&c>t.arrA)a=true;return (m==6?a:!a)?1:0};
  const setRef=(k,ch,v)=>{const t=tm[k];if(t.ref[ch]===v)return;t.ref[ch]=v;emit(k,ch,0);if(U[k].adv&&ch<3)emit(k,ch,1);const m=mms(t);if(m>=4&&m-4==ch)trgoSet(k,v)};
  const match=(k,ch)=>{const t=tm[k],c3=cms(t);if(c3==1&&!t.down||c3==2&&t.down){}else{t.sr|=2<<ch;if(t.dier&(0x200<<ch)&&!(t.cr2&8))dreq(k,'_CH'+(ch+1));
-   T.fire('trig',U[k].name+'_CC'+(ch+1));if(ch==0&&mms(t)==3)trgoSet(k,0,true)}
+   T.fire('trig',U[k].name+'_CC'+(ch+1));if(ch==0&&mms(t)==3)trgoSet(k,0,true);T.level()}   // CCxIE: the interrupt is requested at the match itself
   const m=ocm(t,ch);if(m==1)setRef(k,ch,1);else if(m==2)setRef(k,ch,0);else if(m==3)setRef(k,ch,t.ref[ch]^1)};
  // one counter step (CK_CNT): returns after flags / outputs are updated
  const step1=k=>{const t=tm[k],c3=cms(t);let ev=null;
@@ -112,6 +119,11 @@ function TimerF1(T,c){
  const fltCy=(k,f)=>{if(!f)return 0;const t=tm[k],ck=T.timclk(U[k].apb),dts=ck/[1,2,4,1][(t.cr1>>8)&3],[dv,n]=FLT[f],fs=f<4?ck:dts/dv;return Math.round(n/fs*T.sysclk())};
  const icf=(t,ch)=>(t.ccmr[ch>>1]>>((ch&1)*8+4))&15;
  const rawTi=(k,ch)=>{const pp=tiPin(k,ch);if(!pp||pp[0]>=T.gp.length)return 0;if(T.pinCfg(pp[0],pp[1])==0)return 0;return T.pinIn(pp[0],pp[1])?1:0};
+ // TIM1's break input (BKIN pin, AFIO_MAPR picks PB12 or PA6): with BKE = 1 its active level (BKP) clears MOE at once and sets BIF;
+ // while it stays active MOE cannot be set and BIF cannot be cleared (RM0008 14.3.12); AOE sets MOE again at the next update once it is inactive
+ const bkActive=k=>{const t=tm[k];if(!U[k].adv||!(t.bdtr&0x1000))return false;const pp=outPins(k).bkin;if(!pp||pp[0]>=T.gp.length)return false;
+  if(T.pinCfg(pp[0],pp[1])==0)return false;return (T.pinIn(pp[0],pp[1])?1:0)===((t.bdtr>>13)&1)};
+ const bkSample=k=>{const t=tm[k];if(!bkActive(k))return;if((t.sr&0x80)&&!(t.bdtr&0x8000))return;t.sr|=0x80;if(t.bdtr&0x8000){t.bdtr&=~0x8000;outAll(k,true)}T.level()};
  const tiNow=(k,ch)=>{const t=tm[k];if(ch==0&&(t.cr2&0x80))return rawTi(k,0)^rawTi(k,1)^rawTi(k,2);return rawTi(k,ch)};
  // the TI inputs something listens to: a capture channel, the slave mode controller (TI1F_ED / TI1FP1 / TI2FP2, encoder), TI1S
  const tiUsed=(t,ch)=>{if(ccs(t,0)&&ch==0||ccs(t,1)&&ch==1||ccs(t,2)&&ch==2||ccs(t,3)&&ch==3)return true;const ts=(t.smcr>>4)&7,s=sms(t);
@@ -121,7 +133,7 @@ function TimerF1(T,c){
      const f=icf(t,ch),d=fltCy(k,f);if(!d){tiEdge(k,ch,v);continue}
      if(t.flt[ch]!=null&&t.flt[ch].v!==v){t.flt[ch]=null;continue}   // back to the old level before the filter accepted the change: a glitch
      const g={v};t.flt[ch]=g;T.sched(T.cy+d,()=>{if(t.flt[ch]===g){t.flt[ch]=null;tiEdge(k,ch,v)}})}
-    etrSample(k)}};
+    etrSample(k);if(U[k].adv)bkSample(k)}};
  T.capSamplers=T.capSamplers||[];T.capSamplers.push(sample);
  // a TI input that starts being used takes the pin's level as its start (no edge)
  const primeTi=k=>{const t=tm[k];for(let ch=0;ch<4;ch++)if(tiUsed(t,ch)&&t.raw[ch]<0&&!t.flt[ch]){const v=tiNow(k,ch);t.raw[ch]=v;t.ti[ch]=v}};
@@ -182,18 +194,19 @@ function TimerF1(T,c){
    if(o==8){const was=t.smcr;t.smcr=v&0xFFF7;if(((was>>4)&7)!=((t.smcr>>4)&7)){t.trgi=0;t.gate=sms(t)==5?0:1}if(sms(t)!=5)t.gate=1;
     primeTi(k);if(sms(t)==5){const ts=(t.smcr>>4)&7;if(ts<4){const src=idx(U[k].itr[ts]);t.gate=src>=0?tm[src].trgo:0}else if(ts==5)t.gate=t.ti[0]^((t.ccer>>1)&1);else if(ts==6)t.gate=t.ti[1]^((t.ccer>>5)&1)}t.etr=-1;return}
    if(o==0xC){t.dier=v&(adv?0x7FFF:0x5F5F);T.level();return}
-   if(o==0x10){t.sr&=v|~(adv?0x1EFF:0x1E5F);T.level();return}
+   if(o==0x10){t.sr&=v|~(adv?0x1EFF:0x1E5F);if(adv&&bkActive(k))t.sr|=0x80;T.level();return}
    if(o==0x14){if(v&1)reinit(k,'ug');for(let ch=0;ch<4;ch++)if(v&(2<<ch)){if(ccs(t,ch)){capture(k,ch)}else{if(t.sr&(2<<ch)&&0)t.sr|=0x200<<ch;t.sr|=2<<ch;if(t.dier&(0x200<<ch))dreq(k,'_CH'+(ch+1))}}
     if(v&0x40){t.sr|=0x40;tdma(k)}if(adv&&(v&0x20))com(k);if(adv&&(v&0x80)){t.sr|=0x80;brk(k)}T.level();return}
    if(o==0x18||o==0x1C){wrCcmr(k,(o-0x18)>>2,v);primeTi(k);return}
    if(o==0x20){t.ccer=v&(adv?0xBFFF:0x3333);for(let ch=0;ch<4;ch++){const m=ocm(t,ch);if(m==6||m==7)setRef(k,ch,pwmRef(t,ch,t.cnt,cms(t)?t.down:(t.cr1>>4)&1))}outAll(k);t.raw=[-1,-1,-1,-1];primeTi(k);return}
    if(o==0x24){t.cnt=v&0xFFFF;for(let ch=0;ch<4;ch++){const m=ocm(t,ch);if(m==6||m==7)setRef(k,ch,pwmRef(t,ch,t.cnt,cms(t)?t.down:(t.cr1>>4)&1))}return}
+   if((o==0x28||o==0x2C||(o>=0x34&&o<=0x40))&&v>0xFFFF&&n==4)diag('tim16'+k+'_'+o,U[k].name+'_'+(o==0x28?'PSC':o==0x2C?'ARR':'CCR'+((o-0x30)>>2))+' is 16 bits wide (0 to 65535): '+v+' was cut to '+(v&0xFFFF)+'. Split the division between PSC and ARR, for example PSC + 1 = 7200 and ARR + 1 = 5000 for 0.5 s at 72 MHz.');
    if(o==0x28){t.psc=v&0xFFFF;return}
    if(o==0x2C){t.arr=v&0xFFFF;if(!(t.cr1&0x80))t.arrA=t.arr;duties(k);return}
    if(o==0x30){if(adv)t.rcr=v&0xFF;return}
    if(o>=0x34&&o<=0x40){const ch=(o-0x34)>>2;if(ccs(t,ch))return;t.ccr[ch]=v&0xFFFF;if(!((t.ccmr[ch>>1]>>((ch&1)*8+3))&1))t.ccrA[ch]=t.ccr[ch];
     const m=ocm(t,ch);if((m==6||m==7)&&!((t.ccmr[ch>>1]>>((ch&1)*8+3))&1))setRef(k,ch,pwmRef(t,ch,t.cnt,cms(t)?t.down:(t.cr1>>4)&1));duties(k);return}
-   if(o==0x44){if(adv){const lock=(t.bdtr>>8)&3;if(lock==3)return;t.bdtr=v&0xFFFF;outAll(k,true)}return}
+   if(o==0x44){if(adv){const lock=(t.bdtr>>8)&3;if(lock==3)return;t.bdtr=v&0xFFFF;if(bkActive(k)){t.bdtr&=~0x8000;t.sr|=0x80;T.level()}outAll(k,true)}return}
    if(o==0x48){t.dcr=v&0x1F1F;return}
    if(o==0x4C){const o2=((t.dcr&31)+t.dbi)*4;t.dbi=(t.dbi+1)%(((t.dcr>>8)&31)+1);if(o2<0x4C)this.wrx(U[k].base+o2,4,v);return}},
   reset(){tm.forEach((t,k)=>Object.assign(t,fresh(U[k])));for(const key in sent)delete sent[key];reclk()},

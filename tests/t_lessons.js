@@ -1,12 +1,15 @@
 // Every course lesson written in content/<course>/<id>.md, checked the way a student will use it:
 //  - the file has its front matter and all eight sections, its lesson exists in site/courses.json, its circuit is valid;
 //  - the program in "The code" builds on the compile server (the same one the simulator uses);
-//  - its test (front matter "test:") passes on the simulator's LPC1768 model, with no warning of something real silicon would do wrong.
-// A lesson whose front matter says "tested: <date>" must have code and a test, and pass. "starter: yes" marks a lab's starting code. SHOW=1 prints what each lesson sent on UART0. Run one lesson:  node tests/t_lessons.js lpc1768-1-3
+//  - its test (front matter "test:") passes on the simulator's chip model (LPC1768, or the STM32F103 for the stm32 course; pins as P1.18 or PA5),
+//    with no warning of something real silicon would do wrong.
+// A lesson whose front matter says "tested: <date>" must have code and a test, and pass. "starter: yes" marks a lab's starting code (unused helpers and variables may warn). SHOW=1 prints what each lesson sent on UART0. Run one lesson:  node tests/t_lessons.js lpc1768-1-3
 // Test steps, split by ";":
 //   run 500ms | run 2000000          let the program run (milliseconds at the CPU clock of the moment, or CPU cycles)
 //   press P1.22 | release P1.22       a button of the circuit (btn: pressed = LOW, btnup: pressed = HIGH)
 //   set P1.22 0                       hold an input pin LOW or HIGH;  analog 5 2048: AD0.5 reads 2048 (0 to 4095)
+//   source 1 50000                    the source resistance behind ADC channel 1 is 50 kOhm (Blue Pill: it charges the sample capacitor)
+//   temp 60                           the chip's temperature is 60 C (Blue Pill: what the ADC temperature sensor, channel 16, measures)
 //   ntc 30                            the circuit's NTC module is at 30 C (its ADC channel reads what the page's module would give)
 //   type "AB\r"                       the Serial Monitor sends these characters to UART0 (9600 baud: about 1.1 ms each)
 //   key 5 | key none                  hold a key of the circuit's 4x4 keypad (1 2 3 A / 4 5 6 B / 7 8 9 C / * 0 # D), or let go
@@ -19,24 +22,26 @@
 //   expect toggles P1.18 >= 4         changes of an output since the last mark (also = and <=)
 //   expect period P1.18 500ms 10%     time from one rising edge to the next, averaged since the last mark
 //   expect bits P2.0 8 = 0x3F         the outputs P2.0 to P2.7 read as a number (P2.0 is bit 0)
-//   expect uart0 "Hello"              UART0 sent this text since the last mark
+//   expect uart0 "Hello"              UART0 sent this text since the last mark (on the Blue Pill: USART1; "expect serial" says the same)
 //   expect duty P2.0 25 1            a PWM output's duty cycle in % (here 25 % within 1 %)
 //   expect cclk 100MHz
 //   expect reg 0x4002C004 & 0x300000 = 0x200000    a register (or memory) read as the CPU would, with an optional mask
 //   expect hc595 = 0xA5               what the circuit's 74HC595 shows on its outputs Q0 (bit 0) to Q7
+//   expect warning "HardFault: "      the chip model gave a message with this text (a fault the lesson causes on purpose); it is not counted as a mistake
 const fs = require('fs'), path = require('path'), http = require('http'), cp = require('child_process');
 // chip messages that report an expected event, not a mistake: a lesson may cause them on purpose (the page still shows them)
 const EVENTS = [/^The watchdog timed out and reset the chip/];
-const ADCCH = { 'P0.23': 0, 'P0.24': 1, 'P0.25': 2, 'P0.26': 3, 'P1.30': 4, 'P1.31': 5, 'P0.3': 6, 'P0.2': 7 };   // AD0.0 to AD0.7
+const ADCCH = { 'P0.23': 0, 'P0.24': 1, 'P0.25': 2, 'P0.26': 3, 'P1.30': 4, 'P1.31': 5, 'P0.3': 6, 'P0.2': 7,   // AD0.0 to AD0.7
+  PA0: 0, PA1: 1, PA2: 2, PA3: 3, PA4: 4, PA5: 5, PA6: 6, PA7: 7, PB0: 8, PB1: 9 };                    // Blue Pill: ADC12_IN0 to IN9
 const root = path.join(__dirname, '..'), PORT = 3950 + Math.floor(Math.random() * 40);
 const SEC = require('../admin/sections.js'), CIRCUIT = require('../admin/circuit.js'), { codeOf } = require('../tools/build-site.js');
 const HTML = process.env.PF_HTML || path.join(root, 'public/simulator/index.html');
-const { LPC1768 } = new Function(fs.readFileSync(HTML, 'utf8').match(/<script>\n([\s\S]*?)<\/script>/)[1] + ';return {LPC1768}')();
+const { LPC1768, CM3 } = new Function(fs.readFileSync(HTML, 'utf8').match(/<script>\n([\s\S]*?)<\/script>/)[1] + ';return {LPC1768, CM3}')();   // CM3: the STM32F103 (Blue Pill)
 let P = 0, F = 0; const ok = (n, c, d) => { if (c) { P++; console.log('PASS ' + n); } else { F++; console.log('FAIL ' + n + (d !== undefined ? ' -> ' + String(d).slice(0, 400) : '')); } };
 const post = body => new Promise((res, rej) => { const b = JSON.stringify(body), r = http.request({ port: PORT, path: '/api/compile', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(b) } }, x => { let d = ''; x.on('data', c => d += c); x.on('end', () => res(JSON.parse(d))); }); r.on('error', rej); r.end(b); });
 const COURSES = JSON.parse(fs.readFileSync(path.join(root, 'site/courses.json'), 'utf8')).courses;
 const lessonOf = id => { for (const c of COURSES) for (const p of c.parts || []) for (const m of p.modules) for (const L of m.lessons) if (L.id === id) return { c, m, L }; return null; };
-const pinKey = s => { const m = String(s).toUpperCase().match(/^P(\d)\.(\d{1,2})$/); if (!m) throw new Error('bad pin ' + s); return [+m[1], +m[2]]; };
+const pinKey = s => { const k = CIRCUIT.pinKey(s); if (!k) throw new Error('bad pin ' + s); return k.split('.').map(Number); };   // P1.18 -> [1, 18], PA5 -> [0, 5]
 
 // I2C devices a lesson circuit can hold, answering as the simulator's own models do (the register framework regDev in src/parts/i2c-bus.js
 // and the device files in src/parts). Time t is in seconds of simulated time.
@@ -62,9 +67,22 @@ const I2CDEV = {
     };
     return d;
   },
-  ds3231: () => {                                                   // src/parts/rtc.js, the clock registers only: here the time does not run
-    const d = { r: new Uint8Array(32) }; d.r[4] = 1; d.r[5] = 1; d.r[0x0E] = 0x1C; d.r[0x0F] = 0x88;
-    d.rreg = a => d.r[a & 0x1F]; d.wreg = (a, v) => { if (a !== 0x11 && a !== 0x12) d.r[a & 0x1F] = v; };
+  ds3231: () => {                                                   // src/parts/rtc.js (24-hour mode): the clock runs with simulated time from
+    // 2000-01-01 00:00:00 with OSF set (a module that lost power; the page starts at the real time, also with OSF set); 25.00 C in 0x11 / 0x12
+    const d = { r: new Uint8Array(32), f: { y: 2000, mo: 1, dt: 1, h: 0, m: 0, s: 0 }, t0: 0, dow: 7 }; d.r[0x0E] = 0x1C; d.r[0x0F] = 0x88;
+    const bcd = v => (((v / 10) | 0) << 4) | (v % 10), un = v => (v >> 4) * 10 + (v & 15), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+    const msOf = f => Date.UTC(f.y, f.mo - 1, f.dt, f.h, f.m, f.s), dayN = f => Math.floor(Date.UTC(f.y, f.mo - 1, f.dt) / 864e5);
+    const get = t => { if (t - d.t0 < 1) return d.f; const e = Math.floor(t - d.t0), o = dayN(d.f), x = new Date(msOf(d.f) + e * 1000);
+      const f = { y: x.getUTCFullYear(), mo: x.getUTCMonth() + 1, dt: x.getUTCDate(), h: x.getUTCHours(), m: x.getUTCMinutes(), s: x.getUTCSeconds() };
+      d.dow = ((d.dow - 1 + (dayN(f) - o)) % 7 + 7) % 7 + 1; d.f = f; d.t0 += e; return f; };
+    d.rreg = (a, t) => { a &= 0x1F; if (a < 7) { const f = get(t); return [bcd(f.s), bcd(f.m), bcd(f.h), d.dow, bcd(f.dt), bcd(f.mo), bcd(f.y % 100)][a]; }
+      return a === 0x11 ? 25 : a === 0x12 ? 0 : d.r[a]; };
+    d.wreg = (a, v, t) => { a &= 0x1F;
+      if (a < 7) { const f = get(t); switch (a) { case 0: f.s = cl(un(v & 0x7F), 0, 59); d.t0 = t; break; case 1: f.m = cl(un(v & 0x7F), 0, 59); break;
+        case 2: f.h = cl(un(v & 0x3F), 0, 23); break; case 3: d.dow = (v & 7) || 1; break; case 4: f.dt = cl(un(v & 0x3F), 1, 31); break;
+        case 5: f.mo = cl(un(v & 0x1F), 1, 12); break; default: f.y = 2000 + un(v); } return; }
+      if (a === 0x0F) { d.r[0x0F] = (d.r[0x0F] & ~0x8B) | (v & 0x08) | (d.r[0x0F] & v & 0x83); return; }   // OSF and the alarm flags: write 0 to clear
+      if (a !== 0x11 && a !== 0x12) d.r[a] = v; };
     return d;
   },
   at24c32: () => {                                                  // src/parts/at24.js (eeStart / eeWrite / eeRead / eeStop): 4096 bytes, 32-byte pages, 5 ms write cycle
@@ -115,23 +133,27 @@ const SPIDEV = {
   },
 };
 const SSPOF = { '0.15': 0, '1.20': 0, '0.7': 1, '1.31': 1 };                    // which SSP an SCK pin belongs to
+const SPIOF = { '0.5': 0, '1.3': 0, '1.13': 1 };                                 // Blue Pill: SPI1 (PA5, remapped PB3), SPI2 (PB13)
 // the pins of each LPC1768 I2C block (SDA, SCL), for a button that holds a bus line LOW
 const I2CPINS = [['0.27', '0.28'], ['0.0', '0.1', '0.19', '0.20'], ['0.10', '0.11']];
+const I2CPINS_BP = [['1.7', '1.6', '1.9', '1.8'], ['1.11', '1.10']];                // Blue Pill: I2C1 (PB7 / PB6, remapped PB9 / PB8), I2C2
 
-function simulate(bin, script, circuit) {
+function simulate(bin, script, circuit, board = 'lpc1768') {
+  const BP = board === 'bluepill', I2CP = BP ? I2CPINS_BP : I2CPINS, SCKOF = BP ? SPIOF : SSPOF;
   const st = {}, edges = {}, diag = [], btn = CIRCUIT.buttons(circuit), devs = CIRCUIT.i2cDevices(circuit).map(d => Object.assign(I2CDEV[d.type](), d));
   let cur = null, tOff = 0;
   const spis = CIRCUIT.spiDevices(circuit).map(d => SPIDEV[d.type](Object.assign({}, d)));
-  const lvlOf = k => { const o = st[k]; if (o && o.mode === 3) return o.odr ? 1 : 0; if (k in inputs) return inputs[k]; return 1; };   // a pin that is not an output: its pull-up (the reset state)
-  const pulled = new Set(devs.flatMap(d => I2CPINS[d.bus] || []));
-  let uart = '', inputs = {}, an = {}, M, key = null; const duty = {};
+  const lvlOf = k => { const o = st[k]; if (o && o.mode === 3) return o.odr ? 1 : 0; if (o && o.af && k in afv) return afv[k]; if (k in inputs) return inputs[k]; return 1; };   // a pin that is not an output: its pull-up (the reset state); an alternate-function pin: what its peripheral drives (a timer, the SPI's NSS)
+  const pulled = new Set(devs.flatMap(d => I2CP[d.bus] || []));
+  let uart = '', inputs = {}, an = {}, M, key = null; const duty = {}, afv = {}, ares = {}; let dieT = 25;   // afv: the level a timer drives on an alternate-function pin
   // a keypad joins its row and column wires while a key is held: a pin reads what the other side drives, or its own pull resistor
-  const kp = (String(circuit || '').match(/(?:^|;)\s*kp\s+(P\d\.\d+)\s+(P\d\.\d+)/i) || []).slice(1);
+  const kp = (String(circuit || '').match(/(?:^|;)\s*kp\s+(P\d\.\d+|P[A-C]\d+)\s+(P\d\.\d+|P[A-C]\d+)/i) || []).slice(1);
   const KEYS = ['123A', '456B', '789C', '*0#D'], near = (p, k) => { const [a, b] = pinKey(p); return a + '.' + (b + k); };
   const keyPair = () => { if (!key || !kp.length) return null; for (let r = 0; r < 4; r++) { const c = KEYS[r].indexOf(key); if (c >= 0) return [near(kp[0], r), near(kp[1], c)]; } return null; };
   const host = {
     gpio: (p, i, q) => {
-      const k = p + '.' + i, prev = st[k], was = lvlOf(k); st[k] = { mode: q.mode, odr: q.odr }; if (q.mode === 3 && (!prev || prev.mode !== 3 || prev.odr !== q.odr)) (edges[k] = edges[k] || []).push({ v: q.odr, cy: M ? M.cy : 0 });
+      // an output: the LPC1768 says mode 3; the STM32 any MODE above 0 with a GPIO (not alternate-function) CNF
+      const k = p + '.' + i, prev = st[k], was = lvlOf(k); const af = BP && q.mode > 0 && q.cnf >= 2; q = { mode: (BP ? q.mode > 0 && q.cnf < 2 : q.mode === 3) ? 3 : 0, odr: q.odr }; st[k] = { mode: q.mode, odr: q.odr, af }; if (q.mode === 3 && (!prev || prev.mode !== 3 || prev.odr !== q.odr)) (edges[k] = edges[k] || []).push({ v: q.odr, cy: M ? M.cy : 0 });
       const now = lvlOf(k); if (now === was) return;
       for (const d of spis) { if (d.cs === k) { if (now === 0 && d.csOn) d.csOn(); if (now === 1 && d.csOff) d.csOff(); } if (d.latch === k && now === 1 && d.onLatch) d.onLatch(); }
     },
@@ -139,7 +161,7 @@ function simulate(bin, script, circuit) {
       if (o.frf !== 0) return undefined;
       let rx = null;
       for (const d of spis) {
-        if (SSPOF[d.sck] !== k) continue;
+        if (SCKOF[d.sck] !== k) continue;
         if (d.cs && lvlOf(d.cs) !== 0) continue;                                // not selected
         if (!d.modes.includes((o.cpol << 1) | o.cpha)) continue;               // a mode the part does not support: it ignores the frame
         const r = d.reply(o); if (r !== null && r !== undefined) rx = rx === null ? r : (rx & r);   // several parts on MISO: wired-AND
@@ -155,12 +177,13 @@ function simulate(bin, script, circuit) {
     },
     serial: (k, c) => { if (k === 0) uart += String.fromCharCode(c); }, uartTx: () => {},
     pwm: (p, i, d) => { duty[p + '.' + i] = d; },                                   // a PWM output's duty (0 to 1), null when off
-    pwmEdge: (p, i, v) => { const k = p + '.' + i, e = edges[k] || (edges[k] = []); if (!e.length || e[e.length - 1].v !== v) e.push({ v, cy: M ? M.cy : 0 }); },
-    diag: (m, note) => { if (!note && !EVENTS.some(r => r.test(m))) diag.push(m); }, analog: ch => an[ch] || 0,
+    pwmEdge: (p, i, v) => { const k = p + '.' + i, e = edges[k] || (edges[k] = []), was = lvlOf(k); afv[k] = v; if (!e.length || e[e.length - 1].v !== v) e.push({ v, cy: M ? M.cy : 0 });
+      const now = lvlOf(k); if (now !== was) for (const d of spis) if (d.cs === k) { if (now === 0 && d.csOn) d.csOn(); if (now === 1 && d.csOff) d.csOff(); } },   // an SPI's NSS output (SSOE) selecting a part
+    diag: (m, note) => { if (!note && !EVENTS.some(r => r.test(m))) diag.push(m); }, analog: ch => an[ch] || 0, analogR: ch => ch in ares ? ares[ch] : 0, dieTemp: () => dieT,
     // a register device: after a write address, the first byte is the register pointer; reads and further writes go on from it
     // (a device with its own start / write / read / stop, such as the EEPROM, handles the bytes itself)
     i2c: (k, op, x) => {
-      const t = tOff + M.cy / M.cclk();                                       // seconds since the test began (a reset restarts the cycle count)
+      const t = tOff + M.cy / clk();                                       // seconds since the test began (a reset restarts the cycle count)
       if (op === 'addr') {
         if (cur && cur.stop) cur.stop(t);                                       // a repeated START ends what the last device was doing
         cur = devs.find(d => d.bus === k && d.addr === (x >> 1)) || null;
@@ -172,50 +195,54 @@ function simulate(bin, script, circuit) {
       if (op === 'read') { if (cur.read) return cur.read(t) & 255; const v = cur.rreg(cur.ptr, t); cur.ptr = (cur.ptr + 1) & 255; return v & 255; }
       if (op === 'stop') { if (cur.stop) cur.stop(t); cur = null; }
     },
-    i2cLow: k => (I2CPINS[k] || []).some(p => inputs[p] === 0),               // a button holds SDA or SCL LOW: START waits
+    i2cLow: k => (I2CP[k] || []).some(p => inputs[p] === 0),               // a button holds SDA or SCL LOW: START waits
   };
-  M = new LPC1768(host); M.load(bin); M.reset(); M.setPin();   // the page samples the inputs from the start (fwTick calls setPin all the time), so a first edge is seen
+  M = BP ? new CM3(host) : new LPC1768(host); M.load(bin, BP ? 0x08000000 : 0); M.reset(); M.setPin();   // the page samples the inputs from the start (fwTick calls setPin all the time), so a first edge is seen
+  const clk = () => M.cclk ? M.cclk() : M.sysclk();   // the CPU clock of the moment
   let markCy = 0, markU = 0;
   const run = n => { const end = M.cy + n; while (M.cy < end && !M.halted) M.step(); };
   const out = [];
   for (const raw of String(script || '').split(';').map(s => s.trim()).filter(Boolean)) {
     const w = raw.split(/\s+/);
     if (M.halted) { out.push({ ok: false, t: raw, why: 'the program stopped: ' + M.halted }); break; }
-    if (w[0] === 'run') { const m = w[1].match(/^(\d+(?:\.\d+)?)(ms)?$/); run(m[2] ? Math.round(+m[1] * M.cclk() / 1000) : +m[1]); continue; }
+    if (w[0] === 'run') { const m = w[1].match(/^(\d+(?:\.\d+)?)(ms)?$/); run(m[2] ? Math.round(+m[1] * clk() / 1000) : +m[1]); continue; }
     if (w[0] === 'press' || w[0] === 'release') { const P_ = w[1].toUpperCase(), lvl = btn[P_]; if (lvl === undefined) throw new Error(raw + ': no button on that pin in the circuit'); const [p, i] = pinKey(P_); if (w[0] === 'press') inputs[p + '.' + i] = lvl; else delete inputs[p + '.' + i]; M.setPin(); continue; }
     if (w[0] === 'set') { const [p, i] = pinKey(w[1]); inputs[p + '.' + i] = +w[2] ? 1 : 0; M.setPin(); continue; }
     if (w[0] === 'analog') { an[+w[1]] = +w[2]; continue; }
+    if (w[0] === 'source') { ares[+w[1]] = +w[2]; continue; }   // the source resistance (ohms) behind an ADC channel (Blue Pill)
+    if (w[0] === 'temp') { dieT = +w[1]; continue; }            // the chip's temperature in C (Blue Pill: the ADC temperature sensor, channel 16)
     if (w[0] === 'ntc') {   // the NTC module's temperature: OUT = 3.3 V x R / (R + 10k), R = 10k x e^(3950 (1/T - 1/298.15)), as the page's part
       const d = CIRCUIT.analogParts(circuit).find(x => x.type === 'ntc'); if (!d) throw new Error(raw + ': the circuit has no NTC module');
       const ch = ADCCH[d.pin]; if (ch === undefined) throw new Error(raw + ': the NTC module is not on an ADC pin');
-      const R = 10000 * Math.exp(3950 * (1 / (parseFloat(w[1]) + 273.15) - 1 / 298.15)); an[ch] = Math.max(0, Math.min(4095, Math.round(4095 * R / (R + 10000)))); continue;
+      const R = 10000 * Math.exp(3950 * (1 / (parseFloat(w[1]) + 273.15) - 1 / 298.15)); an[ch] = Math.max(0, Math.min(4095, Math.round(4095 * R / (R + 10000)))); ares[ch] = 10000 * R / (10000 + R); continue;   // and its output resistance, as the page's module (src/parts/sensors.js rs)
     }
     if (w[0] === 'key') { if (!kp.length) throw new Error(raw + ': the circuit has no keypad'); key = w[1] === 'none' ? null : w[1].toUpperCase(); if (key && !KEYS.join('').includes(key)) throw new Error(raw + ': no such key'); M.setPin(); continue; }
-    if (w[0] === 'type') { const txt = JSON.parse(raw.slice(raw.indexOf('"'))); for (const ch of txt) { M.rxByte(0, ch.charCodeAt(0)); run(Math.round(0.0011 * M.cclk())); } continue; }
+    if (w[0] === 'type') { const txt = JSON.parse(raw.slice(raw.indexOf('"'))); for (const ch of txt) { M.rxByte(0, ch.charCodeAt(0)); run(Math.round(0.0011 * clk())); } continue; }
     if (w[0] === 'mpu') { const d = devs.find(x => x.type === 'mpu6050'); if (!d) throw new Error(raw + ': the circuit has no MPU-6050'); if (!(w[1] in d.at)) throw new Error(raw + ': no such input (ax ay az gx gy gz temp)'); d.at[w[1]] = parseFloat(w[2]); continue; }
     if (w[0] === 'lux') { const d = devs.find(x => x.type === 'bh1750'); if (!d) throw new Error(raw + ': the circuit has no BH1750'); d.at.lux = parseFloat(w[1]); continue; }
     if (w[0] === 'mcp') { const d = spis.find(x => x.type === 'mcp3008'); if (!d) throw new Error(raw + ': the circuit has no MCP3008'); d.v[+w[1]] = parseFloat(w[2]); continue; }
-    if (w[0] === 'reset') { tOff += M.cy / M.cclk(); M.reset(); M.setPin(); markCy = 0; continue; }
+    if (w[0] === 'reset') { tOff += M.cy / clk(); M.reset(); for (const k in edges) edges[k].length = 0; M.setPin(); markCy = 0; continue; }   // the cycle count restarts: edges of the last power cycle are dropped
     if (w[0] === 'mark') { markCy = M.cy; markU = uart.length; continue; }
     if (w[0] !== 'expect') throw new Error('unknown test step: ' + raw);
     const what = w[1], since = k => (edges[k] || []).filter(e => e.cy >= markCy);
     let good = false, got = '';
     if (what === 'high' || what === 'low' || what === 'input') {
       const [p, i] = pinKey(w[2]), s = st[p + '.' + i];
-      got = !s ? 'never set up (an input with its pull-up)' : s.mode === 3 ? (s.odr ? 'HIGH' : 'LOW') : 'an input';
-      good = what === 'input' ? (!s || s.mode !== 3) : s && s.mode === 3 && s.odr === (what === 'high' ? 1 : 0);
+      const k = p + '.' + i, drv = s && s.af && k in afv;   // an alternate-function output: the level its peripheral (a timer) drives
+      got = !s ? 'never set up (an input with its pull-up)' : s.mode === 3 ? (s.odr ? 'HIGH' : 'LOW') : drv ? (afv[k] ? 'HIGH (driven by its timer)' : 'LOW (driven by its timer)') : 'an input';
+      good = what === 'input' ? (!s || (s.mode !== 3 && !drv)) : drv ? afv[k] === (what === 'high' ? 1 : 0) : s && s.mode === 3 && s.odr === (what === 'high' ? 1 : 0);
     } else if (what === 'toggles') {
       const [p, i] = pinKey(w[2]), n = since(p + '.' + i).length, v = +w[4]; got = n + ' changes';
       good = w[3] === '>=' ? n >= v : w[3] === '<=' ? n <= v : n === v;
     } else if (what === 'period') {
       const [p, i] = pinKey(w[2]), r = since(p + '.' + i).filter(e => e.v === 1), want = parseFloat(w[3]) / 1000, tol = parseFloat(w[4] || '10') / 100;
       if (r.length < 3) got = r.length + ' rising edges';
-      else { const per = (r[r.length - 1].cy - r[0].cy) / (r.length - 1) / M.cclk(); got = (per * 1000).toFixed(2) + ' ms'; good = Math.abs(per - want) <= want * tol; }
+      else { const per = (r[r.length - 1].cy - r[0].cy) / (r.length - 1) / clk(); got = (per * 1000).toFixed(2) + ' ms'; good = Math.abs(per - want) <= want * tol; }
     } else if (what === 'bits') {
       const [p, i] = pinKey(w[2]), n = +w[3]; let v = 0;
       for (let k = 0; k < n; k++) { const s = st[p + '.' + (i + k)]; if (s && s.mode === 3 && s.odr) v |= 1 << k; }
       got = '0x' + v.toString(16).toUpperCase(); good = v === Number(w[5]);
-    } else if (what === 'uart0') {
+    } else if (what === 'uart0' || what === 'serial') {
       const want = JSON.parse(raw.slice(raw.indexOf('"'))); got = JSON.stringify(uart.slice(markU).slice(-120)); good = uart.slice(markU).includes(want);
     } else if (what === 'duty') {
       const [p, i] = pinKey(w[2]), d = duty[p + '.' + i], want = parseFloat(w[3]) / 100, tol = parseFloat(w[4] || '1') / 100;
@@ -226,8 +253,12 @@ function simulate(bin, script, circuit) {
     } else if (what === 'hc595') {
       const d = spis.find(x => x.type === 'hc595'); if (!d) throw new Error(raw + ': the circuit has no 74HC595');
       got = '0x' + d.q.toString(16).toUpperCase().padStart(2, '0'); good = d.q === Number(w[3]);
+    } else if (what === 'warning') {   // a chip message the lesson causes on purpose (the crash a fault lesson studies): it must appear, and it is then not counted as a mistake
+      const want = JSON.parse(raw.slice(raw.indexOf('"'))), hit = diag.filter(m => m.includes(want));
+      got = hit.length ? hit[0].slice(0, 160) : 'no such message' + (diag.length ? ' (got: ' + diag[0].slice(0, 120) + ')' : '');
+      good = hit.length > 0; for (const m of hit) diag.splice(diag.indexOf(m), 1);
     } else if (what === 'cclk') {
-      const want = parseFloat(w[2]) * (/mhz/i.test(w[2]) ? 1e6 : 1); got = M.cclk() / 1e6 + ' MHz'; good = M.cclk() === want;
+      const want = parseFloat(w[2]) * (/mhz/i.test(w[2]) ? 1e6 : 1); got = clk() / 1e6 + ' MHz'; good = clk() === want;
     } else throw new Error('unknown check: ' + raw);
     out.push({ ok: good, t: raw, why: got });
   }
@@ -258,18 +289,18 @@ function simulate(bin, script, circuit) {
       ok(T + 'it has no raw HTML and its links are safe', !/<script|javascript:/i.test(html) && !/&lt;\/?(div|span|b|i|br|p)&gt;/.test(html));
       const tryLink = (sorted.sections.try.match(/\]\(([^)]+)\)/) || [])[1] || '';
       ok(T + '"Try it" has an Open in simulator button for this lesson or its lab', tryLink === '/simulator/?lesson=' + id || tryLink === '/simulator/?problem=' + where.L.problem, tryLink);
-      let circuitOk = true; try { if (meta.circuit) CIRCUIT.parse(meta.circuit); } catch (e) { circuitOk = e.message; }
+      let circuitOk = true; try { if (meta.circuit) CIRCUIT.parse(meta.circuit, where && where.c.slug.startsWith('stm32') ? 'bluepill' : 'lpc1768'); } catch (e) { circuitOk = e.message; }
       ok(T + 'its circuit is valid', circuitOk === true, circuitOk);
       const code = codeOf(sorted.sections);
       if (!code) { ok(T + 'a lesson without code is not marked tested', !meta.tested); continue; }
       const r = await post({ code, opt: 'Os', target: where && where.c.slug.startsWith('stm32') ? 'stm32f103' : 'lpc1768' });
-      // a starting point for a lab ("starter: yes") may warn that a helper is not used yet; nothing else
-      const warns = (r.log || '').split('\n').filter(l => /warning/.test(l) && !(meta.starter && /-Wunused-function/.test(l)));
+      // a starting point for a lab ("starter: yes") may warn that a helper or a prepared variable is not used yet; nothing else
+      const warns = (r.log || '').split('\n').filter(l => /warning/.test(l) && !(meta.starter && /-Wunused-(function|variable)/.test(l)));
       ok(T + 'its code builds with no errors and no warnings', r.ok && !warns.length, r.log);
       if (!r.ok) continue;
       if (!meta.test) { ok(T + 'code without a test is not marked tested', !meta.tested); continue; }
       let res;
-      try { res = simulate(Buffer.from(r.bin, 'base64'), meta.test, meta.circuit); } catch (e) { ok(T + 'its test runs', false, e.message); continue; }
+      try { res = simulate(Buffer.from(r.bin, 'base64'), meta.test, meta.circuit, where.c.slug.startsWith('stm32') ? 'bluepill' : 'lpc1768'); } catch (e) { ok(T + 'its test runs', false, e.message); continue; }
       const bad = res.filter(x => !x.ok);
       ok(T + `its test passes in the simulator (${res.length} checks)`, !bad.length, bad.map(x => x.t + ' => ' + x.why).join(' | '));
       ok(T + '"tested:" is set once the test passes', !!meta.tested);

@@ -13,7 +13,9 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 const ASM_OK = new Set(['wfi', 'wfe', 'nop', 'sev', 'cpsid i', 'cpsie i', 'dmb', 'dsb', 'isb', 'bkpt', 'bkpt 0', 'svc 0', 'svc #0',
   // the CMSIS core helpers in toolchain/lpc17xx.h (__get_PRIMASK, __set_CONTROL, __LDREXW...): one instruction each, registers only
   'cpsid f', 'cpsie f', 'clrex', 'nop.w', 'mrs %0, primask', 'msr primask, %0', 'mrs %0, basepri', 'msr basepri, %0', 'msr basepri_max, %0', 'mrs %0, faultmask',
-  'msr faultmask, %0', 'mrs %0, control', 'msr control, %0 isb', 'mrs %0, psp', 'msr psp, %0', 'mrs %0, msp', 'msr msp, %0', 'mrs %0, ipsr', 'ldrex %0, [%1]', 'strex %0, %2, [%1]']);
+  'msr faultmask, %0', 'mrs %0, control', 'msr control, %0 isb', 'mrs %0, psp', 'msr psp, %0', 'mrs %0, msp', 'msr msp, %0', 'mrs %0, ipsr', 'ldrex %0, [%1]', 'strex %0, %2, [%1]',
+  // the usual HardFault entry (Blue Pill lesson 14.3): pass the stacked frame (MSP or PSP) to a C function named hardfault_report
+  'tst lr, #4 ite eq mrseq r0, msp mrsne r0, psp b hardfault_report']);
 // SVC, BKPT and UDF with a small immediate number
 const ASM_NUM = /^(svc|bkpt|udf) #?\d{1,3}$/;
 

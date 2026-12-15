@@ -119,6 +119,20 @@ html,body{overflow-x:hidden}
 #plist li>svg{flex:none;margin-top:2px;color:var(--mu)}#plist li.ok>svg{color:var(--ok)}#plist li.no>svg{color:var(--er)}#plist b{font-weight:600}
 #plist p{margin:5px 0 0;padding:8px 10px;border-radius:8px;background:var(--ib);color:var(--pre);font-size:12.5px;line-height:1.5}
 .pbtns{display:flex;gap:8px}.pbtns .btn{flex:1;justify-content:center;height:38px}.pgo{background:var(--ac);color:var(--act)}.pghost{background:var(--pn);color:var(--tx);border:1px solid var(--bd2)}
+/* practice problems: board switch, pins, result pop-up */
+.pboard{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:12.5px;color:var(--mu)}.pseg{display:inline-flex;padding:3px;border-radius:9px;background:var(--ib);gap:2px}
+.pseg a{padding:5px 12px;border-radius:7px;color:var(--mu);font-weight:600;font-size:13px;text-decoration:none}.pseg a:hover{color:var(--tx)}.pseg a[aria-current]{background:var(--pn);color:var(--tx);box-shadow:0 1px 2px var(--sh)}
+.ppins{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 14px;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;font-size:12.5px}.ppins b{grid-column:1/-1;font-size:12.5px;margin-bottom:2px}
+.ppins span{color:var(--mu)}.ppins code{justify-self:start}
+#pmodal{position:fixed;inset:0;z-index:95;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(9,12,11,.45)}
+.pm{width:min(420px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--pn);color:var(--tx);border:1px solid var(--bd);border-radius:16px;padding:20px;box-shadow:var(--shd);font-size:14px}
+.pmh{display:flex;gap:12px;align-items:center;margin-bottom:14px}.pmh h2{margin:0;font:700 19px/1.25 Archivo,Inter,system-ui,sans-serif}.pmh p{margin:2px 0 0;color:var(--mu);font-size:13px}
+.pmok{flex:none;width:38px;height:38px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--oks);color:var(--ok)}.pmok svg{width:20px;height:20px}
+.pmbox{border:1px solid var(--bd);border-radius:12px;padding:4px 14px;margin-bottom:12px}.pmbox>div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--bd)}.pmbox>div:last-child{border:0}
+.pmbox span:first-child{color:var(--mu)}.pmbox i{font-style:normal;color:var(--mu)}.pmbox b{font-size:15px}.pmd{flex-direction:column}.pmd>div{display:flex;justify-content:space-between}.pmd>i{font-size:12.5px}
+.pmbar{height:6px;border-radius:4px;background:var(--ib);overflow:hidden}.pmbar span{display:block;height:100%;background:var(--ac);border-radius:4px}
+.pmstreak{margin:0 0 8px;font-size:13.5px}.pmnote{margin:0 0 14px;font-size:12.5px;color:var(--mu)}
+.pmbtns{display:flex;flex-wrap:wrap;gap:8px}.pmbtns .btn{flex:1 1 auto;justify-content:center;height:38px;text-decoration:none;white-space:nowrap}
 #views .pv{display:none}
 @media(max-width:900px){#prob{display:none}#views .pv{display:block}#pbody:has(#work[data-v=problem]) #prob{display:flex;flex:1;border:0}#pbody:has(#work[data-v=problem]) #pcol{display:none}}
 /* the bottom panel tabs slide sideways on narrow screens without showing a scrollbar */

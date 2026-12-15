@@ -274,5 +274,19 @@
   // lesson page: keep the current lesson in view in the side list
   var lsin = $('.lsin'), cur = lsin && $('[aria-current="page"]', lsin);
   if (lsin && cur && lsin.scrollHeight > lsin.clientHeight) lsin.scrollTop = Math.max(0, cur.offsetTop - lsin.clientHeight / 3);
+  // lesson diagrams with an animation: Play / Pause / Replay (the full picture shows when nothing is playing)
+  function dgLabel(f, t) { var b = f.querySelector('[data-dg="play"]'); if (b) b.textContent = t; }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.dg-btn'); if (!b) return;
+    var f = b.closest('.dg'); if (!f) return;
+    if (b.getAttribute('data-dg') === 'replay' || !f.classList.contains('dg-play')) {
+      f.classList.remove('dg-play', 'dg-paused'); void f.offsetWidth; f.classList.add('dg-play'); dgLabel(f, 'Pause');
+    } else if (f.classList.contains('dg-paused')) { f.classList.remove('dg-paused'); dgLabel(f, 'Pause'); }
+    else { f.classList.add('dg-paused'); dgLabel(f, 'Play'); }
+  });
+  document.addEventListener('animationend', function (e) {
+    var f = e.target.closest && e.target.closest('.dg'); if (!f || !e.target.classList.contains('dg-cover')) return;
+    f.classList.remove('dg-play', 'dg-paused'); dgLabel(f, 'Play');
+  });
   document.documentElement.classList.add('pf-ready');
 })();

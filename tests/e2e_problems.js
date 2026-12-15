@@ -8,19 +8,20 @@ const post=body=>new Promise((res,rej)=>{const b=JSON.stringify(body),r=http.req
  const srv=cp.spawn('node',['server.js'],{cwd:root,env:{...process.env,PORT:String(PORT),RATE:'1000'},stdio:'ignore'});
  try{for(let i=0;i<50;i++){try{await new Promise((r,j)=>http.get({port:PORT,path:'/api/health'},x=>{x.resume();x.on('end',r)}).on('error',j));break}catch(e){await new Promise(r=>setTimeout(r,100))}}
   const T=await load();const J=js=>JSON.parse(T.ev(`JSON.stringify((()=>{${js}})())`));
-  const ids=J('return Object.keys(PROBLEMS)');
+  const ids=J('return Object.keys(PROBLEMS).filter(k=>!PROBLEMS[k].alias)').filter(id=>!process.env.ONLY||new RegExp(process.env.ONLY).test(id));   // a course lab that is a practice problem (alias) is checked as that problem
+  const solFile=id=>path.join(root,'src/problems',J(`return PROBLEMS["${id}"].sol||"${id}"`)+'.c');   // practice variants of a lab reuse its solution
   const run=async(id,code,label)=>{const tg=J(`return BOARDS[PROBLEMS["${id}"].board].target`);const r=await post({code,opt:'Os',target:tg});if(!r.ok){console.log(r.log);return null}
    const t0=Date.now(),res=J(`return pfCheckBytes("${id}",b64("${r.bin}"))`);res.ms=Date.now()-t0;return res};
   const show=r=>r?r.list.map(x=>(x.ok?'+':'-')+x.t+(x.msg?' ['+x.msg+']':'')).join(' | ')+(r.halted?' HALT '+r.halted:''):'build failed';
   for(const id of ids){
    const st=await run(id,J(`return PROBLEMS["${id}"].starter`));
    if(process.env.SHOW)console.log('  starter:',show(st));ck(id+': the starter builds and fails at least one check',st&&!st.halted&&st.list.some(x=>!x.ok)&&st.list.filter(x=>!x.ok).every(x=>x.msg.length>10),show(st));
-   const so=await run(id,fs.readFileSync(path.join(root,'src/problems',id+'.c'),'utf8'));
+   const so=await run(id,fs.readFileSync(solFile(id),'utf8'));
    ck(id+': the reference solution passes every check ('+(so?so.ms:'-')+' ms)',so&&!so.halted&&so.list.every(x=>x.ok),show(so));
   }
   // typical mistakes: the matching check fails and its message points at the fix
-  const sol=id=>fs.readFileSync(path.join(root,'src/problems',id+'.c'),'utf8');
-  const mistake=async(id,name,edit,check,re)=>{const src=edit(sol(id));if(src===sol(id))throw new Error('mistake "'+name+'" did not change the code');const r=await run(id,src);
+  const sol=id=>fs.readFileSync(solFile(id),'utf8');
+  const mistake=async(id,name,edit,check,re)=>{if(!ids.includes(id))return;const src=edit(sol(id));if(src===sol(id))throw new Error('mistake "'+name+'" did not change the code');const r=await run(id,src);
    const c=r&&r.list.find(x=>x.t===check);ck(id+', '+name+': "'+check+'" fails and says '+re,!!c&&!c.ok&&re.test(c.msg),show(r))};
   await mistake('lpc1768-2-8','no debounce',s=>s.replace(/for \(;;\) \{[\s\S]*\n    \}\n\}/,'int prev = 1;\n    for (;;) {\n        int now = (LPC_GPIO1->FIOPIN & BTN) ? 1 : 0;\n        if (prev && !now) { led = (led + 1) & 3; show(led); }\n        prev = now;\n    }\n}'),'Each press moves the light one LED on',/bounces/);
   await mistake('lpc1768-2-8','no wait for the release',s=>s.replace(/while \(!\(LPC_GPIO1->FIOPIN & BTN\)\);[^\n]*\n[^\n]*\n/,''),'Holding the button moves the light only once',/held|release/);
@@ -70,5 +71,45 @@ const post=body=>new Promise((res,rej)=>{const b=JSON.stringify(body),r=http.req
   await mistake('lpc1768-11-8','DC changed while a byte is still going out',s=>s.replace('static void cmd(uint8_t c) { flush(); LPC_GPIO0->FIOCLR = DC; tx(c); flush(); LPC_GPIO0->FIOSET = DC; }','static void cmd(uint8_t c) { LPC_GPIO0->FIOCLR = DC; tx(c); LPC_GPIO0->FIOSET = DC; }'),'The display is reset and woken up',/BSY/);
   await mistake('lpc1768-11-8','no wait after SLPOUT',s=>s.replace('cmd(0x11); wait(120);','cmd(0x11);'),'The display is reset and woken up',/120 ms/);
   await mistake('bp-blink-pc13','no port C clock',s=>s.replace(/    RCC->APB2ENR[^\n]*\n/,''),'Port C has its clock',/IOPCEN/);
+  // practice problems (both boards)
+  await mistake('pr-blink--bluepill','no wait between on and off',s=>s.replace(/ delay_ms\(250\);/g,''),'About 250 ms on and 250 ms off',/wait/);
+  await mistake('pr-blink--lpc1768','SysTick on the 100 MHz count',s=>s.replace('4000 - 1','100000 - 1'),'About 250 ms on and 250 ms off',/LOAD/);
+  await mistake('pr-button-led--lpc1768','the logic the wrong way round',s=>s.replace('LPC_GPIO1->FIOCLR = 1u << 18;   /* up: off */','LPC_GPIO1->FIOSET = 1u << 18;').replace('else LPC_GPIO1->FIOSET = 1u << 18; ','else LPC_GPIO1->FIOCLR = 1u << 18; '),'The LED is off while the button is up',/wrong way round/);
+  await mistake('pr-button-led--bluepill','a pull-down instead of a pull-up',s=>s.replace(/    GPIOA->BSRR = 1u << 0;[^\n]*\n/,''),'PA0 is an input with its pull-up',/pull-DOWN/);
+  await mistake('pr-button-led--bluepill','PA0 left floating',s=>s.replace('gpio_cfg(GPIOA, 0, GPIO_IN_PULL);','/* floating */'),'PA0 is an input with its pull-up',/0x4.*GPIO_IN_PULL/);
+  await mistake('pr-count-presses--lpc1768','no debounce',s=>s.replace(/            delay_ms\(20\);\n            if \(!\(LPC_GPIO2->FIOPIN & \(1u << 11\)\)\) \{/,'            {').replace(/                delay_ms\(20\);\n/,''),'Three presses print 1, 2 and 3',/bounce/);
+  await mistake('pr-count-presses--lpc1768','the pull-down on P2.11',s=>s.replace('    uart_init();\n','    uart_init();\n    LPC_PINCON->PINMODE4 |= 3u << 22;\n'),'P2.11 is an input with its pull-up',/PINMODE4/);
+  await mistake('pr-hello--bluepill','BRR for 9600 baud',s=>s.replace('USART1->BRR = 69;','USART1->BRR = 833;'),'The serial port runs at 115200 baud',/9600 baud|960\d baud/);
+  await mistake('pr-hello--lpc1768','sent in the loop',s=>s.replace('    uart_puts("Hello, PinForge!\\r\\n");\n    for (;;);','    for (;;) uart_puts("Hello, PinForge!\\r\\n");'),'It sends Hello, PinForge! once',/more than once/);
+  await mistake('pr-echo--bluepill','no capitals',s=>s.replace("        if (c >= 'a' && c <= 'z') c = c - 'a' + 'A';\n",''),'Every character comes back in capitals',/capitals/);
+  await mistake('pr-systick--bluepill','SysTick on HCLK / 8',s=>s.replace('SysTick->CTRL = 7;','SysTick->CTRL = 3;'),'SysTick ticks every 1 ms with its interrupt',/CLKSOURCE/);
+  await mistake('pr-systick--lpc1768','no SysTick interrupt',s=>s.replace('SysTick->CTRL = 7;','SysTick->CTRL = 5;'),'SysTick ticks every 1 ms with its interrupt',/TICKINT/);
+  await mistake('pr-pwm-led--bluepill','50 % instead of 25 %',s=>s.replace('TIM3->CCR1 = 250;','TIM3->CCR1 = 500;'),'HIGH for 25 % of each period',/50\.0 %/);
+  await mistake('pr-pwm-led--bluepill','channel output not enabled',s=>s.replace('TIM3->CCER = 1u << 0;','TIM3->CCER = 0;'),'PA6 carries a 1 kHz signal',/CC1E/);
+  await mistake('pr-pwm-led--lpc1768','PWM1.1 output not enabled',s=>s.replace('LPC_PWM1->PCR = 1u << 9;','LPC_PWM1->PCR = 0;'),'P1.18 carries a 1 kHz signal',/PCR bit 9/);
+  await mistake('pr-pot--bluepill','the wrong channel',s=>s.replace('ADC1->SQR3 = 1;','ADC1->SQR3 = 0;'),'The values follow the knob',/knob/);
+  await mistake('pr-button-irq--bluepill','every edge flips the LED',s=>s.replace('if (up_ms >= 20) GPIOA->ODR','GPIOA->ODR'),'Each press flips the LED exactly once',/bounces/);
+  await mistake('pr-button-irq--bluepill','EXTI line masked',s=>s.replace('    EXTI->IMR |= 1u << 0;','    /* IMR */'),'The button interrupt is used',/IMR/);
+  await mistake('pr-button-irq--lpc1768','up_ms not reset in the handler',s=>s.replace('    up_ms = 0;\n}','}'),'Each press flips the LED exactly once',/bounces|times/);
+  await mistake('pr-timer-blink--lpc1768','MR0 = 500',s=>s.replace('LPC_TIM0->MR0 = 500 - 1;','LPC_TIM0->MR0 = 500;'),'The LED changes every 500 ms',/MR0 \+ 1/);
+  await mistake('pr-timer-blink--bluepill','ARR = 500',s=>s.replace('TIM2->ARR = 500 - 1;','TIM2->ARR = 500;'),'The LED changes every 500 ms',/ARR \+ 1/);
+  await mistake('pr-timer-blink--lpc1768','SysTick instead of Timer0',s=>s.replace('    LPC_GPIO1->FIODIR |= 1u << 18;\n','    LPC_GPIO1->FIODIR |= 1u << 18;\n    SysTick->LOAD = 3999; SysTick->CTRL = 5;\n'),'A timer interrupt does the work',/SysTick/);
+  await mistake('pr-timer-blink--lpc1768','MR0 interrupt off',s=>s.replace('LPC_TIM0->MCR = 3;','LPC_TIM0->MCR = 2;'),'A timer interrupt does the work',/MCR bit 0/);
+  // Blue Pill versions of the module tests
+  await mistake('pr-traffic--bluepill','EXTI flag never cleared',s=>s.replace(/    EXTI->PR = 1u << 0;                          \/\* clear the flag[^\n]*\n/,''),'A press turns the car light yellow at once',/EXTI->PR/);
+  await mistake('pr-traffic--bluepill','the release counts too',s=>s.replace('EXTI->FTSR |= 1u << 0;','EXTI->FTSR |= 1u << 0; EXTI->RTSR |= 1u << 0;'),'EXTI line 0 is set up on PA0, falling edge',/RTSR/);
+  await mistake('pr-sonar--bluepill','the timer at 2 us a count',s=>s.replace('TIM4->PSC = 8 - 1;','TIM4->PSC = 16 - 1;'),'20 cm',/PSC = 7/);
+  await mistake('pr-sonar--bluepill','no capture interrupt in the NVIC',s=>s.replace('    NVIC_EnableIRQ(TIM4_IRQn);\n',''),'ECHO is measured with TIM4 input capture',/TIM4_IRQn/);
+  await mistake('pr-servo--bluepill','a 10 ms period',s=>s.replace('TIM3->ARR = 20000 - 1;','TIM3->ARR = 10000 - 1;'),'A pulse every 20 ms',/20 ms/);
+  await mistake('pr-servo--bluepill','the channel not connected',s=>s.replace('TIM3->CCER = 1u << 0;','TIM3->CCER = 0;'),'PA6 is TIM3 channel 1',/CC1E/);
+  await mistake('pr-cli--bluepill','no receive interrupt',s=>s.replace('(1u << 13) | (1u << 5) | (1u << 3) | (1u << 2)','(1u << 13) | (1u << 3) | (1u << 2)'),'Characters come in by the receive interrupt',/RXNEIE/);
+  await mistake('pr-hang--bluepill','reloading in SysTick',s=>s.replace('    ms++;\n','    ms++; IWDG->KR = 0xAAAA;\n').replace(/        IWDG->KR = 0xAAAA;                      \/\* only here[^\n]*\n/,''),'The watchdog resets the hung program after 0.5 s',/interrupt handler/);
+  await mistake('pr-hang--bluepill','count kept in RAM',s=>s.replace('BKP->DR1 = BKP->DR1 + 1;            /* the count lives in the backup domain */\n            puts_("count "); put_uint(BKP->DR1);','static uint32_t c; c++;\n            puts_("count "); put_uint(c);'),'The count goes on after the reset',/BKP->DR1/);
+  await mistake('pr-hang--bluepill','a 1 s time-out',s=>s.replace('IWDG->RLR = 625 - 1;','IWDG->RLR = 1250 - 1;'),'The watchdog resets the hung program after 0.5 s',/RLR = 624/);
+  await mistake('pr-weather--bluepill','400 kHz',s=>s.replace('I2C1->CCR = 40;','I2C1->CCR = 10;'),'The bus runs at 100 kHz',/CCR = 40/);
+  await mistake('pr-weather--bluepill','push-pull I2C pins',s=>s.replace('gpio_cfg(GPIOB, 6, GPIO_AF_OD_2MHZ);','gpio_cfg(GPIOB, 6, GPIO_AF_PP_2MHZ);'),'I2C1 on PB6 and PB7, open-drain, enabled',/open-drain/);
+  await mistake('pr-tft--bluepill','no COLMOD',s=>s.replace(/    cmd\(0x3A\); tx\(0x05\);[^\n]*\n/,''),'16-bit pixels',/0x05/);
+  await mistake('pr-tft--bluepill','not a master',s=>s.replace('SPI1->CR1 = SPI_CR1_MSTR | SPI_CR1_SSM | SPI_CR1_SSI;','SPI1->CR1 = SPI_CR1_SSM | SPI_CR1_SSI;'),'SPI1 on PA5 and PA7, master, enabled',/MSTR/);
+  await mistake('pr-process--bluepill','never reloaded',s=>s.replace(/        IWDG->KR = 0xAAAA;                      \/\* reload[^\n]*\n/,''),'No reset while the program works',/reload/);
  }finally{srv.kill()}
  console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0)})().catch(e=>{console.log('FAIL crashed: '+e.stack);process.exit(1)});

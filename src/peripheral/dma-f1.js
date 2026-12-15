@@ -10,7 +10,7 @@
    with PINC / MINC. CNDTR counts down; HTIF at half, TCIF at 0; CIRC reloads CNDTR and the addresses. A transfer to an address nothing
    answers (reserved space) sets TEIF and turns the channel off, as on the chip. */
 function DmaF1(T,c){
- const CH=7,MAP=[['ADC1','TIM2_CH3','TIM4_CH1'],['SPI1_RX','USART3_TX','TIM1_CH1','TIM2_UP','TIM3_CH3'],['SPI1_TX','USART3_RX','TIM3_CH4','TIM3_UP'],
+ const CH=7,MAP=[['ADC1','TIM2_CH3','TIM4_CH1'],['SPI1_RX','USART3_TX','TIM1_CH1','TIM2_UP','TIM3_CH3'],['SPI1_TX','USART3_RX','TIM1_CH2','TIM3_CH4','TIM3_UP'],
   ['SPI2_RX','USART1_TX','I2C2_TX','TIM1_CH4','TIM1_TRIG','TIM1_COM','TIM4_CH2'],['SPI2_TX','USART1_RX','I2C2_RX','TIM1_UP','TIM2_CH1','TIM4_CH3'],
   ['USART2_RX','I2C1_TX','TIM1_CH3','TIM3_CH1','TIM3_TRIG'],['USART2_TX','I2C1_RX','TIM2_CH2','TIM2_CH4','TIM4_UP']];
  const chOf={};MAP.forEach((l,i)=>l.forEach(n=>chOf[n]=i));

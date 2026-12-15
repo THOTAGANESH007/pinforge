@@ -820,6 +820,8 @@ int main(void) {
 // (0 for 0.4 ms, 1 for 0.3 ms, then 0) and each release (1 for 0.5 ms, 0 for 0.3 ms, then 1): code that counts every edge moves 3 LEDs.
 function pbButton(t,presses){for(const [t0,d] of presses){const a=t-t0,r=t-t0-d;if(a<0)break;
   if(a<d)return a<0.0004?0:a<0.0007?1:0;if(r<0.0008)return r<0.0005?1:0}return 1}
+// the time of the button's next change after t (null: no more), for inputs that should be seen at once (pbNextIn)
+function pbButtonNext(t,presses){for(const [t0,d] of presses)for(const x of [t0,t0+0.0004,t0+0.0007,t0+d,t0+d+0.0005,t0+d+0.0008])if(x>t)return x;return null}
 // which chaser LED is lit at time t: '0' to '3', '' for none, or the list like '0,2'
 function pbLit(H,t){const on=['P1.18','P1.19','P1.20','P1.21'].map((p,i)=>H.levelAt(p,t)===1?i:-1).filter(i=>i>=0);return on.join(',')}
 function pbLitText(l){if(!l)return 'no LED is lit';const p=l.split(',').map(i=>'P1.'+(18+ +i));return (p.length>1?p.join(' and ')+' are':p[0]+' is')+' lit'}

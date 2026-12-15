@@ -151,7 +151,8 @@ const run=(M,max,stop)=>{while(M.cy<max&&!M.halted){M.step();if(stop&&stop())bre
  ok('ADC: VREFINT (ch17) reads 1.20 V',Math.abs(M.res(13)-1489)<=1,M.res(13));
  ok('ADC2 without calibration reads off (offset)',M.res(14)!=2000&&Math.abs(M.res(14)-2000)<40,M.res(14));
  const tt=(h.at(6)-h.at(5))/8000;ok('ADC: TIM3 TRGO (update every 1 ms) triggers conversions (5 in about 5 ms)',tt>4.5&&tt<5.5,tt.toFixed(2)+' ms');
- const tcn=(h.at(8)-h.at(7))/8;ok('ADC continuous mode: 10 conversions of 63 us back to back',tcn>620&&tcn<660,tcn.toFixed(1)+' us')}
+ const tcn=(h.at(8)-h.at(7))/8;ok('ADC continuous mode: 10 conversions of 63 us back to back',tcn>620&&tcn<660,tcn.toFixed(1)+' us');
+ ok('ADC JAUTO + CONT: the injected group follows every regular conversion, and the regular one starts again (5 JEOC; EOC is set by both groups, so about 10 EOC)',M.res(16)==5&&M.res(15)>=9&&M.res(15)<=11,M.res(16)+' JEOC, '+M.res(15)+' EOC')}
 
 // ---------------- the shared Cortex-M3 core on the Blue Pill (README said BASEPRI / PRIGROUP / WFI were missing: they come from the core)
 {const h=boot('bp_core'),M=h.M;h.run(2e6,()=>M.res(21)==0xF00D);let sleptCy=0;
@@ -249,7 +250,12 @@ const run=(M,max,stop)=>{while(M.cy<max&&!M.halted){M.step();if(stop&&stop())bre
  ok('CRC: IDR keeps 8 bits, CR.RESET sets DR back to 0xFFFFFFFF',M.res(2)==0xA5&&M.res(3)==0xFFFFFFFF,hex(M.res(2))+' '+hex(M.res(3)));
  ok('DBGMCU IDCODE reads 0 without a debugger (errata ES096)',M.res(4)==0);
  ok('TIM DMA burst (DCR.DBL = 1, DBA = CCR1): one update request writes CCR1 and CCR2 through DMAR',M.res(5)==111&&M.res(6)==222,M.res(5)+' '+M.res(6));
- ok('an access to a block PinForge does not simulate (CAN) is reported',h.diag.some(m=>/CAN \(at 0x40006400\) exists on this chip but PinForge does not simulate it/.test(m)))}
+ ok('an access to a block PinForge does not simulate (CAN) is reported',h.diag.some(m=>/CAN \(at 0x40006400\) exists on this chip but PinForge does not simulate it/.test(m)))
+ ok('TIM4 compare interrupt (CC1IE) is taken at the match (CNT 3000), not at the next update',M.res(12)>=3000&&M.res(12)<3040,M.res(12));
+ {const B=0x40012C44,S=0x40012C10,moe=()=>(M.rd(B,4)>>15)&1,bif=()=>(M.rd(S,4)>>7)&1,m0=moe();h.pin['1.12']=0;M.setPin();run(M,M.cy+2000,()=>false);const m1=moe(),b1=bif();
+  M.wr(S,4,0);M.wr(B,4,M.rd(B,4)|0x8000);const m2=moe(),b2=bif();h.pin['1.12']=1;M.setPin();run(M,M.cy+2000,()=>false);M.wr(S,4,0);const b3=bif(),m3=moe();M.wr(B,4,M.rd(B,4)|0x8000);
+  ok('TIM1 break input (PB12, active low): MOE drops and BIF sets; while active MOE cannot be set and BIF cannot be cleared; afterwards both can',m0==1&&m1==0&&b1==1&&m2==0&&b2==1&&b3==0&&m3==0&&moe()==1,[m0,m1,b1,m2,b2,b3,m3,moe()].join(''))}
+ ok('DWT: off (reads 0, the write is reported) until DEMCR.TRCENA; then CYCCNT counts core cycles, and stops with CYCCNTENA = 0',M.res(8)==0&&M.res(9)>300&&M.res(9)<2000&&M.res(10)==0&&M.res(11)==0x40000000&&h.diag.some(m=>/DWT .*TRCENA/.test(m)),M.res(8)+' '+M.res(9)+' '+M.res(10)+' '+hex(M.res(11)))}
 
 // ---------------- I2C master sequences (RM0008 26.3.3): the firmware's mistakes are named
 {const h=boot('bp_i2c'),M=h.M;h.rise=1e-6;h.run(4e7,()=>M.res(31)==1);
