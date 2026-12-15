@@ -11,3 +11,11 @@ services:
         sync: false
       - key: ADMIN_EMAIL
         value: akashrommala@gmail.com
+      - key: GOOGLE_CLIENT_ID    # "Continue with Google" for students (Google Cloud, OAuth client of type Web application)
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: BREVO_API_KEY       # the 6-digit codes students get by email (Brevo's free plan; Render's free plan blocks SMTP)
+        sync: false
+      - key: MAIL_FROM           # the sender address you verified in Brevo
+        sync: false

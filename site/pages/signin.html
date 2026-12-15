@@ -1,0 +1,60 @@
+<!-- title: Sign in · PinForge -->
+<!-- css: courses,account -->
+<!-- bg: var(--vf6f8f7) -->
+{{header::site}}
+<main class="acc-wrap">
+<section class="acc-card" id="pf-signin" aria-labelledby="acc-h">
+<h1 id="acc-h" data-acc-title>Sign in to PinForge</h1>
+<p class="acc-sub" data-acc-sub>Use the simulator, solve practice problems and keep your progress on every device.</p>
+<p class="acc-msg" data-acc-msg role="alert" hidden></p>
+
+<div data-step="start">
+<a class="acc-google" data-acc-google href="/api/account/google/start" hidden><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v8.7h12.4c-.5 2.9-2.1 5.3-4.6 7l7.1 5.5c4.2-3.9 7.2-9.6 7.2-16.6z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.1-5.5c-2.2 1.5-5 2.3-8.8 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Continue with Google</a>
+<div class="acc-or" data-acc-or hidden><span>or</span></div>
+
+<div class="acc-tabs" role="tablist" aria-label="Sign in or create an account" data-acc-tabs>
+<button type="button" role="tab" aria-selected="true" data-tab="signin">Sign in</button>
+<button type="button" role="tab" aria-selected="false" data-tab="signup">Create account</button>
+</div>
+
+<form data-form="signin" novalidate>
+<label>Email<input type="email" name="email" autocomplete="email" required></label>
+<label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+<button class="acc-btn" type="submit">Sign in</button>
+<button class="acc-link" type="button" data-go="forgot">Forgot password?</button>
+</form>
+
+<form data-form="signup" novalidate hidden>
+<label>Your name<input type="text" name="name" autocomplete="name" maxlength="80" required></label>
+<label>Email<input type="email" name="email" autocomplete="email" required></label>
+<label>Password <span class="acc-hint">at least 10 characters</span><input type="password" name="password" autocomplete="new-password" minlength="10" required></label>
+<button class="acc-btn" type="submit">Create account</button>
+<p class="acc-note">We email you a 6-digit code to confirm the address. One account per email.</p>
+</form>
+<p class="acc-note" data-acc-nomail hidden>Email sign-up is not switched on yet. Use "Continue with Google".</p>
+</div>
+
+<form data-step="code" data-form="code" novalidate hidden>
+<p class="acc-note">We sent a 6-digit code to <b data-acc-to></b>. It works for 15 minutes. Check the spam folder too.</p>
+<label>Code<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+<label data-newpass hidden>New password <span class="acc-hint">at least 10 characters</span><input type="password" name="password" autocomplete="new-password" minlength="10"></label>
+<button class="acc-btn" type="submit">Confirm</button>
+<span class="acc-row"><button class="acc-link" type="button" data-go="resend">Send the code again</button><button class="acc-link" type="button" data-go="start">Back</button></span>
+</form>
+
+<form data-step="forgot" data-form="forgot" novalidate hidden>
+<p class="acc-note">Type the email of your account. We send a code to choose a new password.</p>
+<label>Email<input type="email" name="email" autocomplete="email" required></label>
+<button class="acc-btn" type="submit">Send the code</button>
+<button class="acc-link" type="button" data-go="start">Back to sign in</button>
+</form>
+
+<div data-step="done" hidden>
+<p class="acc-note">You are signed in as <b data-acc-me></b>.</p>
+<a class="acc-btn" data-acc-next href="/">Continue</a>
+<button class="acc-link" type="button" data-go="signout">Sign out</button>
+</div>
+<noscript><p class="acc-note">Signing in needs JavaScript.</p></noscript>
+</section>
+<p class="acc-legal">Lessons are free to read without an account.</p>
+</main>

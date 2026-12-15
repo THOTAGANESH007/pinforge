@@ -8,7 +8,7 @@ const post=(body)=>new Promise((res,rej)=>{const b=JSON.stringify(body),r=http.r
 const LPC='#include "lpc17xx.h"\nint main(void){LPC_GPIO1->FIODIR=1u<<18;for(;;){LPC_GPIO1->FIOSET=1u<<18;for(volatile int i=0;i<2000;i++);LPC_GPIO1->FIOCLR=1u<<18;for(volatile int i=0;i<2000;i++);}}\n';
 const F1='#include "stm32f1.h"\nint main(void){RCC->APB2ENR|=RCC_APB2ENR_IOPCEN;GPIOC->CRH=(GPIOC->CRH&~0xF00000)|0x200000;for(;;){GPIOC->ODR^=1<<13;for(volatile int i=0;i<2000;i++);}}\n';
 (async()=>{
- const srv=cp.spawn('node',['server.js'],{cwd:root,env:{...process.env,PORT:String(PORT)},stdio:'ignore'});
+ const srv=cp.spawn('node',['server.js'],{cwd:root,env:{...process.env,PORT:String(PORT),PF_OPEN_COMPILE:'1'},stdio:'ignore'});
  try{for(let i=0;i<50;i++){try{await new Promise((r,j)=>http.get({port:PORT,path:'/api/health'},x=>{x.resume();x.on('end',r)}).on('error',j));break}catch(e){await new Promise(r=>setTimeout(r,100))}}
   let r=await post({code:LPC,opt:'Os',target:'lpc1768'});
   ok('server: LPC1768 program compiles',r.ok,r.log);

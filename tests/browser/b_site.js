@@ -5,7 +5,7 @@ const { chromium } = require('playwright-core'); const path = require('path'), c
 const root = path.resolve(__dirname, '../..'), PORT = 3800 + Math.floor(Math.random() * 400), U = p => `http://127.0.0.1:${PORT}${p}`;
 let pass = 0, fail = 0; const ck = (n, c, d) => { if (c) { pass++; console.log('PASS', n); } else { fail++; console.log('FAIL', n, d === undefined ? '' : JSON.stringify(d)); } };
 (async () => {
-  const srv = cp.spawn('node', ['server.js'], { cwd: root, env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
+  const srv = cp.spawn('node', ['server.js'], { cwd: root, env: { ...process.env, PORT: String(PORT), PF_OPEN_COMPILE: '1', PF_ADMIN: 'off' }, stdio: 'ignore' });
   for (let i = 0; i < 50; i++) { try { await new Promise((r, j) => http.get({ port: PORT, path: '/api/health' }, x => { x.resume(); x.on('end', r); }).on('error', j)); break; } catch (e) { await new Promise(r => setTimeout(r, 100)); } }
   const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   try {
@@ -49,41 +49,41 @@ let pass = 0, fail = 0; const ck = (n, c, d) => { if (c) { pass++; console.log('
     const hc = await pg.$$eval('[data-home-course]', xs => xs.map(a => ({ slug: a.dataset.homeCourse, href: a.getAttribute('href'), img: a.querySelector('img').getAttribute('src'), ok: a.querySelector('img').naturalWidth > 0 })));
     ck('home: 3 course cards with their course images, each linked to its course', hc.length === 3 && hc.every(c => c.href === '/courses/' + c.slug + '/' && c.img === '/assets/img/course-' + c.slug + '.png' && c.ok), hc);
     await pg.goto(U('/courses/'));
-    // course page: module 1 open, others closed, Expand all
+    // course page: the first module (0) open, others closed, Expand all
     await pg.goto(U('/courses/lpc1768/'));
     const openIds = () => pg.$$eval('[data-acc]', xs => xs.filter(x => x.getAttribute('aria-expanded') === 'true').map(x => x.getAttribute('data-acc')));
-    ck('course: only module 1 is open at first', JSON.stringify(await openIds()) === '["m1"]', await openIds());
-    ck('course: progress reads 0 of 72', (await pg.textContent('[data-bar="course"] [data-text]')).trim() === '0 of 72 lessons done');
+    ck('course: only module 0 is open at first', JSON.stringify(await openIds()) === '["m0"]', await openIds());
+    ck('course: progress reads 0 of 106', (await pg.textContent('[data-bar="course"] [data-text]')).trim() === '0 of 106 lessons done', await pg.textContent('[data-bar="course"] [data-text]'));
     await pg.click('[data-acc="m2"]'); ck('course: clicking module 2 opens it', (await openIds()).includes('m2'));
-    ck('course: module 2 lists 8 lessons', await pg.$$eval('[data-open="m2"] [data-ls]', xs => xs.filter(x => x.offsetParent !== null).length) === 8);
-    await pg.click('[data-acc-all]'); ck('course: Expand all opens all 10 modules', (await openIds()).length === 10);
+    ck('course: module 2 lists 6 lessons', await pg.$$eval('[data-open="m2"] [data-ls]', xs => xs.filter(x => x.offsetParent !== null).length) === 6);
+    await pg.click('[data-acc-all]'); ck('course: Expand all opens all 15 modules', (await openIds()).length === 15, (await openIds()).length);
     ck('course: the button now says Collapse all', /Collapse/.test(await pg.textContent('[data-acc-all]')));
     await pg.click('[data-acc-all]'); ck('course: Collapse all closes them', (await openIds()).length === 0);
     await pg.click('a[data-soon]'); await pg.waitForTimeout(100);
     ck('course: Unlock shows "Payments are not set up yet."', /Payments are not set up yet/.test(await pg.textContent('#pf-toast')));
 
     // lesson: Mark as done -> course and module pages count it
-    await pg.goto(U('/courses/lpc1768/getting-started/1-1/'));
+    await pg.goto(U('/courses/lpc1768/gpio-outputs/1-1/'));
     await pg.click('[data-markdone]'); ck('lesson: Mark as done turns on', await pg.getAttribute('[data-markdone]', 'aria-pressed') === 'true');
     ck('lesson: the sidebar module count updates', /1 of 6/.test(await pg.textContent('[data-count="mod:1"]')));
     await pg.goto(U('/courses/lpc1768/'));
-    ck('course: 1 of 72 after one lesson', (await pg.textContent('[data-bar="course"] [data-text]')).trim() === '1 of 72 lessons done');
-    ck('course: the main button now says Continue lesson 1.2', /Continue lesson 1\.2/.test(await pg.textContent('[data-cont="course"]')));
-    ck('course: lesson 1.1 shows done, 1.2 shows up next', await pg.$eval('[data-ls="1.1"] [data-st="done"]', x => !x.hidden) && await pg.$eval('[data-ls="1.2"] [data-st="next"]', x => !x.hidden));
+    ck('course: 1 of 106 after one lesson', (await pg.textContent('[data-bar="course"] [data-text]')).trim() === '1 of 106 lessons done');
+    ck('course: the main button now says Continue lesson 0.1 (the first lesson not done yet)', /Continue lesson 0\.1/.test(await pg.textContent('[data-cont="course"]')), await pg.textContent('[data-cont="course"]'));
+    ck('course: lesson 1.1 shows done, 0.1 shows up next', await pg.$eval('[data-ls="1.1"] [data-st="done"]', x => !x.hidden) && await pg.$eval('[data-ls="0.1"] [data-st="next"]', x => !x.hidden));
     await pg.goto(U('/courses/'));
-    ck('courses: the Continue banner appears and names lesson 1.2', await pg.$eval('[data-banner]', x => !x.hidden) && /1\.2/.test(await pg.textContent('[data-b="next"]')));
+    ck('courses: the Continue banner appears and names lesson 0.1', await pg.$eval('[data-banner]', x => !x.hidden) && /0\.1/.test(await pg.textContent('[data-b="next"]')));
     // finish module 1 -> module 2 opens on the course page and module 1 shows Done
-    await pg.evaluate(() => localStorage.setItem('pf-progress', JSON.stringify({ lpc1768: ['1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '2.1', '2.2', '2.3'] })));
+    await pg.evaluate(() => localStorage.setItem('pf-progress', JSON.stringify({ lpc1768: ['0.1', '0.2', '0.3', '0.4', '0.5', '0.6', '0.7', '0.8', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '2.1', '2.2', '2.3'] })));
     await pg.goto(U('/courses/lpc1768/'));
-    ck('course: with 2.1-2.3 done, module 2 opens by itself', JSON.stringify(await openIds()) === '["m2"]', await openIds());
-    ck('course: 9 of 72 and 13 %', (await pg.textContent('[data-bar="course"] [data-text]')).trim() === '9 of 72 lessons done' && (await pg.textContent('[data-pct="course"]')).trim() === '13%');
+    ck('course: with modules 0 and 1 and lessons 2.1-2.3 done, module 2 opens by itself', JSON.stringify(await openIds()) === '["m2"]', await openIds());
+    ck('course: 17 of 106 and 16 %', (await pg.textContent('[data-bar="course"] [data-text]')).trim() === '17 of 106 lessons done' && (await pg.textContent('[data-pct="course"]')).trim() === '16%', [await pg.textContent('[data-bar="course"] [data-text]'), await pg.textContent('[data-pct="course"]')]);
     ck('course: module 1 shows Done, module 2 In progress', await pg.$eval('[data-mchip="1"] [data-v="done"]', x => !x.hidden) && await pg.$eval('[data-mchip="2"] [data-v="progress"]', x => !x.hidden));
-    await pg.goto(U('/courses/lpc1768/gpio/'));
-    ck('module: the step with lesson 2.4 (step 2) opens by itself', JSON.stringify(await openIds()) === '["s2"]', await openIds());
-    ck('module: step 1 shows Done', await pg.$eval('[data-mchip^="ls:2.1"] [data-v="done"]', x => !x.hidden));
+    await pg.goto(U('/courses/lpc1768/inputs/'));
+    ck('module: the step with lesson 2.4 (step 1, the lessons) opens by itself', JSON.stringify(await openIds()) === '["s1"]', await openIds());
+    ck('module: step 1 shows In progress, step 2 (the practical) not Done yet', await pg.$eval('[data-mchip^="ls:2.1"] [data-v="progress"]', x => !x.hidden) && await pg.$eval('[data-mchip^="ls:2.5"] [data-v="done"]', x => x.hidden));
     ck('module: Previous card says module 1 is done', await pg.$eval('[data-mdone="1"]', x => !x.hidden));
-    ck('module: Continue 2.4 goes to lesson 2.4', /2\.4/.test(await pg.textContent('[data-cont="mod:2"]')) && /\/gpio\/2-4\/$/.test(await pg.getAttribute('[data-cont="mod:2"]', 'href')));
-    await pg.goto(U('/courses/lpc1768/gpio/2-3/')); await pg.click('[data-markdone]');
+    ck('module: Continue 2.4 goes to lesson 2.4', /2\.4/.test(await pg.textContent('[data-cont="mod:2"]')) && /\/inputs\/2-4\/$/.test(await pg.getAttribute('[data-cont="mod:2"]', 'href')));
+    await pg.goto(U('/courses/lpc1768/inputs/2-3/')); await pg.click('[data-markdone]');
     ck('lesson: Mark as done again turns it off', await pg.getAttribute('[data-markdone]', 'aria-pressed') === 'false');
     await pg.evaluate(() => localStorage.removeItem('pf-progress'));
 
@@ -105,7 +105,7 @@ let pass = 0, fail = 0; const ck = (n, c, d) => { if (c) { pass++; console.log('
     // Community: every example, filtered by board and search, opens in the simulator
     await pg.goto(U('/community/'));
     const shown = () => pg.$$eval('[data-ex]', xs => xs.filter(x => !x.hidden).map(x => x.getAttribute('data-ex')));
-    ck('community: the Examples section lists all 69 examples (37 Blue Pill + 32 LPC1768, no blank)', (await shown()).length === 69 && !(await shown()).includes('blank'), (await shown()).length);
+    ck('community: the Examples section lists all 75 examples (43 Blue Pill + 32 LPC1768, no blank)', (await shown()).length === 75 && !(await shown()).includes('blank'), (await shown()).length);
     await pg.click('[data-exf="lpc1768"]');
     ck('community: LPC1768 button shows the 32 LPC examples', (await shown()).length === 32 && (await shown()).includes('lpc_start') && await pg.getAttribute('[data-exf="lpc1768"]', 'aria-pressed') === 'true', (await shown()).length);
     await pg.click('[data-exf=""]'); await pg.fill('#ps', 'relay');
@@ -128,13 +128,13 @@ let pass = 0, fail = 0; const ck = (n, c, d) => { if (c) { pass++; console.log('
     await pg.evaluate(v => { $('code').value = v; $('code').dispatchEvent(new Event('input', { bubbles: true })); }, sol);
     await pg.click('#pcheck'); await waitChecked();
     ck('lab: with the reference solution: "3 of 3 passed"', await pg.textContent('#pstat') === '3 of 3 passed', await pg.textContent('#pstat'));
-    ck('lab: lesson 2.7 is saved as done and the lab as solved', await pg.evaluate(() => JSON.parse(localStorage.getItem('pf-progress')).lpc1768.includes('2.7') && JSON.parse(localStorage.getItem('pf-solved')).includes('lpc1768-2-7')));
+    ck('lab: lesson 1.3 is saved as done and the lab as solved', await pg.evaluate(() => JSON.parse(localStorage.getItem('pf-progress')).lpc1768.includes('1.3') && JSON.parse(localStorage.getItem('pf-solved')).includes('lpc1768-2-7')));
     await pg.click('[data-pt="sol"]'); await pg.waitForFunction(() => $('prob').querySelector('.psol'), null, { timeout: 5000 }).catch(() => {});
     ck('lab: the Solution tab now shows the reference solution', /FIOSET/.test(await pg.evaluate(() => ($('prob').querySelector('.psol') || {}).textContent || '')));
     await pg.reload(); await pg.waitForTimeout(800);
     ck('lab: after a reload the student\'s code is still there', await pg.evaluate(() => $('code').value.includes('delay_ms(250)')));
-    await pg.goto(U('/courses/lpc1768/gpio/'));
-    ck('lab -> course: the GPIO module shows lab 2.7 as done', await pg.$eval('[data-ls="2.7"] [data-st="done"]', x => !x.hidden));
+    await pg.goto(U('/courses/lpc1768/gpio-outputs/'));
+    ck('lab -> course: the GPIO outputs module shows lesson 1.3 (its lab) as done', await pg.$eval('[data-ls="1.3"] [data-st="done"]', x => !x.hidden));
     await pg.goto(U('/simulator/?problem=nope')); await pg.waitForTimeout(500);
     ck('lab: an unknown lab id says so and keeps the normal simulator', /no lab called/.test(await pg.evaluate(() => ($('pfToast') || {}).textContent || '')) && !(await pg.$('#prob')));
     await pg.evaluate(() => { localStorage.removeItem('pf-progress'); localStorage.removeItem('pf-solved'); localStorage.removeItem('pf-code:lpc1768-2-7'); });
@@ -144,13 +144,13 @@ let pass = 0, fail = 0; const ck = (n, c, d) => { if (c) { pass++; console.log('
     // any width, 320 to 1600 px: nothing scrolls sideways or sticks out, the header stays one line (all links, or the menu when they do not fit)
     const rs = await b.newContext({ viewport: { width: 1280, height: 800 } }); await rs.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
     const probs = [], modes = {};
-    for (const p of ['/', '/courses/', '/courses/lpc1768/', '/courses/lpc1768/gpio/', '/courses/lpc1768/gpio/2-4/', '/courses/lpc1768/gpio/2-7/', '/community/', '/reference/', '/simulator/new/']) {
+    for (const p of ['/', '/courses/', '/courses/lpc1768/', '/courses/lpc1768/inputs/', '/courses/lpc1768/inputs/2-4/', '/courses/lpc1768/inputs/2-6/', '/courses/stm32-blue-pill/meet-the-blue-pill/0-6/', '/community/', '/reference/', '/practice/', '/signin/', '/simulator/new/']) {
       const x = await rs.newPage(); await x.goto(U(p));
       for (let w = 320; w <= 1600; w += 40) {
         await x.setViewportSize({ width: w, height: 800 }); await x.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
         const r = await x.evaluate(() => { const se = document.scrollingElement, cw = se.clientWidth, h = document.querySelector('[data-pf-header]'), o = {};
           if (se.scrollWidth > cw + 1) o.sideways = se.scrollWidth;
-          if ([...document.querySelectorAll('.pf-body *')].some(e => { if (e.closest('[style*="overflow"], pre, .pf-tw, .pf-panel, [data-pf-nav]')) return false; const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0 && q.right > cw + 2 && getComputedStyle(e).position !== 'fixed'; })) o.sticksOut = true;
+          if ([...document.querySelectorAll('.pf-body *')].some(e => { if (e.closest('[style*="overflow"], pre, .pf-tw, .dg-scroll, .pf-panel, [data-pf-nav]')) return false; const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0 && q.right > cw + 2 && getComputedStyle(e).position !== 'fixed'; })) o.sticksOut = true;
           if (h) { const n = h.querySelector('[data-pf-nav]'), c = h.classList.contains('pf-compact'); o.mode = c ? 'menu' : 'links';
             if (!c && n.scrollWidth > n.clientWidth + 1) o.navCut = true; if (h.scrollWidth > h.clientWidth + 1) o.headerOver = true; if (h.getBoundingClientRect().height > 80) o.headerTall = true; }
           return o; });
@@ -165,8 +165,8 @@ let pass = 0, fail = 0; const ck = (n, c, d) => { if (c) { pass++; console.log('
       await x.click('[data-pf-menu]'); const open = await x.evaluate(() => [document.querySelector('[data-pf-header]').classList.contains('pf-open'), document.querySelector('[data-pf-menu]').getAttribute('aria-expanded'), [...document.querySelectorAll('.pf-panel a')].filter(a => a.offsetParent).map(a => a.textContent)]);
       await x.keyboard.press('Escape'); const closed = await x.evaluate(() => !document.querySelector('[data-pf-header]').classList.contains('pf-open'));
       await x.click('[data-pf-menu]'); await x.click('.pf-panel a[href="/community/"]'); await x.waitForURL(/community/);
-      ck('menu: opens with the links, Escape closes it, a link in it navigates', open[0] && open[1] === 'true' && open[2].join() === 'Courses,Simulator,Community,Reference,My learning' && closed, { open, closed });
-      const order = await x.evaluate(() => 0); await x.goto(U('/courses/lpc1768/gpio/2-4/'));
+      ck('menu: opens with the links, Escape closes it, a link in it navigates', open[0] && open[1] === 'true' && open[2].join() === 'Courses,Simulator,Practice,Community,Reference,My learning' && closed, { open, closed });
+      const order = await x.evaluate(() => 0); await x.goto(U('/courses/lpc1768/inputs/2-4/'));
       const first = await x.evaluate(() => { const m = document.querySelector('main.lmain').getBoundingClientRect(), s = document.querySelector('aside.lside').getBoundingClientRect(); return m.top < s.top; });
       await x.setViewportSize({ width: 1400, height: 800 }); await x.waitForTimeout(100);
       const side = await x.evaluate(() => { const m = document.querySelector('main.lmain').getBoundingClientRect(), s = document.querySelector('aside.lside').getBoundingClientRect(); return s.right <= m.left + 1 && Math.abs(s.top - m.top) < 2; });

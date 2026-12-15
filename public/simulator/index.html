@@ -7167,4 +7167,5 @@ function pbPracticeSolved(P){const pr=P.practice,d=pfPracticeGet(),before=Object
 <p class="pmnote">Practice does not change your contest rating. Weekly contests are coming soon.</p>
 <div class="pmbtns">${next?`<a class="btn pgo" href="/simulator/?problem=${next.id}&amp;board=${next.boards.includes(pr.board)?pr.board:next.boards[0]}">Next problem</a>`:`<a class="btn pgo" href="/practice/">All problems</a>`}<a class="btn pghost" href="/practice/progress/">My progress</a><button class="btn pghost" type="button" id="pmclose">Back to code</button></div></div>`;
  document.body.appendChild(m);const c=$('pmclose');c.onclick=()=>m.remove();c.focus();m.addEventListener('keydown',e=>{if(e.key==='Escape')m.remove()})}
-</script></body></html>
+</script>
+<script src="/assets/account.js" defer></script></body></html>

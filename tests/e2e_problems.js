@@ -5,7 +5,7 @@ const root=path.join(__dirname,'..'),PORT=3300+Math.floor(Math.random()*500);
 let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '+x));if(!c)fails++};
 const post=body=>new Promise((res,rej)=>{const b=JSON.stringify(body),r=http.request({port:PORT,path:'/api/compile',method:'POST',headers:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(b)}},x=>{let d='';x.on('data',c=>d+=c);x.on('end',()=>res(JSON.parse(d)))});r.on('error',rej);r.end(b)});
 (async()=>{
- const srv=cp.spawn('node',['server.js'],{cwd:root,env:{...process.env,PORT:String(PORT),RATE:'1000'},stdio:'ignore'});
+ const srv=cp.spawn('node',['server.js'],{cwd:root,env:{...process.env,PORT:String(PORT),RATE:'1000',PF_OPEN_COMPILE:'1'},stdio:'ignore'});
  try{for(let i=0;i<50;i++){try{await new Promise((r,j)=>http.get({port:PORT,path:'/api/health'},x=>{x.resume();x.on('end',r)}).on('error',j));break}catch(e){await new Promise(r=>setTimeout(r,100))}}
   const T=await load();const J=js=>JSON.parse(T.ev(`JSON.stringify((()=>{${js}})())`));
   const ids=J('return Object.keys(PROBLEMS).filter(k=>!PROBLEMS[k].alias)').filter(id=>!process.env.ONLY||new RegExp(process.env.ONLY).test(id));   // a course lab that is a practice problem (alias) is checked as that problem

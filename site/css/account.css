@@ -1,0 +1,38 @@
+/* the sign-in page (/signin/) and the sign-in card that covers the simulator and practice pages for guests */
+.acc-wrap{min-height:calc(100vh - 68px);box-sizing:border-box;padding:clamp(16px,6vh,64px) 16px 40px;display:flex;flex-direction:column;align-items:center;gap:16px}
+.acc-card,.acc-gate-card{width:100%;max-width:26rem;box-sizing:border-box;padding:28px 28px 24px;border:1px solid var(--vdce4e0);border-radius:16px;background:var(--vffffff);box-shadow:0 12px 40px rgba(var(--shrgb),.08);display:flex;flex-direction:column;gap:14px}
+.acc-card h1,.acc-gate-card h2{margin:0;font-family:Archivo,sans-serif;font-size:1.6rem;letter-spacing:-.3px;line-height:1.2}
+.acc-sub,.acc-note,.acc-legal{margin:0;color:var(--v4b5b55);font-size:.92rem;line-height:1.5}
+.acc-legal{font-size:.85rem}
+.acc-msg{margin:0;padding:10px 12px;border-radius:9px;background:var(--vfbf3ec);color:var(--v9a3412);border:1px solid var(--vf0dcc9);font-size:.9rem;line-height:1.45}
+.acc-msg.ok{background:var(--ve3f1eb);color:var(--v0a4f3b);border-color:var(--vb9dccb)}
+.acc-card form,.acc-card [data-step]{display:flex;flex-direction:column;gap:12px}
+.acc-card label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:.9rem}
+.acc-hint{font-weight:400;color:var(--v4b5b55);font-size:.82rem}
+.acc-card input{height:44px;box-sizing:border-box;padding:0 12px;border:1px solid var(--vc5d3cc);border-radius:9px;background:var(--vffffff);color:var(--v10201a);font:inherit;font-weight:400;font-size:1rem}
+.acc-card input:focus{outline:2px solid var(--v0e6b4f);outline-offset:1px;border-color:var(--v0e6b4f)}
+.acc-btn{height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 20px;border:0;border-radius:9px;background:var(--v0e6b4f);color:var(--vffffff);font:600 1rem Inter,system-ui,sans-serif;text-decoration:none;cursor:pointer;box-sizing:border-box}
+.acc-btn:hover{color:var(--vffffff);filter:brightness(1.08)}
+.acc-btn[disabled]{opacity:.6;cursor:wait}
+.acc-btn.ghost{background:transparent;color:var(--v0e6b4f);border:1px solid var(--vc5d3cc)}
+.acc-google{height:44px;display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid var(--vc5d3cc);border-radius:9px;background:var(--vffffff);color:var(--v10201a);font-weight:600;text-decoration:none}
+.acc-google:hover{background:var(--vf4f7f5);color:var(--v10201a)}
+.acc-or{display:flex;align-items:center;gap:12px;color:var(--v4b5b55);font-size:.85rem}.acc-or::before,.acc-or::after{content:"";flex:1;height:1px;background:var(--vdce4e0)}
+.acc-tabs{display:flex;border:1px solid var(--vdce4e0);border-radius:10px;padding:3px;gap:3px;background:var(--vf4f7f5)}
+.acc-tabs button{flex:1;height:38px;border:0;border-radius:8px;background:transparent;color:var(--v4b5b55);font:600 .92rem Inter,system-ui,sans-serif;cursor:pointer}
+.acc-tabs button[aria-selected="true"]{background:var(--vffffff);color:var(--v10201a);box-shadow:0 1px 3px rgba(var(--shrgb),.12)}
+.acc-link{align-self:center;border:0;background:none;color:var(--v0e6b4f);font:500 .9rem Inter,system-ui,sans-serif;cursor:pointer;padding:4px}
+.acc-row{display:flex;justify-content:center;gap:18px;flex-wrap:wrap}
+#pf-signin [hidden],#pf-gate [hidden]{display:none!important}
+#pf-signin{color:var(--v10201a);font-family:Inter,system-ui,sans-serif}
+/* the card over the simulator or practice for a guest */
+#pf-gate{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(var(--ovrgb),var(--ova));font-family:Inter,system-ui,sans-serif;color:var(--v10201a)}
+.acc-gate-card{max-width:24rem}
+.acc-gate-card .acc-btns{display:flex;flex-direction:column;gap:10px}
+/* the account button in the header */
+.pf-me{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 10px 0 4px;border:1px solid var(--vdce4e0);border-radius:999px;background:var(--vffffff);color:var(--v10201a);font:600 14px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap;position:relative}
+.pf-me i{width:30px;height:30px;border-radius:50%;background:var(--v0e6b4f);color:var(--vffffff);display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:13px}
+.pf-me-menu{position:absolute;right:0;top:calc(100% + 8px);min-width:200px;z-index:60;display:flex;flex-direction:column;padding:6px;border:1px solid var(--vdce4e0);border-radius:12px;background:var(--vffffff);box-shadow:0 12px 30px rgba(var(--shrgb),.16);text-align:left}
+.pf-me-menu span{padding:8px 10px;color:var(--v4b5b55);font-weight:400;font-size:13px;overflow:hidden;text-overflow:ellipsis}
+.pf-me-menu a,.pf-me-menu button{display:block;padding:9px 10px;border:0;border-radius:8px;background:none;color:var(--v10201a);text-decoration:none;font:500 14px Inter,system-ui,sans-serif;text-align:left;cursor:pointer}
+.pf-me-menu a:hover,.pf-me-menu button:hover{background:var(--vf4f7f5)}

@@ -39,10 +39,10 @@ html,body{background:var(--vf6f8f7)}</style>
 </nav>
 <div style="flex: 1"></div>
 <button type="button" data-pf-toggle="" aria-label="Switch theme" style="width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--bd); border-radius: 8px; background: var(--sf); color: var(--tx); box-sizing: border-box; cursor: pointer; padding: 0"><svg class="pf-moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M13.2 9.6A5.5 5.5 0 0 1 6.4 2.8 5.5 5.5 0 1 0 13.2 9.6z"></path></svg><svg class="pf-sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3"></circle><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M3.4 12.6l1.3-1.3M11.3 4.7l1.3-1.3"></path></svg></button>
-<a class="pf-hx" href="#" style="color: var(--v33453e); text-decoration: none; font-weight: 500; padding: 0 12px; white-space: nowrap">Log in</a>
+<a class="pf-hx" href="/signin/" style="color: var(--v33453e); text-decoration: none; font-weight: 500; padding: 0 12px; white-space: nowrap">Log in</a>
 <a class="pf-hx pf-start" href="/simulator/new/">Start free</a>
 <button type="button" class="pf-menu" data-pf-menu aria-expanded="false" aria-controls="pf-panel" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5h12M3 9h12M3 13h12"/></svg></button>
-<nav class="pf-panel" id="pf-panel" aria-label="Menu"><a href="/courses/">Courses</a><a href="/simulator/new/">Simulator</a><a href="/practice/">Practice</a><a href="/community/" aria-current="page">Community</a><a href="/reference/">Reference</a><a href="#">Log in</a><a class="pf-cta" href="/simulator/new/">Start free</a></nav>
+<nav class="pf-panel" id="pf-panel" aria-label="Menu"><a href="/courses/">Courses</a><a href="/simulator/new/">Simulator</a><a href="/practice/">Practice</a><a href="/community/" aria-current="page">Community</a><a href="/reference/">Reference</a><a href="/signin/">Log in</a><a class="pf-cta" href="/simulator/new/">Start free</a></nav>
 </header>
 <script>(function(){function fit(){var hs=document.querySelectorAll('[data-pf-header]');for(var i=0;i<hs.length;i++){var h=hs[i],n=h.querySelector('[data-pf-nav]');h.classList.remove('pf-compact');if(h.scrollWidth>h.clientWidth+1||n.scrollWidth>n.clientWidth+1)h.classList.add('pf-compact');else h.classList.remove('pf-open')}}window.pfHeaderFit=fit;fit();var t;addEventListener('resize',function(){cancelAnimationFrame(t);t=requestAnimationFrame(fit)});addEventListener('load',fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit)})()</script>
 
@@ -168,5 +168,6 @@ html,body{background:var(--vf6f8f7)}</style>
 
 </div>
 <script src="/assets/site.js" defer></script>
+<script src="/assets/account.js" defer></script>
 </body>
 </html>

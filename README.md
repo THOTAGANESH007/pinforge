@@ -77,6 +77,22 @@ whole `public/` folder works on any static host (GitHub Pages, Netlify, Cloudfla
 its prebuilt examples and loaded firmware files. Building code and "Check my work" need the server. The server redirects
 `/courses` to `/courses/`; on a static host link to the folder form (every page link already does).
 
+## Student accounts
+Students read lessons without an account; the simulator, practice and saved progress need one (`admin/accounts.js`,
+`site/account.js`, the page `/signin/`). One account per email: Google and email sign-in with the same mailbox open the same account.
+Settings on the server (Render: Environment):
+
+| Setting | What it does |
+|---|---|
+| `DATABASE_URL` | Neon connection string: accounts and progress are kept there (without it, in a file that a redeploy deletes) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | "Continue with Google". In Google Cloud: an OAuth client of type *Web application* with the redirect URI `https://<your site>/api/account/google/callback` |
+| `BREVO_API_KEY`, `MAIL_FROM` (`MAIL_NAME`) | the 6-digit codes for signing up and new passwords, sent through Brevo's HTTPS API (Render's free plan blocks the SMTP ports). `MAIL_FROM` must be a sender verified in Brevo |
+| `PF_PUBLIC_URL` | only if the site runs behind another address: the address Google sends students back to |
+| `PF_OPEN_COMPILE=1` | tests and your own computer: building code without signing in |
+| `PF_MAIL_LOG=1` | your own computer: the codes are printed in the server log instead of mailed |
+
+Without Google and without email codes nobody can create an account, so set at least one of the two.
+
 ## Website
 `tools/build-site.js` turns `site/` into the pages in `public/`. Every page loads `/assets/site.css` (theme colours as CSS variables, light and dark) and `/assets/site.js`.
 * **Any screen:** the pages are written without rules for particular screen sizes. Rows wrap when there is no room, grids fit as many columns as there is room for, big type, padding and gaps scale with the window (`fluid()` in `tools/build-site.js` turns them into `clamp()`), tables and code scroll sideways in their own box, and when a sidebar stacks the main content comes first. Every page shares one header (`siteHeader()`); a small script under it measures whether the links fit on one line and otherwise shows a menu button. On big monitors page containers of 1200 px or more grow to 86% of the window (up to about 1.34x) and big headings grow a little, so a 1920 or 2560 screen isn't a narrow strip. The new-project dialog also follows the window height (margins and board pictures shrink on short laptop windows, and its Cancel / Create row stays in view if it ever has to scroll). `tests/browser/b_site.js` checks every page from 320 to 1600 px, plus big screens and short laptop windows.

@@ -22,8 +22,8 @@ const nLessons = C.reduce((a, c) => a + (c.parts ? c.parts.reduce((b, p) => b + 
 const nModules = C.reduce((a, c) => a + (c.parts ? c.parts.reduce((b, p) => b + p.modules.length, 0) : 0), 0);
 // home, community, reference, simulator/new, debugger, courses list, one page per course, module and lesson (+ the stand-in simulator),
 // and the two Practice pages
-const want = 5 + 1 + C.length + nModules + nLessons + 1 + 2;
-ck(`page count: ${pages.length} pages (5 site pages, courses list, ${C.length} courses, ${nModules} modules, ${nLessons} lessons, simulator, 2 practice)`, pages.length === want, { got: pages.length, want });
+const want = 5 + 1 + 1 + C.length + nModules + nLessons + 1 + 2;   // + the sign-in page
+ck(`page count: ${pages.length} pages (5 site pages, sign-in, courses list, ${C.length} courses, ${nModules} modules, ${nLessons} lessons, simulator, 2 practice)`, pages.length === want, { got: pages.length, want });
 
 // every page: a full HTML shell with the theme script before the stylesheet, a title, the site script
 const bad = [];
@@ -49,7 +49,7 @@ for (const p of pages) {
   const s = fs.readFileSync(p, 'utf8');
   for (const m of s.matchAll(/(?:href|src)="(\/[^"#]*)(?:#[^"]*)?"/g)) {
     let u = m[1].split('?')[0];
-    if (u.startsWith('//')) continue;
+    if (u.startsWith('//') || u.startsWith('/api/')) continue;   // the server's own answers (sign-in with Google)
     const f = path.join(OUT, decodeURIComponent(u.endsWith('/') ? u + 'index.html' : u));
     if (!fs.existsSync(f)) broken.add(rel(p) + ' -> ' + m[1]);
   }
@@ -115,6 +115,15 @@ ck('a paid lesson page (5.2) shows the locked card, no Mark as done and no simul
 // no page still talks about the old single-page location
 const old = pages.filter(p => fs.readFileSync(p, 'utf8').includes('public/index.html')).map(rel);
 ck('no page mentions public/index.html', old.length === 0, old);
+
+// accounts: every page loads the account script (header button, sign-in card, saved progress); the header's Log in opens the sign-in page
+const noAcc = pages.filter(p => !/simulator\/index\.html$/.test(p) && !fs.readFileSync(p, 'utf8').includes('<script src="/assets/account.js" defer></script>')).map(rel);
+ck('every website page loads /assets/account.js', noAcc.length === 0, noAcc.slice(0, 5));
+ck('the simulator page loads /assets/account.js too', fs.readFileSync(path.join(ROOT, 'public', 'simulator', 'index.html'), 'utf8').includes('<script src="/assets/account.js" defer></script>'));
+const home = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8'), si = fs.readFileSync(path.join(OUT, 'signin', 'index.html'), 'utf8');
+ck('the header Log in goes to /signin/', /<a class="pf-hx" href="\/signin\/"[^>]*>Log in<\/a>/.test(home));
+ck('the sign-in page has the Google button, both forms and the code step', ['data-acc-google', 'data-form="signin"', 'data-form="signup"', 'data-form="code"', 'data-form="forgot"'].every(x => si.includes(x)));
+ck('account.js and account.css are written', fs.existsSync(path.join(OUT, 'assets', 'account.js')) && /#pf-gate/.test(fs.readFileSync(path.join(OUT, 'assets', 'account.css'), 'utf8')));
 
 fs.rmSync(OUT, { recursive: true, force: true });
 console.log(`\n${pass} passed, ${fail} failed`);

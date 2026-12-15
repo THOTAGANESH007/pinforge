@@ -39,10 +39,10 @@ const NAV = [['courses', '/courses/', 'Courses'], ['simulator', '/simulator/new/
 const HEADER_FIT_JS = "<script>(function(){function fit(){var hs=document.querySelectorAll('[data-pf-header]');for(var i=0;i<hs.length;i++){var h=hs[i],n=h.querySelector('[data-pf-nav]');h.classList.remove('pf-compact');if(h.scrollWidth>h.clientWidth+1||n.scrollWidth>n.clientWidth+1)h.classList.add('pf-compact');else h.classList.remove('pf-open')}}window.pfHeaderFit=fit;fit();var t;addEventListener('resize',function(){cancelAnimationFrame(t);t=requestAnimationFrame(fit)});addEventListener('load',fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit)})()</script>";
 function siteHeader(active, variant) {
   const links = NAV.map(([k, href, label]) => `<a class="nl" href="${href}"${k === active ? ' aria-current="page" style="color: var(--v10201a); box-shadow: inset 0 -3px 0 var(--v0e6b4f)"' : ''}>${label}</a>`).join('\n');
-  const extras = variant === 'learn' ? HEADER_LEARN.replace('<a href="#" style="', '<a href="#" class="pf-hx" style="')
-    : `<a class="pf-hx" href="#" style="color: var(--v33453e); text-decoration: none; font-weight: 500; padding: 0 12px; white-space: nowrap">Log in</a>\n<a class="pf-hx pf-start" href="/simulator/new/">Start free</a>`;
+  const extras = variant === 'learn' ? HEADER_LEARN.replace('<a href="#" style="', '<a href="/signin/" class="pf-hx" style="')
+    : `<a class="pf-hx" href="/signin/" style="color: var(--v33453e); text-decoration: none; font-weight: 500; padding: 0 12px; white-space: nowrap">Log in</a>\n<a class="pf-hx pf-start" href="/simulator/new/">Start free</a>`;
   const panel = NAV.map(([k, href, label]) => `<a href="${href}"${k === active ? ' aria-current="page"' : ''}>${label}</a>`).join('') +
-    (variant === 'learn' ? '<a href="#">My learning</a>' : '<a href="#">Log in</a><a class="pf-cta" href="/simulator/new/">Start free</a>');
+    (variant === 'learn' ? '<a href="/signin/">My learning</a>' : '<a href="/signin/">Log in</a><a class="pf-cta" href="/simulator/new/">Start free</a>');
   return `<header data-pf-header>
 ${HEADER_LOGO}
 <nav data-pf-nav aria-label="Main">
@@ -78,6 +78,7 @@ ${FONTS}
 ${body}
 </div>
 ${data ? `<script type="application/json" id="pf-data">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>\n` : ''}<script src="/assets/site.js" defer></script>
+<script src="/assets/account.js" defer></script>
 </body>
 </html>
 `;
@@ -487,7 +488,7 @@ function staticPage(name, out) {
   const src = read('pages/' + name + '.html').replace('{{homeCourses}}', () => homeCourseCards()).replace('{{examples}}', () => exampleCards()).replace(/\{\{header:(\w*):(\w+)\}\}/, (m, a, v) => siteHeader(a, v));
   const meta = k => (src.match(new RegExp(`<!-- ${k}: (.*?) -->`)) || [])[1];
   const body = src.replace(/<!--.*?-->\n/g, '');
-  page(out, { title: meta('title'), css: [meta('css')], bg: meta('bg'), body, data: null });
+  page(out, { title: meta('title'), css: meta('css').split(',').map(x => x.trim()), bg: meta('bg'), body, data: null });
 }
 // the simulator's own example list (src/ui/examples-data.js): id, title, board, circuit
 function examplesIndex() {
@@ -559,6 +560,15 @@ function setData({ data, articles, exflags, out } = {}) {
 // the whole website into `out`, from the admin's data (server: admin/live-site.js)
 function renderSite(opts) { setData(opts); return build(); }
 
+// the account styles (site/css/account.css), with the theme colours scoped to the account pieces: the simulator page, which has its
+// own stylesheet, shows the sign-in card and the account button in the website's colours too
+function accountCss() {
+  const t = read('theme.css'), block = re => (t.match(re) || [])[1] || '';
+  const light = block(/:root,html\[data-pf-theme="light"\]\{([^}]*)\}/), dark = block(/html\[data-pf-theme="dark"\]\{([^}]*)\}/);
+  const parts = ['#pf-gate', '.pf-me', '.pf-me-menu'];
+  return `${parts.join(',')}{${light}}\n${parts.map(x => 'html[data-pf-theme="dark"] ' + x).join(',')}{${dark}}\n` + fluid(read('css/account.css'));
+}
+
 // ---------- build ----------
 function build() {
   staticPage('home', 'index.html');
@@ -566,6 +576,7 @@ function build() {
   staticPage('reference', 'reference/index.html');
   staticPage('new', 'simulator/new/index.html');
   staticPage('debugger', 'debugger/index.html');
+  staticPage('signin', 'signin/index.html');
   coursesPage();
   require('./practice-site.js')({ page, siteHeader, wrap, esc, FOOTER });
   for (const c of COURSES) {
@@ -577,6 +588,7 @@ function build() {
   fs.writeFileSync(path.join(A, 'site.css'), read('theme.css') + '\n' + read('base.css'));
   fs.writeFileSync(path.join(A, 'site.js'), read('site.js'));
   fs.writeFileSync(path.join(A, 'practice.js'), read('practice.js')); written.push('assets/practice.js');
+  fs.writeFileSync(path.join(A, 'account.js'), read('account.js')); fs.writeFileSync(path.join(A, 'account.css'), accountCss()); written.push('assets/account.js', 'assets/account.css');
   for (const f of fs.readdirSync(path.join(SITE, 'img'))) fs.copyFileSync(path.join(SITE, 'img', f), path.join(A, 'img', f));
   written.push('assets/site.css', 'assets/site.js');
   // the admin pages (one page app; its data comes from /admin/api, behind a sign-in)

@@ -6,6 +6,7 @@ const { execFile } = require('child_process');
 
 const PORT = +process.env.PORT || 3000;
 const ADMIN_ON = process.env.PF_ADMIN !== 'off';   // the admin (/admin) and the site it keeps up to date; PF_ADMIN=off runs the plain server
+const OPEN_COMPILE = process.env.PF_OPEN_COMPILE === '1';   // tests and your own computer: build without signing in
 const PUB = path.join(__dirname, 'public'), TC = path.join(__dirname, 'toolchain');
 const TMO = +process.env.COMPILE_TIMEOUT || 40000;
 const MAX_SRC = 32 * 1024, MAX_BUSY = 2, RATE = +process.env.RATE || 20; // compiles per minute per IP
@@ -100,7 +101,7 @@ async function compile(code, opt, target) {
 }
 
 // ---------- the admin: a store (Neon PostgreSQL when DATABASE_URL is set, else a file), its API and the live website ----------
-let admin = null, live = null, adminError = null;
+let admin = null, live = null, adminError = null, accounts = null;
 const ADMIN_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; "
   + "frame-src https://www.youtube-nocookie.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'";
 async function startAdmin() {
@@ -112,9 +113,11 @@ async function startAdmin() {
     const bye = () => { live.cleanup(); process.exit(0); };
     process.once('SIGTERM', bye); process.once('SIGINT', bye);
     const ex = BS.examplesIndex().filter(e => e.id !== 'blank').map(e => ({ id: e.id, title: e.title, board: e.board, parts: ((e.circuit || {}).parts || []).length }));
+    accounts = require('./admin/accounts.js').createAccounts({ store, env: process.env, log: m => console.log('[accounts] ' + m) });
     admin = require('./admin/api.js').createAdmin({ store, site: live, compile: (code, opt, target) => compile(code, opt, target), examples: () => ex, log: m => console.log('[admin] ' + m) });
     await live.render();
     console.log('[admin] ready, data in ' + (store.kind === 'postgres' ? 'PostgreSQL' : 'a file that is lost on every redeploy (set DATABASE_URL to keep it)'));
+    console.log('[accounts] Google sign-in ' + (accounts.google ? 'on' : 'off (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)') + ', email codes ' + (accounts.mail.on ? 'on' : 'off (set BREVO_API_KEY and MAIL_FROM)') + ', building code ' + (OPEN_COMPILE ? 'open to everyone (PF_OPEN_COMPILE=1)' : !accounts.canSignIn ? 'open to everyone (no way to sign in is set up yet)' : 'for signed-in students'));
   } catch (e) { adminError = e.message; console.error('[admin] could not start: ' + (e.stack || e.message)); }
 }
 if (ADMIN_ON && require.main === module) startAdmin();
@@ -127,6 +130,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'GET,POST' }); return res.end(); }
     if (url.pathname === '/api/health') return send(res, 200, { ok: !!gccVersion, gcc: gccVersion, warm_ms: warmMs, timeout_ms: TMO, admin: admin ? 'ready' : adminError ? 'failed' : ADMIN_ON ? 'starting' : 'off' });
     if (url.pathname === '/api/compile' && req.method === 'POST') {
+      // students build code once signed in (guests read the lessons); while the accounts are not running, building stays open
+      if (accounts && accounts.canSignIn && !OPEN_COMPILE && !(await accounts.user(req))) return send(res, 401, { ok: false, signin: true, log: 'error: sign in to build your code.' });
       const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
       if (limited(ip)) return send(res, 429, { ok: false, log: 'error: too many builds, wait a minute and try again.' });
       if (busy >= MAX_BUSY) return send(res, 429, { ok: false, log: 'error: compiler is busy, try again in a few seconds.' });
@@ -137,6 +142,11 @@ const server = http.createServer(async (req, res) => {
       let j; try { j = JSON.parse(body); } catch (e) { return send(res, 400, { ok: false, log: 'error: bad request.' }); }
       if (!gccVersion) return send(res, 503, { ok: false, log: 'error: the compiler is not installed on this server.' });
       busy++; try { return send(res, 200, await compile(j.code, j.opt, j.target)); } finally { busy--; }
+    }
+    // student accounts and their saved progress (admin/accounts.js)
+    if (url.pathname.startsWith('/api/account/')) {
+      if (!accounts) return send(res, 503, { ok: false, error: adminError ? 'Accounts are not available right now.' : 'Starting up. Try again in a few seconds.' });
+      return accounts.handle(req, res, url);
     }
     // the admin's API, behind a sign-in (admin/api.js)
     if (url.pathname.startsWith('/admin/api/') || url.pathname === '/admin/api') {

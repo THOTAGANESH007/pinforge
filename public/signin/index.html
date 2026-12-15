@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · PinForge</title>
+<script>(function(){var t;try{t=localStorage.getItem('pf-theme')}catch(e){}if(t!=='light'&&t!=='dark')t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-pf-theme',t)})()</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<style>.pf-body{margin:0}
+a{color:var(--v0e6b4f)}a:hover{color:var(--v0a4f3b)}
+button,input{font:inherit;color:inherit}
+.nl{display:flex;align-items:center;padding:0 14px;color:var(--v33453e);text-decoration:none;font-weight:500;font-size:15px}
+.btn{height:42px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 18px;border-radius:9px;font-weight:600;text-decoration:none;font-size:14.5px;box-sizing:border-box;white-space:nowrap}
+.chip{height:24px;display:inline-flex;align-items:center;gap:5px;padding:0 9px;border-radius:6px;font-size:12.5px;font-weight:600}
+.tag{height:24px;display:inline-flex;align-items:center;padding:0 9px;border-radius:6px;background:var(--veef3f0);color:var(--v33453e);font-size:12.5px}
+.seg{height:34px;padding:0 14px;border:0;border-radius:7px;background:transparent;color:var(--v33453e);font-size:14px;cursor:pointer}
+.th{height:176px;background-color:var(--veef3f0);background-image:radial-gradient(var(--vcbd8d1) 1px,transparent 1.2px);background-size:16px 16px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--vdce4e0)}
+.hd{margin:0;font-family:Archivo,sans-serif;font-weight:800;letter-spacing:-.3px}
+.crumb{display:flex;flex-wrap:wrap;gap:6px;font-size:14px;color:var(--v4b5b55)}.crumb a{color:var(--v4b5b55);text-decoration:none}.crumb a:hover{color:var(--v0e6b4f)}
+.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+.kick{display:flex;align-items:center;gap:12px;font-size:12.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--v0e6b4f)}
+.meta{font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--v4b5b55)}
+.card{position:relative;overflow:hidden;background:var(--vffffff);border:1px solid var(--vb9dccb);border-radius:16px;box-shadow:0 6px 18px rgba(var(--shrgb),.06)}
+.dtri{position:absolute;right:0;bottom:0;width:96px;height:86px;background:var(--ve3f1eb);clip-path:polygon(100% 0,100% 100%,0 100%);pointer-events:none}
+.dcir{position:absolute;left:-36px;bottom:-34px;width:112px;height:62px;border-radius:50%;background:var(--ve3f1eb);pointer-events:none}
+
+
+[hidden]{display:none!important}
+.pf-tab[aria-pressed="true"]{background:var(--vffffff);color:var(--v10201a);font-weight:600;box-shadow:0 1px 2px rgba(var(--shrgb),.1)}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--v0e6b4f);outline-offset:2px}
+/* sizes that follow the width of the window (no rules for particular screens) */
+.accp{margin-left:clamp(22px,7vw,88px)!important;margin-right:clamp(12px,2vw,22px)!important}
+.lside{max-width:none!important}
+.lsin{position:sticky;top:0}
+.stick{position:sticky;top:20px}
+.bits{gap:clamp(1px,.35vw,3px)!important}
+.bits span,.vhide[style*="repeat(32"]>*{font-size:clamp(7px,1.8vw,12px)!important}
+/* the lesson video frame: 16:9 at least, taller when its text needs the room */
+.vbox{display:grid}.vbox::before{content:"";grid-area:1/1;padding-top:56.25%}.vbox>.vf{position:relative!important;inset:auto!important;grid-area:1/1;padding-bottom:4.5rem!important}   /* 72px, in rem so the fluid sizing leaves it alone: the bar is 54px */
+/* lesson content: as wide as the window allows, up to a comfortable reading width, centred beside the lesson list */
+.lmain>*{width:100%;max-width:max(880px,min(70vw,1280px));margin-left:auto;margin-right:auto;box-sizing:border-box}
+
+/* the sign-in page (/signin/) and the sign-in card that covers the simulator and practice pages for guests */
+.acc-wrap{min-height:calc(100vh - 68px);box-sizing:border-box;padding:clamp(16px,6vh,clamp(32px, 3.478vw + 19.48px, 64px)) 16px clamp(20px, 2.174vw + 12.17px, 40px);display:flex;flex-direction:column;align-items:center;gap:16px}
+.acc-card,.acc-gate-card{width:100%;max-width:26rem;box-sizing:border-box;padding:clamp(14px, 1.522vw + 8.52px, 28px) clamp(14px, 1.522vw + 8.52px, 28px) clamp(12px, 1.304vw + 7.3px, 24px);border:1px solid var(--vdce4e0);border-radius:16px;background:var(--vffffff);box-shadow:0 12px 40px rgba(var(--shrgb),.08);display:flex;flex-direction:column;gap:14px}
+.acc-card h1,.acc-gate-card h2{margin:0;font-family:Archivo,sans-serif;font-size:1.6rem;letter-spacing:-.3px;line-height:1.2}
+.acc-sub,.acc-note,.acc-legal{margin:0;color:var(--v4b5b55);font-size:.92rem;line-height:1.5}
+.acc-legal{font-size:.85rem}
+.acc-msg{margin:0;padding:10px 12px;border-radius:9px;background:var(--vfbf3ec);color:var(--v9a3412);border:1px solid var(--vf0dcc9);font-size:.9rem;line-height:1.45}
+.acc-msg.ok{background:var(--ve3f1eb);color:var(--v0a4f3b);border-color:var(--vb9dccb)}
+.acc-card form,.acc-card [data-step]{display:flex;flex-direction:column;gap:12px}
+.acc-card label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:.9rem}
+.acc-hint{font-weight:400;color:var(--v4b5b55);font-size:.82rem}
+.acc-card input{height:44px;box-sizing:border-box;padding:0 12px;border:1px solid var(--vc5d3cc);border-radius:9px;background:var(--vffffff);color:var(--v10201a);font:inherit;font-weight:400;font-size:1rem}
+.acc-card input:focus{outline:2px solid var(--v0e6b4f);outline-offset:1px;border-color:var(--v0e6b4f)}
+.acc-btn{height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 20px;border:0;border-radius:9px;background:var(--v0e6b4f);color:var(--vffffff);font:600 1rem Inter,system-ui,sans-serif;text-decoration:none;cursor:pointer;box-sizing:border-box}
+.acc-btn:hover{color:var(--vffffff);filter:brightness(1.08)}
+.acc-btn[disabled]{opacity:.6;cursor:wait}
+.acc-btn.ghost{background:transparent;color:var(--v0e6b4f);border:1px solid var(--vc5d3cc)}
+.acc-google{height:44px;display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid var(--vc5d3cc);border-radius:9px;background:var(--vffffff);color:var(--v10201a);font-weight:600;text-decoration:none}
+.acc-google:hover{background:var(--vf4f7f5);color:var(--v10201a)}
+.acc-or{display:flex;align-items:center;gap:12px;color:var(--v4b5b55);font-size:.85rem}.acc-or::before,.acc-or::after{content:"";flex:1;height:1px;background:var(--vdce4e0)}
+.acc-tabs{display:flex;border:1px solid var(--vdce4e0);border-radius:10px;padding:3px;gap:3px;background:var(--vf4f7f5)}
+.acc-tabs button{flex:1;height:38px;border:0;border-radius:8px;background:transparent;color:var(--v4b5b55);font:600 .92rem Inter,system-ui,sans-serif;cursor:pointer}
+.acc-tabs button[aria-selected="true"]{background:var(--vffffff);color:var(--v10201a);box-shadow:0 1px 3px rgba(var(--shrgb),.12)}
+.acc-link{align-self:center;border:0;background:none;color:var(--v0e6b4f);font:500 .9rem Inter,system-ui,sans-serif;cursor:pointer;padding:4px}
+.acc-row{display:flex;justify-content:center;gap:18px;flex-wrap:wrap}
+#pf-signin [hidden],#pf-gate [hidden]{display:none!important}
+#pf-signin{color:var(--v10201a);font-family:Inter,system-ui,sans-serif}
+/* the card over the simulator or practice for a guest */
+#pf-gate{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(var(--ovrgb),var(--ova));font-family:Inter,system-ui,sans-serif;color:var(--v10201a)}
+.acc-gate-card{max-width:24rem}
+.acc-gate-card .acc-btns{display:flex;flex-direction:column;gap:10px}
+/* the account button in the header */
+.pf-me{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 10px 0 4px;border:1px solid var(--vdce4e0);border-radius:999px;background:var(--vffffff);color:var(--v10201a);font:600 14px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap;position:relative}
+.pf-me i{width:30px;height:30px;border-radius:50%;background:var(--v0e6b4f);color:var(--vffffff);display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:13px}
+.pf-me-menu{position:absolute;right:0;top:calc(100% + 8px);min-width:200px;z-index:60;display:flex;flex-direction:column;padding:6px;border:1px solid var(--vdce4e0);border-radius:12px;background:var(--vffffff);box-shadow:0 12px 30px rgba(var(--shrgb),.16);text-align:left}
+.pf-me-menu span{padding:8px 10px;color:var(--v4b5b55);font-weight:400;font-size:13px;overflow:hidden;text-overflow:ellipsis}
+.pf-me-menu a,.pf-me-menu button{display:block;padding:9px 10px;border:0;border-radius:8px;background:none;color:var(--v10201a);text-decoration:none;font:500 14px Inter,system-ui,sans-serif;text-align:left;cursor:pointer}
+.pf-me-menu a:hover,.pf-me-menu button:hover{background:var(--vf4f7f5)}
+
+html,body{background:var(--vf6f8f7)}</style>
+</head>
+<body>
+<div class="pf-body">
+<header data-pf-header>
+<a href="/" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--v10201a); margin-right: 24px"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7" style="fill: var(--v0e6b4f)"></rect><rect x="10" y="10" width="12" height="12" rx="2" fill="none" stroke-width="2" style="stroke: var(--vffffff)"></rect><path d="M13 5v4M19 5v4M13 23v4M19 23v4M5 13h4M5 19h4M23 13h4M23 19h4" stroke-width="1.8" stroke-linecap="round" style="stroke: var(--vffffff)"></path><circle cx="16" cy="16" r="2.2" style="fill: var(--ve08a4a)"></circle></svg><span style="font-family: Archivo, sans-serif; font-weight: 800; font-size: 21px; letter-spacing: -.3px">PinForge</span></a>
+<nav data-pf-nav aria-label="Main">
+<a class="nl" href="/courses/">Courses</a>
+<a class="nl" href="/simulator/new/">Simulator</a>
+<a class="nl" href="/practice/">Practice</a>
+<a class="nl" href="/community/">Community</a>
+<a class="nl" href="/reference/">Reference</a>
+</nav>
+<div style="flex: 1"></div>
+<button type="button" data-pf-toggle="" aria-label="Switch theme" style="width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--bd); border-radius: 8px; background: var(--sf); color: var(--tx); box-sizing: border-box; cursor: pointer; padding: 0"><svg class="pf-moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M13.2 9.6A5.5 5.5 0 0 1 6.4 2.8 5.5 5.5 0 1 0 13.2 9.6z"></path></svg><svg class="pf-sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3"></circle><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M3.4 12.6l1.3-1.3M11.3 4.7l1.3-1.3"></path></svg></button>
+<a class="pf-hx" href="/signin/" style="color: var(--v33453e); text-decoration: none; font-weight: 500; padding: 0 12px; white-space: nowrap">Log in</a>
+<a class="pf-hx pf-start" href="/simulator/new/">Start free</a>
+<button type="button" class="pf-menu" data-pf-menu aria-expanded="false" aria-controls="pf-panel" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5h12M3 9h12M3 13h12"/></svg></button>
+<nav class="pf-panel" id="pf-panel" aria-label="Menu"><a href="/courses/">Courses</a><a href="/simulator/new/">Simulator</a><a href="/practice/">Practice</a><a href="/community/">Community</a><a href="/reference/">Reference</a><a href="/signin/">Log in</a><a class="pf-cta" href="/simulator/new/">Start free</a></nav>
+</header>
+<script>(function(){function fit(){var hs=document.querySelectorAll('[data-pf-header]');for(var i=0;i<hs.length;i++){var h=hs[i],n=h.querySelector('[data-pf-nav]');h.classList.remove('pf-compact');if(h.scrollWidth>h.clientWidth+1||n.scrollWidth>n.clientWidth+1)h.classList.add('pf-compact');else h.classList.remove('pf-open')}}window.pfHeaderFit=fit;fit();var t;addEventListener('resize',function(){cancelAnimationFrame(t);t=requestAnimationFrame(fit)});addEventListener('load',fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit)})()</script>
+<main class="acc-wrap">
+<section class="acc-card" id="pf-signin" aria-labelledby="acc-h">
+<h1 id="acc-h" data-acc-title>Sign in to PinForge</h1>
+<p class="acc-sub" data-acc-sub>Use the simulator, solve practice problems and keep your progress on every device.</p>
+<p class="acc-msg" data-acc-msg role="alert" hidden></p>
+
+<div data-step="start">
+<a class="acc-google" data-acc-google href="/api/account/google/start" hidden><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v8.7h12.4c-.5 2.9-2.1 5.3-4.6 7l7.1 5.5c4.2-3.9 7.2-9.6 7.2-16.6z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.1-5.5c-2.2 1.5-5 2.3-8.8 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Continue with Google</a>
+<div class="acc-or" data-acc-or hidden><span>or</span></div>
+
+<div class="acc-tabs" role="tablist" aria-label="Sign in or create an account" data-acc-tabs>
+<button type="button" role="tab" aria-selected="true" data-tab="signin">Sign in</button>
+<button type="button" role="tab" aria-selected="false" data-tab="signup">Create account</button>
+</div>
+
+<form data-form="signin" novalidate>
+<label>Email<input type="email" name="email" autocomplete="email" required></label>
+<label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+<button class="acc-btn" type="submit">Sign in</button>
+<button class="acc-link" type="button" data-go="forgot">Forgot password?</button>
+</form>
+
+<form data-form="signup" novalidate hidden>
+<label>Your name<input type="text" name="name" autocomplete="name" maxlength="80" required></label>
+<label>Email<input type="email" name="email" autocomplete="email" required></label>
+<label>Password <span class="acc-hint">at least 10 characters</span><input type="password" name="password" autocomplete="new-password" minlength="10" required></label>
+<button class="acc-btn" type="submit">Create account</button>
+<p class="acc-note">We email you a 6-digit code to confirm the address. One account per email.</p>
+</form>
+<p class="acc-note" data-acc-nomail hidden>Email sign-up is not switched on yet. Use "Continue with Google".</p>
+</div>
+
+<form data-step="code" data-form="code" novalidate hidden>
+<p class="acc-note">We sent a 6-digit code to <b data-acc-to></b>. It works for 15 minutes. Check the spam folder too.</p>
+<label>Code<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+<label data-newpass hidden>New password <span class="acc-hint">at least 10 characters</span><input type="password" name="password" autocomplete="new-password" minlength="10"></label>
+<button class="acc-btn" type="submit">Confirm</button>
+<span class="acc-row"><button class="acc-link" type="button" data-go="resend">Send the code again</button><button class="acc-link" type="button" data-go="start">Back</button></span>
+</form>
+
+<form data-step="forgot" data-form="forgot" novalidate hidden>
+<p class="acc-note">Type the email of your account. We send a code to choose a new password.</p>
+<label>Email<input type="email" name="email" autocomplete="email" required></label>
+<button class="acc-btn" type="submit">Send the code</button>
+<button class="acc-link" type="button" data-go="start">Back to sign in</button>
+</form>
+
+<div data-step="done" hidden>
+<p class="acc-note">You are signed in as <b data-acc-me></b>.</p>
+<a class="acc-btn" data-acc-next href="/">Continue</a>
+<button class="acc-link" type="button" data-go="signout">Sign out</button>
+</div>
+<noscript><p class="acc-note">Signing in needs JavaScript.</p></noscript>
+</section>
+<p class="acc-legal">Lessons are free to read without an account.</p>
+</main>
+
+</div>
+<script src="/assets/site.js" defer></script>
+<script src="/assets/account.js" defer></script>
+</body>
+</html>
