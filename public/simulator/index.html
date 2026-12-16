@@ -6605,11 +6605,12 @@ addEventListener('pointerup',czUp);addEventListener('pointercancel',czUp);   // 
 // restore what this browser had
 if(UI.codew)setCodeW(UI.codew);if(UI.dockh)setDockH(UI.dockh);setFont('code',fontNow('code'));setFont('dock',fontNow('dock'));
 // ---------- pin names on the circuit. The parts' and the board's own print is only 4-5 px at the usual zoom, so the names are shown as tags:
-//  - the pin under the pointer, and the pin a wire starts from (a tap on a phone): one highlighted tag, its name and what it is;
+//  - the pin the pointer is pressed on (mouse button or finger held down on it): one highlighted tag, its name and what it is; it goes as
+//    soon as the pointer moves or lets go (user, 17 Dec 2026: only while held, nothing on a plain hover);
 //  - every pin of the selected part, or of the board after a click on it (a click, not a drag of the view): a tag beside each pin, pointing
 //    the way its wire leaves (a pin in a row gets an upright tag).
 // The tags are a layer of their own over the drawing (#cvt), sized in screen pixels whatever the zoom, and never catch the pointer.
-const PT={hover:null,board:false,down:null};
+const PT={hold:null,board:false,down:null};
 const ptEsc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
 const ptName=k=>k.replace(/\.(?:[lr]|\d+)$/,'');   // two legs or copies of one pin: Pushbutton 1.l / 1.r -> 1, GND.2 -> GND, COM.1 -> COM
 // a pin's name, and a second line for the highlighted tag: the board pin's jobs, or the part's name
@@ -6636,22 +6637,24 @@ function ptDraw(){const g=$('cvt');if(!g)return;const s=ptScale();let h='';
   // the tags of neighbouring pins on the same side must not touch: the font follows the smallest pin spacing there
   let gap=1/0;for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const a=P[i].g,b=P[j].g;if(a.d[0]!=b.d[0]||a.d[1]!=b.d[1])continue;const d=Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1]);if(d>0&&d<gap)gap=d}
   const F=Math.min(11/s,gap*.78);P.forEach(x=>h+=ptTag(x.n,x.g,F))}
- [pend,PT.hover].filter((n,i,a)=>n&&a.indexOf(n)==i).forEach(n=>{const q=pinGeo(n);if(q)h+=ptBig(n,q,12/s)});
+ if(PT.hold){const q=pinGeo(PT.hold.n);if(q)h+=ptBig(PT.hold.n,q,12/s)}
  g.innerHTML=h}
 POSTDRAW.push(ptDraw);
 // zoom, pan and a resized window change the screen size of a circuit unit: the tags are drawn again
 czApply=(o=>function(){const r=o.apply(this,arguments);ptDraw();return r})(czApply);
 addEventListener('resize',()=>requestAnimationFrame(ptDraw));
-// the pin under the pointer (a mouse; a finger only while it is down, and its pin is the wire's start anyway)
-cv.addEventListener('pointermove',e=>{const n=(e.target&&e.target.dataset&&e.target.dataset.n)||null;if(n!==PT.hover){PT.hover=n;ptDraw()}});
-cv.addEventListener('pointerleave',()=>{if(PT.hover){PT.hover=null;ptDraw()}});
+// a pin held down: its tag shows until the pointer moves (more than a few pixels: a finger always trembles a little) or lets go
+const ptLet=()=>{if(PT.hold){PT.hold=null;ptDraw()}};
+addEventListener('pointermove',e=>{const h=PT.hold;if(h&&Math.abs(e.clientX-h.x)+Math.abs(e.clientY-h.y)>(e.pointerType=='mouse'?3:8))ptLet()});
+addEventListener('pointercancel',ptLet);
 // a click on the board (not on one of its pins, not while drawing a wire, not a drag of the view) shows all its pin names; a click anywhere else hides them
 // (on the LPC1768 the board's picture is a layer that lets the pointer through, so "on the board" is told by the board's outline)
 function ptOnBoard(e){const g=e.target;if(pend||(g.dataset&&Object.keys(g.dataset).length)||(g.closest&&g.closest('[data-p]')))return false;
  const p=pt(e);return[$('cvb'),document.querySelector('#cvd [data-board]')].some(el=>{let r=null;try{r=el&&el.getBBox()}catch(x){}return!!r&&r.width>0&&p[0]>=r.x&&p[0]<=r.x+r.width&&p[1]>=r.y&&p[1]<=r.y+r.height})}
-cv.addEventListener('pointerdown',e=>{const onBoard=ptOnBoard(e);
- PT.down=onBoard?{x:e.clientX,y:e.clientY}:null;if(!onBoard&&PT.board){PT.board=false;ptDraw()}});
-addEventListener('pointerup',e=>{if(e.pointerType&&e.pointerType!='mouse'&&PT.hover)PT.hover=null;
+cv.addEventListener('pointerdown',e=>{const n=e.target&&e.target.dataset&&e.target.dataset.n,onBoard=ptOnBoard(e);
+ PT.hold=n&&e.button<1?{n,x:e.clientX,y:e.clientY}:null;
+ PT.down=onBoard?{x:e.clientX,y:e.clientY}:null;if(!onBoard&&PT.board)PT.board=false;ptDraw()});
+addEventListener('pointerup',e=>{PT.hold=null;
  const d=PT.down;PT.down=null;if(d&&Math.abs(e.clientX-d.x)+Math.abs(e.clientY-d.y)<=4)PT.board=!PT.board;ptDraw()});
 addEventListener('keydown',e=>{if(e.key=='Escape'&&PT.board){PT.board=false;ptDraw()}});
 // ---------- start-up

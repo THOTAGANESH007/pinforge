@@ -1,6 +1,6 @@
 // Pin names on the circuit (pin-tags.js) in real Chrome, on both boards, light and dark, wide windows and a phone:
-// a highlighted tag on the pin under the pointer (or the pin a wire starts from), and a tag beside every pin of the selected part, or of the
-// board after a click on it. Tags stay readable whatever the zoom, never touch each other, and never catch the pointer. Not part of run-all.sh.
+// a highlighted tag on the pin the pointer is held down on (gone when it moves or lets go; nothing on a plain hover), and a tag beside
+// every pin of the selected part, or of the board after a click on it. Tags stay readable whatever the zoom, never touch each other, and never catch the pointer. Not part of run-all.sh.
 // Run:  npm i --no-save playwright-core && node tests/browser/b_pin_names.js   (CHROME=/path/to/chrome if it is not /usr/bin/google-chrome)
 const {chromium}=require('playwright-core');const path=require('path');const URL='file://'+path.resolve(__dirname,'../../public/simulator/index.html');
 let pass=0,fail=0;const ck=(n,c,d)=>{if(c){pass++;console.log('PASS',n)}else{fail++;console.log('FAIL',n,JSON.stringify(d))}};
@@ -26,15 +26,21 @@ let pass=0,fail=0;const ck=(n,c,d)=>{if(c){pass++;console.log('PASS',n)}else{fai
  for(const [W,H,theme,board] of [[1366,768,'light','bluepill'],[1536,864,'dark','lpc1768']]){console.log(`--- ${W}x${H} ${theme} ${board}`);
   const {ctx,pg,errs}=await open(W,H,theme,board);const nb=await pg.evaluate(()=>BN.length);
   let t=await tags(pg);ck('nothing selected, nothing pointed at: no tags, and the tag layer never catches the pointer; the old slow browser tooltip is gone',t.hi.length==0&&t.all.length==0&&t.pe=='none'&&t.title==0,t);
-  // the pointer on a part pin
+  // a pin held down: its tag; a plain hover: nothing; moving or letting go: gone
   let [x,y]=await pinAt(pg,'hcsr041:TRIG');await pg.mouse.move(x,y);await pg.waitForTimeout(80);t=await tags(pg);
-  ck('pointing at HC-SR04 TRIG: one highlighted tag "TRIG | HC-SR04 ultrasonic distance", about 12 px',t.hi.length==1&&t.hi[0]=='TRIG | HC-SR04 ultrasonic distance'&&Math.abs(t.fsHi-12)<.6,t);
-  [x,y]=await pinAt(pg,'btn2:1.r');await pg.mouse.move(x,y);await pg.waitForTimeout(80);t=await tags(pg);
-  ck('pointing at a Pushbutton leg: its pin name "1" (the leg suffix .r is not shown)',t.hi.length==1&&/^1 \| Pushbutton/.test(t.hi[0]),t);
+  ck('the pointer resting on HC-SR04 TRIG without pressing: no tag',t.hi.length==0,t);
+  await pg.mouse.down();await pg.waitForTimeout(80);t=await tags(pg);
+  ck('pressed and held on TRIG: one highlighted tag "TRIG | HC-SR04 ultrasonic distance", about 12 px',t.hi.length==1&&t.hi[0]=='TRIG | HC-SR04 ultrasonic distance'&&Math.abs(t.fsHi-12)<.6,t);
+  await pg.mouse.up();await pg.waitForTimeout(80);t=await tags(pg);ck('let go: the tag goes (a wire is now being drawn from TRIG, without a tag)',t.hi.length==0&&await pg.evaluate(()=>pend)=='hcsr041:TRIG',t);
+  await pg.keyboard.press('Escape');
+  [x,y]=await pinAt(pg,'btn2:1.r');await pg.mouse.move(x,y);await pg.mouse.down();await pg.waitForTimeout(60);t=await tags(pg);
+  ck('held on a Pushbutton leg: its pin name "1" (the leg suffix .r is not shown)',t.hi.length==1&&/^1 \| Pushbutton/.test(t.hi[0]),t);
+  await pg.mouse.move(x+12,y+6,{steps:3});await pg.waitForTimeout(60);t=await tags(pg);ck('still pressed but moved off: the tag goes',t.hi.length==0,t);
+  await pg.mouse.up();await pg.keyboard.press('Escape');await pg.evaluate(()=>{if(pend)wCancel()});
   // a board pin: its name and what it can do
-  const bp=board=='bluepill'?['PA9',/^PA9 \| GPIO, USART1_TX/]:['P0.0',/^P0\.0 \| GPIO \/ RD1/];[x,y]=await pinAt(pg,BID_(board)+':'+bp[0]);await pg.mouse.move(x,y);await pg.waitForTimeout(80);t=await tags(pg);
-  ck(`pointing at the board's ${bp[0]}: its name and its jobs`,t.hi.length==1&&bp[1].test(t.hi[0]),t);
-  await pg.mouse.move(3,H-3);await pg.waitForTimeout(80);t=await tags(pg);ck('the pointer moved away: the tag goes',t.hi.length==0,t);
+  const bp=board=='bluepill'?['PA9',/^PA9 \| GPIO, USART1_TX/]:['P0.0',/^P0\.0 \| GPIO \/ RD1/];[x,y]=await pinAt(pg,board+':'+bp[0]);await pg.mouse.move(x,y);await pg.mouse.down();await pg.waitForTimeout(60);t=await tags(pg);
+  ck(`held on the board's ${bp[0]}: its name and its jobs`,t.hi.length==1&&bp[1].test(t.hi[0]),t);
+  await pg.mouse.up();await pg.waitForTimeout(60);t=await tags(pg);ck('let go: gone',t.hi.length==0,t);await pg.evaluate(()=>{if(pend)wCancel()});
   // the selected part: every pin
   const hc=await pg.evaluate(()=>{const r=document.querySelector('#cvd [data-p="hcsr041"]').getBoundingClientRect();return[r.left+r.width/2,r.top+r.height*.6]});
   await pg.mouse.click(hc[0],hc[1]);await pg.waitForTimeout(80);t=await tags(pg);
@@ -54,14 +60,18 @@ let pass=0,fail=0;const ck=(n,c,d)=>{if(c){pass++;console.log('PASS',n)}else{fai
   await pg.keyboard.press('Escape');await pg.waitForTimeout(60);t=await tags(pg);ck('Escape hides the board tags',t.all.length==0,t);
   const bm2=await boardMid(pg);await pg.mouse.move(bm2[0],bm2[1]);await pg.mouse.down();await pg.mouse.move(bm2[0]+60,bm2[1]+30,{steps:5});await pg.mouse.up();await pg.waitForTimeout(60);t=await tags(pg);
   ck('dragging the view from the board does not show the tags (and starts no wire)',t.all.length==0&&t.hi.length==0&&await pg.evaluate(()=>!pend&&CZ.user),t);
-  // drawing a wire: the start pin keeps its tag, the pin under the pointer gets one too
+  // drawing a wire: no tags while the pointer only moves; pressing the target pin shows its tag until the button is let go
   [x,y]=await pinAt(pg,'hcsr041:ECHO');await pg.mouse.click(x,y);let [x2,y2]=await pinAt(pg,'btn2:1.l');await pg.mouse.move(x2,y2);await pg.waitForTimeout(80);t=await tags(pg);
-  const st=await pg.evaluate(()=>({pend,wires:wires.map(w=>w.slice(0,2))}));ck('drawing a wire from ECHO, pointing at the Pushbutton: both pins have their tag',t.hi.length==2&&t.hi.some(s=>/^ECHO/.test(s))&&t.hi.some(s=>/^1 \|/.test(s)),{t,st,x,y,x2,y2});
-  await pg.mouse.click(x2,y2);await pg.waitForTimeout(80);t=await tags(pg);ck('the wire is made, the start tag goes (the pointer is still on the Pushbutton pin)',await pg.evaluate(()=>wires.length)==1&&t.hi.length==1&&/^1 \|/.test(t.hi[0]),t);
+  ck('drawing a wire from ECHO, the pointer on the Pushbutton pin: no tags',t.hi.length==0&&await pg.evaluate(()=>pend)=='hcsr041:ECHO',t);
+  await pg.mouse.down();await pg.waitForTimeout(60);t=await tags(pg);ck('pressing the Pushbutton pin to finish: its tag while held',t.hi.length==1&&/^1 \|/.test(t.hi[0]),t);
+  await pg.mouse.up();await pg.waitForTimeout(80);t=await tags(pg);ck('let go: the wire is made and no tag is left',await pg.evaluate(()=>wires.length)==1&&t.hi.length==0,t);
   ck('no page errors',errs.length===0,errs);await ctx.close()}
- // a phone: a tap on a pin starts a wire and shows that pin's name
- {console.log('--- phone 390x844');const {ctx,pg,errs}=await open(390,844,'light','bluepill',true);const [x,y]=await pinAt(pg,'hcsr041:ECHO');await pg.touchscreen.tap(x,y);await pg.waitForTimeout(150);const t=await tags(pg);
-  ck('a tap on the HC-SR04 ECHO pin: the wire starts there and the pin shows "ECHO | HC-SR04 ultrasonic distance"',await pg.evaluate(()=>pend)=='hcsr041:ECHO'&&t.hi.length==1&&t.hi[0]=='ECHO | HC-SR04 ultrasonic distance',t);
+ // a phone: a finger held on a pin shows its name; lifting it hides it (the wire starts there)
+ {console.log('--- phone 390x844');const {ctx,pg,errs}=await open(390,844,'light','bluepill',true);const [x,y]=await pinAt(pg,'hcsr041:ECHO');const c=await ctx.newCDPSession(pg);
+  await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});await pg.waitForTimeout(150);let t=await tags(pg);
+  ck('a finger held on the HC-SR04 ECHO pin: "ECHO | HC-SR04 ultrasonic distance"',t.hi.length==1&&t.hi[0]=='ECHO | HC-SR04 ultrasonic distance',t);
+  await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await pg.waitForTimeout(150);t=await tags(pg);
+  ck('the finger lifted: the tag goes and the wire starts at ECHO',t.hi.length==0&&await pg.evaluate(()=>pend)=='hcsr041:ECHO',t);
   ck('no page errors',errs.length===0,errs);await ctx.close()}
  await b.close();console.log(`${pass} passed, ${fail} failed`);process.exit(fail?1:0)})().catch(e=>{console.log('ERROR',e.message);process.exit(1)});
 function BID_(board){return board}

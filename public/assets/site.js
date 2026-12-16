@@ -203,24 +203,28 @@
   // ---------- Community: the Examples section, filtered by board (buttons) and by the search box ----------
   function communityExamples() {
     var cards = all('[data-ex]'); if (!cards.length) return;
-    var q = new URLSearchParams(location.search), board = q.get('board') || '', search = $('#ps'), none = $('[data-exnone]');
+    var q = new URLSearchParams(location.search), board = q.get('board') || '', search = $('#ps'), none = $('[data-exnone]'), more = $('[data-exmore]');
+    var PAGE = 25, limit = PAGE;   // 25 cards, then Show more adds 25 at a time; a new filter or search starts at 25 again
     if (board !== 'bluepill' && board !== 'lpc1768') board = '';
     function apply() {
-      var words = ((search && search.value) || '').toLowerCase().split(/\s+/).filter(Boolean), shown = 0;
+      var words = ((search && search.value) || '').toLowerCase().split(/\s+/).filter(Boolean), shown = 0, match = 0;
       cards.forEach(function (c) {
         var ok = (!board || c.getAttribute('data-exboard') === board) && words.every(function (w) { return c.getAttribute('data-exq').indexOf(w) >= 0; });
-        c.hidden = !ok; if (ok) shown++;
+        if (ok) match++;
+        c.hidden = !ok || match > limit; if (!c.hidden) shown++;
       });
-      if (none) none.hidden = shown > 0;
+      if (none) none.hidden = match > 0;
+      if (more) { more.hidden = match <= limit; more.textContent = 'Show more (' + (match - shown) + ' more)'; }
       all('[data-exf]').forEach(function (b) {
         var on = b.getAttribute('data-exf') === board;
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
         b.style.background = on ? 'var(--invbg)' : ''; b.style.color = on ? 'var(--invtx)' : '';
       });
     }
-    all('[data-exf]').forEach(function (b) { b.addEventListener('click', function () { board = b.getAttribute('data-exf'); apply(); }); });
+    all('[data-exf]').forEach(function (b) { b.addEventListener('click', function () { board = b.getAttribute('data-exf'); limit = PAGE; apply(); }); });
+    if (more) more.addEventListener('click', function () { limit += PAGE; apply(); });
     if (search) search.addEventListener('input', function () {
-      apply();
+      limit = PAGE; apply();
       var sec = $('#examples'); if (search.value && sec && sec.getBoundingClientRect().top > innerHeight) sec.scrollIntoView({ block: 'start' });
     });
     apply();

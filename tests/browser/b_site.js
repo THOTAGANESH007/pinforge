@@ -105,9 +105,16 @@ let pass = 0, fail = 0; const ck = (n, c, d) => { if (c) { pass++; console.log('
     // Community: every example, filtered by board and search, opens in the simulator
     await pg.goto(U('/community/'));
     const shown = () => pg.$$eval('[data-ex]', xs => xs.filter(x => !x.hidden).map(x => x.getAttribute('data-ex')));
-    ck('community: the Examples section lists all 95 examples (53 Blue Pill + 42 LPC1768, no blank)', (await shown()).length === 95 && !(await shown()).includes('blank'), (await shown()).length);
+    // 25 examples first, then Show more adds 25 at a time (the counts come from the page, so new examples do not break this)
+    const every = await pg.$$eval('[data-ex]', xs => xs.map(x => [x.getAttribute('data-ex'), x.getAttribute('data-exboard')])), N = every.length, NL = every.filter(x => x[1] === 'lpc1768').length;
+    const moreTxt = () => pg.$eval('[data-exmore]', x => x.hidden ? null : x.textContent);
+    ck(`community: ${N} examples (no blank); the first 25 show, with "Show more (${N - 25} more)" under them`, N > 50 && !every.some(x => x[0] === 'blank') && (await shown()).length === 25 && await moreTxt() === `Show more (${N - 25} more)`, { shown: (await shown()).length, more: await moreTxt() });
+    let clicks = 0; while (await moreTxt() && clicks < 20) { await pg.click('[data-exmore]'); clicks++; }
+    ck(`community: each Show more adds 25: ${Math.ceil((N - 25) / 25)} clicks show all ${N}, then the button goes`, (await shown()).length === N && clicks === Math.ceil((N - 25) / 25) && !(await moreTxt()), { shown: (await shown()).length, clicks });
     await pg.click('[data-exf="lpc1768"]');
-    ck('community: LPC1768 button shows the 42 LPC examples', (await shown()).length === 42 && (await shown()).includes('lpc_start') && await pg.getAttribute('[data-exf="lpc1768"]', 'aria-pressed') === 'true', (await shown()).length);
+    ck(`community: the LPC1768 button starts again at 25 of its ${NL} examples, only LPC ones`, (await shown()).length === Math.min(25, NL) && (await shown()).every(id => every.find(x => x[0] === id)[1] === 'lpc1768') && await pg.getAttribute('[data-exf="lpc1768"]', 'aria-pressed') === 'true' && (NL > 25 ? await moreTxt() === `Show more (${NL - 25} more)` : !(await moreTxt())), { shown: (await shown()).length, more: await moreTxt() });
+    if (NL > 25) await pg.click('[data-exmore]');
+    ck(`community: after Show more all ${NL} LPC1768 examples show`, (await shown()).length === NL && (await shown()).includes('lpc_start'), (await shown()).length);
     await pg.click('[data-exf=""]'); await pg.fill('#ps', 'relay');
     ck('community: searching "relay" finds the relay examples on both boards', JSON.stringify((await shown()).sort()) === JSON.stringify(['lpc_relay', 'relay_module']), await shown());
     await pg.fill('#ps', 'no such part xyz');
