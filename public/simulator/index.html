@@ -5389,9 +5389,27 @@ function flowStep(p,st,tok){if(st.tok!==tok)return;const q=sv(p,'flow',0),pw=dev
  if(!pw.on||q<1){st.spin=0;return}   // the turbine stops; the output stays where it is (the magnet stops at either pole)
  const f=flowHz(q),half=5e5/f*(1+0.01*Math.sin(st.n*1.7));   // a slightly uneven turbine: +-1 %
  sAt(half,()=>{if(st.tok!==tok)return;st.out^=1;if(st.out)st.n++;flowStep(p,st,tok)})}
+// the YF-S201's window: water in the chamber and in both pipe ends, streaks that move with the flow, and the 6-blade turbine
+function flowWin(p,st,q){const t=devNow(),dt=st.at==null||!run?0:Math.max(0,Math.min(0.5,t-st.at));st.at=run?t:null;
+ const wet=q>0,turn=run&&q>=1,f=turn?flowHz(q):0;
+ st.ang=(st.ang+360*f/30*dt)%360;st.wph=(st.wph+(run&&wet?q*9*dt:0))%24;   // streaks move about 9 px a second per L/min
+ const a=st.ang,id=p.id,ph=st.wph;
+ const streaks=(x0,x1)=>{let h='';for(let x=x0-24+ph;x<x1;x+=24){const xa=Math.max(x0,x),xb=Math.min(x1,x+11);if(xb>xa)h+=`<path d="M${xa.toFixed(1)} -80h${(xb-xa).toFixed(1)}" stroke="#e6f6ff" stroke-width="2.2" stroke-linecap="round" opacity=".85"/>`}return h};
+ return `<defs><radialGradient id="fw${id}" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="${wet?'#7cc7f2':'#3a4250'}"/><stop offset="1" stop-color="${wet?'#2f86c4':'#22272f'}"/></radialGradient></defs>`
+  // water in the two pipe ends (the threads' openings), moving left to right
+  +(wet?`<rect x="-56" y="-86" width="42" height="12" rx="2" fill="#3c9ad6" opacity=".9"/><rect x="94" y="-86" width="42" height="12" rx="2" fill="#3c9ad6" opacity=".9"/>`+(run?streaks(-56,-14)+streaks(94,136):''):'')
+  // the window: a clear plastic disc over the chamber
+  +`<circle cx="40" cy="-80" r="30" fill="url(#fw${id})" stroke="#9fb3c4" stroke-width="1.6"/>`
+  +(wet&&run?`<circle cx="40" cy="-80" r="24" fill="none" stroke="#e6f6ff" stroke-width="1.4" stroke-dasharray="5 9" stroke-dashoffset="${(-ph*2).toFixed(1)}" opacity=".7"/>`:'')
+  // the turbine: 6 curved blades on a hub, turning
+  +`<g transform="rotate(${a.toFixed(1)} 40 -80)">`+Array.from({length:6},(_,i)=>{const k=i*Math.PI/3;
+    const x1=40+5*Math.cos(k),y1=-80+5*Math.sin(k),x2=40+25*Math.cos(k+0.28),y2=-80+25*Math.sin(k+0.28),cx=40+16*Math.cos(k-0.25),cy=-80+16*Math.sin(k-0.25);
+    return `<path d="M${x1.toFixed(2)} ${y1.toFixed(2)}Q${cx.toFixed(2)} ${cy.toFixed(2)} ${x2.toFixed(2)} ${y2.toFixed(2)}" stroke="#f2f4f6" stroke-width="5" stroke-linecap="round" fill="none"/>`}).join('')
+  +`<circle cx="40" cy="-80" r="6.5" fill="#dfe3e8" stroke="#8a929b"/><circle cx="40" cy="-80" r="2.2" fill="#d23b2e"/></g>`   // the red dot: the magnet the Hall sensor counts
+  +`<path d="M18 -100a30 30 0 0 1 22 -10" stroke="#fff" stroke-opacity=".35" stroke-width="3" fill="none" stroke-linecap="round"/>`}   // a glint on the clear lid
 regSensor('yfs201',{name:'YF-S201 flow sensor',vmin:4.5,vmax:24,vabs:26,rhigh:10000,evt:1,group:'Sensors',pos:[420,160],
  attrs:{flow:'0'},
- state:()=>({out:1,n:0,tok:0,spin:0}),
+ state:()=>({out:1,n:0,tok:0,spin:0,ang:0,wph:0,at:null}),
  tick(p,st,t){if(!M||!run)return;const q=sv(p,'flow',0),pw=devPower(p);
   if(pw.gnd&&pw.v>0&&pw.v<4.5)swarn(st,'low',p.id+' (YF-S201): its supply is '+pw.v+' V, but the Hall sensor inside needs at least 4.5 V (5-24 V): it gives no pulses. Power it from 5 V.');
   if(q>30)swarn(st,'max',p.id+' (YF-S201): '+q+' L/min is above the rated 30 L/min: it still pulses, but the reading is not guaranteed.');
@@ -5407,8 +5425,9 @@ regSensor('yfs201',{name:'YF-S201 flow sensor',vmin:4.5,vmax:24,vabs:26,rhigh:10
    +`<rect x="-14" y="-110" width="108" height="60" rx="8" fill="url(#ft${id})" stroke="#000"/>`
    +`<circle cx="40" cy="-80" r="42" fill="url(#fb${id})" stroke="#000" stroke-width="1.2"/><circle cx="40" cy="-80" r="38" fill="none" stroke="#45484e" stroke-width="1"/>`
    +[[12,-108],[68,-108],[12,-52],[68,-52]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="4.6" fill="#c3c8ce" stroke="#6d757d" stroke-width=".8"/><path d="M${x-2.6} ${y}h5.2M${x} ${y-2.6}v5.2" stroke="#6d757d" stroke-width="1.2"/>`).join('')
-   +`<circle cx="40" cy="-80" r="21" fill="#f4f4f2" stroke="#bbb"/><circle cx="40" cy="-80" r="21" fill="none" stroke="#d7261e" stroke-width="1.6" stroke-dasharray="3 2.2"/>`
-   +svTxt(40,-88,'YF-S201','#1d1d1f',5,'middle',1)+svTxt(40,-81,'1-30 L/min','#444',3.6)+svTxt(40,-75,'5-24 V DC','#444',3.6)+svTxt(40,-69,'1.75 MPa','#444',3.6)
+   // a see-through window (user, 17 Dec 2026: the flow must be visible): the turbine turns with the flow and the water moves through the pipe.
+   // The real turbine turns about as many times a second as it gives pulses (up to ~225 at 30 L/min): drawn 30 times slower so it can be followed.
+   +flowWin(p,st,q)
    +`<path d="M-48 -116h40m-6 -4l6 4l-6 4" fill="none" stroke="#8a9097" stroke-width="1.8"/>`   // flow direction arrow (in on the left)
    // the cable: red, yellow, black wires to a small connector
    +`<path d="M36 -40c0 10 -16 10 -20 22M40 -40c0 10 0 12 0 22M44 -40c0 10 16 10 20 22" fill="none" stroke-width="3.2" stroke-linecap="round"/>`
