@@ -21,9 +21,9 @@ const lpc = C.find(c => c.slug === 'lpc1768');
 const nLessons = C.reduce((a, c) => a + (c.parts ? c.parts.reduce((b, p) => b + p.modules.reduce((x, m) => x + m.lessons.length, 0), 0) : 0), 0);
 const nModules = C.reduce((a, c) => a + (c.parts ? c.parts.reduce((b, p) => b + p.modules.length, 0) : 0), 0);
 // home, community, reference, simulator/new, debugger, courses list, one page per course, module and lesson (+ the stand-in simulator),
-// and the two Practice pages
-const want = 5 + 1 + 1 + C.length + nModules + nLessons + 1 + 2;   // + the sign-in page
-ck(`page count: ${pages.length} pages (5 site pages, sign-in, courses list, ${C.length} courses, ${nModules} modules, ${nLessons} lessons, simulator, 2 practice)`, pages.length === want, { got: pages.length, want });
+// the two Practice pages, the sign-in page and the privacy policy
+const want = 5 + 1 + 1 + 1 + C.length + nModules + nLessons + 1 + 2;   // + the sign-in page + the privacy policy
+ck(`page count: ${pages.length} pages (5 site pages, sign-in, privacy policy, courses list, ${C.length} courses, ${nModules} modules, ${nLessons} lessons, simulator, 2 practice)`, pages.length === want, { got: pages.length, want });
 
 // every page: a full HTML shell with the theme script before the stylesheet, a title, the site script
 const bad = [];
@@ -123,6 +123,11 @@ ck('the simulator page loads /assets/account.js too', fs.readFileSync(path.join(
 const home = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8'), si = fs.readFileSync(path.join(OUT, 'signin', 'index.html'), 'utf8');
 ck('the header Log in goes to /signin/', /<a class="pf-hx" href="\/signin\/"[^>]*>Log in<\/a>/.test(home));
 ck('the sign-in page has the Google button, both forms and the code step', ['data-acc-google', 'data-form="signin"', 'data-form="signup"', 'data-form="code"', 'data-form="forgot"'].every(x => si.includes(x)));
+const pv = fs.readFileSync(path.join(OUT, 'privacy', 'index.html'), 'utf8'), footerOf = h => (h.match(/<footer[\s\S]*?<\/footer>/) || [''])[0];
+ck('the privacy policy page is built, with the site header and footer', /<h1>Privacy policy<\/h1>/.test(pv) && pv.includes('data-pf-header') && /<footer/.test(pv) && !/\{\{/.test(pv));
+ck('the privacy policy covers Google user data, cookies, deletion and a contact', ['Google API Services User Data Policy', 'Limited Use', 'pf_s', 'pf_g', 'delete', 'mailto:'].every(x => pv.includes(x)));
+ck('the Home footer, the Community footer, the course pages\' footer and the sign-in page link to /privacy/',
+  [home, fs.readFileSync(path.join(OUT, 'community', 'index.html'), 'utf8'), fs.readFileSync(path.join(OUT, 'courses', 'index.html'), 'utf8'), pv].every(h => footerOf(h).includes('href="/privacy/"')) && si.includes('href="/privacy/"'));
 ck('account.js and account.css are written', fs.existsSync(path.join(OUT, 'assets', 'account.js')) && /#pf-gate/.test(fs.readFileSync(path.join(OUT, 'assets', 'account.css'), 'utf8')));
 
 fs.rmSync(OUT, { recursive: true, force: true });

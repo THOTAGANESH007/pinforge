@@ -1,6 +1,6 @@
 'use strict';
 /* Builds the PinForge website into public/ from site/:
-     site/pages/*.html      fixed pages (Home, Community, Reference, New project, Debugger)
+     site/pages/*.html      fixed pages (Home, Community, Reference, New project, Debugger, Sign in, Privacy policy)
      site/courses.json      every course, module and lesson; the templates below turn it into pages
      site/partials, css, img, theme.css, base.css, site.js
    No dependencies. Run:  node tools/build-site.js   (the simulator itself is built by tools/build.js) */
@@ -485,7 +485,7 @@ function homeCourseCards() {
   }).join('\n');
 }
 function staticPage(name, out) {
-  const src = read('pages/' + name + '.html').replace('{{homeCourses}}', () => homeCourseCards()).replace('{{examples}}', () => exampleCards()).replace(/\{\{header:(\w*):(\w+)\}\}/, (m, a, v) => siteHeader(a, v));
+  const src = read('pages/' + name + '.html').replace('{{homeCourses}}', () => homeCourseCards()).replace('{{examples}}', () => exampleCards()).replace(/\{\{header:(\w*):(\w+)\}\}/, (m, a, v) => siteHeader(a, v)).replace('{{footer}}', () => FOOTER);
   const meta = k => (src.match(new RegExp(`<!-- ${k}: (.*?) -->`)) || [])[1];
   const body = src.replace(/<!--.*?-->\n/g, '');
   page(out, { title: meta('title'), css: meta('css').split(',').map(x => x.trim()), bg: meta('bg'), body, data: null });
@@ -577,6 +577,7 @@ function build() {
   staticPage('new', 'simulator/new/index.html');
   staticPage('debugger', 'debugger/index.html');
   staticPage('signin', 'signin/index.html');
+  staticPage('privacy', 'privacy/index.html');
   coursesPage();
   require('./practice-site.js')({ page, siteHeader, wrap, esc, FOOTER });
   for (const c of COURSES) {
