@@ -25,7 +25,7 @@ const HOST={
   s.m=m;s.o=o;s.af=!!(q.mode&&q.cnf>=2);s.od=!!(q.mode&&q.cnf==3);if(s.od){s.m='OUTPUT';s.o=1}s.pd=!q.mode&&q.cnf==2&&!q.odr;if(m!='OUTPUT')s.pw=null;ver++;laSample();scSample();devStep(simNow());rdraw()},
  pwm(p,i,d){const n=pn(p,i),s=S[n];if(!s)return;s.pw=d;if(d===null){delete PWMON[n];s.pl=null}ver++;rdraw()},
  pwmEdge(p,i,v){const n=pn(p,i);PWMON[n]=1;if(S[n])S[n].pl=v;laRec(n,simNow(),v);ver++;devStep(simNow())},
- uartTx(k,c,brr,fmt){if(!M||!brr)return;const n=UTX[k],bit=brr/M.sysclk(),t=Math.max(simNow(),txEnd[k]),f={...fmtOf(fmt),c},nb=fBits(f);termTx(k,c,t,bit,fmt);if(!S[n]){txEnd[k]=t+nb*bit;return}UARTON[n]=1;laRec(n,Math.max(0,t-bit),1);for(let b=0;b<=nb-f.sb;b++)laRec(n,t+b*bit,fBit(f,b));txEnd[k]=t+nb*bit},   // fmt: the chip's frame format (8N1 if not given)
+ uartTx(k,c,brr,fmt){if(!M||!brr)return;const n=UTX[k],bit=brr/M.sysclk(),t=Math.max(simNow(),txEnd[k]),f={...fmtOf(fmt),c},nb=fBits(f);termTx(k,c,t,bit,fmt);if(typeof partUartTx=='function')partUartTx(k,c,t,bit,fmt);if(!S[n]){txEnd[k]=t+nb*bit;return}UARTON[n]=1;laRec(n,Math.max(0,t-bit),1);for(let b=0;b<=nb-f.sb;b++)laRec(n,t+b*bit,fBit(f,b));txEnd[k]=t+nb*bit},   // fmt: the chip's frame format (8N1 if not given)
  readPin(p,i,cnf,odr){if(lvv!==ver||(DRVP&&(M.cy>>9)!==drvC)){drvC=M.cy>>9;if(DRVP)NCv=-1;refreshLV()}const v=LV[p][i];return v==2?(cnf==2?odr:0):v},
  analog(ch){const n=BRD.adcPin(ch);return n?aread(n):0},
  analogR(ch){const n=BRD.adcPin(ch);return n?ares(n):Infinity},

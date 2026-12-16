@@ -32,10 +32,12 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key=='Enter'){e.prev
 // ---------- canvas interaction (editing is blocked while running)
 const pt=e=>{const m=cv.getScreenCTM();if(!m)return[0,0];const q=cv.createSVGPoint();q.x=e.clientX;q.y=e.clientY;const r=q.matrixTransform(m.inverse());return[r.x,r.y]};
 let wTap=null;   // the last press on a wire: two presses on the same wire, within 400 ms and 8 px, with nothing in between = double-click: delete it (as in Wokwi)
+let PACTUP=null;   // a part control held down with the pointer (released on pointerup)
 cv.addEventListener('pointerdown',e=>{const g=e.target,n=g.dataset.n,tap=wTap;cur=pt(e);wTap=null;
  if(pend&&!n&&!locked()){bendTry={x:e.clientX,y:e.clientY};if(typeof czPanStart=='function')czPanStart(e);return}   // drawing a wire: a click adds a bend, a drag moves the view
  if(g.dataset.k){const[id,k]=g.dataset.k.split(':'),t=part(id),i=+k;t.kdown=(t.kdown||[]).filter(x=>x!==i);t.kdown.push(i);t.kptr=true;t.dt=performance.now();sel={k:'p',id};draw();return}
  if(g.dataset.sw){const t=part(g.dataset.sw);t.pos=t.pos?0:1;sel={k:'p',id:t.id};draw();devStep(devNow());return}
+ if(g.dataset.pact){const i=g.dataset.pact.indexOf('|'),t=part(g.dataset.pact.slice(0,i)),a=g.dataset.pact.slice(i+1),sp=t&&I2CD[t.type];if(sp&&sp.act){sp.act(t,devOf(t),a);PACTUP={t,a}}sel={k:'p',id:t.id};draw();return}   // a control drawn on a part (remote-control keys): pressed here, released on pointerup
  if(g.dataset.b){const t=part(g.dataset.b);t.down=true;t.dt=performance.now();sel={k:'p',id:t.id};draw();return}
  if(n){if(locked())return;if(pend&&pend!=n){if(wFinish(pend,n))pend=null}else if(pend==n){wCancel();return}else{wStart(n);dragFrom=n}draw();return}
  if(g.dataset.h!==undefined){if(!locked()){const[i,k]=g.dataset.h.split(':').map(Number);wSegDragStart(i,k)}return}
@@ -50,6 +52,7 @@ addEventListener('pointerup',e=>{
  if(bendTry){const b=bendTry;bendTry=null;if(pend&&Math.abs(e.clientX-b.x)+Math.abs(e.clientY-b.y)<=4){const p=pt(e);wAddBend([wSnap(p[0]),wSnap(p[1])])}}
  if(dragFrom){const el=document.elementFromPoint(e.clientX,e.clientY),n=el&&el.dataset&&el.dataset.n;if(n&&n!=dragFrom&&!locked()&&pend==dragFrom&&!pendPts.length){if(wFinish(dragFrom,n))pend=null}dragFrom=null;draw()}
  if(drag){const t=drag.t;if((t.x!==drag.x0||t.y!==drag.y0)&&wNewBad(drag.bad0)){t.x=drag.x0;t.y=drag.y0;wFlash('Moved back: there its wires would lie on top of other wires');draw()}}
+ if(PACTUP){const{t,a}=PACTUP;PACTUP=null;const sp=I2CD[t.type];if(sp&&sp.act)sp.act(t,devOf(t),'up:'+a)}
  drag=null;dragH=null;parts.forEach(t=>{const w=Math.max(0,45-(performance.now()-(t.dt||0)));if(t.down){setTimeout(()=>{t.down=false;draw()},w)}if(t.kptr){t.kptr=false;setTimeout(()=>{t.kdown=[];draw()},w)}})});
 
 $('insp').addEventListener('click',e=>{const b=e.target.closest('[data-sact]');if(!b)return;const t=sel&&sel.k=='p'&&part(sel.id),sp=t&&I2CD[t.type];if(sp&&sp.act)sp.act(t,devOf(t),b.dataset.sact)});

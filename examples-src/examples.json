@@ -4631,5 +4631,1146 @@
         ]
       ]
     }
+  },
+  {
+    "id": "irobst_counter",
+    "title": "IR obstacle sensor counts objects passing by (EXTI0, on-board LED)",
+    "file": "irobst_counter.c",
+    "baud": 115200,
+    "circuit": {
+      "parts": [
+        {
+          "id": "ir1",
+          "type": "irobst",
+          "x": 300,
+          "y": 340,
+          "rot": 1,
+          "attrs": {
+            "object": "no",
+            "distance": "10",
+            "surface": "white",
+            "range": "15"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "ir1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "ir1:GND",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "ir1:OUT",
+          "bluepill:PA0",
+          "green"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_irobst",
+    "board": "lpc1768",
+    "title": "LPC1768 IR obstacle sensor counts objects passing by (GPIO interrupt on P2.11)",
+    "file": "lpc_irobst.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "ir1",
+          "type": "irobst",
+          "x": 360,
+          "y": 440,
+          "rot": 2,
+          "attrs": {
+            "object": "no",
+            "distance": "10",
+            "surface": "white",
+            "range": "15"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "ir1:VCC",
+          "lpc1768:3V3.3",
+          "red"
+        ],
+        [
+          "ir1:GND",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "ir1:OUT",
+          "lpc1768:P2.11",
+          "green"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "ec11_encoder",
+    "title": "EC11 rotary encoder read by TIM2 in encoder mode (knob position, KEY resets it)",
+    "file": "ec11_encoder.c",
+    "baud": 115200,
+    "circuit": {
+      "parts": [
+        {
+          "id": "enc1",
+          "type": "ec11",
+          "x": 320,
+          "y": 300,
+          "rot": 1,
+          "attrs": {
+            "detents": "20",
+            "speed": "8",
+            "bounce": "real",
+            "key": "released"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "enc1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "enc1:GND",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "enc1:S1",
+          "bluepill:PA0",
+          "green"
+        ],
+        [
+          "enc1:S2",
+          "bluepill:PA1",
+          "blue"
+        ],
+        [
+          "enc1:KEY",
+          "bluepill:PA2",
+          "orange"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_ec11",
+    "board": "lpc1768",
+    "title": "LPC1768 EC11 rotary encoder with GPIO interrupts and a state table",
+    "file": "lpc_ec11.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "enc1",
+          "type": "ec11",
+          "x": 380,
+          "y": 440,
+          "rot": 2,
+          "attrs": {
+            "detents": "20",
+            "speed": "8",
+            "bounce": "real",
+            "key": "released"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "enc1:VCC",
+          "lpc1768:3V3.3",
+          "red"
+        ],
+        [
+          "enc1:GND",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "enc1:S1",
+          "lpc1768:P2.13",
+          "green"
+        ],
+        [
+          "enc1:S2",
+          "lpc1768:P2.12",
+          "blue"
+        ],
+        [
+          "enc1:KEY",
+          "lpc1768:P2.11",
+          "orange"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "flow_meter",
+    "title": "YF-S201 water flow meter: TIM4 counts the pulses (L/min and litres)",
+    "file": "flow_meter.c",
+    "baud": 115200,
+    "circuit": {
+      "parts": [
+        {
+          "id": "flow1",
+          "type": "yfs201",
+          "x": -260,
+          "y": 520,
+          "attrs": {
+            "flow": "12"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "flow1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "flow1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "flow1:OUT",
+          "bluepill:PB6",
+          "yellow"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_flow",
+    "board": "lpc1768",
+    "title": "LPC1768 YF-S201 water flow meter: Timer2 counter mode on CAP2.0",
+    "file": "lpc_flow.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "flow1",
+          "type": "yfs201",
+          "x": 300,
+          "y": -80,
+          "attrs": {
+            "flow": "12"
+          }
+        },
+        {
+          "id": "psu1",
+          "type": "psu5",
+          "x": 540,
+          "y": -60,
+          "rot": 2,
+          "attrs": {}
+        }
+      ],
+      "wires": [
+        [
+          "psu1:5V",
+          "flow1:VCC",
+          "red"
+        ],
+        [
+          "psu1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "flow1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "flow1:OUT",
+          "lpc1768:P0.4",
+          "yellow"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "ds18b20_temp",
+    "title": "DS18B20 waterproof probe: 1-Wire in software, ROM code and temperature",
+    "file": "ds18b20_temp.c",
+    "baud": 115200,
+    "circuit": {
+      "parts": [
+        {
+          "id": "ds1",
+          "type": "ds18b20",
+          "x": 420,
+          "y": 320,
+          "attrs": {
+            "temperature": "22.5"
+          }
+        },
+        {
+          "id": "res1",
+          "type": "res",
+          "x": 260,
+          "y": 220,
+          "attrs": {
+            "value": "4700"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "ds1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "ds1:GND",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "ds1:DQ",
+          "bluepill:PB11",
+          "yellow"
+        ],
+        [
+          "res1:1",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "res1:2",
+          "ds1:DQ",
+          "yellow"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_ds18b20",
+    "board": "lpc1768",
+    "title": "LPC1768 DS18B20 waterproof probe: 1-Wire in software on P0.9",
+    "file": "lpc_ds18b20.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "ds1",
+          "type": "ds18b20",
+          "x": 360,
+          "y": -20,
+          "attrs": {
+            "temperature": "22.5"
+          }
+        },
+        {
+          "id": "res1",
+          "type": "res",
+          "x": 140,
+          "y": -60,
+          "attrs": {
+            "value": "4700"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "ds1:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "ds1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "ds1:DQ",
+          "lpc1768:P0.9",
+          "yellow"
+        ],
+        [
+          "res1:1",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "res1:2",
+          "ds1:DQ",
+          "yellow"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "hx711_scale",
+    "title": "Weighing scale: 50 kg load cell on an HX711 (tare, then kilograms)",
+    "file": "hx711_scale.c",
+    "baud": 115200,
+    "circuit": {
+      "parts": [
+        {
+          "id": "hx1",
+          "type": "hx711",
+          "x": -220,
+          "y": 320,
+          "attrs": {
+            "rate": "10"
+          }
+        },
+        {
+          "id": "lc1",
+          "type": "loadcell",
+          "x": -280,
+          "y": 320,
+          "attrs": {
+            "weight": "0",
+            "capacity": "50",
+            "sens": "1.0"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "hx1:VCC",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "hx1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "hx1:SCK",
+          "bluepill:PB9",
+          "orange"
+        ],
+        [
+          "hx1:DT",
+          "bluepill:PB8",
+          "blue"
+        ],
+        [
+          "lc1:E+",
+          "hx1:E+",
+          "red"
+        ],
+        [
+          "lc1:E-",
+          "hx1:E-",
+          "black"
+        ],
+        [
+          "lc1:A-",
+          "hx1:A-",
+          "white"
+        ],
+        [
+          "lc1:A+",
+          "hx1:A+",
+          "green"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_hx711",
+    "board": "lpc1768",
+    "title": "LPC1768 weighing scale: 50 kg load cell on an HX711",
+    "file": "lpc_hx711.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "hx1",
+          "type": "hx711",
+          "x": 280,
+          "y": 480,
+          "rot": 3,
+          "attrs": {
+            "rate": "10"
+          }
+        },
+        {
+          "id": "lc1",
+          "type": "loadcell",
+          "x": 280,
+          "y": 540,
+          "rot": 3,
+          "attrs": {
+            "weight": "0",
+            "capacity": "50",
+            "sens": "1.0"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "hx1:VCC",
+          "lpc1768:3V3.3",
+          "red"
+        ],
+        [
+          "hx1:GND",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "hx1:SCK",
+          "lpc1768:P2.13",
+          "orange"
+        ],
+        [
+          "hx1:DT",
+          "lpc1768:P2.12",
+          "blue"
+        ],
+        [
+          "lc1:E+",
+          "hx1:E+",
+          "red"
+        ],
+        [
+          "lc1:E-",
+          "hx1:E-",
+          "black"
+        ],
+        [
+          "lc1:A-",
+          "hx1:A-",
+          "white"
+        ],
+        [
+          "lc1:A+",
+          "hx1:A+",
+          "green"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "ir_remote",
+    "title": "IR remote control: VS1838B receiver decodes NEC key codes (EXTI0 + TIM2)",
+    "file": "ir_remote.c",
+    "baud": 115200,
+    "circuit": {
+      "parts": [
+        {
+          "id": "ir1",
+          "type": "irrecv",
+          "x": 300,
+          "y": 200,
+          "attrs": {}
+        },
+        {
+          "id": "rem1",
+          "type": "irremote",
+          "x": 460,
+          "y": 120,
+          "attrs": {
+            "address": "0"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "ir1:S",
+          "bluepill:PB0",
+          "green"
+        ],
+        [
+          "ir1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "ir1:GND",
+          "bluepill:GND.3",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_ir_remote",
+    "board": "lpc1768",
+    "title": "LPC1768 IR remote control: VS1838B receiver decodes NEC key codes",
+    "file": "lpc_ir_remote.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "ir1",
+          "type": "irrecv",
+          "x": 380,
+          "y": 380,
+          "attrs": {}
+        },
+        {
+          "id": "rem1",
+          "type": "irremote",
+          "x": 520,
+          "y": 330,
+          "attrs": {
+            "address": "0"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "ir1:S",
+          "lpc1768:P2.11",
+          "green"
+        ],
+        [
+          "ir1:VCC",
+          "lpc1768:3V3.3",
+          "red"
+        ],
+        [
+          "ir1:GND",
+          "lpc1768:GND.3",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "stepper_a4988",
+    "title": "A4988 stepper driver + NEMA 17: 1/16 microsteps with a speed ramp",
+    "file": "stepper_a4988.c",
+    "baud": 115200,
+    "circuit": {
+      "parts": [
+        {
+          "id": "drv1",
+          "type": "a4988",
+          "x": 400,
+          "y": 420,
+          "attrs": {
+            "ms": "1/16",
+            "vref": "0.60"
+          }
+        },
+        {
+          "id": "mot1",
+          "type": "nema17",
+          "x": 660,
+          "y": 420,
+          "rot": 1,
+          "attrs": {}
+        },
+        {
+          "id": "sup1",
+          "type": "dcsup",
+          "x": 720,
+          "y": 760,
+          "attrs": {
+            "volts": "12"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "drv1:GND",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "drv1:VDD",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "drv1:EN",
+          "bluepill:PA2",
+          "orange"
+        ],
+        [
+          "drv1:DIR",
+          "bluepill:PA1",
+          "blue"
+        ],
+        [
+          "drv1:STEP",
+          "bluepill:PA0",
+          "yellow"
+        ],
+        [
+          "sup1:+",
+          "drv1:VMOT",
+          "red"
+        ],
+        [
+          "sup1:-",
+          "drv1:GND.2",
+          "black"
+        ],
+        [
+          "mot1:A+",
+          "drv1:2B",
+          "black"
+        ],
+        [
+          "mot1:A-",
+          "drv1:2A",
+          "green"
+        ],
+        [
+          "mot1:B+",
+          "drv1:1A",
+          "red"
+        ],
+        [
+          "mot1:B-",
+          "drv1:1B",
+          "blue"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_stepper_a4988",
+    "board": "lpc1768",
+    "title": "LPC1768 A4988 stepper driver + NEMA 17: 1/16 microsteps with a speed ramp",
+    "file": "lpc_stepper_a4988.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "drv1",
+          "type": "a4988",
+          "x": 420,
+          "y": 420,
+          "attrs": {
+            "ms": "1/16",
+            "vref": "0.60"
+          }
+        },
+        {
+          "id": "mot1",
+          "type": "nema17",
+          "x": 680,
+          "y": 420,
+          "rot": 1,
+          "attrs": {}
+        },
+        {
+          "id": "sup1",
+          "type": "dcsup",
+          "x": 740,
+          "y": 760,
+          "attrs": {
+            "volts": "12"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "drv1:GND",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "drv1:VDD",
+          "lpc1768:3V3.3",
+          "red"
+        ],
+        [
+          "drv1:EN",
+          "lpc1768:P2.13",
+          "orange"
+        ],
+        [
+          "drv1:DIR",
+          "lpc1768:P2.12",
+          "blue"
+        ],
+        [
+          "drv1:STEP",
+          "lpc1768:P2.11",
+          "yellow"
+        ],
+        [
+          "sup1:+",
+          "drv1:VMOT",
+          "red"
+        ],
+        [
+          "sup1:-",
+          "drv1:GND.2",
+          "black"
+        ],
+        [
+          "mot1:A+",
+          "drv1:2B",
+          "black"
+        ],
+        [
+          "mot1:A-",
+          "drv1:2A",
+          "green"
+        ],
+        [
+          "mot1:B+",
+          "drv1:1A",
+          "red"
+        ],
+        [
+          "mot1:B-",
+          "drv1:1B",
+          "blue"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "rfid_rc522",
+    "title": "RC522 RFID reader: tag UID and a tap counter kept on the card (MIFARE Classic)",
+    "file": "rfid_rc522.c",
+    "baud": 115200,
+    "circuit": {
+      "parts": [
+        {
+          "id": "rf1",
+          "type": "rc522",
+          "x": 420,
+          "y": 560,
+          "attrs": {
+            "tag": "none"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "rf1:SDA",
+          "bluepill:PA4",
+          "orange"
+        ],
+        [
+          "rf1:SCK",
+          "bluepill:PA5",
+          "yellow"
+        ],
+        [
+          "rf1:MOSI",
+          "bluepill:PA7",
+          "green"
+        ],
+        [
+          "rf1:MISO",
+          "bluepill:PA6",
+          "blue"
+        ],
+        [
+          "rf1:GND",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "rf1:RST",
+          "bluepill:PB0",
+          "white"
+        ],
+        [
+          "rf1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_rfid_rc522",
+    "board": "lpc1768",
+    "title": "LPC1768 RC522 RFID reader: tag UID and a tap counter kept on the card (MIFARE Classic)",
+    "file": "lpc_rfid_rc522.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "rf1",
+          "type": "rc522",
+          "x": 220,
+          "y": -50,
+          "attrs": {
+            "tag": "none"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "rf1:SDA",
+          "lpc1768:P0.6",
+          "orange"
+        ],
+        [
+          "rf1:SCK",
+          "lpc1768:P0.7",
+          "yellow"
+        ],
+        [
+          "rf1:MOSI",
+          "lpc1768:P0.9",
+          "green"
+        ],
+        [
+          "rf1:MISO",
+          "lpc1768:P0.8",
+          "blue"
+        ],
+        [
+          "rf1:RST",
+          "lpc1768:P0.15",
+          "white"
+        ],
+        [
+          "rf1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "rf1:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "gps_neom8n",
+    "title": "NEO-M8N GPS: NMEA sentences on USART2, position, time and speed",
+    "file": "gps_neom8n.c",
+    "baud": 115200,
+    "circuit": {
+      "parts": [
+        {
+          "id": "gps1",
+          "type": "neom8n",
+          "x": 440,
+          "y": 560,
+          "attrs": {
+            "lat": "12.97160",
+            "lon": "77.59460",
+            "alt": "920",
+            "speed": "0",
+            "course": "0",
+            "sats": "8",
+            "start": "hot",
+            "sky": "open",
+            "utc": ""
+          }
+        }
+      ],
+      "wires": [
+        [
+          "gps1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "gps1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "gps1:TX",
+          "bluepill:PA3",
+          "yellow"
+        ],
+        [
+          "gps1:RX",
+          "bluepill:PA2",
+          "green"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_gps_neom8n",
+    "board": "lpc1768",
+    "title": "LPC1768 NEO-M8N GPS: NMEA sentences on UART1, position, time and speed",
+    "file": "lpc_gps_neom8n.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "gps1",
+          "type": "neom8n",
+          "x": 320,
+          "y": -40,
+          "attrs": {
+            "lat": "12.97160",
+            "lon": "77.59460",
+            "alt": "920",
+            "speed": "0",
+            "course": "0",
+            "sats": "8",
+            "start": "hot",
+            "sky": "open",
+            "utc": ""
+          }
+        }
+      ],
+      "wires": [
+        [
+          "gps1:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "gps1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "gps1:TX",
+          "lpc1768:P0.16",
+          "yellow"
+        ],
+        [
+          "gps1:RX",
+          "lpc1768:P0.15",
+          "green"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "bt_hc05",
+    "title": "HC-05 Bluetooth: switch the LED from a phone (USART2, STATE pin)",
+    "file": "bt_hc05.c",
+    "baud": 115200,
+    "circuit": {
+      "parts": [
+        {
+          "id": "bt1",
+          "type": "hc05",
+          "x": 240,
+          "y": 240,
+          "attrs": {
+            "key": "released",
+            "eol": "crlf"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "bt1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "bt1:GND",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "bt1:TXD",
+          "bluepill:PA3",
+          "yellow"
+        ],
+        [
+          "bt1:RXD",
+          "bluepill:PA2",
+          "green"
+        ],
+        [
+          "bt1:STATE",
+          "bluepill:PA1",
+          "blue"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_bt_hc05",
+    "board": "lpc1768",
+    "title": "LPC1768 HC-05 Bluetooth: switch an LED from a phone (UART1, STATE pin)",
+    "file": "lpc_bt_hc05.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "bt1",
+          "type": "hc05",
+          "x": 420,
+          "y": -160,
+          "attrs": {
+            "key": "released",
+            "eol": "crlf"
+          }
+        },
+        {
+          "id": "psu1",
+          "type": "psu5",
+          "x": 380,
+          "y": -180,
+          "rot": 2,
+          "attrs": {}
+        },
+        {
+          "id": "led1",
+          "type": "led",
+          "x": 160,
+          "y": 380,
+          "attrs": {
+            "color": "red"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "psu1:5V",
+          "bt1:VCC",
+          "red"
+        ],
+        [
+          "psu1:GND",
+          "bt1:GND",
+          "black"
+        ],
+        [
+          "bt1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "bt1:TXD",
+          "lpc1768:P0.16",
+          "yellow"
+        ],
+        [
+          "bt1:RXD",
+          "lpc1768:P0.15",
+          "green"
+        ],
+        [
+          "bt1:STATE",
+          "lpc1768:P0.17",
+          "blue"
+        ],
+        [
+          "led1:A",
+          "lpc1768:P2.0",
+          "orange"
+        ],
+        [
+          "led1:C",
+          "lpc1768:GND.3",
+          "black"
+        ]
+      ]
+    }
   }
 ]

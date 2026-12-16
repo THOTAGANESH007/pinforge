@@ -105,9 +105,9 @@ let pass = 0, fail = 0; const ck = (n, c, d) => { if (c) { pass++; console.log('
     // Community: every example, filtered by board and search, opens in the simulator
     await pg.goto(U('/community/'));
     const shown = () => pg.$$eval('[data-ex]', xs => xs.filter(x => !x.hidden).map(x => x.getAttribute('data-ex')));
-    ck('community: the Examples section lists all 75 examples (43 Blue Pill + 32 LPC1768, no blank)', (await shown()).length === 75 && !(await shown()).includes('blank'), (await shown()).length);
+    ck('community: the Examples section lists all 95 examples (53 Blue Pill + 42 LPC1768, no blank)', (await shown()).length === 95 && !(await shown()).includes('blank'), (await shown()).length);
     await pg.click('[data-exf="lpc1768"]');
-    ck('community: LPC1768 button shows the 32 LPC examples', (await shown()).length === 32 && (await shown()).includes('lpc_start') && await pg.getAttribute('[data-exf="lpc1768"]', 'aria-pressed') === 'true', (await shown()).length);
+    ck('community: LPC1768 button shows the 42 LPC examples', (await shown()).length === 42 && (await shown()).includes('lpc_start') && await pg.getAttribute('[data-exf="lpc1768"]', 'aria-pressed') === 'true', (await shown()).length);
     await pg.click('[data-exf=""]'); await pg.fill('#ps', 'relay');
     ck('community: searching "relay" finds the relay examples on both boards', JSON.stringify((await shown()).sort()) === JSON.stringify(['lpc_relay', 'relay_module']), await shown());
     await pg.fill('#ps', 'no such part xyz');

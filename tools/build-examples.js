@@ -1,6 +1,6 @@
 'use strict';
 /* Compiles examples-src/*.c through a running PinForge server and embeds them in src/ui/examples-data.js and rebuilds public/simulator/index.html (const EXS=[...]).
-   Usage: node server.js &   then   node tools/build-examples.js [http://localhost:3000] */
+   Usage: node server.js &   then   node tools/build-examples.js [http://localhost:3000]   (ONLY=id1,id2 builds just those) */
 const fs = require('fs'), path = require('path'), http = require('http');
 const root = path.join(__dirname, '..'), htmlPath = path.join(root, 'src', 'ui', 'examples-data.js');
 const base = process.argv[2] || 'http://localhost:3000';
@@ -10,7 +10,9 @@ const post = (url, body) => new Promise((res, rej) => { const u = new URL(url), 
   let html = fs.readFileSync(htmlPath, 'utf8');
   const m = html.match(/^const EXS=(\[.*\]);$/m); if (!m) throw new Error('EXS array not found');
   const exs = JSON.parse(m[1]);
+  const only = process.env.ONLY ? process.env.ONLY.split(',') : null;   // ONLY=id,id: build just these (the others keep their stored binaries)
   for (const e of meta) {
+    if (only && !only.includes(e.id)) continue;
     const src = fs.readFileSync(path.join(root, 'examples-src', e.file), 'utf8');
     const j = await post(base + '/api/compile', { code: src, opt: 'Os', target: e.board || 'stm32f103' });
     if (!j.ok) { console.error('FAILED', e.id, '\n' + j.log); process.exit(1); }

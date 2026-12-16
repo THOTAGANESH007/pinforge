@@ -57,6 +57,7 @@ const run=(M,max,stop)=>{while(M.cy<max&&!M.halted){M.step();if(stop&&stop())bre
  ok('AFIO: the lost write is reported',h.diag.some(m=>/AFIO was written while its clock is off/.test(m)));
  ok('GPIO IDR: analog pin 0, input = pin, open-drain released = the bus level, push-pull = own level',M.res(2)==0xA,hex(M.res(2)));
  ok('GPIO IDR: open-drain driving low and push-pull low read 0',M.res(3)==0,hex(M.res(3)));
+ ok('GPIO BSRR: a pin set and reset in the same write ends up set (BSx has priority, RM0008 9.2.5)',M.res(18)==1,M.res(18));
  ok('GPIO LCKR: the key sequence locks (LCKK reads 1)',M.res(4)==((1<<16)|(1<<13)),hex(M.res(4)));
  ok('GPIO LCKR: a locked pin keeps its CRH nibble',M.res(5)==2,M.res(5));
  ok('GPIO LCKR: an unlocked pin of the same port can still change',M.res(6)==2,M.res(6));

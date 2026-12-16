@@ -62,7 +62,7 @@ function ledNets(){if(LEDNV===ver&&LEDN)return LEDN;const g=netf(true),N={},net=
   // module outputs: an analog output follows the module's supply; a logic high is at the module's supply (about 100 ohm), or at its own
   // regulator's voltage when the module has one (vhigh: the HC-SR501 PIR gives 3.3 V whatever its 4.5-20 V supply)
   if(d.avolt){const v=d.avolt(t,pin);if(v!=null)net(r).soft.push({v,r:10000,who:t.id+' ('+d.name+') '+pin});continue}
-  if(d.drive&&drvOf(m)===1){const pw=devPower(t),vh=d.vhigh!=null?Math.min(d.vhigh,pw.v):pw.v;if(pw.on&&vh>3.6)net(r).soft.push({v:vh,r:100,who:t.id+' ('+d.name+') '+pin})}}
+  if(d.drive&&drvOf(m)===1){const pw=devPower(t),vh=d.vhigh!=null?Math.min(d.vhigh,pw.v):pw.v;if(pw.on&&vh>3.6)net(r).soft.push({v:vh,r:d.rhigh||100,who:t.id+' ('+d.name+') '+pin})}}
  LEDN={g,N};LEDNV=ver;return LEDN}
 // Which LEDs and board pins could be over their limits at all, from the wiring with every button, switch, key and relay contact taken as closed and
 // every resistor as open. Everything else is skipped (an LED fed only by GPIO pins stays near 20 mA; a pin with nothing above 3.3 V near it is safe), so
@@ -80,7 +80,7 @@ function riskScan(){if(RISK)return RISK;const P={},f=x=>{P[x]=P[x]||x;while(P[x]
   if(t.type=='pot'){if(vcc>3.6)add(t.id+':SIG',{v:vcc,r:0,soft:1});continue}
   if(!d)continue;
   for(const pin of ps){if(d.vout&&/^OUT/.test(pin))add(t.id+':'+pin,{v:46,r:0.5});else if(d.rail&&!d.derived&&d.rail(t,pin)>0)add(t.id+':'+pin,{v:d.rail(t,pin),r:0.1});else if(d.rail&&d.derived&&pin=='5V')add(t.id+':'+pin,{v:5,r:0.1});
-   else if((d.drive||d.avolt)&&!d.rail&&!d.vout&&(d.vhigh!=null?Math.min(d.vhigh,vcc):vcc)>3.6)add(t.id+':'+pin,{v:vcc,r:100,soft:1})}}
+   else if((d.drive||d.avolt)&&!d.rail&&!d.vout&&(d.vhigh!=null?Math.min(d.vhigh,vcc):vcc)>3.6)add(t.id+':'+pin,{v:vcc,r:d.rhigh||100,soft:1})}}
  const near=n=>{const r=f(n),L=(S0[r]||[]).slice();for(const[m,R]of R0[r]||[])for(const o of S0[f(m)]||[])L.push({...o,r:o.r+R});return L};
  // board 3V3 counts as a stiff source for LEDs (straight on 3.3 V a red LED takes 87 mA)
  const near3=n=>{const r=f(n),L=near(n);const has=x=>BN.some(b=>b.l=='3V3'&&f(BID+':'+b.id)===x);if(has(r))L.push({v:3.3,r:0});for(const[m,R]of R0[r]||[])if(has(f(m)))L.push({v:3.3,r:R});return L};
@@ -155,7 +155,10 @@ function brdGuard(t){if(!M||BDMG||!BRD.vlim)return;if(BRDCV===ver)return;const f
     if(lim.ft)bwarn('p'+l,fmtV(s.v)+' V reaches '+l+' through '+Math.round(s.res||s.r)+' ohm: above its '+lim.op+' V limit ('+lim.kind+'), and a 5 V tolerant pin cannot take current above it. Use a lower voltage or a divider.');
     else if(inj>0.005)bwarn('p'+l,fmtV(s.v)+' V reaches '+l+' through '+Math.round(s.res||s.r)+' ohm: '+Math.round(inj*1000)+' mA flows into the pin ('+lim.kind+'), above the 5 mA it may take: it can be damaged. Use a bigger resistor or a divider.')}}
   for(const s of softOn(node))if(s.v>lim.op+0.005){
-   bwarn('s'+l+s.who,s.who+' puts up to '+fmtV(s.v)+' V on '+l+', above its '+lim.op+' V limit ('+lim.kind+')'+(lim.an||s.pot?': the reading stops at full scale (4095) above 3.3 V':'')+(lim.ft?'.':', and the pin can be damaged over time.')+' Power it from 3V3'+(s.pot?'':' or use a divider (for example 1k + 2k)')+'.')}}}
+   // a high through a pull-up resistor of 1 k or more (an open-collector module output, rhigh): the current into the pin's protection diode is small
+   const weak=!s.pot&&s.r>=1000&&!lim.ft,inj=(s.v-lim.op)/s.r;
+   bwarn('s'+l+s.who,s.who+' puts up to '+fmtV(s.v)+' V on '+l+', above its '+lim.op+' V limit ('+lim.kind+')'+(lim.an||s.pot?': the reading stops at full scale (4095) above 3.3 V':'')
+    +(lim.ft?'.':weak?' through its '+(s.r/1000)+' k pull-up: about '+(inj*1000).toFixed(2)+' mA flows into the pin, which it survives, but it is outside the pin\'s ratings.':', and the pin can be damaged over time.')+' Power it from 3V3'+(s.pot?'':' or use a divider (for example 1k + 2k)')+'.')}}}
 
 // ---------- the damaged tag on the canvas
 function dmgTag(x,y,why,txt){const s=txt||'✖ damaged',w=s.length*5.6+12;return `<g pointer-events="all"><title>${(why||'').replace(/[<&"]/g,c=>({'<':'&lt;','&':'&amp;','"':'&quot;'})[c])}</title><rect x="${(x-w/2).toFixed(1)}" y="${y-9}" width="${w.toFixed(1)}" height="14" rx="7" fill="#d92d20" stroke="#fff" stroke-width="1"/><text x="${x}" y="${y+1.5}" fill="#fff" font-size="9" font-weight="700" text-anchor="middle" font-family="sans-serif">${s}</text></g>`}

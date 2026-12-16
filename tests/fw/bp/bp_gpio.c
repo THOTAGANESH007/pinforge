@@ -16,6 +16,7 @@ int main(void) {
   res[2] = GPIOA->IDR & 0xF;                                  /* 0b1010: analog 0, PA1 pin 1, PA2 bus 0, PA3 own 1 */
   GPIOA->ODR = (1u << 3); GPIOA->BSRR = 1u << (16 + 3);
   res[3] = GPIOA->IDR & 0xC;                                  /* PA2 pulls low, PA3 low: 0 */
+  GPIOA->BSRR = (1u << 3) | (1u << (16 + 3)); res[18] = (GPIOA->ODR >> 3) & 1;   /* set and reset of the same pin in one write: set wins */
   gpio_cfg(GPIOC, 13, GPIO_OUT_PP_2MHZ);
   GPIOC->LCKR = GPIO_LCKR_LCKK | GPIO_LCKR_LCK13; GPIOC->LCKR = GPIO_LCKR_LCK13; GPIOC->LCKR = GPIO_LCKR_LCKK | GPIO_LCKR_LCK13;
   (void)GPIOC->LCKR; res[4] = GPIOC->LCKR;                     /* LCKK reads 1: locked */

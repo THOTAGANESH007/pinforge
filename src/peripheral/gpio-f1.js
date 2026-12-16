@@ -42,7 +42,7 @@ function GpioF1(T,c){
    const ow=o&~3;
    if(ow==0){for(let i=0;i<8;i++)if((v>>>(i*4))&3&&!((g.crl>>>(i*4))&3))warnDbg(p,i,(v>>>(i*4))&15);setCr(g,0,v)}
    else if(ow==4){for(let i=0;i<8;i++)if((v>>>(i*4))&3&&!((g.crh>>>(i*4))&3))warnDbg(p,i+8,(v>>>(i*4))&15);setCr(g,1,v)}
-   else if(ow==12)g.odr=v&0xFFFF;else if(ow==0x10)g.odr=((g.odr|(v&0xFFFF))&~(v>>>16))&0xFFFF;else if(ow==0x14)g.odr&=~(v&0xFFFF);
+   else if(ow==12)g.odr=v&0xFFFF;else if(ow==0x10)g.odr=((g.odr&~(v>>>16))|(v&0xFFFF))&0xFFFF;   /* BSRR: a bit set in both halves is set (RM0008 9.2.5: BSx has priority) */else if(ow==0x14)g.odr&=~(v&0xFFFF);
    else if(ow==0x18){if(g.lckk)return;const k=(v>>16)&1,l=v&0xFFFF;
     if(g.seq==0&&k){g.seq=1;g.lck=l}else if(g.seq==1&&!k&&l==g.lck)g.seq=2;else if(g.seq==2&&k&&l==g.lck)g.seq=3;else{g.seq=k?1:0;g.lck=l}return}
    else return;T.gpioSync(p);T.fire('gpio',p);if(ow<8)T.fire('gpiocfg',p)},

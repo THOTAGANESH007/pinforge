@@ -95,6 +95,8 @@ real module and in the simulator with the model; the outputs must match. Not the
 - [ ] I2C: AT24Cxx EEPROM, MPU-6050, BMP280, BME280, DS3231, DS1307, BH1750
 - [ ] Sensors: HC-SR04, DHT11, DHT22, PIR HC-SR501, LDR module, NTC module
 - [ ] SPI: 74HC595, W25Q flash, MAX7219 (7-segment, 8x8, 4 chained), MCP3008, SD card, ST7735, ILI9341
+- [ ] Parts group 2 (added 16 Dec 2026): IR obstacle sensor (range against the trimmer, grey and black objects), EC11 encoder (phase order, bounce), YF-S201 (pulses per litre), DS18B20 (search, conversion times, parasite power), HX711 + load cell (pulse counts, power-down, noise), VS1838B + remote (NEC codes of the real remote), A4988 + NEMA 17 (start rate and top speed with a ramp at 12 V, the stall, Vref to current), RC522 + card / key tag (UIDs, access bits, NAK values, timer timeout), NEO-M8N (sentences and time to fix outdoors), HC-05 (data mode, AT mode answers, STATE, LED patterns)
+- [ ] Data sheet check (added 16 Dec 2026): the makers' own code on real parts gives what the simulator gives: `tests/fw/bp/bp_hx711_avia.c` / `lpc/t_hx711_avia.c` (Avia's HX711 driver) and `bp_ds_dallas.c` / `lpc/t_ds_dallas.c` (Dallas 1-Wire kit: two probes found, temperatures, ALARM SEARCH). Also measure a YF-S201's pulses a second at 2, 6 and 12 L/min against the maker's table (16, 49.3, 90.2)
 
 
 # Blue Pill (STM32F103C8T6) board checklist
@@ -153,3 +155,7 @@ Values the model had to guess are marked (estimate). Same rule as above: when th
 - [ ] HC-SR501 PIR: OUT high is 3.3 V (its own regulator) with VCC = 5 V, so PB0 is safe
 - [ ] MAX7219 on 5 V driven by 3.3 V logic (VIH is 3.5 V in its data sheet): does it work reliably?
 - [ ] SPI parts on SPI1 / SPI2 at the examples' clock rates (74HC595 1 MHz, MAX7219 1 MHz, MCP3008 500 kHz, W25Q 2 MHz, SD 250 kHz / 2 MHz, ST7735 4 MHz)
+- [ ] Parts group 2 on the Blue Pill (added 16 Dec 2026): the 10 examples `irobst_counter`, `ec11_encoder`, `flow_meter`, `ds18b20_temp`, `hx711_scale`, `ir_remote`, `stepper_a4988`, `rfid_rc522` (SPI1 at 1 MHz), `gps_neom8n` (USART2), `bt_hc05` (USART2, the module on 5 V)
+- [ ] A4988 VDD on 3.3 V with 3.3 V STEP / DIR / EN (the model's note says 5 V VDD needs 3.5 V highs)
+- [ ] RC522 with RST left unconnected: does the module start (the model treats a floating RST as not running)?
+- [ ] HC-05 VCC on 3.3 V: does the real module run below its printed 3.6 V (the model says no)?
