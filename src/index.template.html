@@ -56,6 +56,10 @@ button,select,input{font:inherit;color:inherit}
 #lockb .lk{display:inline}#hint{position:absolute;left:12px;right:80px;bottom:10px;color:var(--hint);font-size:12px;pointer-events:none}#circPane.locked #hint{display:none}#hint.warn{color:var(--warn)}
 #plus{position:absolute;right:16px;bottom:16px;width:48px;height:48px;border-radius:99px;border:0;background:var(--ac);color:var(--act);font-size:28px;line-height:1;cursor:pointer;box-shadow:var(--shd)}
 #plus:disabled{background:var(--ib);color:var(--mu);cursor:not-allowed;box-shadow:none}
+/* pin names on the circuit (pin-tags.js): a tag beside each pin of the selected part or board, and a highlighted one on the pin under the pointer */
+#cvt rect{fill:var(--pn);fill-opacity:.95;stroke:var(--ac);stroke-width:1px;vector-effect:non-scaling-stroke}
+#cvt text{fill:var(--tx);font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:700}
+#cvt .pt-hi rect{fill:var(--ac);fill-opacity:1;stroke:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.28))}#cvt .pt-hi text{fill:var(--act)}#cvt .pt-hi .pt-sub{font-family:Inter,system-ui,sans-serif;font-weight:500}
 /* Add a part: the parts library (parts-menu.js). #addp.ap-w = the dialog (wide windows), #addp.ap-n = the bottom sheet (narrow ones) */
 #addp{position:fixed;inset:0;z-index:300;background:rgba(12,26,21,.46);display:flex;align-items:center;justify-content:center;padding:24px;font:14px/1.45 Inter,system-ui,Segoe UI,Roboto,sans-serif;color:var(--tx)}
 #addp[hidden]{display:none}html[data-pf-theme=dark] #addp{background:rgba(0,0,0,.62)}
@@ -109,7 +113,6 @@ html[data-pf-theme=dark] #addp .ap-dlg{border:1px solid var(--bd)}
 #addp .ap-cd:hover{box-shadow:0 3px 12px var(--sh)}#addp .ap-cd[aria-pressed=true]{border-color:var(--ac);background:var(--acs)}#addp .ap-cd[data-ty]{cursor:grab}
 #addp .ap-pic{position:relative;height:92px;border-radius:8px;background:var(--cvbg);display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}#addp .ap-pic img{max-width:90%;max-height:78px}
 #addp .ap-nm{font-size:13.5px;font-weight:650;line-height:1.3}#addp .ap-wh{font-size:12px;color:var(--mu);line-height:1.35}
-#addp .ap-pins{font:600 11px/1.45 'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--pre);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:anywhere}
 #addp .ap-pl{display:flex;flex-wrap:wrap;gap:4px}#addp .ap-pl span{font:600 11.5px/1.5 'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--pre);background:var(--ib);padding:0 6px;border-radius:5px}
 #addp .ap-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto;padding-top:2px}#addp .ap-tags span{font-size:11px;font-weight:600;color:var(--pre);background:var(--ib);padding:1px 6px;border-radius:5px}
 #addp .ap-side{flex:0 0 290px;overflow:auto;border-left:1px solid var(--bd);padding:18px;display:flex;flex-direction:column;gap:14px;background:var(--pn)}
@@ -253,7 +256,7 @@ html,body{overflow-x:hidden}
 <section id="codePane"><div class="ftabs"><span class="a" data-f="c">main.c</span><span data-f="json">diagram.json</span><div class="zm" id="zmCode" title="Code text size (also Ctrl + mouse wheel over the code)"><button data-z="-1" aria-label="Smaller code text">&minus;</button><output id="zmCodeV" title="Back to 100%">100%</output><button data-z="1" aria-label="Larger code text">+</button></div></div><div id="note"></div>
 <div class="ed"><pre id="gut"></pre><div class="cw"><pre id="hl"></pre><textarea id="code" spellcheck="false" autocapitalize="off" aria-label="Code editor"></textarea></div></div></section>
 <div id="sgrip" role="separator" aria-orientation="vertical" aria-label="Resize code and circuit" tabindex="0" title="Drag to resize code / circuit · double-click: back to the default"></div>
-<section id="circPane"><div id="cwrap"><div class="zm" id="czm" title="Circuit zoom (also the mouse wheel or two fingers; drag an empty spot to move the view)"><button data-z="-1" aria-label="Zoom out">&minus;</button><output id="zmCircV" title="Back to 100%">100%</output><button data-z="1" aria-label="Zoom in">+</button><button data-z="0" aria-label="Fit the board" title="Fit the board (100%, centred)">&#10530;</button></div><svg id="cv" viewBox="0 0 760 520" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Circuit canvas"><g id="cvb" pointer-events="none"></g><g id="cvd"></g></svg>
+<section id="circPane"><div id="cwrap"><div class="zm" id="czm" title="Circuit zoom (also the mouse wheel or two fingers; drag an empty spot to move the view)"><button data-z="-1" aria-label="Zoom out">&minus;</button><output id="zmCircV" title="Back to 100%">100%</output><button data-z="1" aria-label="Zoom in">+</button><button data-z="0" aria-label="Fit the board" title="Fit the board (100%, centred)">&#10530;</button></div><svg id="cv" viewBox="0 0 760 520" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Circuit canvas"><g id="cvb" pointer-events="none"></g><g id="cvd"></g><g id="cvt" pointer-events="none" aria-hidden="true"></g></svg>
 <div id="lockb"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 7h8v7H4zM6 7V5a2 2 0 0 1 4 0v2" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>Circuit locked while running<span class="lk"> · press Stop to edit</span></div>
 <div id="hint">Click a pin to start a wire, click empty spots to bend it, click the target pin to finish</div>
 

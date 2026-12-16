@@ -20,7 +20,7 @@ const con=T=>T.ev('$("con").textContent');
  const g=J(T,'pinGeo("lpc1768:P2.0")'),g2=J(T,'pinGeo("lpc1768:P0.2")');
  ck('pin geometry is on the 20 px grid with outward wire directions',g.p[0]==80&&g.p[1]==300&&g.d[1]==1&&g2.p[0]==140&&g2.p[1]==60&&g2.d[1]==-1,JSON.stringify([g,g2]));
  ck('static board artwork is on the canvas, viewBox adapted',T.ev('$("cvb").innerHTML.length')>30000&&/LPC/.test(T.ev('$("cvb").innerHTML'))&&T.ev('cv.getAttribute("viewBox")')=='0 0 760 600');
- ck('pin tooltips list the alternate functions (P0.2 = TXD0 / AD0.7)',/P0\.2 · GPIO \/ TXD0 \/ AD0\.7/.test(T.ev('cv.innerHTML')));
+ ck('a board pin\'s name tag (pin-tags.js) lists its alternate functions (P0.2 = TXD0 / AD0.7)',(l=>l.name=='P0.2'&&/^GPIO \/ TXD0 \/ AD0\.7/.test(l.sub))(JSON.parse(T.ev("JSON.stringify(ptLabel(BID+':P0.2'))"))));
  ck('forty-two LPC examples; switching to the LPC1768 loads the first one with its circuit',T.ev('EXS.filter(e=>e.board=="lpc1768").length')==42&&T.ev('FW.name')=='lpc_start.bin'&&T.ev('wires.length')==4&&T.ev('parts.length')==2);
  ck('flash size follows the board: a 512 KB image at address 0',T.ev('image().length')==524288&&T.ev('BRD.flashBase')==0);
  const menuTxt=T.ev("(()=>{const r=run;run=false;apOpen();Object.assign(AP,{cat:\"all\",q:\"\",iface:\"any\",soon:false});apDraw();const s=[...document.querySelectorAll(\"#apList .ap-cd\")].map(c=>c.textContent).join(\" | \");apClose();AP.soon=true;run=r;return s})()");

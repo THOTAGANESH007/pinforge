@@ -98,7 +98,7 @@ let pass=0,fail=0;const ck=(n,c,d)=>{if(c){pass++;console.log('PASS',n)}else{fai
   const nb=await pg.evaluate(()=>{apOpen();BRD.noParts.add('oled');AP.cat='displays';AP.sel='oled';apDraw();const r={box:document.querySelector('#apSide .ap-sbox').textContent,add:apAdd('oled'),wo:document.querySelector('#apSide .ap-dl').textContent};BRD.noParts.delete('oled');apClose();return r});
   ck('a part this board cannot use: "Not on this board", it cannot be added, "Works on" names the other board',nb.box=='Not on this board'&&nb.add===null&&/Works on(Blue Pill|LPC1768) only/.test(nb.wo),nb);
   ck('no page errors',errs.length===0,errs);await ctx.close()}
- // ================= parts per row: 3 below 1280 px, 4 on small monitors (1280 px and up), 5 on big ones (1600 px and up); pin names readable as text
+ // ================= parts per row: 3 below 1280 px, 4 on small monitors (1280 px and up), 5 on big ones (1600 px and up); the details list the pins
  for(const [W,H,want] of [[1180,720,3],[1280,720,4],[1366,768,4],[1536,864,4],[1600,900,5],[1920,1080,5],[2560,1440,5]]){
   const {ctx,pg,errs}=await open(W,H,'light','bluepill');await pg.click('#plus');await pg.waitForTimeout(150);
   const r=await pg.evaluate(()=>{document.querySelector('#addp [data-cat=all]').click();const cs=[...document.querySelectorAll('#apList .ap-grid')[0].querySelectorAll('.ap-cd')],tops=cs.map(c=>Math.round(c.getBoundingClientRect().top)),
@@ -106,13 +106,11 @@ let pass=0,fail=0;const ck=(n,c,d)=>{if(c){pass++;console.log('PASS',n)}else{fai
    return{row:tops.filter(t=>t===tops[0]).length,inside:d.left>=0&&d.right<=innerWidth,over:all.filter(c=>c.scrollHeight>c.clientHeight+1||c.scrollWidth>c.clientWidth+1).map(c=>c.dataset.key),minW:Math.min(...all.map(c=>c.getBoundingClientRect().width))}});
   ck(`${W}x${H}: ${want} parts per row, the dialog inside the window, no card cut off`,r.row==want&&r.inside&&!r.over.length&&r.minW>=150,r);ck(`${W}x${H}: no page errors`,errs.length===0,errs);await ctx.close()}
  {const {ctx,pg}=await open(1366,768,'light','bluepill');await pg.click('#plus');await pg.waitForTimeout(150);
-  const r=await pg.evaluate(()=>{document.querySelector('#addp [data-cat=all]').click();const card=t=>document.querySelector(`#apList .ap-cd[data-ty=${t}] .ap-pins`);
+  const r=await pg.evaluate(()=>{document.querySelector('#addp [data-cat=all]').click();
    const pins=t=>{AP.sel=apParts().find(p=>p.ty==t).key;apSideW();return[...document.querySelectorAll('#apSide .ap-pl span')].map(s=>s.textContent).join(' ')};
-   const fs=parseFloat(getComputedStyle(card('hcsr04')).fontSize);
-   return{hc:card('hcsr04').textContent.replace(/ /g,' '),btn:card('btn').textContent,fs,lcdClamp:card('lcd').scrollHeight>card('lcd').clientHeight,lcd:pins('lcd'),btnSide:pins('btn'),soon:document.querySelectorAll('#apList .ap-cd:not([data-ty]) .ap-pins').length}});
-  ck('each ready card lists its pin names as readable text (HC-SR04: VCC · TRIG · ECHO · GND; Pushbutton: 1 · 2), at 11 px or more',/VCC · TRIG · ECHO · GND$/.test(r.hc)&&/1.·.2$/.test(r.btn)&&r.fs>=11,r);
-  ck('a long pin list is cut to two lines on the card, and the details show every pin (LCD: all 16)',r.lcdClamp&&r.lcd=='VSS VDD V0 RS RW E D0 D1 D2 D3 D4 D5 D6 D7 A K'&&r.btnSide=='1 2',r);
-  ck('a coming-soon part (no model yet) shows no pin line',r.soon===0,r);await ctx.close()}
+   return{cardPins:document.querySelectorAll('#apList .ap-pins').length,lcd:pins('lcd'),hc:pins('hcsr04'),btn:pins('btn'),soon:(()=>{AP.sel=apParts().find(p=>!p.ready).key;apSideW();return document.querySelectorAll('#apSide .ap-pl').length})()}});
+  ck('the cards carry no pin line; the details list every pin (LCD: all 16, HC-SR04: VCC TRIG ECHO GND, Pushbutton: 1 2), none for a coming-soon part',
+   r.cardPins===0&&r.lcd=='VSS VDD V0 RS RW E D0 D1 D2 D3 D4 D5 D6 D7 A K'&&r.hc=='VCC TRIG ECHO GND'&&r.btn=='1 2'&&r.soon===0,r);await ctx.close()}
  // ================= narrow windows: the bottom sheet
  for(const [W,H,theme,board] of [[390,844,'light','bluepill'],[768,1024,'dark','lpc1768']]){console.log(`--- sheet ${W}x${H} ${theme} ${board}`);
   const {ctx,pg,errs}=await open(W,H,theme,board);await pg.evaluate(()=>setView('circuit'));await pg.waitForTimeout(100);

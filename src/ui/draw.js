@@ -27,7 +27,7 @@ function draw(){ver++;const f=netf();let h='<g data-board>'+boardSvg()+'</g>',cn
  const all=BN.map(b=>[BID+':'+b.id,b.x,b.y,b.tip||b.l]);parts.forEach(t=>Object.keys(D[t.type].pins).forEach(k=>{const p=pinGeo(t.id+':'+k).p;all.push([t.id+':'+k,p[0],p[1],k])}));
  h+=hs;   // segment handles of the selected wire, above the parts
  if(pend){const pv=wPreview();if(pv){h+=`<path class="wprev" d="${pathOf(pv.pts)}" stroke="${pv.bad?'#ff6b6b':'#7fb0ff'}" stroke-width="2.5" stroke-dasharray="6 5" fill="none" pointer-events="none"/>`;pendPts.forEach(p=>h+=`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#7fb0ff" pointer-events="none"/>`)}}
- all.forEach(([n,x,y,l])=>{const c=cnts[n]||0;h+=`<rect class="pin" data-n="${n}" x="${x-4.5}" y="${y-4.5}" width="9" height="9" rx="1.5" fill="${pend==n?'#fff':c?'#ffd166':'#d9b56a'}" stroke="#222"><title>${l}</title></rect>`+(c>1?`<circle cx="${x}" cy="${y}" r="3.2" fill="#111" pointer-events="none"/>`:'')});
+ all.forEach(([n,x,y,l])=>{const c=cnts[n]||0;h+=`<rect class="pin" data-n="${n}" x="${x-4.5}" y="${y-4.5}" width="9" height="9" rx="1.5" fill="${pend==n?'#fff':c?'#ffd166':'#d9b56a'}" stroke="#222"/>`+(c>1?`<circle cx="${x}" cy="${y}" r="3.2" fill="#111" pointer-events="none"/>`:'')});
  $('cvd').innerHTML=h;POSTDRAW.forEach(f=>f());bar();wHint();if(fileTab=='json'&&!skipJson)setCode(JSON.stringify(toDiagram(),null,2));skipJson=false;laSample();scSample()}
 const POSTDRAW=[];   // functions run right after the scene has been rebuilt (parts that paint a <canvas> do it here, synchronously, so nothing blinks)
 function rdraw(){if(!rq)rq=requestAnimationFrame(()=>{rq=0;draw()})}

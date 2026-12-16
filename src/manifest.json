@@ -71,6 +71,7 @@
     "ui/scope.js",
     "ui/board-switch.js",
     "ui/view-adjust.js",
+    "ui/pin-tags.js",
     "ui/start.js",
     "ui/site-link.js",
     "ui/problems-data.js",
