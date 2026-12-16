@@ -138,7 +138,7 @@ function artVib(p,m){const j=m>0.05?(Math.sin(devNow()*400)*2.2*m).toFixed(1):0;
   +pill(30,84,Math.round(m*100)+'%','#bfe3ff')}
 
 // ---------- DC power supply / battery (1-30 V), for motors and other loads that need more than the board gives
-regSensor('dcsup',{name:'DC power supply',vmin:0,vmax:99,group:'Power',attrs:{volts:'9'},pos:[460,420],
+regSensor('dcsup',{name:'DC power supply',vmin:0,vmax:99,evt:1,group:'Power',attrs:{volts:'9'},pos:[460,420],   // evt: its output only changes when its voltage is edited (no re-sampling of the pins while a program polls them)
  rail:(p,pin)=>pin=='+'?clamp(sv(p,'volts',9),0,30):0,railNeg:()=>'-',
  drive:(p,st,pin)=>pin=='+'?1:pin=='-'?0:null,
  ins:p=>numIn(p,'volts','voltage',1,30,0.1,9,'V')+`<span>A battery or bench supply for motors and other loads. Join its − to the board's GND when the board controls what it powers (a common ground).</span>`,
@@ -220,10 +220,10 @@ const MOT={tauE:0.02,tau:0.15,tauBrake:0.07,tauCoast:0.25,burn:52};
 function motAdvance(p,st,t){if(st.t==null){st.t=t;return}const dt=t-st.t;if(dt<=0)return;st.t=t;
  if(st.burnt){st.vin=0;st.drv=0;st.brk=false}
  const ke=Math.exp(-dt/MOT.tauE);st.va=st.vin+(st.va-st.vin)*ke;st.dr=st.drv+(st.dr-st.drv)*ke;
- const r=sv(p,'rated',6),n0=sv(p,'rpm',200),vs=Math.min(sv(p,'vstart',1),r*0.9),s=Math.abs(st.va),tgt=s<=vs?0:Math.sign(st.va)*(s-vs)/(r-vs)*n0;
+ const r=sv(p,'rated',6),n0=sv(p,'rpm',200),vs=Math.min(sv(p,'vstart',1),r*0.9),s=Math.abs(st.va),ld=clamp(sv(p,'load',0)/100,0,1),tgt=s<=vs?0:Math.sign(st.va)*(s-vs)/(r-vs)*n0*(1-ld);   // a mechanical load slows it (100 % = stalled); the current then rises (less back-voltage)
  const tau=st.dr>0.5?(Math.abs(st.va)<0.05&&st.brk?MOT.tauBrake:MOT.tau):MOT.tauCoast,km=Math.exp(-dt/tau);
  st.ang=(st.ang+6*(tgt*dt+(st.rpm-tgt)*tau*(1-km)))%360;st.rpm=tgt+(st.rpm-tgt)*km}
-regSensor('dcmotor',{name:'DC motor',vmin:0,vmax:99,group:'Motors and actuators',attrs:{rated:'6',rpm:'200',vstart:'1',stall:'1.5'},pos:[460,280],
+regSensor('dcmotor',{name:'DC motor',vmin:0,vmax:99,group:'Motors and actuators',attrs:{rated:'6',rpm:'200',vstart:'1',stall:'1.5',load:'0'},pos:[460,280],
  state:()=>({t:null,rpm:0,ang:0,va:0,dr:0,vin:0,drv:0,brk:false,i:0}),
  tick(p,st,t){motAdvance(p,st,t);const a=netVolt(p.id+':M1'),b=netVolt(p.id+':M2');
   if((a&&a.gpio)||(b&&b.gpio)){if(!(a&&b&&a.v===b.v))mwarn(p,st,'gpio','connected straight to a GPIO pin ('+((a&&a.gpio)||b.gpio)+'): a pin gives a few tens of mA, a motor needs hundreds of mA to start, so it does not turn (and the pin can be damaged). Use a driver: an L298N, or a transistor with a flyback diode.');st.vin=0;st.drv=0;st.brk=false;st.i=0;return}
@@ -237,7 +237,7 @@ regSensor('dcmotor',{name:'DC motor',vmin:0,vmax:99,group:'Motors and actuators'
   const stall=Math.max(0.01,sv(p,'stall',1.5)),R=r/stall,n0=sv(p,'rpm',200),vs=Math.min(sv(p,'vstart',1),r*0.9),ve=Math.abs(st.rpm)<0.5?0:Math.sign(st.rpm)*(vs+Math.abs(st.rpm)/n0*(r-vs));
   const rs=[a,b].some(x=>x&&x.src&&part(x.src)&&part(x.src).type=='l298n')?0.5:0;   // the L298's own resistance (0.5 ohm, as in its heat) limits the current too
   st.i=st.drv>0.5?Math.abs(st.va-ve)/(R+rs)+(Math.abs(st.rpm)>0.5?0.107*stall:0):0},
- ins:p=>numIn(p,'rated','rated voltage',1,24,0.5,6,'V')+numIn(p,'rpm','speed at rated V',1,30000,1,200,'rpm')+numIn(p,'vstart','starting voltage',0,5,0.1,1,'V')+numIn(p,'stall','stall current at rated V',0.05,20,0.05,1.5,'A')+`<span>Speed follows the voltage across M1-M2 (above the starting voltage); M1 more positive turns it clockwise. Drive it from an L298N (or a transistor), not straight from a pin. Far above its rated voltage it overheats and burns out.</span>`,
+ ins:p=>numIn(p,'rated','rated voltage',1,24,0.5,6,'V')+numIn(p,'rpm','speed at rated V',1,30000,1,200,'rpm')+numIn(p,'vstart','starting voltage',0,5,0.1,1,'V')+numIn(p,'stall','stall current at rated V',0.05,20,0.05,1.5,'A')+numIn(p,'load','mechanical load',0,100,1,0,'%')+`<span>A mechanical load (friction, a jammed belt, a worn bearing) slows it and makes it draw more current: 100 % = stalled. Speed follows the voltage across M1-M2 (above the starting voltage); M1 more positive turns it clockwise. Drive it from an L298N (or a transistor), not straight from a pin. Far above its rated voltage it overheats and burns out.</span>`,
  svg:p=>{const st=devOf(p);motAdvance(p,st,devNow());return artTT(p,st)},
  box:[-14,-32,248,104],pins:{M1:[0,0],M2:[0,20]},cat:'DC motor (TT gear motor)',wk:'board-dc-motor'});
 

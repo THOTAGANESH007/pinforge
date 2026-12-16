@@ -27,7 +27,7 @@ inputs|||Joystick (2-axis)|Two pots and a button|Analog+GPIO|3.3–5 V
 inputs|||Toggle switch|Panel on/off switch|GPIO|
 inputs|||DIP switch (8-way)|Eight setting switches|GPIO|
 inputs|||Limit switch|End stop for machines|GPIO|
-inputs|||Emergency stop button|Latching red stop button|GPIO|
+inputs||estop|Emergency stop button|Latching red stop button, 1 NO + 1 NC|GPIO|
 inputs|||MPR121 touch controller|12 capacitive touch pads|I²C|3.3 V
 lights||led|LED|Single light, any colour|GPIO+PWM|
 lights||rgb|RGB LED|Mix any colour with PWM|PWM|
@@ -38,7 +38,7 @@ lights|||APA102 LED strip|Addressable LEDs on SPI|SPI|5 V
 lights|||Speaker + PAM8403 amp|Plays sound from PWM or DAC|PWM+Analog|5 V
 lights|||Traffic light module|Red, amber and green LEDs|GPIO|3.3–5 V
 lights|||IR transmitter LED|Sends remote-control codes|PWM|
-lights|||Stack light (tower lamp)|Machine status lamp|GPIO|24 V
+lights||tower|Tower light 24 V|Red, amber, green and a buzzer|GPIO|24 V
 displays||lcd|LCD 16×2 (HD44780)|Two lines of text|GPIO|5 V
 displays||lcdi2c|LCD 16×2 with I²C backpack|Text LCD on two wires|I²C|5 V
 displays||seg7|7-segment digit|One number digit|GPIO|
@@ -66,7 +66,7 @@ sensors|Temperature and humidity|bmp280|BMP280|Temperature and air pressure|I²C
 sensors|Temperature and humidity|ds18b20|DS18B20|Waterproof temperature probe|1-Wire|3.0–5.5 V
 sensors|Temperature and humidity||SHT31|Precise humidity sensor|I²C|3.3 V
 sensors|Temperature and humidity||LM35|Analog temperature chip|Analog|4–30 V
-sensors|Temperature and humidity||MAX31865 + PT100|Industrial RTD probe|SPI|3.3 V
+sensors|Temperature and humidity|max31865|MAX31865 + PT100|Industrial RTD probe|SPI|3.3–5 V
 sensors|Temperature and humidity||MAX31855 thermocouple|Up to 1350 °C|SPI|3.3 V
 sensors|Light and colour|ldr|LDR module|Light level, analog and digital|Analog+GPIO|3.3–5 V
 sensors|Light and colour|bh1750|BH1750|Light level in lux|I²C|3.3–5 V
@@ -75,12 +75,14 @@ sensors|Light and colour||TCS34725|Colour sensor|I²C|3.3 V
 sensors|Distance and motion|hcsr04|HC-SR04|Ultrasonic distance, 2–400 cm|GPIO|5 V
 sensors|Distance and motion|pir|PIR (HC-SR501)|Notices people moving|GPIO|5 V
 sensors|Distance and motion|irobst|IR obstacle sensor (FC-51)|Sees an object a few cm away|GPIO|3.3–5 V
+sensors|Distance and motion|e18d80nk|Photoelectric switch E18-D80NK|Sees objects up to 80 cm, NPN|GPIO|5 V
+sensors|Distance and motion|lj12a3|Inductive sensor LJ12A3|Sees metal within 4 mm, NPN|GPIO|6–36 V
 sensors|Distance and motion||VL53L0X|Laser distance, up to 2 m|I²C|3.3 V
 sensors|Distance and motion||Sharp GP2Y0A21|IR distance, 10–80 cm|Analog|5 V
 sensors|Distance and motion||JSN-SR04T|Waterproof ultrasonic distance|GPIO|5 V
 sensors|Distance and motion||TF-Luna lidar|Lidar distance, up to 8 m|UART+I²C|5 V
 sensors|Position and orientation|mpu6050|MPU-6050|Accelerometer and gyro|I²C|3.3–5 V
-sensors|Position and orientation||ADXL345|3-axis accelerometer|I²C+SPI|3.3 V
+sensors|Position and orientation|adxl345|ADXL345|3-axis accelerometer, vibration|I²C+SPI|3.3–5 V
 sensors|Position and orientation||BNO055|Absolute orientation|I²C|3.3 V
 sensors|Position and orientation||QMC5883L|Compass|I²C|3.3 V
 sensors|Position and orientation||AS5600|Magnetic angle sensor|I²C+Analog|3.3–5 V
@@ -90,7 +92,7 @@ sensors|Gas and air||SGP30|Air quality (TVOC)|I²C|3.3 V
 sensors|Gas and air||PMS5003|Dust particles (PM2.5)|UART|5 V
 sensors|Gas and air||MQ-2 gas sensor|Smoke and flammable gas|Analog+GPIO|5 V
 sensors|Current and power||INA219|Current and voltage|I²C|3.3–5 V
-sensors|Current and power||ACS712|Hall-effect current sensor|Analog|5 V
+sensors|Current and power|acs712|ACS712 (5 A)|Hall-effect current sensor|Analog|5 V
 sensors|Current and power||ZMPT101B|Mains voltage sensor|Analog|5 V
 sensors|Current and power||PZEM-004T|Energy meter|UART|5 V
 sensors|Force and pressure|hx711|HX711 load-cell amplifier|Reads a load cell, 24-bit|GPIO|2.6–5.5 V
@@ -108,6 +110,7 @@ sensors|Identification||R307 fingerprint|Fingerprint reader|UART|5 V
 motors||servo|Servo motor (SG90)|Turns to an angle|PWM|5 V
 motors||dcmotor|DC motor (TT gear)|Gear motor, 200 rpm|Power|3–6 V
 motors||l298n|L298N motor driver|Drives two DC motors|GPIO+PWM|5–35 V
+motors||heater|Cartridge heater 12 V 40 W|Heats a block, for temperature control|PWM|12 V
 motors||stepper|28BYJ-48 + ULN2003|Small stepper motor|GPIO|5 V
 motors||relay|Relay module|Switches a load on and off|GPIO|5 V
 motors||vibmotor|Vibration motor module|Buzzing motor|PWM|3.3–5 V
@@ -141,7 +144,7 @@ chips|||MCP4725 DAC|Analog voltage out|I²C|3.3–5 V
 chips|||CD4051 analog mux|8 inputs to 1 pin|GPIO+Analog|3.3–5 V
 chips|||TCA9548A I²C mux|Eight I²C buses|I²C|3.3–5 V
 chips|||Level shifter (BSS138)|3.3 V to 5 V signals|GPIO|3.3–5 V
-chips|||PC817 optocoupler|Isolated input|GPIO|
+chips||pc817|PC817 4-channel optocoupler|Isolated inputs, 24 V to 3.3 V|GPIO|
 comms||hc05|HC-05 Bluetooth|Wireless serial to a phone|UART|3.6–6 V
 comms||neom8n|NEO-M8N GPS|Position and time|UART|3.3–5 V
 comms||irrecv|VS1838B IR receiver|Reads remote controls|GPIO|2.7–5.5 V
@@ -165,7 +168,7 @@ passive|||Capacitor|Stores charge, smooths supply|||Two legs
 passive|||Diode (1N4007)|Lets current flow one way|||Two legs
 passive|||Zener diode|Holds a fixed voltage|||Two legs
 passive|||NPN transistor (2N2222)|Small electronic switch|||Three legs
-passive|||N-MOSFET (IRLZ44N)|Switches big loads|||Three legs
+passive||irlz44n|N-MOSFET (IRLZ44N)|Switches heaters, lamps, motors|GPIO+PWM|
 passive|||Fuse|Protects against shorts|||Two legs
 instruments||la|Logic analyzer|8 digital channels|||Probes on any pin
 instruments||dso|Oscilloscope (DSO)|4-channel digital scope|||Probes on any pin

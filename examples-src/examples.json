@@ -4851,6 +4851,522 @@
     }
   },
   {
+    "id": "heater_pid",
+    "title": "Heater temperature control: PT100 + MAX31865 (SPI), PI control of a 12 V heater through an IRLZ44N MOSFET",
+    "file": "heater_pid.c",
+    "baud": 115200,
+    "circuit": {
+      "parts": [
+        {
+          "id": "rtd1",
+          "type": "max31865",
+          "x": 300,
+          "y": 470,
+          "attrs": {
+            "src": "auto",
+            "temperature": "25",
+            "wires": "3",
+            "probe": "ok",
+            "rref": "430"
+          }
+        },
+        {
+          "id": "heat1",
+          "type": "heater",
+          "x": 640,
+          "y": 300,
+          "attrs": {
+            "volts": "12",
+            "watts": "40",
+            "ambient": "25"
+          }
+        },
+        {
+          "id": "q1",
+          "type": "irlz44n",
+          "x": 560,
+          "y": 520,
+          "attrs": {}
+        },
+        {
+          "id": "r1",
+          "type": "res",
+          "x": 420,
+          "y": 620,
+          "attrs": {
+            "value": "10000"
+          }
+        },
+        {
+          "id": "sup1",
+          "type": "dcsup",
+          "x": 820,
+          "y": 520,
+          "attrs": {
+            "volts": "12"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "rtd1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "rtd1:GND",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "rtd1:CLK",
+          "bluepill:PA5",
+          "orange"
+        ],
+        [
+          "rtd1:SDO",
+          "bluepill:PA6",
+          "green"
+        ],
+        [
+          "rtd1:SDI",
+          "bluepill:PA7",
+          "blue"
+        ],
+        [
+          "rtd1:CS",
+          "bluepill:PA4",
+          "yellow"
+        ],
+        [
+          "rtd1:RDY",
+          "bluepill:PB0",
+          "violet"
+        ],
+        [
+          "sup1:+",
+          "heat1:H1",
+          "red"
+        ],
+        [
+          "heat1:H2",
+          "q1:D",
+          "orange"
+        ],
+        [
+          "q1:S",
+          "sup1:-",
+          "black"
+        ],
+        [
+          "sup1:-",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "q1:G",
+          "bluepill:PA0",
+          "yellow"
+        ],
+        [
+          "r1:1",
+          "q1:G",
+          "yellow"
+        ],
+        [
+          "r1:2",
+          "q1:S",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "motor_health",
+    "title": "Motor health monitor: current (ACS712) and vibration (ADXL345) of a DC motor on an L298N, trip before a breakdown",
+    "file": "motor_health.c",
+    "baud": 115200,
+    "circuit": {
+      "parts": [
+        {
+          "id": "acc1",
+          "type": "adxl345",
+          "x": 300,
+          "y": 20,
+          "attrs": {
+            "ax": "0",
+            "ay": "0",
+            "az": "1",
+            "vib": "0.05",
+            "vhz": "50",
+            "vaxis": "z"
+          }
+        },
+        {
+          "id": "drv1",
+          "type": "l298n",
+          "x": 660,
+          "y": -60,
+          "attrs": {
+            "enA": "jumper",
+            "enB": "jumper",
+            "reg": "on"
+          }
+        },
+        {
+          "id": "acs1",
+          "type": "acs712",
+          "x": 560,
+          "y": 300,
+          "attrs": {}
+        },
+        {
+          "id": "mot1",
+          "type": "dcmotor",
+          "x": 480,
+          "y": 420,
+          "attrs": {
+            "rated": "6",
+            "rpm": "200",
+            "vstart": "1",
+            "stall": "1.5",
+            "load": "0"
+          }
+        },
+        {
+          "id": "sup1",
+          "type": "dcsup",
+          "x": 940,
+          "y": 300,
+          "attrs": {
+            "volts": "8"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "acc1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "acc1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "acc1:SDA",
+          "bluepill:PB11",
+          "blue"
+        ],
+        [
+          "acc1:SCL",
+          "bluepill:PB10",
+          "green"
+        ],
+        [
+          "sup1:+",
+          "drv1:12V",
+          "red"
+        ],
+        [
+          "sup1:-",
+          "drv1:GND",
+          "black"
+        ],
+        [
+          "drv1:GND",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "drv1:IN1",
+          "bluepill:PB0",
+          "yellow"
+        ],
+        [
+          "drv1:IN2",
+          "bluepill:PB1",
+          "blue"
+        ],
+        [
+          "drv1:OUT1",
+          "acs1:IP+",
+          "red"
+        ],
+        [
+          "acs1:IP-",
+          "mot1:M1",
+          "red"
+        ],
+        [
+          "drv1:OUT2",
+          "mot1:M2",
+          "black"
+        ],
+        [
+          "acs1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "acs1:GND",
+          "drv1:GND",
+          "black"
+        ],
+        [
+          "acs1:OUT",
+          "bluepill:PA1",
+          "orange"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "conveyor_sort",
+    "title": "Conveyor sorting station: count parts (E18-D80NK), find metal (LJ12A3 via PC817), divert with a servo, tower light, emergency stop",
+    "file": "conveyor_sort.c",
+    "baud": 115200,
+    "circuit": {
+      "parts": [
+        {
+          "id": "ir1",
+          "type": "e18d80nk",
+          "x": 260,
+          "y": 140,
+          "attrs": {
+            "object": "no",
+            "dist": "20",
+            "range": "30",
+            "surface": "white"
+          }
+        },
+        {
+          "id": "es1",
+          "type": "estop",
+          "x": 380,
+          "y": 140,
+          "attrs": {}
+        },
+        {
+          "id": "sv1",
+          "type": "servo",
+          "x": 520,
+          "y": 140,
+          "attrs": {
+            "min": "1000",
+            "max": "2000"
+          }
+        },
+        {
+          "id": "ind1",
+          "type": "lj12a3",
+          "x": 700,
+          "y": 140,
+          "attrs": {
+            "metal": "none",
+            "dist": "2",
+            "out": "oc"
+          }
+        },
+        {
+          "id": "opt1",
+          "type": "pc817",
+          "x": 740,
+          "y": 320,
+          "attrs": {
+            "j1": "off",
+            "j2": "on",
+            "j3": "on",
+            "j4": "on"
+          }
+        },
+        {
+          "id": "tw1",
+          "type": "tower",
+          "x": 840,
+          "y": 140,
+          "attrs": {
+            "volts": "24"
+          }
+        },
+        {
+          "id": "q1",
+          "type": "irlz44n",
+          "x": 980,
+          "y": 140,
+          "attrs": {}
+        },
+        {
+          "id": "q2",
+          "type": "irlz44n",
+          "x": 1060,
+          "y": 140,
+          "attrs": {}
+        },
+        {
+          "id": "sup1",
+          "type": "dcsup",
+          "x": 1220,
+          "y": 140,
+          "attrs": {
+            "volts": "24"
+          }
+        },
+        {
+          "id": "r1",
+          "type": "res",
+          "x": 960,
+          "y": 240,
+          "attrs": {
+            "value": "10000"
+          }
+        },
+        {
+          "id": "r2",
+          "type": "res",
+          "x": 1040,
+          "y": 280,
+          "attrs": {
+            "value": "10000"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "ir1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "ir1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "ir1:OUT",
+          "bluepill:PA0",
+          "yellow"
+        ],
+        [
+          "es1:11",
+          "bluepill:PA2",
+          "orange"
+        ],
+        [
+          "es1:12",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "sv1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "sv1:V+",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "sv1:PWM",
+          "bluepill:PA6",
+          "yellow"
+        ],
+        [
+          "ind1:VCC",
+          "sup1:+",
+          "red"
+        ],
+        [
+          "ind1:GND",
+          "sup1:-",
+          "blue"
+        ],
+        [
+          "ind1:OUT",
+          "opt1:GI1",
+          "black"
+        ],
+        [
+          "opt1:IN1",
+          "sup1:+",
+          "red"
+        ],
+        [
+          "opt1:V1",
+          "bluepill:PA1",
+          "green"
+        ],
+        [
+          "opt1:GO1",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "tw1:COM",
+          "sup1:+",
+          "red"
+        ],
+        [
+          "tw1:GRN",
+          "q1:D",
+          "green"
+        ],
+        [
+          "tw1:RED",
+          "q2:D",
+          "red"
+        ],
+        [
+          "q1:S",
+          "sup1:-",
+          "black"
+        ],
+        [
+          "q2:S",
+          "sup1:-",
+          "black"
+        ],
+        [
+          "q1:G",
+          "bluepill:PB0",
+          "green"
+        ],
+        [
+          "q2:G",
+          "bluepill:PB1",
+          "red"
+        ],
+        [
+          "sup1:-",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "r1:1",
+          "q1:G",
+          "green"
+        ],
+        [
+          "r1:2",
+          "q1:S",
+          "black"
+        ],
+        [
+          "r2:1",
+          "q2:G",
+          "red"
+        ],
+        [
+          "r2:2",
+          "q2:S",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
     "id": "lpc_flow",
     "board": "lpc1768",
     "title": "LPC1768 YF-S201 water flow meter: Timer2 counter mode on CAP2.0",
@@ -4896,6 +5412,549 @@
           "flow1:OUT",
           "lpc1768:P0.4",
           "yellow"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_heater_pid",
+    "board": "lpc1768",
+    "title": "LPC1768 heater temperature control: PT100 + MAX31865 on SSP1, PI control of a 12 V heater through an IRLZ44N (PWM1.1)",
+    "file": "lpc_heater_pid.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "rtd1",
+          "type": "max31865",
+          "x": 180,
+          "y": -40,
+          "attrs": {
+            "src": "auto",
+            "temperature": "25",
+            "wires": "3",
+            "probe": "ok",
+            "rref": "430"
+          }
+        },
+        {
+          "id": "q1",
+          "type": "irlz44n",
+          "x": 160,
+          "y": 500,
+          "attrs": {}
+        },
+        {
+          "id": "r1",
+          "type": "res",
+          "x": 100,
+          "y": 580,
+          "attrs": {
+            "value": "10000"
+          }
+        },
+        {
+          "id": "heat1",
+          "type": "heater",
+          "x": 340,
+          "y": 480,
+          "attrs": {
+            "volts": "12",
+            "watts": "40",
+            "ambient": "25"
+          }
+        },
+        {
+          "id": "sup1",
+          "type": "dcsup",
+          "x": 560,
+          "y": 520,
+          "attrs": {
+            "volts": "12"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "rtd1:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "rtd1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "rtd1:CLK",
+          "lpc1768:P0.7",
+          "orange"
+        ],
+        [
+          "rtd1:SDO",
+          "lpc1768:P0.8",
+          "green"
+        ],
+        [
+          "rtd1:SDI",
+          "lpc1768:P0.9",
+          "blue"
+        ],
+        [
+          "rtd1:CS",
+          "lpc1768:P0.10",
+          "yellow"
+        ],
+        [
+          "rtd1:RDY",
+          "lpc1768:P0.11",
+          "violet"
+        ],
+        [
+          "sup1:+",
+          "heat1:H1",
+          "red"
+        ],
+        [
+          "heat1:H2",
+          "q1:D",
+          "orange"
+        ],
+        [
+          "q1:S",
+          "sup1:-",
+          "black"
+        ],
+        [
+          "sup1:-",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "q1:G",
+          "lpc1768:P2.0",
+          "yellow"
+        ],
+        [
+          "r1:2",
+          "q1:G",
+          "yellow"
+        ],
+        [
+          "r1:1",
+          "q1:S",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_motor_health",
+    "board": "lpc1768",
+    "title": "LPC1768 motor health monitor: current (ACS712 on AD0.5) and vibration (ADXL345 on I2C2) of a DC motor on an L298N",
+    "file": "lpc_motor_health.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "acc1",
+          "type": "adxl345",
+          "x": 500,
+          "y": -120,
+          "attrs": {
+            "ax": "0",
+            "ay": "0",
+            "az": "1",
+            "vib": "0.05",
+            "vhz": "50",
+            "vaxis": "z"
+          }
+        },
+        {
+          "id": "drv1",
+          "type": "l298n",
+          "x": -260,
+          "y": -200,
+          "attrs": {
+            "enA": "jumper",
+            "enB": "jumper",
+            "reg": "on"
+          }
+        },
+        {
+          "id": "acs1",
+          "type": "acs712",
+          "x": -420,
+          "y": 0,
+          "attrs": {}
+        },
+        {
+          "id": "mot1",
+          "type": "dcmotor",
+          "x": -700,
+          "y": -260,
+          "attrs": {
+            "rated": "6",
+            "rpm": "200",
+            "vstart": "1",
+            "stall": "1.5",
+            "load": "0"
+          }
+        },
+        {
+          "id": "sup1",
+          "type": "dcsup",
+          "x": 20,
+          "y": -200,
+          "attrs": {
+            "volts": "8"
+          }
+        },
+        {
+          "id": "psu1",
+          "type": "psu5",
+          "x": -340,
+          "y": 120,
+          "attrs": {}
+        }
+      ],
+      "wires": [
+        [
+          "acc1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "acc1:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "acc1:SDA",
+          "lpc1768:P0.10",
+          "blue"
+        ],
+        [
+          "acc1:SCL",
+          "lpc1768:P0.11",
+          "green"
+        ],
+        [
+          "sup1:+",
+          "drv1:12V",
+          "red"
+        ],
+        [
+          "sup1:-",
+          "drv1:GND",
+          "black"
+        ],
+        [
+          "drv1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "drv1:IN1",
+          "lpc1768:P0.0",
+          "yellow"
+        ],
+        [
+          "drv1:IN2",
+          "lpc1768:P0.1",
+          "blue"
+        ],
+        [
+          "drv1:OUT1",
+          "acs1:IP+",
+          "red"
+        ],
+        [
+          "acs1:IP-",
+          "mot1:M1",
+          "red"
+        ],
+        [
+          "drv1:OUT2",
+          "mot1:M2",
+          "black"
+        ],
+        [
+          "acs1:GND",
+          "drv1:GND",
+          "black"
+        ],
+        [
+          "acs1:OUT",
+          "lpc1768:P1.31",
+          "orange"
+        ],
+        [
+          "psu1:5V",
+          "acs1:VCC",
+          "red"
+        ],
+        [
+          "psu1:GND",
+          "acs1:GND",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_conveyor",
+    "board": "lpc1768",
+    "title": "LPC1768 conveyor sorting station: E18-D80NK count, LJ12A3 via PC817, servo diverter, tower light, emergency stop",
+    "file": "lpc_conveyor.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "ir1",
+          "type": "e18d80nk",
+          "x": 160,
+          "y": -60,
+          "attrs": {
+            "object": "no",
+            "dist": "20",
+            "range": "30",
+            "surface": "white"
+          }
+        },
+        {
+          "id": "es1",
+          "type": "estop",
+          "x": 280,
+          "y": -60,
+          "attrs": {}
+        },
+        {
+          "id": "ind1",
+          "type": "lj12a3",
+          "x": 440,
+          "y": -60,
+          "attrs": {
+            "metal": "none",
+            "dist": "2",
+            "out": "oc"
+          }
+        },
+        {
+          "id": "opt1",
+          "type": "pc817",
+          "x": 580,
+          "y": -260,
+          "attrs": {
+            "j1": "off",
+            "j2": "on",
+            "j3": "on",
+            "j4": "on"
+          }
+        },
+        {
+          "id": "tw1",
+          "type": "tower",
+          "x": 800,
+          "y": -60,
+          "attrs": {
+            "volts": "24"
+          }
+        },
+        {
+          "id": "q1",
+          "type": "irlz44n",
+          "x": 940,
+          "y": -60,
+          "attrs": {}
+        },
+        {
+          "id": "q2",
+          "type": "irlz44n",
+          "x": 1020,
+          "y": -60,
+          "attrs": {}
+        },
+        {
+          "id": "sup1",
+          "type": "dcsup",
+          "x": 1180,
+          "y": -60,
+          "attrs": {
+            "volts": "24"
+          }
+        },
+        {
+          "id": "sv1",
+          "type": "servo",
+          "x": 120,
+          "y": 480,
+          "attrs": {
+            "min": "1000",
+            "max": "2000"
+          }
+        },
+        {
+          "id": "psu1",
+          "type": "psu5",
+          "x": -100,
+          "y": 100,
+          "attrs": {}
+        },
+        {
+          "id": "r1",
+          "type": "res",
+          "x": 920,
+          "y": 40,
+          "attrs": {
+            "value": "10000"
+          }
+        },
+        {
+          "id": "r2",
+          "type": "res",
+          "x": 1000,
+          "y": 80,
+          "attrs": {
+            "value": "10000"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "psu1:5V",
+          "ir1:VCC",
+          "red"
+        ],
+        [
+          "psu1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "ir1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "ir1:OUT",
+          "lpc1768:P0.4",
+          "yellow"
+        ],
+        [
+          "es1:11",
+          "lpc1768:P0.9",
+          "orange"
+        ],
+        [
+          "es1:12",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "sv1:GND",
+          "psu1:GND",
+          "black"
+        ],
+        [
+          "sv1:V+",
+          "psu1:5V",
+          "red"
+        ],
+        [
+          "sv1:PWM",
+          "lpc1768:P2.0",
+          "yellow"
+        ],
+        [
+          "ind1:VCC",
+          "sup1:+",
+          "red"
+        ],
+        [
+          "ind1:GND",
+          "sup1:-",
+          "blue"
+        ],
+        [
+          "ind1:OUT",
+          "opt1:GI1",
+          "black"
+        ],
+        [
+          "opt1:IN1",
+          "sup1:+",
+          "red"
+        ],
+        [
+          "opt1:V1",
+          "lpc1768:P0.15",
+          "green"
+        ],
+        [
+          "opt1:GO1",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "tw1:COM",
+          "sup1:+",
+          "red"
+        ],
+        [
+          "tw1:GRN",
+          "q1:D",
+          "green"
+        ],
+        [
+          "tw1:RED",
+          "q2:D",
+          "red"
+        ],
+        [
+          "q1:S",
+          "sup1:-",
+          "black"
+        ],
+        [
+          "q2:S",
+          "sup1:-",
+          "black"
+        ],
+        [
+          "q1:G",
+          "lpc1768:P0.16",
+          "green"
+        ],
+        [
+          "q2:G",
+          "lpc1768:P0.17",
+          "red"
+        ],
+        [
+          "sup1:-",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "r1:1",
+          "q1:G",
+          "green"
+        ],
+        [
+          "r1:2",
+          "q1:S",
+          "black"
+        ],
+        [
+          "r2:1",
+          "q2:G",
+          "red"
+        ],
+        [
+          "r2:2",
+          "q2:S",
+          "black"
         ]
       ]
     }

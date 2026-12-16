@@ -67,6 +67,7 @@
     "parts/spi-parts.js",
     "parts/motors.js",
     "parts/sensors2.js",
+    "parts/industrial.js",
     "parts/damage.js",
     "ui/scope.js",
     "ui/board-switch.js",

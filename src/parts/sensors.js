@@ -124,7 +124,7 @@ regSensor('ntc',{name:'NTC temperature module',vmin:3.0,vmax:5.5,evt:1,attrs:{te
  box:[-14,-12,68,82],pins:{GND:[0,0],VCC:[20,0],OUT:[40,0]},cat:'NTC temperature sensor (analog)',wk:'wokwi-ntc-temperature-sensor'});
 
 // ---------- 5 V supply: the Blue Pill has a 5V pin, the LPC1768 board only 3V3, so 5 V parts (HC-SR04, PIR) need this
-regSensor('psu5',{name:'5 V supply',vmin:0,vmax:99,group:'Power',attrs:{},pos:[460,420],
+regSensor('psu5',{name:'5 V supply',vmin:0,vmax:99,evt:1,group:'Power',attrs:{},pos:[460,420],
  rail:(p,pin)=>pin=='5V'?5:0,railNeg:()=>'GND',drive:(p,st,pin)=>pin=='5V'?1:pin=='GND'?0:null,   // its 5V pin is a high level for LEDs and inputs
  svg:p=>`<rect x="-14" y="-12" width="48" height="66" rx="5" fill="#2b2f36" stroke="#555"/><rect x="-6" y="10" width="32" height="26" rx="3" fill="#d94a3a"/><text x="10" y="28" fill="#fff" font-size="12" text-anchor="middle" font-family="monospace" font-weight="700">5V</text><text x="0" y="48" fill="#cfd6df" font-size="6" text-anchor="middle" font-family="monospace">5V</text><text x="20" y="48" fill="#cfd6df" font-size="6" text-anchor="middle" font-family="monospace">GND</text>`,
  box:[-14,-12,48,66],pins:{'5V':[0,0],GND:[20,0]},cat:'5 V supply (for 5 V parts)',wk:'board-psu5'});
