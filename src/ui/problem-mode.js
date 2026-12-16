@@ -14,7 +14,7 @@ function pbRunner(P,bytes){
    const d=opt.sonar.dist(t1),wid=d==null?0.038:d*58.3e-6,f=clk,at=m.cy+Math.round(0.0005*f),sch=(m.schedExt||m.sched).bind(m);SN.busy=1;R.sonar=(R.sonar||[]).concat([[t1,d]]);
    sch(at,()=>{SN.echo=1;if(m.setPin)m.setPin()});sch(at+Math.round(wid*f),()=>{SN.echo=0;SN.busy=0;if(m.setPin)m.setPin()})}};
  // I2C devices (run.i2c: () => [{bus, addr, present(t), start(rw, t), write(byte, t), read(t), stop(t)}], made fresh for every run)
- const DEV=opt.i2c?opt.i2c():[];let cur=null;R.i2c=[];
+ const DEV=opt.i2c?opt.i2c():[];let cur=null;R.i2c=[];R.i2cDev=DEV;
  const i2c=(k,op,x)=>{const t1=now();
   if(op==='addr'){if(cur&&cur.stop)cur.stop(t1);cur=DEV.find(d=>d.bus===k&&d.addr===(x>>1)&&(!d.present||d.present(t1)))||null;R.i2c.push([t1,x,!!cur]);
    if(cur&&cur.start&&cur.start(x&1,t1)===false)cur=null;return !!cur}
@@ -68,6 +68,7 @@ function pbHelpers(R,m){
   get dac(){return R.dac},
   get sonar(){return R.sonar||[]},
   get i2c(){return R.i2c},
+  get i2cDev(){return R.i2cDev},                                     // the lab's I2C device models, to look into after the run
   get spiDev(){for(const d of R.spiDev)if(d.settle)d.settle(1e9);return R.spiDev},                                      // the lab's SPI device models, to look into after the run                                            // [[time, address byte, answered]] of every I2C address phase                                    // [[time of the TRIG pulse, distance]] the HC-SR04 answered
   diag:re=>R.dg.some(s=>re.test(s))};
  return H}

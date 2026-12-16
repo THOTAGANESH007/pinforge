@@ -1,5 +1,6 @@
 // PWM1 and the timer match outputs of the LPC1768 in the page: the servo sweeps, the buzzer plays a scale, and what is measured matches the registers.
 const {load}=require('./harness');
+const LIB=q=>'(()=>{const r=run;run=false;apOpen();Object.assign(AP,{cat:"all",q:'+JSON.stringify(q)+',iface:"any",soon:false});apDraw();const s=[...document.querySelectorAll("#apList .ap-cd")].map(c=>c.textContent).join(" | ");apClose();AP.soon=true;run=r;return s})()';   // the ready parts' cards the parts library (+) shows for a search
 let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '+x));if(!c)fails++};
 const exIdx=(T,id)=>T.ev(`EXS.findIndex(e=>e.id=="${id}")`);
 const pick=(T,id)=>T.ev(`loadExample(${exIdx(T,id)})`);
@@ -8,7 +9,7 @@ const sample=(T,tEnd,f)=>{const o=[];for(let i=0;i<200000&&T.ev('simT')<tEnd&&!T
 (async()=>{
  const T=await load();T.ev('HTMLCanvasElement.prototype.getContext=function(){return null}');
  T.ev('setBoard("lpc1768")');
- ck('LPC1768 parts menu offers the servo again',(T.ev('$("q").value="";menu();$("pl").textContent')).includes('Servo'));
+ ck('LPC1768 parts library offers the servo again',(T.ev(LIB(""))).includes('Servo'));
  // ---- servo on PWM1.1
  start(T,'lpc_servo');
  const ang=()=>T.ev('devOf(part("sv1")).angle'),pw=()=>T.ev('devOf(part("sv1")).pw');

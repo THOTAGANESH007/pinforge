@@ -25,8 +25,8 @@ const PH=sym('t_motors','phase'),GO=sym('t_motors','go');
  const start=c=>{ev('if(run)stopSim()');ev(`applyCircuit(${JSON.stringify(c)})`);loadBin();ev('doRun();clearInterval(fwTimer);tickC0=M.cy;tickClk=M.sysclk()')};   // the page's clock for simNow (fwTick sets it when it runs)
 
  // ---- menu
- ev('$("q").value="";menu()');const mb=ev('$("pl").textContent');
- ck('parts menu lists the motors group (relay, L298N, DC motor, 28BYJ-48 stepper, vibration motor) and the DC supply',['Relay module','L298N','DC motor','28BYJ-48','Vibration motor','DC power supply'].every(k=>mb.includes(k)),mb.slice(-400));
+ const mb=ev("(()=>{const r=run;run=false;apOpen();Object.assign(AP,{cat:\"all\",q:\"\",iface:\"any\",soon:false});apDraw();const s=[...document.querySelectorAll(\"#apList .ap-cd\")].map(c=>c.textContent).join(\" | \");apClose();AP.soon=true;run=r;return s})()");
+ ck('the parts library lists the motors group (relay, L298N, DC motor, 28BYJ-48 stepper, vibration motor) and the DC supply',['Relay module','L298N','DC motor','28BYJ-48','Vibration motor','DC supply / battery'].every(k=>mb.includes(k)),mb.slice(-400));
 
  start(circuit([]));
  ck('firmware reaches phase 1; relay off (IN high, low trigger): COM is on NC',until(1)&&!st('rly1').on&&!st('rly1').coil);

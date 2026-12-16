@@ -20,10 +20,10 @@ let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '
   ev(`(()=>{const im=parseFw(b64("${b.toString('base64')}"));setFw({name:"${fw}.bin",bytes:im,src:null,dirty:false,used:${b.length}})})()`);
   ev('$("con").textContent="";doRun();clearInterval(fwTimer);tickC0=M.cy;tickClk=M.sysclk()');runFor(0.002);   // RAM is random at power-up: let the start-up code clear it first
   return{w:(x,i)=>ev(`M.rd(${sym(x)+(i||0)*4},4)>>>0`),sym}};
- ev('$("q").value="";menu()');const menuText=ev('$("pl").textContent');
+ const menuText=ev("(()=>{const r=run;run=false;apOpen();Object.assign(AP,{cat:\"all\",q:\"\",iface:\"any\",soon:false});apDraw();const s=[...document.querySelectorAll(\"#apList .ap-cd\")].map(c=>c.textContent).join(\" | \");apClose();AP.soon=true;run=r;return s})()");   // the ready parts' cards in the parts library
 
  // ================= IR obstacle sensor =================
- ck('parts menu lists the IR obstacle sensor',/IR obstacle sensor/.test(menuText),menuText.slice(-300));
+ ck('the parts library lists the IR obstacle sensor',/IR obstacle sensor/.test(menuText),menuText.slice(-300));
  example('irobst_counter');runFor(0.3);
  ck('Blue Pill example: banner on USART1, OUT high with nothing in front, on-board LED off',/IR obstacle counter on PA0/.test(con())&&lv('ir1:OUT')===1&&J('S.PC13.o')===1,con()+' OUT '+lv('ir1:OUT'));
  act('ir1','pass');runFor(0.05);
@@ -57,7 +57,7 @@ let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '
 
 
  // ================= EC11 rotary encoder =================
- ck('parts menu lists the EC11 rotary encoder',/EC11 rotary encoder/.test(menuText));
+ ck('the parts library lists the EC11 rotary encoder',/Rotary encoder \(EC11\)/.test(menuText));
  // the (S1, S2) levels during a slow click, sampled every 2 ms; a state counts once it has held 10 ms (bounce left out)
  const cycle=(id,a)=>{setA(id,'speed','1');act(id,a);const seen=[];let cur=null,since=0;
   for(let i=0;i<650;i++){runFor(0.002);const v=''+lv(id+':S1')+lv(id+':S2');if(v!==cur){cur=v;since=0}else if(++since===5&&seen[seen.length-1]!==v)seen.push(v)}setA(id,'speed','8');return seen.join(' ')};
@@ -88,7 +88,7 @@ let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '
 
 
  // ================= YF-S201 flow sensor =================
- ck('parts menu lists the YF-S201 flow sensor',/YF-S201/.test(menuText));
+ ck('the parts library lists the YF-S201 flow sensor',/YF-S201/.test(menuText));
  const lastFlow=()=>{const m=[...con().matchAll(/flow (\d+\.\d) L\/min, total (\d+\.\d+) L/g)];return m.length?[+m[m.length-1][1],+m[m.length-1][2]]:[null,null]};
  example('flow_meter');runFor(2.05);
  ck('Blue Pill example: 12 L/min -> 90 pulses a second, TIM4 (external clock mode 1 on PB6) counts them: about 12.0 L/min',Math.abs(lastFlow()[0]-12)<=0.3,con().slice(-120));
@@ -108,7 +108,7 @@ let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '
 
 
  // ================= DS18B20 probe (1-Wire) =================
- ck('parts menu lists the DS18B20 probe',/DS18B20/.test(menuText));
+ ck('the parts library lists the DS18B20 probe',/DS18B20/.test(menuText));
  example('ds18b20_temp');runFor(2.4);
  ck('Blue Pill example (1-Wire in software on PB11, 4.7 k pull-up): the ROM code starts with the family code 28h and its CRC checks',/ROM 28[0-9A-F]{14} \(CRC ok\)/.test(con()),con());
  ck('  temperature 22.5000 C',/temperature 22\.5000 C/.test(con()),con());
@@ -176,7 +176,7 @@ let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '
   ck('  the same kit on the LPC1768 (DQ P2.0, open drain through PINMODE_OD2, 100 MHz; the Dallas file used exactly as it is): both probes, both temperatures, the alarm search, no notes',okAll(a)&&okT(a)&&a.alarmN==1&&a.alarmIsDs2&&!/\(DS18B20\)/.test(a.notes),JSON.stringify(a).slice(0,700));}
 
  // ================= HX711 + load cell =================
- ck('parts menu lists the HX711 and the load cell',/HX711/.test(menuText)&&/Load cell/.test(menuText));
+ ck('the parts library lists the HX711 and the load cell',/HX711/.test(menuText)&&/Load cell/.test(menuText));
  const lastKg=()=>{const m=[...con().matchAll(/weight (-?\d+\.\d{3}) kg/g)];return m.length?+m[m.length-1][1]:null};
  example('hx711_scale');runFor(1.7);
  ck('Blue Pill example: tares, then reads 0.000 kg with nothing on the cell',/ready/.test(con())&&Math.abs(lastKg())<=0.003,con().slice(-120));
@@ -221,7 +221,7 @@ let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '
 
 
  // ================= IR receiver + remote =================
- ck('parts menu lists the IR receiver and the IR remote',/IR receiver/.test(menuText)&&/IR remote/.test(menuText));
+ ck('the parts library lists the IR receiver and the IR remote',/IR receiver/.test(menuText)&&/IR remote/.test(menuText));
  example('ir_remote');runFor(0.2);
  act('rem1','CH+');runFor(0.0005);const lv0=lv('ir1:S');runFor(0.0085);const lv1=lv('ir1:S');runFor(0.0007);const lv2=lv('ir1:S');runFor(0.0023);const lv3=lv('ir1:S');runFor(0.0018);const lv4=lv('ir1:S');
  ck('the receiver\'s S: low for the 9 ms start burst (stretched about 80 us), then high for the 4.5 ms space, then the first bit\'s burst',lv0===0&&lv1===0&&lv2===1&&lv3===1&&lv4===0,[lv0,lv1,lv2,lv3,lv4]);
@@ -256,7 +256,7 @@ let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '
  ck('LPC1768 example (GPIO interrupt + Timer0): 200+ = code 0Dh',/key 200\+ \(code 0Dh, address 00h\)/.test(con()),con());
 
  // ================= A4988 stepper driver + NEMA 17 stepper motor =================
- ck('parts menu lists the A4988 driver board and the NEMA 17 motor',/A4988 stepper driver/.test(menuText)&&/NEMA 17 stepper motor/.test(menuText),menuText.slice(-400));
+ ck('the parts library lists the A4988 driver board and the NEMA 17 motor',/A4988 stepper driver/.test(menuText)&&/NEMA 17 stepper motor/.test(menuText),menuText.slice(-400));
  {const mot=()=>J('(s=>({pos:s.pos,E:s.E,E0:s.E0,stall:s.stall}))(devOf(part("mot1")))'),drv=()=>J('(s=>({e:s.e,hot:s.hot,burnt:!!s.burnt}))(devOf(part("drv1")))'),
    lost=m=>Math.round((m.E-m.E0-m.pos)/16),
    // the stepper example with a change made before Run (a DIP switch setting, Vref, the supply, the wiring)
@@ -330,7 +330,7 @@ let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '
   setA('sup2','volts','2.9');runFor(0.002);ck('  2.9 V: on again, the translator back at Home (position 15 -> 0), a note that VDD is below 3.0 V',lon()&&e()==0&&/below the A4988's 3\.0-5\.5 V range/.test(con()),[lon(),e(),con().slice(-200)]);}
 
  // ================= RC522 RFID reader (MFRC522) + MIFARE Classic card and key tag =================
- ck('parts menu lists the RC522 RFID reader',/RC522 RFID reader/.test(menuText),menuText.slice(-400));
+ ck('the parts library lists the RC522 RFID reader',/RC522 RFID reader/.test(menuText),menuText.slice(-400));
  {const tag=a=>act('rf1',a),taps=()=>(con().match(/tapped \d+ times?/g)||[]);
   ev('delete RCMEM["rf1/card"];delete RCMEM["rf1/keytag"]');
   example('rfid_rc522');runFor(0.4);
@@ -388,7 +388,7 @@ let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '
   ck('IRQ pin (ComIEnReg 81h): pulled low while TimerIRq is set, released when it is cleared',r(27)==2,r(27));}
 
  // ================= NEO-M8N GPS (NMEA at 9600 baud into a UART) =================
- ck('parts menu lists the NEO-M8N GPS',/NEO-M8N GPS/.test(menuText),menuText.slice(-400));
+ ck('the parts library lists the NEO-M8N GPS',/NEO-M8N GPS/.test(menuText),menuText.slice(-400));
  {const gpsEx=(id,mod)=>{ev('if(run)stopSim()');ev(`loadExample(EXS.findIndex(e=>e.id=="${id}"))`);ev(`(()=>{part("gps1").attrs.utc="2026-12-16 08:30:00";${mod||''};ver++})()`);ev('$("con").textContent="";doRun();clearInterval(fwTimer);tickC0=M.cy;tickClk=M.sysclk()')},
    last=()=>ev('devOf(part("gps1")).last||""'),lines=()=>con().split(/\r?\n/).filter(l=>/UTC|no fix/.test(l));
   gpsEx('gps_neom8n');runFor(0.7);
@@ -421,7 +421,7 @@ let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '
   ck('  P0.16 switched back to GPIO (PINSEL1): UART1 receives nothing, a note',/P0\.16 is not switched to RXD1/.test(con())&&!/UTC|no fix/.test(con().split('\n').slice(2).join('\n')),con().slice(-300));}
 
  // ================= HC-05 Bluetooth module + phone terminal app =================
- ck('parts menu lists the HC-05 Bluetooth module',/HC-05 Bluetooth/.test(menuText),menuText.slice(-400));
+ ck('the parts library lists the HC-05 Bluetooth module',/HC-05 Bluetooth/.test(menuText),menuText.slice(-400));
  {const ph=a=>act('bt1',a),plog=()=>J('(devOf(part("bt1")).log||[]).map(l=>l.who+":"+l.t)'),led=()=>J('S.PC13.o');
   ev('delete HCMEM["bt1"]');example('bt_hc05');runFor(0.2);
   ck('Blue Pill example: banner; no phone connected: STATE low, LED off',/HC-05 Bluetooth LED/.test(con())&&lv('bt1:STATE')===0&&led()===1,con()+lv('bt1:STATE'));

@@ -1,0 +1,174 @@
+// ---------- the parts library's catalogue (used by parts-menu.js): every part PinForge has or plans, in the order the library shows them.
+// One line a part:  category | sub-group | type | name | what it does | connects by (+ between) | supply | how it connects (only when "connects by" is empty)
+// type = the part's id in CAT (src/parts/*): a part with a type is ready to use; a line without one is planned and shows as "coming soon".
+// A part in CAT that has no line here still shows (in the category its CAT group points to), so a new part never goes missing from the library.
+const PK_CATS=[
+ {id:'inputs',label:'Buttons and inputs',icon:'M4 4h16v16H4z M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0'},
+ {id:'lights',label:'LEDs and sound',icon:'M9 18h6 M10 21h4 M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z'},
+ {id:'displays',label:'Displays',icon:'M3 5h18v12H3z M8 21h8 M12 17v4'},
+ {id:'sensors',label:'Sensors',icon:'M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M7.8 7.8a6 6 0 0 0 0 8.4 M16.2 7.8a6 6 0 0 1 0 8.4 M4.9 4.9a10 10 0 0 0 0 14.2 M19.1 4.9a10 10 0 0 1 0 14.2'},
+ {id:'motors',label:'Motors and actuators',icon:'M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0 M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M12 2v3 M22 12h-3'},
+ {id:'memory',label:'Memory and clocks',icon:'M7 3h7l4 4v14H7z M10 7v3 M13 7v3'},
+ {id:'chips',label:'Chips and converters',icon:'M6 6h12v12H6z M9 2v4 M15 2v4 M9 18v4 M15 18v4 M2 9h4 M2 15h4 M18 9h4 M18 15h4'},
+ {id:'comms',label:'Communication',icon:'M12 20v-5 M8.5 11.5a5 5 0 0 1 7 0 M5.5 8.5a9 9 0 0 1 13 0 M11 15a1 1 0 1 0 2 0a1 1 0 1 0-2 0'},
+ {id:'power',label:'Power',icon:'M13 2L4 14h7l-1 8 9-12h-7z'},
+ {id:'passive',label:'Passive parts',icon:'M2 12h4l2-4 3 8 3-8 3 8 2-4h3'},
+ {id:'instruments',label:'Instruments',icon:'M3 4h18v16H3z M6 14l3-5 3 7 3-5 3 3'}];
+// where a CAT group lands when its part has no line below
+const PK_GROUP={'Output':'lights','Input':'inputs','Buttons and inputs':'inputs','Display':'displays','Sensors':'sensors','I²C devices':'chips','SPI devices':'chips',
+ 'Motors and actuators':'motors','Communication':'comms','Power':'power','Passive':'passive','Instrument':'instruments'};
+const PK_ROWS=`inputs||btn|Pushbutton|Momentary push switch|GPIO|
+inputs||sw|Slide switch|On/off slide switch|GPIO|
+inputs||pot|Potentiometer|Turn knob, variable voltage|Analog|3.3–5 V
+inputs||kp|Keypad 4×4|16-key matrix keypad|GPIO|
+inputs||ec11|Rotary encoder (EC11)|Endless knob with a push|GPIO|3.3–5 V
+inputs|||Keypad 4×3|12-key phone keypad|GPIO|
+inputs|||Joystick (2-axis)|Two pots and a button|Analog+GPIO|3.3–5 V
+inputs|||Toggle switch|Panel on/off switch|GPIO|
+inputs|||DIP switch (8-way)|Eight setting switches|GPIO|
+inputs|||Limit switch|End stop for machines|GPIO|
+inputs|||Emergency stop button|Latching red stop button|GPIO|
+inputs|||MPR121 touch controller|12 capacitive touch pads|I²C|3.3 V
+lights||led|LED|Single light, any colour|GPIO+PWM|
+lights||rgb|RGB LED|Mix any colour with PWM|PWM|
+lights||bar|LED bar graph|Ten LEDs in a row|GPIO|
+lights||buzz|Buzzer|Beeps and tones|GPIO+PWM|3.3–5 V
+lights|||WS2812B LED strip|Addressable colour LEDs|GPIO|5 V
+lights|||APA102 LED strip|Addressable LEDs on SPI|SPI|5 V
+lights|||Speaker + PAM8403 amp|Plays sound from PWM or DAC|PWM+Analog|5 V
+lights|||Traffic light module|Red, amber and green LEDs|GPIO|3.3–5 V
+lights|||IR transmitter LED|Sends remote-control codes|PWM|
+lights|||Stack light (tower lamp)|Machine status lamp|GPIO|24 V
+displays||lcd|LCD 16×2 (HD44780)|Two lines of text|GPIO|5 V
+displays||lcdi2c|LCD 16×2 with I²C backpack|Text LCD on two wires|I²C|5 V
+displays||seg7|7-segment digit|One number digit|GPIO|
+displays||seg4|4-digit 7-segment|Multiplexed number display|GPIO|
+displays||oled|OLED 128×64 (SSD1306)|Small graphic screen|I²C|3.3–5 V
+displays||tft7735|ST7735 1.8" TFT|128×160 colour screen|SPI|3.3 V
+displays||tft9341|ILI9341 2.8" TFT|240×320 colour screen|SPI|3.3 V
+displays||max7219seg|MAX7219 8-digit 7-segment|Eight digits on SPI|SPI|5 V
+displays||max7219m1|MAX7219 8×8 matrix|64-dot LED matrix|SPI|5 V
+displays||max7219m4|MAX7219 4× 8×8 matrix|Scrolling text panel|SPI|5 V
+displays|||LCD 20×4 (HD44780)|Four lines of text|GPIO+I²C|5 V
+displays|||TM1637 4-digit display|Clock display on two wires|GPIO|3.3–5 V
+displays|||SH1106 OLED 1.3"|Larger graphic OLED|I²C|3.3–5 V
+displays|||SSD1351 colour OLED|128×128 colour OLED|SPI|3.3 V
+displays|||ST7789 1.54" IPS|240×240 colour screen|SPI|3.3 V
+displays|||ILI9488 3.5" TFT|320×480 colour screen|SPI|3.3 V
+displays|||E-paper 2.9" (SSD1680)|Keeps its image without power|SPI|3.3 V
+displays|||ST7920 graphic LCD|128×64 dot LCD|SPI|5 V
+displays|||HT16K33 14-segment|Four letters or numbers|I²C|3.3–5 V
+sensors|Temperature and humidity|dht11|DHT11|Temperature and humidity|GPIO|3.3–5 V
+sensors|Temperature and humidity|dht22|DHT22|Accurate temperature and humidity|GPIO|3.3–5 V
+sensors|Temperature and humidity|ntc|NTC thermistor module|Analog temperature|Analog|3.3–5 V
+sensors|Temperature and humidity|bme280|BME280|Temperature, humidity, pressure|I²C|3.3 V
+sensors|Temperature and humidity|bmp280|BMP280|Temperature and air pressure|I²C|3.3 V
+sensors|Temperature and humidity|ds18b20|DS18B20|Waterproof temperature probe|1-Wire|3.0–5.5 V
+sensors|Temperature and humidity||SHT31|Precise humidity sensor|I²C|3.3 V
+sensors|Temperature and humidity||LM35|Analog temperature chip|Analog|4–30 V
+sensors|Temperature and humidity||MAX31865 + PT100|Industrial RTD probe|SPI|3.3 V
+sensors|Temperature and humidity||MAX31855 thermocouple|Up to 1350 °C|SPI|3.3 V
+sensors|Light and colour|ldr|LDR module|Light level, analog and digital|Analog+GPIO|3.3–5 V
+sensors|Light and colour|bh1750|BH1750|Light level in lux|I²C|3.3–5 V
+sensors|Light and colour||TSL2591|High-range light sensor|I²C|3.3 V
+sensors|Light and colour||TCS34725|Colour sensor|I²C|3.3 V
+sensors|Distance and motion|hcsr04|HC-SR04|Ultrasonic distance, 2–400 cm|GPIO|5 V
+sensors|Distance and motion|pir|PIR (HC-SR501)|Notices people moving|GPIO|5 V
+sensors|Distance and motion|irobst|IR obstacle sensor (FC-51)|Sees an object a few cm away|GPIO|3.3–5 V
+sensors|Distance and motion||VL53L0X|Laser distance, up to 2 m|I²C|3.3 V
+sensors|Distance and motion||Sharp GP2Y0A21|IR distance, 10–80 cm|Analog|5 V
+sensors|Distance and motion||JSN-SR04T|Waterproof ultrasonic distance|GPIO|5 V
+sensors|Distance and motion||TF-Luna lidar|Lidar distance, up to 8 m|UART+I²C|5 V
+sensors|Position and orientation|mpu6050|MPU-6050|Accelerometer and gyro|I²C|3.3–5 V
+sensors|Position and orientation||ADXL345|3-axis accelerometer|I²C+SPI|3.3 V
+sensors|Position and orientation||BNO055|Absolute orientation|I²C|3.3 V
+sensors|Position and orientation||QMC5883L|Compass|I²C|3.3 V
+sensors|Position and orientation||AS5600|Magnetic angle sensor|I²C+Analog|3.3–5 V
+sensors|Position and orientation||A3144 Hall sensor|Notices a magnet|GPIO|3.3–5 V
+sensors|Gas and air||SCD40|CO₂ sensor|I²C|3.3 V
+sensors|Gas and air||SGP30|Air quality (TVOC)|I²C|3.3 V
+sensors|Gas and air||PMS5003|Dust particles (PM2.5)|UART|5 V
+sensors|Gas and air||MQ-2 gas sensor|Smoke and flammable gas|Analog+GPIO|5 V
+sensors|Current and power||INA219|Current and voltage|I²C|3.3–5 V
+sensors|Current and power||ACS712|Hall-effect current sensor|Analog|5 V
+sensors|Current and power||ZMPT101B|Mains voltage sensor|Analog|5 V
+sensors|Current and power||PZEM-004T|Energy meter|UART|5 V
+sensors|Force and pressure|hx711|HX711 load-cell amplifier|Reads a load cell, 24-bit|GPIO|2.6–5.5 V
+sensors|Force and pressure|loadcell|Load cell (50 kg)|Strain-gauge weight sensor|||Wires to an HX711
+sensors|Force and pressure||FSR 402|Force-sensing resistor|Analog|
+sensors|Force and pressure||Pressure transducer|0–1.2 MPa, 0.5–4.5 V out|Analog|5 V
+sensors|Liquid|yfs201|YF-S201 flow sensor|Water flow pulses|GPIO|5–24 V
+sensors|Liquid||Float switch|Tank level switch|GPIO|
+sensors|Liquid||Capacitive soil moisture|How wet the soil is|Analog|3.3–5 V
+sensors|Liquid||pH sensor module|Acidity of water|Analog|5 V
+sensors|Sound||MAX4466 microphone|Analog microphone|Analog|3.3–5 V
+sensors|Sound||INMP441 microphone|Digital I²S microphone|I²S|3.3 V
+sensors|Identification|rc522|RC522 RFID reader|Reads 13.56 MHz cards and tags|SPI|3.3 V
+sensors|Identification||R307 fingerprint|Fingerprint reader|UART|5 V
+motors||servo|Servo motor (SG90)|Turns to an angle|PWM|5 V
+motors||dcmotor|DC motor (TT gear)|Gear motor, 200 rpm|Power|3–6 V
+motors||l298n|L298N motor driver|Drives two DC motors|GPIO+PWM|5–35 V
+motors||stepper|28BYJ-48 + ULN2003|Small stepper motor|GPIO|5 V
+motors||relay|Relay module|Switches a load on and off|GPIO|5 V
+motors||vibmotor|Vibration motor module|Buzzing motor|PWM|3.3–5 V
+motors||a4988|A4988 stepper driver|Steps a motor on STEP and DIR|GPIO|8–35 V motor
+motors||nema17|NEMA 17 stepper motor|1.8° a step, 1.7 A|||Wires to a stepper driver
+motors|||DRV8825|Stepper driver, 1/32 step|GPIO|8–45 V
+motors|||TB6612FNG|Dual DC motor driver|GPIO+PWM|2.7–5.5 V
+motors|||BTS7960|43 A motor driver|PWM|6–27 V
+motors|||PCA9685 servo driver|16 PWM channels|I²C|3.3–5 V
+motors|||4-channel relay module|Four switched loads|GPIO|5 V
+motors|||Solid-state relay|Silent AC switching|GPIO|3–32 V
+motors|||Solenoid valve|Opens and closes water flow|GPIO|12 V
+motors|||BLDC motor + ESC|Brushless motor|PWM|7–12 V
+motors|||Submersible pump|Small DC water pump|PWM|5 V
+motors|||Linear actuator|Pushes and pulls|GPIO|12 V
+memory||at24|AT24Cxx EEPROM|Keeps data without power|I²C|1.8–5.5 V
+memory||w25q|W25Q SPI flash|Megabytes of storage|SPI|3.3 V
+memory||sdcard|SD card|Files on a memory card|SPI|3.3 V
+memory||ds3231|DS3231 RTC module|Accurate clock and EEPROM|I²C|3.3–5 V
+memory||ds1307|DS1307 RTC|Clock with a backup battery|I²C|5 V
+memory|||MB85RC256 FRAM|Fast memory that never wears out|I²C|3.3–5 V
+memory|||23LC1024 SRAM|128 KB of extra RAM|SPI|3.3–5 V
+memory|||PCF8563 RTC|Low-power clock|I²C|3.3 V
+chips||hc595|74HC595 shift register|8 more outputs|SPI|3.3–5 V
+chips||mcp3008|MCP3008 ADC|8 more analog inputs|SPI|3.3–5 V
+chips|||74HC165 shift register|8 more inputs|SPI|3.3–5 V
+chips|||PCF8574 I/O expander|8 pins on I²C|I²C|3.3–5 V
+chips|||MCP23017 I/O expander|16 pins on I²C|I²C|3.3–5 V
+chips|||ADS1115 ADC|16-bit analog inputs|I²C|3.3–5 V
+chips|||MCP4725 DAC|Analog voltage out|I²C|3.3–5 V
+chips|||CD4051 analog mux|8 inputs to 1 pin|GPIO+Analog|3.3–5 V
+chips|||TCA9548A I²C mux|Eight I²C buses|I²C|3.3–5 V
+chips|||Level shifter (BSS138)|3.3 V to 5 V signals|GPIO|3.3–5 V
+chips|||PC817 optocoupler|Isolated input|GPIO|
+comms||hc05|HC-05 Bluetooth|Wireless serial to a phone|UART|3.6–6 V
+comms||neom8n|NEO-M8N GPS|Position and time|UART|3.3–5 V
+comms||irrecv|VS1838B IR receiver|Reads remote controls|GPIO|2.7–5.5 V
+comms||irremote|IR remote control|21 keys, NEC codes|||Infrared, to the IR receiver
+comms|||MAX485 RS-485|Long-cable networks|UART|5 V
+comms|||SN65HVD230 CAN|Car and machine bus|CAN|3.3 V
+comms|||MAX3232 RS-232|PC serial port|UART|3.3–5 V
+comms|||CH340 USB to serial|Talk to a computer|UART|5 V
+comms|||nRF24L01 radio|2.4 GHz radio link|SPI|3.3 V
+comms|||LoRa SX1278 (Ra-02)|Long-range radio|SPI|3.3 V
+comms|||SIM800L GSM|SMS and calls|UART|4 V
+comms|||W5500 Ethernet|Wired network|SPI|3.3 V
+power||psu5|5 V supply|For 5 V parts|Power|5 V
+power||dcsup|DC supply / battery|1–30 V source|Power|1–30 V
+power|||AMS1117 3.3 V regulator|5 V in, 3.3 V out|Power|4.5–12 V
+power|||LM2596 buck converter|Steps voltage down|Power|4–40 V
+power|||MT3608 boost converter|Steps voltage up|Power|2–24 V
+power|||18650 cell + TP4056|Rechargeable battery|Power|3.7 V
+passive||res|Resistor|Limits current|||Two legs
+passive|||Capacitor|Stores charge, smooths supply|||Two legs
+passive|||Diode (1N4007)|Lets current flow one way|||Two legs
+passive|||Zener diode|Holds a fixed voltage|||Two legs
+passive|||NPN transistor (2N2222)|Small electronic switch|||Three legs
+passive|||N-MOSFET (IRLZ44N)|Switches big loads|||Three legs
+passive|||Fuse|Protects against shorts|||Two legs
+instruments||la|Logic analyzer|8 digital channels|||Probes on any pin
+instruments||dso|Oscilloscope (DSO)|4-channel digital scope|||Probes on any pin
+instruments||cro|Oscilloscope (CRO)|2-channel analog scope|||Probes on any pin
+instruments|||Multimeter|Volts, amps and ohms|||Probes on any pin
+instruments|||Function generator|Sine, square and triangle waves|||Probes on any pin`;

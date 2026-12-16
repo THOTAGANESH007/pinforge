@@ -13,9 +13,9 @@ const dist=T=>{const m=[...con(T).matchAll(/distance = (\d+)\.(\d) cm   \(echo (
 (async()=>{
  const T=await load();
  // ---- registration and diagram names
- const menu=()=>{T.ev('$("q").value="";menu()');return T.ev('$("pl").textContent')};
+ const menu=()=>T.ev("(()=>{const r=run;run=false;apOpen();Object.assign(AP,{cat:\"all\",q:\"\",iface:\"any\",soon:false});apDraw();const s=[...document.querySelectorAll(\"#apList .ap-cd\")].map(c=>c.textContent).join(\" | \");apClose();AP.soon=true;run=r;return s})()");   // the ready parts' cards in the parts library
  const mb=menu();
- ck('Blue Pill parts menu lists the new sensors (HC-SR04, DHT11, DHT22, PIR, LDR, NTC)',['HC-SR04','DHT11','DHT22','PIR','LDR','NTC'].every(k=>mb.includes(k)),mb.slice(-300));
+ ck('Blue Pill parts library lists the new sensors (HC-SR04, DHT11, DHT22, PIR, LDR, NTC)',['HC-SR04','DHT11','DHT22','PIR','LDR','NTC'].every(k=>mb.includes(k)),mb.slice(-300));
  ck('  and the 5 V supply under Power',/5 V supply/.test(mb));
  ck('Wokwi type names for diagram.json (hc-sr04, dht22, pir-motion-sensor, photoresistor-sensor, ntc-temperature-sensor)',['hcsr04:wokwi-hc-sr04','dht22:wokwi-dht22','pir:wokwi-pir-motion-sensor','ldr:wokwi-photoresistor-sensor','ntc:wokwi-ntc-temperature-sensor'].every(s=>{const[a,b]=s.split(':');return T.ev(`D["${a}"].t`)==b}));
  ck('sensors are not I2C devices (the bus code ignores them)',['hcsr04','dht11','dht22','pir','ldr','ntc','psu5'].every(t=>!T.ev(`D["${t}"].i2c`)));
@@ -78,7 +78,7 @@ const dist=T=>{const m=[...con(T).matchAll(/distance = (\d+)\.(\d) cm   \(echo (
  // ---- LPC1768 board
  T.ev('setBoard("lpc1768")');
  const ml=menu();
- ck('LPC1768 parts menu lists the sensors and the 5 V supply',['HC-SR04','DHT11','PIR','LDR','NTC','5 V supply'].every(k=>ml.includes(k)),ml.slice(-200));
+ ck('LPC1768 parts library lists the sensors and the 5 V supply',['HC-SR04','DHT11','PIR','LDR','NTC','5 V supply'].every(k=>ml.includes(k)),ml.slice(-200));
  start(T,'lpc_hcsr04');upto(T,0.9);d=dist(T);
  ck('LPC1768 HC-SR04: 100 cm with the 5 V supply part, Timer0 stopwatch (echo 5831 us)',!!d&&Math.abs(d.cm-100)<=0.2&&Math.abs(d.us-5831)<=12,JSON.stringify(d)+con(T).slice(-80));
  ck('  the 5 V supply part powers the sensor (5 V)',T.ev('devPower(part("hc1")).v')==5);

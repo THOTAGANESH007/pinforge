@@ -111,5 +111,22 @@ const post=body=>new Promise((res,rej)=>{const b=JSON.stringify(body),r=http.req
   await mistake('pr-tft--bluepill','no COLMOD',s=>s.replace(/    cmd\(0x3A\); tx\(0x05\);[^\n]*\n/,''),'16-bit pixels',/0x05/);
   await mistake('pr-tft--bluepill','not a master',s=>s.replace('SPI1->CR1 = SPI_CR1_MSTR | SPI_CR1_SSM | SPI_CR1_SSI;','SPI1->CR1 = SPI_CR1_SSM | SPI_CR1_SSI;'),'SPI1 on PA5 and PA7, master, enabled',/MSTR/);
   await mistake('pr-process--bluepill','never reloaded',s=>s.replace(/        IWDG->KR = 0xAAAA;                      \/\* reload[^\n]*\n/,''),'No reset while the program works',/reload/);
+  // 21. EEPROM: the page boundary, ACK polling, reading back from the chip
+  const eeOne=s=>s.replace('int room = 32 - (mem % 32), k = n < room ? n : room;','int k = n;').replace('uint8_t b[34];','uint8_t b[42];');
+  await mistake('pr-eeprom--bluepill','one write across the page boundary',eeOne,'Page writes, one per page: 2 here',/runs past the end of its page/);
+  await mistake('pr-eeprom--lpc1768','one write across the page boundary (where the bytes went)',eeOne,'The 40 bytes are in the EEPROM at 0x0010-0x0037',/written at 0x0000/);
+  await mistake('pr-eeprom--lpc1768','a fixed 7 ms wait',s=>s.replace(/static int ee_ready\(void\) \{[\s\S]*?\n\}\n/,'static int ee_ready(void) { uint32_t t = ms; while (ms - t < 7) { } return 0; }\n'),'ACK polling: the next transfer starts as soon as the write cycle is over',/fixed wait/);
+  await mistake('pr-eeprom--bluepill','no wait after a page write',s=>s.replace(/static int ee_ready\(void\) \{[\s\S]*?\n\}\n/,'static int ee_ready(void) { return 0; }\n'),'The 40 bytes are in the EEPROM at 0x0010-0x0037',/holds/);
+  await mistake('pr-eeprom--lpc1768','verify against the program\'s own text',s=>s.replace('if (ee_write(0x0010, (const uint8_t *)MSG, 40) || ee_read(0x0010, back, 40))','for (int i = 0; i < 40; i++) back[i] = MSG[i];\n    if (ee_write(0x0010, (const uint8_t *)MSG, 40))'),'The text is read back from the chip and printed, then verify ok',/did not read 40 bytes/);
+  // 22. SPI flash: erase before program, Write Enable each time, BUSY polling
+  await mistake('pr-flash-log--bluepill','no erase',s=>s.replace('if (erase_sector(SECTOR) || program(','if (program('),'The sector is erased before it is programmed',/without an erase/);
+  await mistake('pr-flash-log--lpc1768','no Write Enable before the program',s=>s.replace('    cmd(0x06);\n    cs_low(); cmd_addr(0x02, a);','    cs_low(); cmd_addr(0x02, a);'),'Write Enable before every erase and program',/Page Program \(02h\) was ignored/);
+  await mistake('pr-flash-log--bluepill','a fixed 10 ms wait for the erase',s=>s.replace('return wait_ready(500);','{ uint32_t t = ms; while (ms - t < 10) { } return 0; }'),'BUSY is polled: no command while the chip is busy',/still erasing/);
+  await mistake('pr-flash-log--lpc1768','a fixed 60 ms wait for the erase',s=>s.replace('return wait_ready(500);','{ uint32_t t = ms; while (ms - t < 60) { } return 0; }'),'BUSY is polled: no command while the chip is busy',/fixed time/);
+  // 23. encoder: edges, bounce, limits
+  await mistake('pr-encoder--bluepill','counting the falling edges of A',s=>s.replace('void EXTI0_IRQHandler(void) { EXTI->PR = 1u << 0; decode(); }','void EXTI0_IRQHandler(void) { EXTI->PR = 1u << 0; if (!(GPIOA->IDR & 1u)) { if (GPIOA->IDR & 2u) { if (vol < 100) vol++; } else if (vol > 0) vol--; } }').replace('void EXTI1_IRQHandler(void) { EXTI->PR = 1u << 1; decode(); }','void EXTI1_IRQHandler(void) { EXTI->PR = 1u << 1; }\nvoid unused(void) { decode(); }'),'Slow clicks count one by one: 50 to 54, then back to 52',/bouncing contacts|should be/);
+  await mistake('pr-encoder--bluepill','rising edges only',s=>s.replace('EXTI->RTSR |= 3u; EXTI->FTSR |= 3u;','EXTI->RTSR |= 3u;'),'Both encoder pins interrupt on both edges',/both edges/);
+  await mistake('pr-encoder--lpc1768','decoding in the main loop',s=>s.replace('    NVIC_EnableIRQ(EINT3_IRQn);\n','').replace('        int32_t v = vol;','        EINT3_IRQHandler();\n        int32_t v = vol;'),'A very fast turn down stops at 0',/should be 0/);
+  await mistake('pr-encoder--lpc1768','no upper limit',s=>s.replace('if (acc >= 2 && vol < 100) vol++;','if (acc >= 2) vol++;'),'A fast turn up stops at 100',/past 100/);
  }finally{srv.kill()}
  console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0)})().catch(e=>{console.log('FAIL crashed: '+e.stack);process.exit(1)});

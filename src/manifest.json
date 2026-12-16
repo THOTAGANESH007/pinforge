@@ -43,6 +43,7 @@
     "ui/netlist.js",
     "ui/draw.js",
     "ui/inspector.js",
+    "ui/parts-catalog.js",
     "ui/parts-menu.js",
     "ui/editor.js",
     "ui/layout.js",

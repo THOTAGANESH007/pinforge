@@ -327,4 +327,13 @@ const hex=v=>'0x'+(v>>>0).toString(16);
  M.wr(G+0x16,2,0xFFFF);ok('  FIO2PINH = 0xFFFF drives P2.16-P2.31 high and keeps the low half (latch 0xFFFF0100)',M.rd(G+0x18,4)===0xFFFF0100,x(M.rd(G+0x18,4)));
  M.wr(G+0x10,4,0x00FF0000);M.wr(G+0x16,2,0);ok('  with FIO2MASK bits 16-23 set, FIO2PINH = 0 changes only P2.24-P2.31 (latch 0x00FF0100)',M.rd(G+0x18,4)===0x00FF0100,x(M.rd(G+0x18,4)));
  M.wr(G+0x13,1,0xF0);ok('  FIO2MASK3 = 0xF0 changes only the top byte of the mask (0xF0FF0000)',M.rd(G+0x10,4)===0xF0FF0000,x(M.rd(G+0x10,4)));}
+// Cortex-M3 bit-banding on the LPC1768 (UM10360 table 3): AHB SRAM, the GPIO block and APB peripherals; the write-1-to-clear trap
+{const h=boot('t_bitband'),M=h.M;run(M,3e6,()=>M.res(15)==99);
+ ok('bit-band: program reaches the end with no fault',M.res(15)==99&&!M.halted,M.halted);
+ ok('  AHB SRAM alias: bit 7 set (80h), reads back 1',M.res(0)==0x80&&M.res(1)==1,hex(M.res(0))+' '+M.res(1));
+ ok('  GPIO through the SRAM alias region: FIO2DIR and FIO2PIN bit 0 set, P2.0 high',M.res(2)==1&&M.res(3)==1,M.res(2)+' '+M.res(3));
+ ok('  APB alias: PCONP bit 22 set',M.res(4)==1,M.res(4));
+ ok('  T0IR with MR0 and MR1 set, then 1 written to bit 0\'s alias: the read-modify-write writes back both 1s and clears both (write-1-to-clear trap)',(M.res(5)>>8)==3&&(M.res(5)&0xFF)==0,hex(M.res(5)));
+ // the main SRAM (0x10000000) has no alias: 0x22000000 stands for 0x20000000, where nothing is on the LPC1768
+ const M2=boot('t_bitband').M;ok('  an alias of a place with nothing behind it (0x20000000) is a bus error, as on the chip (quiet read: error flagged)',(()=>{M2.quiet=true;M2.qerr=false;M2.rd(0x22000000,4);const e=M2.qerr;M2.quiet=false;return e})());}
 console.log(F?'FAIL LPC1768: '+F+' checks failed':'PASS all '+P+' LPC1768 checks');process.exit(F?1:0);

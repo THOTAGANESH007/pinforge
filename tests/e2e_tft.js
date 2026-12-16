@@ -1,5 +1,6 @@
 // TFT displays (ST7735 / ILI9341) on SPI with a D/C line: controller semantics, the picture, and the example on the LPC1768 (slow: about 3 minutes).
 const {load}=require('./harness');const zlib=require('zlib');
+const LIB=q=>'(()=>{const r=run;run=false;apOpen();Object.assign(AP,{cat:"all",q:'+JSON.stringify(q)+',iface:"any",soon:false});apDraw();const s=[...document.querySelectorAll("#apList .ap-cd")].map(c=>c.textContent).join(" | ");apClose();AP.soon=true;run=r;return s})()';   // the ready parts' cards the parts library (+) shows for a search
 let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '+x));if(!c)fails++};
 const exIdx=(T,id)=>T.ev(`EXS.findIndex(e=>e.id=="${id}")`);
 const pick=(T,id)=>T.ev(`loadExample(${exIdx(T,id)})`);
@@ -9,9 +10,9 @@ const sample=(T,tEnd)=>{for(let i=0;i<400000&&T.ev('simT')<tEnd&&!T.ev('M.halted
  const con=()=>T.ev('$("con").textContent');
  const MU=js=>{const r=T.ev(`JSON.stringify((()=>{${js}})())`);return r===undefined?null:JSON.parse(r)};
  T.ev('setBoard("bluepill")');
- ck('Blue Pill parts menu offers the TFT displays',(T.ev('$("q").value="";menu();$("pl").textContent')).includes('TFT'));
+ ck('Blue Pill parts library offers the TFT displays',(T.ev(LIB(""))).includes('TFT'));
  T.ev('setBoard("lpc1768")');
- ck('LPC1768 parts menu offers the ST7735 and the ILI9341 TFT',(()=>{const m=T.ev('$("q").value="tft";menu();$("pl").textContent');return m.includes('ST7735')&&m.includes('ILI9341')})());
+ ck('LPC1768 parts library offers the ST7735 and the ILI9341 TFT',(()=>{const m=T.ev(LIB("tft"));return m.includes('ST7735')&&m.includes('ILI9341')})());
  // standalone controller: c(byte) = command, d(byte) = data, at(t) = time in seconds; TFU(type) starts from a cleared screen in 16 bit mode (as after the usual init), TFU(type, true) in the power-up state
  T.ev(`window.TFU=(ty,raw)=>{const m=TFTM[ty||'tft7735'],p={id:'u',attrs:{}},st=I2CD[ty||'tft7735'].state(p);st.fb.fill(0);if(!raw)st.colmod=0x05;let now=1;return {m,p,st,at:t=>{now=t},c:b=>tftByte(p,st,m,b,false,now),d:b=>tftByte(p,st,m,b,true,now),ds:a=>a.forEach(b=>tftByte(p,st,m,b,true,now)),w:(x0,y0,x1,y1)=>{tftByte(p,st,m,0x2A,false,now);[x0>>8,x0&255,x1>>8,x1&255].forEach(b=>tftByte(p,st,m,b,true,now));tftByte(p,st,m,0x2B,false,now);[y0>>8,y0&255,y1>>8,y1&255].forEach(b=>tftByte(p,st,m,b,true,now));tftByte(p,st,m,0x2C,false,now)}}};window.u=TFU()`);
  ck('TFT power-up: controller asleep, display off, window = whole panel (128 x 160), 18 bit pixels (COLMOD default 0x06 / 0x66 in both data sheets)',JSON.stringify(MU('const s=TFU(undefined,true).st;return[s.sleep,s.on,s.xs,s.xe,s.ys,s.ye,s.colmod&7,TFU("tft9341",true).st.colmod]'))==='[true,false,0,127,0,159,6,102]');

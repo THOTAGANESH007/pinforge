@@ -30,6 +30,6 @@ const wires=(s,c)=>['GND','VCC','SCL','SDA'].map((p,i)=>['oled1:'+p,['bluepill:G
   ev(`applyDiagram(${JSON.stringify(j)})`);const p=JSON.parse(ev('JSON.stringify(parts.find(p=>p.type=="oled"))'));
   ck('diagram.json imports back into an OLED part and keeps its wires',p&&p.attrs.height=='32'&&JSON.parse(ev('wires.length'))>=4,JSON.stringify(p));
   ck('part menu lists the OLED',JSON.parse(ev('CAT.some(c=>c[0]=="oled")')));
-  ev('stopSim()');ev(`$('plus').disabled=false;$('plus').onclick({stopPropagation(){}});`);const menuHas=ev(`$('pl').textContent.includes('OLED')`);ck('OLED shown in the + menu',menuHas);
-  ev(`document.querySelector('#pl [data-add=oled]').click();`);const n=JSON.parse(ev('parts.filter(p=>p.type=="oled").length'));ck('adding an OLED from the menu works and selects it',n==2&&/I²C address/.test(ev(`$('insp').textContent`)),n+' '+ev(`$('insp').textContent`));}
+  ev('stopSim()');ev(`$('plus').disabled=false;$('plus').onclick({stopPropagation(){}});`);const menuHas=ev(`$('apList').textContent.includes('OLED')`);ck('OLED shown in the parts library (+)',menuHas);
+  ev(`document.querySelector('#apList [data-key=oled]').click();document.querySelector('#apSide [data-add=oled]').click();apClose();`);const n=JSON.parse(ev('parts.filter(p=>p.type=="oled").length'));ck('adding an OLED from the menu works and selects it',n==2&&/I²C address/.test(ev(`$('insp').textContent`)),n+' '+ev(`$('insp').textContent`));}
  process.exit(require('./e2e_i2c').fails?1:0)})();

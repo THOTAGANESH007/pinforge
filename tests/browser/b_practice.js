@@ -18,7 +18,7 @@ const day = t => { const x = new Date(t); return x.getFullYear() + '-' + String(
     await pg.goto(U('/practice/'));
     await pg.evaluate(() => localStorage.clear()); await pg.reload();
     const all = await rows();
-    ck('list: 20 problems, in order', all.length === 20 && all[0] === 'pr-blink' && all[19] === 'pr-process', all);
+    ck('list: 23 problems, in order', all.length === 23 && all[0] === 'pr-blink' && all[19] === 'pr-process' && all[22] === 'pr-encoder', all);
     ck('list: nothing solved yet, no status marks', await pg.$$eval('.px-st[data-s="solved"], .px-st[data-s="tried"]', xs => xs.length) === 0);
     ck('list: the header has Practice as the current page', await pg.$eval('a.nl[href="/practice/"]', a => a.getAttribute('aria-current')) === 'page');
     await pg.click('.px-topics button[data-topic="GPIO"]');
@@ -27,9 +27,9 @@ const day = t => { const x = new Date(t); return x.getFullYear() + '-' + String(
     await pg.click('.px-topics button[data-topic=""]');
     await pg.fill('#pxq', 'servo'); ck('search "servo": 1 problem', JSON.stringify(await rows()) === '["pr-servo"]', await rows());
     await pg.fill('#pxq', 'zzzz'); ck('search with no match: the empty note shows', (await rows()).length === 0 && !(await pg.$eval('#pxnone', x => x.hidden)));
-    ck('the count follows the filters', /Showing 0 of 20/.test(await pg.textContent('#pxcount')));
+    ck('the count follows the filters', /Showing 0 of 23/.test(await pg.textContent('#pxcount')));
     await pg.fill('#pxq', '');
-    await pg.selectOption('#pxd', 'Hard'); ck('difficulty Hard: 4 problems', (await rows()).length === 4);
+    await pg.selectOption('#pxd', 'Hard'); ck('difficulty Hard: 6 problems', (await rows()).length === 6);
     await pg.selectOption('#pxd', '');
     await pg.selectOption('#pxb', 'bluepill');
     const bp = await rows();
@@ -44,7 +44,7 @@ const day = t => { const x = new Date(t); return x.getFullYear() + '-' + String(
     const st = await pg.$$eval('.px-st', xs => xs.map(x => x.closest('.px-row').dataset.p + ':' + x.dataset.s).filter(x => !x.endsWith(':')));
     ck('status: 2 solved, 1 tried', JSON.stringify(st.sort()) === JSON.stringify(['pr-blink:solved', 'pr-hello:solved', 'pr-sonar:tried']), st);
     await pg.selectOption('#pxs', 'solved'); ck('status filter Solved: 2', (await rows()).length === 2);
-    await pg.selectOption('#pxs', 'todo'); ck('status filter Not tried: 17', (await rows()).length === 17);
+    await pg.selectOption('#pxs', 'todo'); ck('status filter Not tried: 20', (await rows()).length === 20);
     await pg.selectOption('#pxs', '');
     ck('links use the board you used last (Blue Pill), or the only board a problem has', await pg.$eval('.px-row[data-p="pr-hello"]', a => a.getAttribute('href')) === '/simulator/?problem=pr-hello&board=bluepill' && await pg.$eval('.px-row[data-p="pr-dac-sine"]', a => a.getAttribute('href')) === '/simulator/?problem=pr-dac-sine&board=lpc1768');
     ck('calendar: this month, today marked, streak of 2 days', await pg.$$eval('#pxcal span.today', xs => xs.length) === 1 && /2 day streak/.test(await pg.textContent('#pxstreak')));
@@ -53,7 +53,7 @@ const day = t => { const x = new Date(t); return x.getFullYear() + '-' + String(
     ck('problem of the day links to a problem', /^\/simulator\/\?problem=pr-[a-z-]+&board=(lpc1768|bluepill)$/.test(potd), potd);
     // progress page
     await pg.goto(U('/practice/progress/'));
-    ck('progress: 2 solved of 20', (await pg.textContent('#pxsolved')).trim() === '2' && (await pg.textContent('[data-x="d-Easy"]')).trim() === '2/8');
+    ck('progress: 2 solved of 23', (await pg.textContent('#pxsolved')).trim() === '2' && (await pg.textContent('[data-x="d-Easy"]')).trim() === '2/8');
     ck('progress: streak 2 and active days', (await pg.textContent('#pxst')).trim() === '2' && /^2 of 50$/.test((await pg.textContent('#pxact')).trim()));
     ck('progress: Blue Pill 1, LPC1768 2 (a problem counts for each board)', (await pg.textContent('[data-x="b-bluepill"]')).startsWith('1/') && (await pg.textContent('[data-x="b-lpc1768"]')).startsWith('2/'));
     ck('progress: 6 badges, none earned yet', await pg.$$eval('.px-badge', xs => xs.length) === 6 && await pg.$$eval('.px-badge.on', xs => xs.length) === 0);
@@ -89,7 +89,7 @@ const day = t => { const x = new Date(t); return x.getFullYear() + '-' + String(
     await pg.evaluate(c => { const t = document.getElementById('code'); t.value = c; t.dispatchEvent(new Event('input', { bubbles: true })); }, code);
     await pg.click('#pcheck'); await pg.waitForSelector('#pmodal', { timeout: 90000 });
     ck('solve: the pop-up says all checks passed, on Blue Pill, first try', /All checks passed/.test(await pg.textContent('#pmodal')) && /Blue Pill · first try/.test(await pg.textContent('#pmodal')));
-    ck('solve: problems solved 0 → 1 of 20', /0 →\s*1\s*of 20/.test(await pg.textContent('#pmodal .pmbox')));
+    ck('solve: problems solved 0 → 1 of 23', /0 →\s*1\s*of 23/.test(await pg.textContent('#pmodal .pmbox')));
     const nx = await pg.$eval('#pmodal a.pgo', a => a.getAttribute('href'));
     ck('solve: Next problem is an unsolved one on the same board', /^\/simulator\/\?problem=pr-blink&board=bluepill$/.test(nx), nx);
     await pg.keyboard.press('Escape'); ck('solve: Escape closes the pop-up', !(await pg.$('#pmodal')));

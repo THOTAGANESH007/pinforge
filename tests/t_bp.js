@@ -273,4 +273,13 @@ const run=(M,max,stop)=>{while(M.cy<max&&!M.halted){M.step();if(stop&&stop())bre
  h.run(4e7,()=>M.res(31)==5);
  ok('I2C: with TRISE = 2 the same rise makes every clock longer (86 cycles) and a note names TRISE',tb(0x40)==86&&h.notes.some(m=>/I2C1: TRISE is 2, but RM0008 \(26\.6\.9\) wants .* 9 here/.test(m)),tb(0x40)+' '+JSON.stringify(h.notes))}
 
+// Cortex-M3 bit-banding (PM0056 2.2.5): SRAM and peripheral alias regions, byte access, read-modify-write of an rc_w0 register
+{const h=boot('bp_bitband'),M=h.M;h.run(2e6,()=>M.res(15)==99);
+ ok('bit-band: program reaches the end with no fault',M.res(15)==99&&!M.halted&&!h.notes.some(m=>/HardFault|BusFault|bus error/i.test(m)),M.halted+' '+h.notes.join('|'));
+ ok('  SRAM alias write sets bit 5 (20h); alias reads give 1 for bit 5, 0 for bit 4',M.res(0)==0x20&&M.res(1)==1,hex(M.res(0))+' '+M.res(1));
+ ok('  a byte access to the alias sets bit 3 (28h) and reads back 1',M.res(2)==0x28&&M.res(3)==1,hex(M.res(2))+' '+M.res(3));
+ ok('  only bit 0 of the value counts: writing FFFFFFFEh clears bit 5 (08h)',M.res(4)==0x08,hex(M.res(4)));
+ ok('  peripheral alias: GPIOA ODR bit 5 set, PA5 drives high',M.res(5)==0x20&&h.gpio.some(e=>e.p==0&&e.i==5&&e.q.mode==2&&e.q.odr==1),hex(M.res(5)));
+ ok('  peripheral alias read: RCC CR HSIRDY = 1',M.res(6)==1,M.res(6));
+ ok('  clearing UIF through its alias with UIF and CC1IF set: SR is rc_w0, the written-back 1 leaves CC1IF set (SR & 3 = 2)',M.res(7)==2,M.res(7));}
 console.log(P+' passed, '+F+' failed');process.exit(F?1:0);

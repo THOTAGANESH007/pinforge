@@ -20,6 +20,7 @@
      flashAlias                     optional: address that also maps the start of flash (boot alias)
      ramBase, ramSize               main RAM
      ramBanks                       optional extra RAM banks [{base,size}] (e.g. LPC1768 AHB SRAM)
+     bitband                        false for a core without bit-banding (default: on, as on every Cortex-M3)
      ramSeed, ramZero               power-on RAM pattern seed; ramZero (or T.ramZero = true before reset) = all zeros instead (reference tests)
      periphRanges                   optional extra peripheral windows below 0x40000000 [[lo,hi]] (e.g. LPC1768 GPIO at 0x2009C000)
      prioBits                       implemented NVIC priority bits (default 4; LPC1768 has 5)
@@ -75,11 +76,22 @@ function CortexM(host,cfg){
  const rdMem=(m,o,n)=>n==4?(m[o]|m[o+1]<<8|m[o+2]<<16|m[o+3]<<24)>>>0:n==2?m[o]|m[o+1]<<8:m[o];
  const wrMem=(m,o,n,v)=>{m[o]=v;if(n>1){m[o+1]=v>>8;if(n>2){m[o+2]=v>>16;m[o+3]=v>>24}}};
 const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return false};
+ // Bit-banding (ARMv7-M / Cortex-M3 TRM "Bit-banding"): each word of the alias regions 0x2200_0000-0x23FF_FFFF and 0x4200_0000-0x43FF_FFFF stands for
+ // one bit of the first 1 MB of SRAM (0x2000_0000) or of peripherals (0x4000_0000): alias = base + byte_offset x 32 + bit x 4. A read gives the bit
+ // (0 or 1); a write sets or clears it with a read-modify-write of the target (bit 0 of the value written; the core does it as one locked transfer).
+ // The target access has the size of the alias access (byte, halfword or word), so a word alias access reads and writes the whole target word: on a
+ // peripheral that is a real read (its side effects happen) and a write of all the other bits as they were read, as on the real chip.
+ const BB=cfg.bitband!==false,inBB=a=>BB&&((a-0x22000000)>>>0<0x2000000||(a-0x42000000)>>>0<0x2000000);
+ const bbT=(a,n)=>{const base=a>=0x42000000?0x40000000:0x20000000,off=(a-(base+0x2000000))>>>0,byte=off>>>5,bit=(off>>>2)&7,al=byte&~(n-1);
+  return{t:(base+al)>>>0,b:(byte-al)*8+bit}};
+ const bbRd=(a,n)=>{const x=bbT(a,n);return(T.rd(x.t,n)>>>x.b)&1};
+ const bbWr=(a,n,v)=>{const x=bbT(a,n),o=T.rd(x.t,n)>>>0,m=(1<<x.b)>>>0;T.wr(x.t,n,(v&1?o|m:o&~m)>>>0)};
  // UsageFault UNALIGNED: LDM / STM / LDRD / STRD / LDREX / STREX always (T.alignAll), LDR / STR / LDRH / STRH only with CCR.UNALIGN_TRP
  const unal=(a,n)=>{if(T.inExec&&n>1&&(a&(n-1))&&(T.alignAll||(T.scb.ccr&8)))T.usage(24,'an unaligned '+n+'-byte access to 0x'+a.toString(16).toUpperCase()+(T.alignAll?' by an instruction that needs word alignment (LDM, STM, LDRD, STRD, LDREX, STREX)':' with CCR.UNALIGN_TRP set'))};
  T.alignAll=false;
  T.rd=function(a,n){a>>>=0;if(n>1&&(a&(n-1)))unal(a,n);
   if((a-RB)>>>0<RS)return rdMem(T.ram,a-RB,n);
+  if(inBB(a))return bbRd(a,n);
   if((a-FB)>>>0<FS)return rdMem(T.flash,a-FB,n);
   if(AL>=0&&(a-AL)>>>0<FS)return rdMem(T.flash,a-AL,n);
   for(const b of T.banks)if((a-b.base)>>>0<b.size)return rdMem(b.data,a-b.base,n);
@@ -87,6 +99,7 @@ const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return
   return T.berr(a,false,n)};
  T.wr=function(a,n,v){a>>>=0;if(n>1&&(a&(n-1)))unal(a,n);
   if((a-RB)>>>0<RS){wrMem(T.ram,a-RB,n,v);return}
+  if(inBB(a)){bbWr(a,n,v);return}
   for(const b of T.banks)if((a-b.base)>>>0<b.size){wrMem(b.data,a-b.base,n,v);return}
   if(a>=0x40000000||inHi(a)){T.pwr(a,n,n==1?v&255:n==2?v&0xFFFF:v>>>0);return}
   if((a-FB)>>>0<FS||(AL>=0&&(a-AL)>>>0<FS)){if(T.flashWr)T.flashWr(a,n,v);return}   // the chip's flash interface decides (STM32F1: FPEC programming)

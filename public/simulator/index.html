@@ -56,9 +56,102 @@ button,select,input{font:inherit;color:inherit}
 #lockb .lk{display:inline}#hint{position:absolute;left:12px;right:80px;bottom:10px;color:var(--hint);font-size:12px;pointer-events:none}#circPane.locked #hint{display:none}#hint.warn{color:var(--warn)}
 #plus{position:absolute;right:16px;bottom:16px;width:48px;height:48px;border-radius:99px;border:0;background:var(--ac);color:var(--act);font-size:28px;line-height:1;cursor:pointer;box-shadow:var(--shd)}
 #plus:disabled{background:var(--ib);color:var(--mu);cursor:not-allowed;box-shadow:none}
-#pmenu{display:none;flex-direction:column;position:fixed;right:16px;bottom:72px;width:min(240px,calc(100vw - 16px));max-height:calc(100vh - 16px);background:var(--pn);border:1px solid var(--bd);border-radius:10px;padding:8px;box-shadow:var(--shd);z-index:60}
-#pmenu.on{display:flex}#q{flex:none}#pl{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}.pscr{flex:none;display:block;width:100%;height:24px;margin:2px 0;padding:0;border:1px solid var(--bd);border-radius:6px;background:var(--pn2);color:var(--tx);font:11px/1 system-ui,sans-serif;cursor:pointer}.pscr:hover:not(:disabled){border-color:var(--ac)}.pscr:disabled{opacity:.35;cursor:default}.pscr[hidden]{display:none}#q{width:100%;padding:7px 9px;margin-bottom:6px;background:var(--pn);border:1px solid var(--bd2);border-radius:7px}
-#pl button{display:flex;justify-content:space-between;width:100%;background:none;border:0;padding:8px 9px;border-radius:6px;cursor:pointer;text-align:left}#pl button:hover{background:var(--acs)}#pl span{color:var(--mu);font-size:11px}
+/* Add a part: the parts library (parts-menu.js). #addp.ap-w = the dialog (wide windows), #addp.ap-n = the bottom sheet (narrow ones) */
+#addp{position:fixed;inset:0;z-index:300;background:rgba(12,26,21,.46);display:flex;align-items:center;justify-content:center;padding:24px;font:14px/1.45 Inter,system-ui,Segoe UI,Roboto,sans-serif;color:var(--tx)}
+#addp[hidden]{display:none}html[data-pf-theme=dark] #addp{background:rgba(0,0,0,.62)}
+#addp button{font:inherit;color:inherit;cursor:pointer}#addp button:focus-visible,#addp input:focus-visible{outline:2px solid var(--fac);outline-offset:2px}
+#addp .ap-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#addp [data-pc]{--ki:#33453e;--kt:#eef3f0}#addp [data-pc=inputs]{--kt:#eff6ff;--ki:#1d4ed8}#addp [data-pc=lights]{--kt:#fffbeb;--ki:#b45309}#addp [data-pc=displays]{--kt:#eef2ff;--ki:#4338ca}
+#addp [data-pc=sensors]{--kt:#f0fdfa;--ki:#0f766e}#addp [data-pc=motors]{--kt:#fff3eb;--ki:#c2410c}#addp [data-pc=memory]{--kt:#faf5ff;--ki:#7e22ce}#addp [data-pc=comms]{--kt:#e8eefc;--ki:#1e40af}
+#addp [data-pc=power]{--kt:#fdecea;--ki:#b42318}#addp [data-pc=passive]{--kt:#ecf7ef;--ki:#15803d}#addp [data-pc=instruments]{--kt:#e3f1eb;--ki:#0e6b4f}
+html[data-pf-theme=dark] #addp [data-pc]{--ki:#b4b4bd}html[data-pf-theme=dark] #addp [data-pc=inputs]{--ki:#7aa2ff}html[data-pf-theme=dark] #addp [data-pc=lights]{--ki:#f5b454}
+html[data-pf-theme=dark] #addp [data-pc=displays]{--ki:#a5a8ff}html[data-pf-theme=dark] #addp [data-pc=sensors]{--ki:#4fd1c0}html[data-pf-theme=dark] #addp [data-pc=motors]{--ki:#fb923c}
+html[data-pf-theme=dark] #addp [data-pc=memory]{--ki:#c49bff}html[data-pf-theme=dark] #addp [data-pc=comms]{--ki:#8fb0ff}html[data-pf-theme=dark] #addp [data-pc=power]{--ki:#f87171}
+html[data-pf-theme=dark] #addp [data-pc=passive]{--ki:#4ade80}html[data-pf-theme=dark] #addp [data-pc=instruments]{--ki:#3bb8cc}html[data-pf-theme=dark] #addp [data-pc]{--kt:color-mix(in srgb,var(--ki) 16%,transparent)}
+#addp .ap-ic{width:26px;height:26px;border-radius:7px;background:var(--kt);color:var(--ki);display:flex;align-items:center;justify-content:center;flex:none}
+#addp .ap-kic{width:46px;height:46px;border-radius:11px;background:var(--kt);color:var(--ki);display:flex;align-items:center;justify-content:center}
+#addp h1{margin:0;font:800 22px/1.2 Archivo,Inter,system-ui,sans-serif;letter-spacing:-.3px}#addp .ap-sub{font-size:12.5px;color:var(--mu)}
+#addp .ap-srch{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;border:1.5px solid var(--bd2);border-radius:11px;background:var(--pn2);color:var(--mu)}#addp .ap-srch:focus-within{border-color:var(--ac)}
+#addp .ap-srch input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:15px;color:var(--tx);outline:none;padding:0}#addp .ap-srch input::placeholder{color:var(--lbl)}
+#addp .ap-soon{font-size:11px;font-weight:700;color:var(--am);background:var(--ams);padding:2px 8px;border-radius:999px;white-space:nowrap}
+#addp .ap-pic .ap-soon{position:absolute;top:6px;right:6px}
+#addp .ap-chip{height:32px;padding:0 9px;border-radius:999px;border:1px solid var(--bd2);background:var(--pn);color:var(--pre);font-size:12.5px;font-weight:600}
+#addp .ap-chip[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:var(--act)}#addp .ap-chip:hover{box-shadow:inset 0 0 0 1px var(--s1)}
+#addp .ap-big{height:168px;flex:none;border-radius:12px;background:var(--cvbg);display:flex;align-items:center;justify-content:center}#addp .ap-big img{max-width:88%;max-height:144px}#addp .ap-big .ap-kic{width:96px;height:96px;border-radius:20px}#addp .ap-big .ap-kic svg{width:56px;height:56px}
+#addp .ap-dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:13px}#addp .ap-dl dt{color:var(--mu)}#addp .ap-dl dd{margin:0;font-weight:600}#addp .ap-st1{color:var(--ok);font-weight:700!important}#addp .ap-st0{color:var(--am);font-weight:700!important}
+#addp .ap-add{height:46px;border:0;border-radius:10px;background:var(--ac);color:var(--act)!important;font-size:14.5px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}#addp .ap-add:disabled{background:var(--ib);color:var(--mu)!important;cursor:not-allowed}
+#addp .ap-sbox{height:46px;border-radius:10px;background:var(--pn2);border:1px dashed var(--bd2);color:var(--mu);display:flex;align-items:center;justify-content:center;font-weight:600}
+#addp .ap-note{font-size:12px;color:var(--mu);text-align:center}
+#addp .ap-empty{padding:56px 20px;text-align:center;color:var(--mu);display:flex;flex-direction:column;align-items:center;gap:6px}#addp .ap-empty b{font-size:15px;color:var(--tx)}
+#addp .ap-empty button{margin-top:8px;height:40px;padding:0 16px;border-radius:9px;border:1px solid var(--bd2);background:var(--pn);font-weight:600;color:var(--ac)}
+#addp kbd{font:600 11px Inter,system-ui,sans-serif;border:1px solid var(--bd2);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:var(--pn);color:var(--pre)}
+/* the dialog */
+#addp .ap-dlg{outline:none;width:100%;max-width:1120px;height:min(700px,100%);background:var(--pn);border-radius:16px;box-shadow:0 24px 64px rgba(16,32,26,.28);display:flex;flex-direction:column;overflow:hidden;transition:opacity .15s}
+html[data-pf-theme=dark] #addp .ap-dlg{border:1px solid var(--bd)}
+#addp .ap-hd{display:flex;align-items:center;gap:20px;padding:16px 20px 16px 22px;border-bottom:1px solid var(--bd);flex:none}#addp .ap-hd .ap-srch{flex:1 1 320px}
+#addp .ap-x{width:44px;height:44px;border-radius:10px;border:1px solid var(--bd);background:var(--pn);display:flex;align-items:center;justify-content:center;flex:none}
+#addp .ap-bd{flex:1;min-height:0;display:flex}
+#addp .ap-rail{flex:0 0 250px;overflow:auto;padding:12px 10px;border-right:1px solid var(--bd);background:var(--pn2);overscroll-behavior:contain}
+#addp .ap-rl{width:100%;display:flex;align-items:center;gap:10px;min-height:40px;padding:6px 10px;border:0;border-radius:9px;background:transparent;font-size:13px;font-weight:500;text-align:left}
+#addp .ap-rl:hover{box-shadow:inset 0 0 0 1px var(--bd2)}#addp .ap-rl[aria-current=true]{background:var(--acs);color:var(--ac);font-weight:700}#addp .ap-rlt{flex:1}
+#addp .ap-n{font-size:12px;color:var(--mu);font-variant-numeric:tabular-nums}#addp .ap-sep{height:1px;background:var(--bd);margin:8px 6px}
+#addp .ap-lab{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);padding:4px 10px 6px}
+#addp .ap-main{flex:1;min-width:0;display:flex;flex-direction:column}
+#addp .ap-chips{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--ib);flex:none}#addp .ap-cb{font-size:12.5px;color:var(--mu);margin-right:4px}
+#addp .ap-list{flex:1;min-height:0;overflow:auto;padding:14px 18px 20px;overscroll-behavior:contain}
+#addp .ap-h2row{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap}#addp .ap-h2row h2{margin:0;font:800 18px/1.3 Archivo,Inter,system-ui,sans-serif;letter-spacing:-.2px}#addp .ap-hc{font-size:12.5px;color:var(--mu);white-space:nowrap}
+#addp .ap-sw{margin-left:auto;align-self:center;display:flex;align-items:center;gap:8px;height:36px;padding:0 4px;border:0;background:transparent;font-size:12.5px;color:var(--pre)!important;white-space:nowrap}
+#addp .ap-sw i{width:34px;height:20px;border-radius:999px;background:var(--s1);position:relative;flex:none}#addp .ap-sw[aria-pressed=true] i{background:var(--ac)}
+#addp .ap-sw b{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .12s}#addp .ap-sw[aria-pressed=true] b{left:16px}
+#addp .ap-gh{display:flex;align-items:baseline;gap:8px;margin:16px 0 10px}#addp .ap-gh h3{margin:0;font-size:13.5px;font-weight:700;color:var(--pre)}#addp .ap-gh span{font-size:12px;color:var(--mu)}
+#addp .ap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px}
+#addp .ap-cd{display:flex;flex-direction:column;gap:5px;align-items:stretch;text-align:left;padding:10px;border-radius:11px;border:1.5px solid var(--bd);background:var(--pn);min-height:196px;user-select:none;-webkit-user-select:none}
+#addp .ap-cd:hover{box-shadow:0 3px 12px var(--sh)}#addp .ap-cd[aria-pressed=true]{border-color:var(--ac);background:var(--acs)}#addp .ap-cd[data-ty]{cursor:grab}
+#addp .ap-pic{position:relative;height:92px;border-radius:8px;background:var(--cvbg);display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}#addp .ap-pic img{max-width:90%;max-height:78px}
+#addp .ap-nm{font-size:13.5px;font-weight:650;line-height:1.3}#addp .ap-wh{font-size:12px;color:var(--mu);line-height:1.35}
+#addp .ap-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto;padding-top:2px}#addp .ap-tags span{font-size:11px;font-weight:600;color:var(--pre);background:var(--ib);padding:1px 6px;border-radius:5px}
+#addp .ap-side{flex:0 0 290px;overflow:auto;border-left:1px solid var(--bd);padding:18px;display:flex;flex-direction:column;gap:14px;background:var(--pn)}
+#addp .ap-side h2{margin:3px 0 4px;font:800 20px/1.2 Archivo,Inter,system-ui,sans-serif;letter-spacing:-.2px}#addp .ap-side p{margin:0;color:var(--mu);font-size:13.5px}
+#addp .ap-where{font-size:12px;font-weight:600;color:var(--ki)}#addp .ap-act{margin-top:auto;display:flex;flex-direction:column;gap:8px}#addp .ap-none{margin:auto;color:var(--mu);text-align:center}
+#addp .ap-ft{display:flex;align-items:center;gap:16px;flex-wrap:wrap;min-height:22px;padding:10px 22px;border-top:1px solid var(--bd);background:var(--pn2);font-size:12.5px;color:var(--mu);flex:none}
+#addp .ap-ok{display:flex;align-items:center;gap:6px;color:var(--ok);font-weight:600}#addp .ap-keys{margin-left:auto}
+#addp.ap-drag{background:transparent;pointer-events:none}#addp.ap-drag .ap-dlg{opacity:0}
+.ap-ghost{position:fixed;left:0;top:0;z-index:310;pointer-events:none;margin:-40px 0 0 -60px;width:120px;padding:6px;border-radius:10px;background:var(--pn);border:1.5px solid var(--bd2);box-shadow:var(--shd);display:flex;flex-direction:column;align-items:center;gap:2px;font:600 11.5px/1.3 Inter,system-ui,sans-serif;color:var(--tx);opacity:.92;text-align:center}
+.ap-ghost img{max-width:100px;max-height:60px}.ap-ghost.ap-in{border-color:var(--ac)}
+@media(max-width:1180px){#addp .ap-rail{flex-basis:214px}#addp .ap-side{flex-basis:250px}#addp .ap-keys{display:none}}
+@media(max-height:720px){#addp.ap-w{padding:12px 24px}#addp .ap-side{padding:14px;gap:10px}#addp .ap-side .ap-big{height:112px}#addp .ap-side .ap-big img{max-height:96px}#addp .ap-side .ap-dl{gap:5px 14px}#addp .ap-hd{padding-top:12px;padding-bottom:12px}}
+@media(max-height:560px){#addp.ap-w{padding:8px}#addp .ap-side .ap-big{height:84px}#addp .ap-side .ap-big img{max-height:72px}#addp .ap-side p{display:none}}
+/* the bottom sheet */
+#addp.ap-n{align-items:flex-end;padding:0}
+#addp .ap-sheet{width:100%;max-width:720px;height:min(752px,calc(100% - 40px));background:var(--pn);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(16,32,26,.18);display:flex;flex-direction:column;overflow:hidden;position:relative;outline:none}
+#addp .ap-grab{width:40px;height:5px;border-radius:3px;background:var(--bd2);margin:8px auto 2px;flex:none}
+#addp .ap-shd{display:flex;align-items:center;gap:4px;padding:2px 8px 2px 18px;flex:none}#addp .ap-shd.ap-shd2{padding-left:6px}#addp .ap-shd .ap-tt{flex:1;min-width:0}#addp .ap-shd h1{font-size:21px;line-height:1.25}#addp .ap-shd2 h1{font-size:19px}
+#addp .ap-rx{width:44px;height:44px;border-radius:50%;border:0;background:var(--pn2);display:flex;align-items:center;justify-content:center;flex:none}
+#addp .ap-bk{width:44px;height:44px;border-radius:50%;border:0;background:transparent;display:flex;align-items:center;justify-content:center;flex:none}
+#addp .ap-psrch{padding:8px 16px 10px;flex:none}#addp .ap-psrch .ap-srch{border-radius:12px}#addp .ap-psrch[hidden],#addp .ap-pchips[hidden],#addp .ap-pft[hidden],#addp .ap-toast[hidden]{display:none}
+#addp .ap-pchips{display:flex;gap:8px;overflow-x:auto;padding:0 16px 10px;flex:none;scrollbar-width:none}#addp .ap-pchips::-webkit-scrollbar{display:none}
+#addp .ap-pchips .ap-chip{flex:none;height:36px;padding:0 14px;font-size:13px;white-space:nowrap}
+#addp .ap-pbody{flex:1;min-height:0;overflow:auto;border-top:1px solid var(--ib);overscroll-behavior:contain}
+#addp .ap-home{padding:14px 16px 24px}#addp .ap-home h2{margin:0 0 8px;font-size:13px;font-weight:700;color:var(--pre)}#addp .ap-home h2.ap-h2b{margin-top:20px}
+#addp .ap-rec{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:0 16px 2px;scrollbar-width:none}#addp .ap-rec::-webkit-scrollbar{display:none}
+#addp .ap-rc{flex:none;display:flex;align-items:center;gap:8px;height:44px;padding:0 14px 0 6px;border:1px solid var(--bd);border-radius:999px;background:var(--pn);font-size:13px;font-weight:600;white-space:nowrap}
+#addp .ap-rc>span{width:40px;height:32px;border-radius:999px;background:var(--cvbg);display:flex;align-items:center;justify-content:center;overflow:hidden}#addp .ap-rc img{max-width:32px;max-height:26px}#addp .ap-rc .ap-kic{width:28px;height:28px;border-radius:8px}#addp .ap-rc .ap-kic svg{width:16px;height:16px}
+#addp .ap-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#addp .ap-tile{display:flex;align-items:center;gap:10px;min-height:64px;padding:8px 10px;border:1px solid var(--bd);border-radius:12px;background:var(--pn);text-align:left}
+#addp .ap-tile .ap-ic{width:36px;height:36px;border-radius:9px}#addp .ap-tx{display:flex;flex-direction:column;min-width:0}#addp .ap-tl{font-size:13.5px;font-weight:700;line-height:1.25}#addp .ap-tc{font-size:12px;color:var(--mu)}
+#addp .ap-rows{padding:0 16px 90px}#addp .ap-rows h2{margin:14px 0 2px;font-size:12.5px;font-weight:700;color:var(--pre)}#addp .ap-rows h2 span{font-weight:500;color:var(--mu)}
+#addp .ap-row{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--ib)}
+#addp .ap-ro{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:68px;padding:8px 0;border:0;background:transparent;text-align:left}
+#addp .ap-rp{width:60px;height:50px;flex:none;border-radius:10px;background:var(--cvbg);display:flex;align-items:center;justify-content:center;overflow:hidden}#addp .ap-rp img{max-width:52px;max-height:42px}#addp .ap-rp .ap-kic{width:36px;height:36px;border-radius:9px}#addp .ap-rp .ap-kic svg{width:20px;height:20px}
+#addp .ap-rt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}#addp .ap-rt .ap-nm{font-size:14.5px}#addp .ap-rt .ap-wh{font-size:12.5px}#addp .ap-tg{font-size:11.5px;font-weight:600;color:var(--pre)}
+#addp .ap-plus{width:44px;height:44px;flex:none;border-radius:50%;border:1.5px solid var(--ac);background:var(--pn);color:var(--ac)!important;display:flex;align-items:center;justify-content:center}#addp .ap-plus:disabled{border-color:var(--bd2);color:var(--mu)!important}
+#addp .ap-det{padding:14px 18px 24px;display:flex;flex-direction:column;gap:14px}#addp .ap-det .ap-big{height:200px;border-radius:14px}#addp .ap-det .ap-big img{max-width:86%;max-height:172px}
+#addp .ap-det h2{margin:0 0 4px;font:800 24px/1.2 Archivo,Inter,system-ui,sans-serif;letter-spacing:-.3px}#addp .ap-det p{margin:0;color:var(--mu);font-size:14.5px}
+#addp .ap-det .ap-dl{gap:10px 16px;font-size:14px;padding:14px;border-radius:12px;background:var(--bg)}
+#addp .ap-pft{flex:none;padding:12px 16px 18px;border-top:1px solid var(--bd);background:var(--pn)}#addp .ap-pft .ap-add{width:100%;height:52px;border-radius:12px;font-size:15.5px}#addp .ap-pft .ap-sbox{height:52px;border-radius:12px}
+#addp .ap-toast{position:absolute;left:16px;right:16px;bottom:20px;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:#10201a;color:#fff;font-size:13.5px;font-weight:600;box-shadow:0 8px 24px rgba(16,32,26,.3);color:#fff}
+#addp .ap-toast svg{color:#4fd39a;flex:none}#addp .ap-toast.ap-up{bottom:96px}html[data-pf-theme=dark] #addp .ap-toast{background:#fafafa;color:#09090b}html[data-pf-theme=dark] #addp .ap-toast svg{color:#15803d}
+@media(min-width:560px){#addp .ap-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #insp{flex:0 1 auto;overflow-y:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 12px;background:var(--pn);border-top:1px solid var(--bd);color:var(--mu);font-size:12px;min-height:42px}
 #insp b{color:var(--tx)}#insp select,#insp input[type=number]{background:var(--pn);border:1px solid var(--bd2);border-radius:6px;padding:3px 6px}
 #insp button{background:var(--ib);border:0;border-radius:6px;padding:5px 10px;cursor:pointer}#insp button:disabled{opacity:.4;cursor:not-allowed}#insp button.sw{width:20px;height:20px;padding:0;border:2px solid var(--bd2);border-radius:99px}
@@ -157,7 +250,7 @@ html,body{overflow-x:hidden}
 <section id="circPane"><div id="cwrap"><div class="zm" id="czm" title="Circuit zoom (also the mouse wheel or two fingers; drag an empty spot to move the view)"><button data-z="-1" aria-label="Zoom out">&minus;</button><output id="zmCircV" title="Back to 100%">100%</output><button data-z="1" aria-label="Zoom in">+</button><button data-z="0" aria-label="Fit the board" title="Fit the board (100%, centred)">&#10530;</button></div><svg id="cv" viewBox="0 0 760 520" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Circuit canvas"><g id="cvb" pointer-events="none"></g><g id="cvd"></g></svg>
 <div id="lockb"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 7h8v7H4zM6 7V5a2 2 0 0 1 4 0v2" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>Circuit locked while running<span class="lk"> · press Stop to edit</span></div>
 <div id="hint">Click a pin to start a wire, click empty spots to bend it, click the target pin to finish</div>
-<div id="pmenu"><input id="q" placeholder="Search parts…" autocomplete="off" aria-label="Search parts"><button class="pscr" id="pup" aria-label="Scroll the parts list up" title="Scroll up (hold to keep scrolling)">&#9650;</button><div id="pl"></div><button class="pscr" id="pdn" aria-label="Scroll the parts list down" title="Scroll down (hold to keep scrolling)">&#9660;</button></div>
+
 <button id="plus" title="Add a part" aria-label="Add a part">+</button></div><div id="insp"></div></section></main>
 <section id="dock"><div id="dgrip" role="separator" aria-orientation="horizontal" aria-label="Resize the bottom panel" tabindex="0" title="Drag to resize the panel · double-click: back to the default"></div><div id="dtabs"><button class="tb a" data-d="serial">Serial Monitor</button><button class="tb" data-d="regs">CPU Registers</button><button class="tb" data-d="logic">Logic Analyzer</button><button class="tb" data-d="scope">Oscilloscope</button><button class="tb" data-d="dma" id="dmaTab" style="display:none">DMA</button><button class="tb" data-d="i2c">I²C Monitor</button><button class="tb" data-d="build">Build Log</button><span class="sp"></span><div class="zm" id="zmDock" title="Panel text size (also Ctrl + mouse wheel over the panel)"><button data-z="-1" aria-label="Smaller panel text">&minus;</button><output id="zmDockV" title="Back to 100%">100%</output><button data-z="1" aria-label="Larger panel text">+</button></div><button class="tb" id="dmin" title="Collapse / expand">&#9662;</button></div>
 <div id="dp"><div class="dpane a" id="p-serial"><div id="con"></div><div id="sr"><input id="si" placeholder="Send to Serial (USART1)…" autocomplete="off"><select id="sbaud" title="Serial Monitor baud rate: like a real terminal it must match the rate your program uses" aria-label="Serial Monitor baud rate"></select><select id="sfmt" title="Serial Monitor frame format (data bits, parity, stop bits): like a real terminal it must match the format your program uses" aria-label="Serial Monitor frame format"></select><button id="sb">Send</button></div></div>
@@ -191,6 +284,7 @@ html,body{overflow-x:hidden}
      flashAlias                     optional: address that also maps the start of flash (boot alias)
      ramBase, ramSize               main RAM
      ramBanks                       optional extra RAM banks [{base,size}] (e.g. LPC1768 AHB SRAM)
+     bitband                        false for a core without bit-banding (default: on, as on every Cortex-M3)
      ramSeed, ramZero               power-on RAM pattern seed; ramZero (or T.ramZero = true before reset) = all zeros instead (reference tests)
      periphRanges                   optional extra peripheral windows below 0x40000000 [[lo,hi]] (e.g. LPC1768 GPIO at 0x2009C000)
      prioBits                       implemented NVIC priority bits (default 4; LPC1768 has 5)
@@ -246,11 +340,22 @@ function CortexM(host,cfg){
  const rdMem=(m,o,n)=>n==4?(m[o]|m[o+1]<<8|m[o+2]<<16|m[o+3]<<24)>>>0:n==2?m[o]|m[o+1]<<8:m[o];
  const wrMem=(m,o,n,v)=>{m[o]=v;if(n>1){m[o+1]=v>>8;if(n>2){m[o+2]=v>>16;m[o+3]=v>>24}}};
 const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return false};
+ // Bit-banding (ARMv7-M / Cortex-M3 TRM "Bit-banding"): each word of the alias regions 0x2200_0000-0x23FF_FFFF and 0x4200_0000-0x43FF_FFFF stands for
+ // one bit of the first 1 MB of SRAM (0x2000_0000) or of peripherals (0x4000_0000): alias = base + byte_offset x 32 + bit x 4. A read gives the bit
+ // (0 or 1); a write sets or clears it with a read-modify-write of the target (bit 0 of the value written; the core does it as one locked transfer).
+ // The target access has the size of the alias access (byte, halfword or word), so a word alias access reads and writes the whole target word: on a
+ // peripheral that is a real read (its side effects happen) and a write of all the other bits as they were read, as on the real chip.
+ const BB=cfg.bitband!==false,inBB=a=>BB&&((a-0x22000000)>>>0<0x2000000||(a-0x42000000)>>>0<0x2000000);
+ const bbT=(a,n)=>{const base=a>=0x42000000?0x40000000:0x20000000,off=(a-(base+0x2000000))>>>0,byte=off>>>5,bit=(off>>>2)&7,al=byte&~(n-1);
+  return{t:(base+al)>>>0,b:(byte-al)*8+bit}};
+ const bbRd=(a,n)=>{const x=bbT(a,n);return(T.rd(x.t,n)>>>x.b)&1};
+ const bbWr=(a,n,v)=>{const x=bbT(a,n),o=T.rd(x.t,n)>>>0,m=(1<<x.b)>>>0;T.wr(x.t,n,(v&1?o|m:o&~m)>>>0)};
  // UsageFault UNALIGNED: LDM / STM / LDRD / STRD / LDREX / STREX always (T.alignAll), LDR / STR / LDRH / STRH only with CCR.UNALIGN_TRP
  const unal=(a,n)=>{if(T.inExec&&n>1&&(a&(n-1))&&(T.alignAll||(T.scb.ccr&8)))T.usage(24,'an unaligned '+n+'-byte access to 0x'+a.toString(16).toUpperCase()+(T.alignAll?' by an instruction that needs word alignment (LDM, STM, LDRD, STRD, LDREX, STREX)':' with CCR.UNALIGN_TRP set'))};
  T.alignAll=false;
  T.rd=function(a,n){a>>>=0;if(n>1&&(a&(n-1)))unal(a,n);
   if((a-RB)>>>0<RS)return rdMem(T.ram,a-RB,n);
+  if(inBB(a))return bbRd(a,n);
   if((a-FB)>>>0<FS)return rdMem(T.flash,a-FB,n);
   if(AL>=0&&(a-AL)>>>0<FS)return rdMem(T.flash,a-AL,n);
   for(const b of T.banks)if((a-b.base)>>>0<b.size)return rdMem(b.data,a-b.base,n);
@@ -258,6 +363,7 @@ const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return
   return T.berr(a,false,n)};
  T.wr=function(a,n,v){a>>>=0;if(n>1&&(a&(n-1)))unal(a,n);
   if((a-RB)>>>0<RS){wrMem(T.ram,a-RB,n,v);return}
+  if(inBB(a)){bbWr(a,n,v);return}
   for(const b of T.banks)if((a-b.base)>>>0<b.size){wrMem(b.data,a-b.base,n,v);return}
   if(a>=0x40000000||inHi(a)){T.pwr(a,n,n==1?v&255:n==2?v&0xFFFF:v>>>0);return}
   if((a-FB)>>>0<FS||(AL>=0&&(a-AL)>>>0<FS)){if(T.flashWr)T.flashWr(a,n,v);return}   // the chip's flash interface decides (STM32F1: FPEC programming)
@@ -3212,24 +3318,363 @@ addEventListener('pointerup',e=>{
  drag=null;dragH=null;parts.forEach(t=>{const w=Math.max(0,45-(performance.now()-(t.dt||0)));if(t.down){setTimeout(()=>{t.down=false;draw()},w)}if(t.kptr){t.kptr=false;setTimeout(()=>{t.kdown=[];draw()},w)}})});
 
 $('insp').addEventListener('click',e=>{const b=e.target.closest('[data-sact]');if(!b)return;const t=sel&&sel.k=='p'&&part(sel.id),sp=t&&I2CD[t.type];if(sp&&sp.act)sp.act(t,devOf(t),b.dataset.sact)});
-// ---------- parts menu (+)
-function menu(){const q=$('q').value.toLowerCase();$('pl').innerHTML=CAT.filter(c=>partOk(c[0])&&(c[1]+c[2]).toLowerCase().includes(q)).map(c=>`<button data-add="${c[0]}">${c[1]}<span>${c[2]}</span></button>`).join('')||'<div style="padding:6px;color:var(--mu)">No parts found</div>';$('pl').scrollTop=0;pScroll()}
-// the list scrolls inside the menu (wheel, touch, scrollbar); the arrow buttons show only when there is more than fits, and scroll a page per click or keep going while held
-function pScroll(){const l=$('pl');$('pup').hidden=$('pdn').hidden=true;/* measure without the arrows: they take room themselves */const more=l.scrollHeight>l.clientHeight+1;$('pup').hidden=$('pdn').hidden=!more;$('pup').disabled=l.scrollTop<=0;$('pdn').disabled=l.scrollTop+l.clientHeight>=l.scrollHeight-1}
-$('pl').addEventListener('scroll',pScroll);addEventListener('resize',()=>{if($('pmenu').classList.contains('on')){pPlace();pScroll()}});
-for(const [id,dir] of [['pup',-1],['pdn',1]]){const b=$(id);let t=null;const stop=()=>{clearTimeout(t);clearInterval(t);t=null};
- const step=n=>{const l=$('pl');l.scrollTop+=dir*n;pScroll()};
- b.addEventListener('pointerdown',e=>{if(b.disabled)return;e.preventDefault();step(Math.max(40,$('pl').clientHeight-40));stop();let v=30;t=setTimeout(()=>{t=setInterval(()=>{step(v);v=Math.min(90,v+4);if(b.disabled)stop()},40)},350)});
- b.addEventListener('pointerup',stop);b.addEventListener('pointerleave',stop);b.addEventListener('pointercancel',stop);
- b.addEventListener('keydown',e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();step(Math.max(40,$('pl').clientHeight-40))}})}
-// place the menu above the + button: inside the circuit area when it has room, otherwise over the bar above it (a short circuit area under a tall bottom panel)
-function pPlace(){const m=$('pmenu');if(!m.classList.contains('on'))return;const p=$('plus').getBoundingClientRect(),w=$('cwrap').getBoundingClientRect();
- m.style.right=Math.max(8,innerWidth-p.right)+'px';let room=p.top-w.top-16;if(room<300)room=Math.max(room,Math.min(p.top-16,420));
- if(room>=150){m.style.top='auto';m.style.bottom=(innerHeight-p.top+8)+'px';m.style.maxHeight=room+'px'}else{m.style.bottom='auto';m.style.top='8px';m.style.maxHeight=Math.max(150,innerHeight-16)+'px'}}
-$('plus').onclick=e=>{e.stopPropagation();if(locked())return;$('pmenu').classList.toggle('on');pPlace();$('q').value='';menu();$('q').focus()};
-addEventListener('keydown',e=>{if(e.key=='Escape'&&$('pmenu').classList.contains('on'))$('pmenu').classList.remove('on')});
-$('pmenu').addEventListener('click',e=>e.stopPropagation());$('q').addEventListener('input',menu);addEventListener('click',()=>$('pmenu').classList.remove('on'));
-$('pl').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b||locked())return;const ty=b.dataset.add,id=ty+(++cnt);const pp=BRD.addPos?BRD.addPos(ty,cnt):DEVPOS[ty]||[380+(cnt%2)*40,80+(cnt%5)*80];parts.push({id,type:ty,x:pp[0],y:pp[1],rot:0,val:2048,pos:0,kdown:[],attrs:defAttrs(ty)});sel={k:'p',id};$('pmenu').classList.remove('on');draw();if(ty=='dso'||ty=='cro')setDock('scope')});
+// ---------- the parts library's catalogue (used by parts-menu.js): every part PinForge has or plans, in the order the library shows them.
+// One line a part:  category | sub-group | type | name | what it does | connects by (+ between) | supply | how it connects (only when "connects by" is empty)
+// type = the part's id in CAT (src/parts/*): a part with a type is ready to use; a line without one is planned and shows as "coming soon".
+// A part in CAT that has no line here still shows (in the category its CAT group points to), so a new part never goes missing from the library.
+const PK_CATS=[
+ {id:'inputs',label:'Buttons and inputs',icon:'M4 4h16v16H4z M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0'},
+ {id:'lights',label:'LEDs and sound',icon:'M9 18h6 M10 21h4 M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z'},
+ {id:'displays',label:'Displays',icon:'M3 5h18v12H3z M8 21h8 M12 17v4'},
+ {id:'sensors',label:'Sensors',icon:'M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M7.8 7.8a6 6 0 0 0 0 8.4 M16.2 7.8a6 6 0 0 1 0 8.4 M4.9 4.9a10 10 0 0 0 0 14.2 M19.1 4.9a10 10 0 0 1 0 14.2'},
+ {id:'motors',label:'Motors and actuators',icon:'M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0 M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M12 2v3 M22 12h-3'},
+ {id:'memory',label:'Memory and clocks',icon:'M7 3h7l4 4v14H7z M10 7v3 M13 7v3'},
+ {id:'chips',label:'Chips and converters',icon:'M6 6h12v12H6z M9 2v4 M15 2v4 M9 18v4 M15 18v4 M2 9h4 M2 15h4 M18 9h4 M18 15h4'},
+ {id:'comms',label:'Communication',icon:'M12 20v-5 M8.5 11.5a5 5 0 0 1 7 0 M5.5 8.5a9 9 0 0 1 13 0 M11 15a1 1 0 1 0 2 0a1 1 0 1 0-2 0'},
+ {id:'power',label:'Power',icon:'M13 2L4 14h7l-1 8 9-12h-7z'},
+ {id:'passive',label:'Passive parts',icon:'M2 12h4l2-4 3 8 3-8 3 8 2-4h3'},
+ {id:'instruments',label:'Instruments',icon:'M3 4h18v16H3z M6 14l3-5 3 7 3-5 3 3'}];
+// where a CAT group lands when its part has no line below
+const PK_GROUP={'Output':'lights','Input':'inputs','Buttons and inputs':'inputs','Display':'displays','Sensors':'sensors','I²C devices':'chips','SPI devices':'chips',
+ 'Motors and actuators':'motors','Communication':'comms','Power':'power','Passive':'passive','Instrument':'instruments'};
+const PK_ROWS=`inputs||btn|Pushbutton|Momentary push switch|GPIO|
+inputs||sw|Slide switch|On/off slide switch|GPIO|
+inputs||pot|Potentiometer|Turn knob, variable voltage|Analog|3.3–5 V
+inputs||kp|Keypad 4×4|16-key matrix keypad|GPIO|
+inputs||ec11|Rotary encoder (EC11)|Endless knob with a push|GPIO|3.3–5 V
+inputs|||Keypad 4×3|12-key phone keypad|GPIO|
+inputs|||Joystick (2-axis)|Two pots and a button|Analog+GPIO|3.3–5 V
+inputs|||Toggle switch|Panel on/off switch|GPIO|
+inputs|||DIP switch (8-way)|Eight setting switches|GPIO|
+inputs|||Limit switch|End stop for machines|GPIO|
+inputs|||Emergency stop button|Latching red stop button|GPIO|
+inputs|||MPR121 touch controller|12 capacitive touch pads|I²C|3.3 V
+lights||led|LED|Single light, any colour|GPIO+PWM|
+lights||rgb|RGB LED|Mix any colour with PWM|PWM|
+lights||bar|LED bar graph|Ten LEDs in a row|GPIO|
+lights||buzz|Buzzer|Beeps and tones|GPIO+PWM|3.3–5 V
+lights|||WS2812B LED strip|Addressable colour LEDs|GPIO|5 V
+lights|||APA102 LED strip|Addressable LEDs on SPI|SPI|5 V
+lights|||Speaker + PAM8403 amp|Plays sound from PWM or DAC|PWM+Analog|5 V
+lights|||Traffic light module|Red, amber and green LEDs|GPIO|3.3–5 V
+lights|||IR transmitter LED|Sends remote-control codes|PWM|
+lights|||Stack light (tower lamp)|Machine status lamp|GPIO|24 V
+displays||lcd|LCD 16×2 (HD44780)|Two lines of text|GPIO|5 V
+displays||lcdi2c|LCD 16×2 with I²C backpack|Text LCD on two wires|I²C|5 V
+displays||seg7|7-segment digit|One number digit|GPIO|
+displays||seg4|4-digit 7-segment|Multiplexed number display|GPIO|
+displays||oled|OLED 128×64 (SSD1306)|Small graphic screen|I²C|3.3–5 V
+displays||tft7735|ST7735 1.8" TFT|128×160 colour screen|SPI|3.3 V
+displays||tft9341|ILI9341 2.8" TFT|240×320 colour screen|SPI|3.3 V
+displays||max7219seg|MAX7219 8-digit 7-segment|Eight digits on SPI|SPI|5 V
+displays||max7219m1|MAX7219 8×8 matrix|64-dot LED matrix|SPI|5 V
+displays||max7219m4|MAX7219 4× 8×8 matrix|Scrolling text panel|SPI|5 V
+displays|||LCD 20×4 (HD44780)|Four lines of text|GPIO+I²C|5 V
+displays|||TM1637 4-digit display|Clock display on two wires|GPIO|3.3–5 V
+displays|||SH1106 OLED 1.3"|Larger graphic OLED|I²C|3.3–5 V
+displays|||SSD1351 colour OLED|128×128 colour OLED|SPI|3.3 V
+displays|||ST7789 1.54" IPS|240×240 colour screen|SPI|3.3 V
+displays|||ILI9488 3.5" TFT|320×480 colour screen|SPI|3.3 V
+displays|||E-paper 2.9" (SSD1680)|Keeps its image without power|SPI|3.3 V
+displays|||ST7920 graphic LCD|128×64 dot LCD|SPI|5 V
+displays|||HT16K33 14-segment|Four letters or numbers|I²C|3.3–5 V
+sensors|Temperature and humidity|dht11|DHT11|Temperature and humidity|GPIO|3.3–5 V
+sensors|Temperature and humidity|dht22|DHT22|Accurate temperature and humidity|GPIO|3.3–5 V
+sensors|Temperature and humidity|ntc|NTC thermistor module|Analog temperature|Analog|3.3–5 V
+sensors|Temperature and humidity|bme280|BME280|Temperature, humidity, pressure|I²C|3.3 V
+sensors|Temperature and humidity|bmp280|BMP280|Temperature and air pressure|I²C|3.3 V
+sensors|Temperature and humidity|ds18b20|DS18B20|Waterproof temperature probe|1-Wire|3.0–5.5 V
+sensors|Temperature and humidity||SHT31|Precise humidity sensor|I²C|3.3 V
+sensors|Temperature and humidity||LM35|Analog temperature chip|Analog|4–30 V
+sensors|Temperature and humidity||MAX31865 + PT100|Industrial RTD probe|SPI|3.3 V
+sensors|Temperature and humidity||MAX31855 thermocouple|Up to 1350 °C|SPI|3.3 V
+sensors|Light and colour|ldr|LDR module|Light level, analog and digital|Analog+GPIO|3.3–5 V
+sensors|Light and colour|bh1750|BH1750|Light level in lux|I²C|3.3–5 V
+sensors|Light and colour||TSL2591|High-range light sensor|I²C|3.3 V
+sensors|Light and colour||TCS34725|Colour sensor|I²C|3.3 V
+sensors|Distance and motion|hcsr04|HC-SR04|Ultrasonic distance, 2–400 cm|GPIO|5 V
+sensors|Distance and motion|pir|PIR (HC-SR501)|Notices people moving|GPIO|5 V
+sensors|Distance and motion|irobst|IR obstacle sensor (FC-51)|Sees an object a few cm away|GPIO|3.3–5 V
+sensors|Distance and motion||VL53L0X|Laser distance, up to 2 m|I²C|3.3 V
+sensors|Distance and motion||Sharp GP2Y0A21|IR distance, 10–80 cm|Analog|5 V
+sensors|Distance and motion||JSN-SR04T|Waterproof ultrasonic distance|GPIO|5 V
+sensors|Distance and motion||TF-Luna lidar|Lidar distance, up to 8 m|UART+I²C|5 V
+sensors|Position and orientation|mpu6050|MPU-6050|Accelerometer and gyro|I²C|3.3–5 V
+sensors|Position and orientation||ADXL345|3-axis accelerometer|I²C+SPI|3.3 V
+sensors|Position and orientation||BNO055|Absolute orientation|I²C|3.3 V
+sensors|Position and orientation||QMC5883L|Compass|I²C|3.3 V
+sensors|Position and orientation||AS5600|Magnetic angle sensor|I²C+Analog|3.3–5 V
+sensors|Position and orientation||A3144 Hall sensor|Notices a magnet|GPIO|3.3–5 V
+sensors|Gas and air||SCD40|CO₂ sensor|I²C|3.3 V
+sensors|Gas and air||SGP30|Air quality (TVOC)|I²C|3.3 V
+sensors|Gas and air||PMS5003|Dust particles (PM2.5)|UART|5 V
+sensors|Gas and air||MQ-2 gas sensor|Smoke and flammable gas|Analog+GPIO|5 V
+sensors|Current and power||INA219|Current and voltage|I²C|3.3–5 V
+sensors|Current and power||ACS712|Hall-effect current sensor|Analog|5 V
+sensors|Current and power||ZMPT101B|Mains voltage sensor|Analog|5 V
+sensors|Current and power||PZEM-004T|Energy meter|UART|5 V
+sensors|Force and pressure|hx711|HX711 load-cell amplifier|Reads a load cell, 24-bit|GPIO|2.6–5.5 V
+sensors|Force and pressure|loadcell|Load cell (50 kg)|Strain-gauge weight sensor|||Wires to an HX711
+sensors|Force and pressure||FSR 402|Force-sensing resistor|Analog|
+sensors|Force and pressure||Pressure transducer|0–1.2 MPa, 0.5–4.5 V out|Analog|5 V
+sensors|Liquid|yfs201|YF-S201 flow sensor|Water flow pulses|GPIO|5–24 V
+sensors|Liquid||Float switch|Tank level switch|GPIO|
+sensors|Liquid||Capacitive soil moisture|How wet the soil is|Analog|3.3–5 V
+sensors|Liquid||pH sensor module|Acidity of water|Analog|5 V
+sensors|Sound||MAX4466 microphone|Analog microphone|Analog|3.3–5 V
+sensors|Sound||INMP441 microphone|Digital I²S microphone|I²S|3.3 V
+sensors|Identification|rc522|RC522 RFID reader|Reads 13.56 MHz cards and tags|SPI|3.3 V
+sensors|Identification||R307 fingerprint|Fingerprint reader|UART|5 V
+motors||servo|Servo motor (SG90)|Turns to an angle|PWM|5 V
+motors||dcmotor|DC motor (TT gear)|Gear motor, 200 rpm|Power|3–6 V
+motors||l298n|L298N motor driver|Drives two DC motors|GPIO+PWM|5–35 V
+motors||stepper|28BYJ-48 + ULN2003|Small stepper motor|GPIO|5 V
+motors||relay|Relay module|Switches a load on and off|GPIO|5 V
+motors||vibmotor|Vibration motor module|Buzzing motor|PWM|3.3–5 V
+motors||a4988|A4988 stepper driver|Steps a motor on STEP and DIR|GPIO|8–35 V motor
+motors||nema17|NEMA 17 stepper motor|1.8° a step, 1.7 A|||Wires to a stepper driver
+motors|||DRV8825|Stepper driver, 1/32 step|GPIO|8–45 V
+motors|||TB6612FNG|Dual DC motor driver|GPIO+PWM|2.7–5.5 V
+motors|||BTS7960|43 A motor driver|PWM|6–27 V
+motors|||PCA9685 servo driver|16 PWM channels|I²C|3.3–5 V
+motors|||4-channel relay module|Four switched loads|GPIO|5 V
+motors|||Solid-state relay|Silent AC switching|GPIO|3–32 V
+motors|||Solenoid valve|Opens and closes water flow|GPIO|12 V
+motors|||BLDC motor + ESC|Brushless motor|PWM|7–12 V
+motors|||Submersible pump|Small DC water pump|PWM|5 V
+motors|||Linear actuator|Pushes and pulls|GPIO|12 V
+memory||at24|AT24Cxx EEPROM|Keeps data without power|I²C|1.8–5.5 V
+memory||w25q|W25Q SPI flash|Megabytes of storage|SPI|3.3 V
+memory||sdcard|SD card|Files on a memory card|SPI|3.3 V
+memory||ds3231|DS3231 RTC module|Accurate clock and EEPROM|I²C|3.3–5 V
+memory||ds1307|DS1307 RTC|Clock with a backup battery|I²C|5 V
+memory|||MB85RC256 FRAM|Fast memory that never wears out|I²C|3.3–5 V
+memory|||23LC1024 SRAM|128 KB of extra RAM|SPI|3.3–5 V
+memory|||PCF8563 RTC|Low-power clock|I²C|3.3 V
+chips||hc595|74HC595 shift register|8 more outputs|SPI|3.3–5 V
+chips||mcp3008|MCP3008 ADC|8 more analog inputs|SPI|3.3–5 V
+chips|||74HC165 shift register|8 more inputs|SPI|3.3–5 V
+chips|||PCF8574 I/O expander|8 pins on I²C|I²C|3.3–5 V
+chips|||MCP23017 I/O expander|16 pins on I²C|I²C|3.3–5 V
+chips|||ADS1115 ADC|16-bit analog inputs|I²C|3.3–5 V
+chips|||MCP4725 DAC|Analog voltage out|I²C|3.3–5 V
+chips|||CD4051 analog mux|8 inputs to 1 pin|GPIO+Analog|3.3–5 V
+chips|||TCA9548A I²C mux|Eight I²C buses|I²C|3.3–5 V
+chips|||Level shifter (BSS138)|3.3 V to 5 V signals|GPIO|3.3–5 V
+chips|||PC817 optocoupler|Isolated input|GPIO|
+comms||hc05|HC-05 Bluetooth|Wireless serial to a phone|UART|3.6–6 V
+comms||neom8n|NEO-M8N GPS|Position and time|UART|3.3–5 V
+comms||irrecv|VS1838B IR receiver|Reads remote controls|GPIO|2.7–5.5 V
+comms||irremote|IR remote control|21 keys, NEC codes|||Infrared, to the IR receiver
+comms|||MAX485 RS-485|Long-cable networks|UART|5 V
+comms|||SN65HVD230 CAN|Car and machine bus|CAN|3.3 V
+comms|||MAX3232 RS-232|PC serial port|UART|3.3–5 V
+comms|||CH340 USB to serial|Talk to a computer|UART|5 V
+comms|||nRF24L01 radio|2.4 GHz radio link|SPI|3.3 V
+comms|||LoRa SX1278 (Ra-02)|Long-range radio|SPI|3.3 V
+comms|||SIM800L GSM|SMS and calls|UART|4 V
+comms|||W5500 Ethernet|Wired network|SPI|3.3 V
+power||psu5|5 V supply|For 5 V parts|Power|5 V
+power||dcsup|DC supply / battery|1–30 V source|Power|1–30 V
+power|||AMS1117 3.3 V regulator|5 V in, 3.3 V out|Power|4.5–12 V
+power|||LM2596 buck converter|Steps voltage down|Power|4–40 V
+power|||MT3608 boost converter|Steps voltage up|Power|2–24 V
+power|||18650 cell + TP4056|Rechargeable battery|Power|3.7 V
+passive||res|Resistor|Limits current|||Two legs
+passive|||Capacitor|Stores charge, smooths supply|||Two legs
+passive|||Diode (1N4007)|Lets current flow one way|||Two legs
+passive|||Zener diode|Holds a fixed voltage|||Two legs
+passive|||NPN transistor (2N2222)|Small electronic switch|||Three legs
+passive|||N-MOSFET (IRLZ44N)|Switches big loads|||Three legs
+passive|||Fuse|Protects against shorts|||Two legs
+instruments||la|Logic analyzer|8 digital channels|||Probes on any pin
+instruments||dso|Oscilloscope (DSO)|4-channel digital scope|||Probes on any pin
+instruments||cro|Oscilloscope (CRO)|2-channel analog scope|||Probes on any pin
+instruments|||Multimeter|Volts, amps and ohms|||Probes on any pin
+instruments|||Function generator|Sine, square and triangle waves|||Probes on any pin`;
+// ---------- Add a part (+): the parts library (the "Parts library" design of 15 Dec 2026)
+// Wide windows: a dialog with the categories on the left, a card with a picture for every part in the middle and the chosen part on the right
+// (Add to circuit, double-click a card, Enter, or drag a card onto the circuit). Narrow windows (phones, under 900 px): a bottom sheet with three
+// screens: types -> a list -> one part, a round + on every row. The dialog stays open after an add, so several parts go in one visit.
+// Ready parts are the ones in CAT (src/parts/*); the rest of the catalogue (parts-catalog.js) shows as "coming soon". The pictures are the
+// simulator's own drawings (partSvg), made once per page, so a card always looks like the part on the circuit.
+const AP={on:false,wide:true,cat:null,q:'',iface:'any',sel:'',added:'',scr:'home',from:'home',sub:'all',soon:true,drag:null,toastT:0};
+try{AP.soon=localStorage.getItem('pf-parts-soon')!=='0'}catch(e){}
+const AP_W=900,AP_START=['led','btn','oled','hcsr04','servo'],apPic={};let apAll=null;
+const apRoot=document.createElement('div');apRoot.id='addp';apRoot.hidden=true;document.body.appendChild(apRoot);
+const apE=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const apIco=(d,s=16,w=2)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const AP_I={find:'M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0 M21 21l-5-5',x:'M6 6l12 12 M18 6L6 18',plus:'M12 5v14 M5 12h14',ok:'M5 12l5 5 9-10',back:'M15 5l-7 7 7 7',
+ recent:'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M12 7v5l3 2',all:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z'};
+// ---- the catalogue: PK_ROWS + every CAT part without a row
+function apParts(){if(apAll)return apAll;const used=new Set(),cm={};PK_CATS.forEach(c=>cm[c.id]=c);
+ apAll=PK_ROWS.trim().split('\n').map((l,i)=>{const f=l.split('|'),ty=f[2]&&D[f[2]]?f[2]:'';if(ty)used.add(ty);
+  return{key:ty||'soon'+i,cat:f[0],sub:f[1]||'',ty,name:f[3],what:f[4],ifaces:f[5]?f[5].split('+'):[],volts:f[6]||'',conn:f[7]||'',c:cm[f[0]]}});
+ CAT.forEach(c=>{if(used.has(c[0])||!D[c[0]])return;const k=PK_GROUP[c[2]]||'chips',d=D[c[0]];
+  apAll.push({key:c[0],cat:k,sub:k=='sensors'?'Other sensors':'',ty:c[0],name:c[1],what:c[2],ifaces:d.i2c?['I²C']:d.spi?['SPI']:['GPIO'],volts:'',conn:'',c:cm[k]})});
+ apAll.forEach(p=>{p.ready=!!p.ty;p.long=p.ty?(CAT.find(c=>c[0]==p.ty)||[])[1]||'':''});return apAll}
+const apBy=k=>apParts().find(p=>p.key==k);
+const apOkOn=(b,t)=>!b.noParts.has(t)&&!(b.noI2C&&D[t]&&D[t].i2c)&&!(b.noSPI&&D[t]&&D[t].spi);
+function apBoards(p){const BN2={bluepill:'Blue Pill',lpc1768:'LPC1768'},all=Object.values(BOARDS),nm=b=>BN2[b.id]||b.name;
+ if(!p.ready)return p.ifaces.includes('I²S')?'LPC1768 only':all.length==2?all.map(nm).join(' and '):'All boards';
+ const ok=all.filter(b=>apOkOn(b,p.ty)).map(nm);if(!ok.length)return'No board yet';
+ if(ok.length==all.length)return ok.length<=3?ok.slice(0,-1).join(', ')+(ok.length>1?' and ':'')+ok[ok.length-1]:'All boards';return ok.join(', ')+' only'}
+const apConn=p=>p.ifaces.length?p.ifaces.join(', '):p.conn||'Two or three legs';
+const apTags=p=>p.ifaces.concat(p.volts?[p.volts]:[]);
+const apWhere=p=>p.c.label+(p.sub?' · '+p.sub:'');
+const apNorm=t=>String(t).toLowerCase().replace(/²/g,'2').replace(/₂/g,'2').replace(/×/g,'x');
+function apMatch(p,q){const t=apNorm([p.name,p.what,p.sub,p.ifaces.join(' '),p.c.label,p.long,p.ty].join(' '));return apNorm(q).split(/\s+/).filter(Boolean).every(w=>t.includes(w))}
+// ---- recently used (this browser)
+function apRecent(){let r=[];try{r=JSON.parse(localStorage.getItem('pf-parts-recent')||'[]')}catch(e){}return Array.isArray(r)?r.filter(t=>typeof t=='string'&&D[t]):[]}
+function apRemember(t){const r=apRecent().filter(x=>x!==t);r.unshift(t);try{localStorage.setItem('pf-parts-recent',JSON.stringify(r.slice(0,8)))}catch(e){}}
+const apRecentParts=()=>{const r=apRecent();return(r.length?r:AP_START).map(apBy).filter(Boolean)};
+// ---- pictures: each ready part drawn alone by partSvg, run-time notes ("no power", "stopped", …) left out, screens shown dark, then cut to its outline
+const AP_ST=/^(no power|silent|stopped|\d+%|COM.NC closed|A: off · B: off|[\d.]+° · \d+ steps|\d+° no power|R 0  W 0  -|wire VCC to 3V3 and GND)$|not powered/;
+function apPics(){const need=apParts().filter(p=>p.ready&&!(p.ty in apPic));if(!need.length)return;
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('style','position:absolute;left:-9999px;top:0;width:2000px;height:2000px;visibility:hidden');document.body.appendChild(svg);
+ let f=null;try{f=netf()}catch(e){}
+ for(const p of need){const t={id:'__ap_'+p.ty,type:p.ty,x:0,y:0,rot:0,val:2048,pos:0,kdown:[],down:false,attrs:defAttrs(p.ty)};let h='';
+  try{h=partSvg(t,f)}catch(e){h=''}delete DV[t.id];apPic[p.ty]='';if(!h)continue;
+  const g=document.createElementNS(ns,'g');try{g.innerHTML=h}catch(e){continue}svg.appendChild(g);
+  g.querySelectorAll('text').forEach(x=>{if(!AP_ST.test(x.textContent.trim()))return;const pr=x.previousElementSibling;if(pr&&pr.tagName=='rect'&&pr.getAttribute('fill')=='#1e2228'&&pr.getAttribute('height')=='11')pr.remove();x.remove()});
+  g.querySelectorAll('foreignObject').forEach(fo=>{const r=document.createElementNS(ns,'rect');['x','y','width','height'].forEach(a=>r.setAttribute(a,fo.getAttribute(a)||0));r.setAttribute('fill','#0b0f14');fo.replaceWith(r)});
+  let bb=null;try{const r=g.getBBox();if(r&&r.width>0&&r.height>0)bb=[r.x,r.y,r.width,r.height]}catch(e){}
+  if(!bb&&D[p.ty].box)bb=D[p.ty].box.slice(0,4);if(!bb)continue;
+  const vb=[bb[0]-6,bb[1]-6,bb[2]+12,bb[3]+12].map(v=>Math.round(v*10)/10);let body='';
+  try{const xs=new XMLSerializer();body=[...g.childNodes].map(n=>xs.serializeToString(n)).join('')}catch(e){}
+  if(body)apPic[p.ty]='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${vb.join(' ')}" font-family="Inter, Arial, sans-serif">${body}</svg>`)}
+ svg.remove()}
+const apImg=p=>{const u=p.ready&&apPic[p.ty];return u?`<img src="${u}" alt="" draggable="false">`:`<span class="ap-kic" data-pc="${p.cat}">${apIco(p.c.icon,24,1.8)}</span>`};
+// ---- opening, closing, adding
+function apOpen(){if(locked())return;if(AP.cat==null)AP.cat=apRecent().length?'recent':'all';
+ Object.assign(AP,{on:true,q:'',added:'',drag:null,scr:'home',from:'home',sub:'all',wide:innerWidth>=AP_W});apPics();apBuild();apRoot.hidden=false;
+ if(AP.wide)$('apQ').focus();else apRoot.querySelector('.ap-sheet').focus()}
+function apClose(){if(!AP.on)return;if(AP.drag)apDragStop();AP.on=false;apRoot.hidden=true;apRoot.className='';apRoot.innerHTML='';clearTimeout(AP.toastT);try{$('plus').focus({preventScroll:true})}catch(e){}}
+function addPart(ty,at){const id=ty+(++cnt);const pp=at||(BRD.addPos?BRD.addPos(ty,cnt):DEVPOS[ty]||[380+(cnt%2)*40,80+(cnt%5)*80]);
+ parts.push({id,type:ty,x:pp[0],y:pp[1],rot:0,val:2048,pos:0,kdown:[],attrs:defAttrs(ty)});sel={k:'p',id};apRemember(ty);draw();if(ty=='dso'||ty=='cro')setDock('scope');return id}
+function apAdd(k,at){const p=apBy(k);if(!p||!p.ready||!partOk(p.ty)||locked())return null;const id=addPart(p.ty,at);AP.added=p.name;
+ if(AP.on){if(AP.wide){const o=$('apOk');if(o)o.innerHTML=`${apIco(AP_I.ok,16,2.4)} ${apE(p.name)} added to the circuit`}else apToast(p.name+' added to the circuit')}return id}
+function apToast(m){const t=$('apToast');if(!t)return;t.innerHTML=`${apIco(AP_I.ok,18,2.6)}<span>${apE(m)}</span>`;t.hidden=false;clearTimeout(AP.toastT);AP.toastT=setTimeout(()=>{t.hidden=true},2600)}
+function apBuild(){apRoot.className=AP.wide?'ap-w':'ap-n';apRoot.innerHTML=AP.wide?apShellW():apShellN();const q=$('apQ');if(q)q.value=AP.q;apDraw()}
+function apDraw(){if(!AP.on)return;apKeep(()=>AP.wide?apDrawW():apDrawN())}
+// redrawing replaces the buttons: the focus goes back to the same button (same data-…), else to the dialog itself, so the keys keep working
+function apKeep(fn){const a=document.activeElement;let s=null;if(a&&a!==document.body&&apRoot.contains(a)&&a.id!='apQ'){const k=['cat','chip','key','tile','sub','open','add','soon','back','close'].find(k=>k in a.dataset);if(k)s=`[data-${k}="${CSS.escape(a.dataset[k])}"]`}
+ fn();if(!AP.on)return;const now=document.activeElement;if(now&&now!==document.body&&apRoot.contains(now))return;const el=s&&apRoot.querySelector(s);
+ if(el)el.focus({preventScroll:true});else{const d=apRoot.querySelector('.ap-dlg,.ap-sheet');if(d)d.focus({preventScroll:true})}}
+function menu(){if(AP.on)apDraw()}   // the board changed (board-switch.js): what can be added may change
+// ---- wide: the dialog
+function apShellW(){return`<section class="ap-dlg" role="dialog" aria-modal="true" aria-labelledby="apT" tabindex="-1"><div class="ap-hd"><div class="ap-tt"><h1 id="apT">Add a part</h1><div class="ap-sub" id="apCount"></div></div>
+<label class="ap-srch">${apIco(AP_I.find,18)}<span class="ap-sr">Search parts</span><input id="apQ" type="search" autocomplete="off" spellcheck="false" placeholder="Search by name, chip or job: temperature, I²C, motor…"></label>
+<button class="ap-x" data-close aria-label="Close" title="Close (Esc)">${apIco(AP_I.x,18)}</button></div>
+<div class="ap-bd"><nav class="ap-rail" id="apRail" aria-label="Part categories"></nav><div class="ap-main"><div class="ap-chips" id="apChips"></div><div class="ap-list" id="apList"></div></div><aside class="ap-side" id="apSide" aria-label="Selected part"></aside></div>
+<div class="ap-ft"><span class="ap-ok" id="apOk" role="status"></span><span class="ap-keys"><kbd>Esc</kbd> close · <kbd>↑</kbd> <kbd>↓</kbd> move · <kbd>Enter</kbd> add the part</span></div></section>`}
+function apListW(){const all=apParts(),q=AP.q.trim();let list=q?all.filter(p=>apMatch(p,q)):AP.cat=='recent'?apRecentParts():all.filter(p=>AP.cat=='all'||p.cat==AP.cat);
+ if(AP.iface!='any')list=list.filter(p=>p.ifaces.includes(AP.iface));if(!AP.soon)list=list.filter(p=>p.ready);let g;
+ if(q||AP.cat=='all')g=PK_CATS.map(c=>({t:c.label,items:list.filter(p=>p.cat==c.id)}));
+ else if(AP.cat=='recent')g=[{t:apRecent().length?'Your last parts':'Good first parts',items:list}];
+ else if(AP.cat=='sensors'){const s=[];list.forEach(p=>{if(!s.includes(p.sub))s.push(p.sub)});g=s.map(x=>({t:x||'Other sensors',items:list.filter(p=>p.sub==x)}))}
+ else g=[{t:'Ready to use',items:list.filter(p=>p.ready)},{t:'Coming soon',items:list.filter(p=>!p.ready)}];
+ return{list,groups:g.filter(x=>x.items.length)}}
+const apN=n=>n+(n==1?' part':' parts');
+function apDrawW(){const all=apParts(),q=AP.q.trim(),{list,groups}=apListW();
+ if(list.length&&!list.some(p=>p.key==AP.sel))AP.sel=(list.find(p=>p.ready&&partOk(p.ty))||list[0]).key;
+ $('apCount').textContent=`${all.length} parts · ${all.filter(p=>p.ready).length} ready to use`;
+ const row=(id,label,n,icon,pc)=>`<button class="ap-rl" data-cat="${id}" aria-current="${!q&&AP.cat==id}"><span class="ap-ic" data-pc="${pc}">${apIco(icon)}</span><span class="ap-rlt">${label}</span><span class="ap-n">${n}</span></button>`;
+ $('apRail').innerHTML=row('recent','Recently used',apRecentParts().length,AP_I.recent,'all')+row('all','All parts',all.length,AP_I.all,'all')+'<div class="ap-sep"></div><div class="ap-lab">Categories</div>'
+  +PK_CATS.map(c=>row(c.id,c.label,all.filter(p=>p.cat==c.id).length,c.icon,c.id)).join('');
+ $('apChips').innerHTML='<span class="ap-cb">Connects by</span>'+[['any','Any'],['GPIO','GPIO'],['Analog','Analog'],['PWM','PWM'],['I²C','I²C'],['SPI','SPI'],['UART','UART'],['1-Wire','1-Wire']]
+  .map(c=>`<button class="ap-chip" data-chip="${c[0]}" aria-pressed="${AP.iface==c[0]}">${c[1]}</button>`).join('');
+ const head=q?'Results for “'+apE(q)+'”':AP.cat=='recent'?'Recently used':AP.cat=='all'?'All parts':PK_CATS.find(c=>c.id==AP.cat).label;
+ let h=`<div class="ap-h2row"><h2 id="apHead">${head}</h2><span class="ap-hc">${apN(list.length)}</span><button class="ap-sw" data-soon aria-pressed="${AP.soon}"><i><b></b></i>Show coming soon</button></div>`;
+ if(!groups.length)h+=`<div class="ap-empty"><b>No parts match</b><span>Try another word, or clear the filters.</span><button data-reset>Clear search and filters</button></div>`;
+ groups.forEach(g=>{h+=`<div class="ap-grp"><div class="ap-gh"><h3>${apE(g.t)}</h3><span>${apN(g.items.length)}</span></div><div class="ap-grid">`+g.items.map(apCard).join('')+'</div></div>'});
+ $('apList').innerHTML=h;apSideW()}
+function apCard(p){return`<button class="ap-cd" data-key="${p.key}" aria-pressed="${p.key==AP.sel}"${p.ready?` data-ty="${p.ty}"`:''}><span class="ap-pic">${apImg(p)}${p.ready?'':'<span class="ap-soon">Soon</span>'}</span>
+<span class="ap-nm">${apE(p.name)}</span><span class="ap-wh">${apE(p.what)}</span><span class="ap-tags">${apTags(p).map(t=>`<span>${apE(t)}</span>`).join('')}</span></button>`}
+function apSideW(){const p=apBy(AP.sel),s=$('apSide');if(!s)return;if(!p){s.innerHTML='<div class="ap-none">Pick a part to see it here.</div>';return}
+ s.innerHTML=`<div class="ap-big">${apImg(p)}</div><div><div class="ap-where" data-pc="${p.cat}">${apE(apWhere(p))}</div><h2>${apE(p.name)}</h2><p>${apE(p.what)}</p></div>${apFacts(p)}<div class="ap-act">${apAct(p,true)}</div>`}
+const apFacts=p=>`<dl class="ap-dl"><dt>Connects by</dt><dd>${apE(apConn(p))}</dd><dt>Supply</dt><dd>${apE(p.volts||'Not needed')}</dd><dt>Works on</dt><dd>${apE(apBoards(p))}</dd><dt>Status</dt><dd class="${p.ready?'ap-st1':'ap-st0'}">${p.ready?'Ready to use':'Coming soon'}</dd></dl>`;
+function apAct(p,wide){if(!p.ready)return`<div class="ap-sbox">Coming soon${wide?'':' to the simulator'}</div>`+(wide?'<div class="ap-note">This part is planned for the simulator.</div>':'');
+ if(!partOk(p.ty))return`<div class="ap-sbox">Not on this board</div><div class="ap-note">${apE(BRD.name)} cannot use this part.</div>`;
+ const lk=locked();return`<button class="ap-add" data-add="${p.key}"${lk?' disabled':''}>${apIco(AP_I.plus,18,2.2)} Add to circuit</button>`+(wide?`<div class="ap-note">${lk?'Stop the simulation to add parts':'or drag the card onto the circuit'}</div>`:'')}
+function apPick(k){AP.sel=k;apRoot.querySelectorAll('.ap-cd').forEach(c=>c.setAttribute('aria-pressed',c.dataset.key==k));apSideW()}
+// ↑ ↓: the card above / below (nearest in the row it lands on), ← →: the one before / after
+function apMove(dir){const cs=[...$('apList').querySelectorAll('.ap-cd')];if(!cs.length)return null;const cur=cs.find(c=>c.dataset.key==AP.sel);if(!cur)return cs[0];
+ if(dir=='l'||dir=='r')return cs[Math.max(0,Math.min(cs.length-1,cs.indexOf(cur)+(dir=='r'?1:-1)))];
+ const r=cur.getBoundingClientRect(),cx=r.left+r.width/2;let best=null,bs=1/0;
+ for(const c of cs){if(c===cur)continue;const o=c.getBoundingClientRect(),dy=dir=='d'?o.top-r.bottom:r.top-o.bottom;if(dy<-1)continue;const sc=dy*10+Math.abs(o.left+o.width/2-cx);if(sc<bs){bs=sc;best=c}}
+ return best||cur}
+// ---- narrow: the bottom sheet
+function apShellN(){return`<section class="ap-sheet" role="dialog" aria-modal="true" aria-labelledby="apT" tabindex="-1"><div class="ap-grab" aria-hidden="true"></div><div class="ap-shd" id="apHd"></div>
+<div class="ap-psrch" id="apS"><label class="ap-srch">${apIco(AP_I.find,18)}<span class="ap-sr">Search parts</span><input id="apQ" type="search" autocomplete="off" spellcheck="false"></label></div>
+<div class="ap-pchips" id="apChips"></div><div class="ap-pbody" id="apBody"></div><div class="ap-pft" id="apFt"></div><div class="ap-toast" id="apToast" role="status" hidden></div></section>`}
+function apListN(){const all=apParts(),q=AP.q.trim();let list=AP.scr=='home'?all.filter(p=>apMatch(p,q)):all.filter(p=>AP.cat=='all'||p.cat==AP.cat);
+ if(AP.scr=='list'&&q)list=list.filter(p=>apMatch(p,q));if(AP.sub=='ready')list=list.filter(p=>p.ready);else if(AP.sub!='all')list=list.filter(p=>p.sub==AP.sub);let g;
+ if(AP.scr=='home'||AP.cat=='all')g=PK_CATS.map(c=>({t:c.label,items:list.filter(p=>p.cat==c.id)}));
+ else if(AP.cat=='sensors'&&AP.sub=='all'){const s=[];list.forEach(p=>{if(!s.includes(p.sub))s.push(p.sub)});g=s.map(x=>({t:x||'Other sensors',items:list.filter(p=>p.sub==x)}))}
+ else g=[{t:'',items:list}];return g.filter(x=>x.items.length)}
+function apDrawN(){const all=apParts(),scr=AP.scr,q=AP.q.trim(),cat=PK_CATS.find(c=>c.id==AP.cat),cl=AP.cat=='all'||!cat?'All parts':cat.label,p=apBy(AP.sel)||all[0];
+ const inCat=all.filter(x=>AP.cat=='all'||x.cat==AP.cat);
+ $('apHd').className='ap-shd'+(scr=='home'?'':' ap-shd2');
+ $('apHd').innerHTML=scr=='home'?`<div class="ap-tt"><h1 id="apT">Add a part</h1><div class="ap-sub">${all.length} parts · ${all.filter(x=>x.ready).length} ready to use</div></div><button class="ap-rx" data-close aria-label="Close">${apIco(AP_I.x,18)}</button>`
+  :`<button class="ap-bk" data-back aria-label="Back">${apIco(AP_I.back,22,2.2)}</button><div class="ap-tt"><h1 id="apT">${apE(scr=='detail'?p.c.label:cl)}</h1><div class="ap-sub">${scr=='detail'?apE(p.sub||(p.ready?'Ready to use':'Coming soon')):inCat.length+' parts · '+inCat.filter(x=>x.ready).length+' ready'}</div></div><button class="ap-rx" data-close aria-label="Close">${apIco(AP_I.x,18)}</button>`;
+ $('apS').hidden=scr=='detail';$('apQ').placeholder=scr=='list'?'Search '+cl.toLowerCase():'Search: temperature, I²C, motor…';
+ const cd=[['all','All'],['ready','Ready now']];if(scr=='list'&&AP.cat=='sensors')all.forEach(x=>{if(x.cat=='sensors'&&x.sub&&!cd.some(c=>c[0]==x.sub))cd.push([x.sub,x.sub])});
+ $('apChips').hidden=scr!='list';$('apChips').innerHTML=scr=='list'?cd.map(c=>`<button class="ap-chip" data-sub="${apE(c[0])}" aria-pressed="${AP.sub==c[0]}">${apE(c[1])}</button>`).join(''):'';
+ let h='';
+ if(scr=='home'&&!q){h=`<div class="ap-home"><h2>${apRecent().length?'Recently used':'Good first parts'}</h2><div class="ap-rec">`+apRecentParts().map(x=>`<button class="ap-rc" data-open="${x.key}"><span>${apImg(x)}</span>${apE(x.name.replace(/\s*\(.*\)$/,''))}</button>`).join('')
+   +`</div><h2 class="ap-h2b">Browse by type</h2><div class="ap-tiles">`+[{id:'all',label:'All parts',icon:AP_I.all}].concat(PK_CATS).map(c=>`<button class="ap-tile" data-tile="${c.id}"><span class="ap-ic" data-pc="${c.id}">${apIco(c.icon,20,1.9)}</span><span class="ap-tx"><span class="ap-tl">${apE(c.label)}</span><span class="ap-tc">${apN(c.id=='all'?all.length:all.filter(x=>x.cat==c.id).length)}</span></span></button>`).join('')+'</div></div>'}
+ else if(scr=='detail')h=`<div class="ap-det"><div class="ap-big">${apImg(p)}</div><div><h2>${apE(p.name)}</h2><p>${apE(p.what)}</p></div>${apFacts(p)}</div>`;
+ else{const gs=apListN();h='<div class="ap-rows">'+(gs.length?'':'<div class="ap-empty"><b>No parts match</b><span>Try another word.</span></div>')
+   +gs.map(g=>(g.t?`<h2>${apE(g.t)} <span>· ${g.items.length}</span></h2>`:'')+g.items.map(x=>`<div class="ap-row"><button class="ap-ro" data-open="${x.key}"><span class="ap-rp">${apImg(x)}</span><span class="ap-rt"><span class="ap-nm">${apE(x.name)}</span><span class="ap-wh">${apE(x.what)}</span><span class="ap-tg">${apE(apTags(x).join(' · '))}</span></span></button>`
+    +(!x.ready?'<span class="ap-soon">Soon</span>':!partOk(x.ty)?'<span class="ap-soon">Not on this board</span>':`<button class="ap-plus" data-add="${x.key}" aria-label="Add ${apE(x.name)}"${locked()?' disabled':''}>${apIco(AP_I.plus,18,2.4)}</button>`)+'</div>').join('')).join('')+'</div>'}
+ const b=$('apBody');b.innerHTML=h;b.scrollTop=0;
+ $('apFt').hidden=scr!='detail';$('apFt').innerHTML=scr=='detail'?apAct(p,false):'';$('apToast').classList.toggle('ap-up',scr=='detail')}
+function apBack(){if(AP.scr=='detail')AP.scr=AP.from;else{AP.scr='home';AP.q='';AP.sub='all';$('apQ').value=''}apDraw()}
+// ---- drag a card onto the circuit (mouse or pen): the dialog fades away while the card's picture follows the pointer
+function apOver(e){const r=$('cwrap').getBoundingClientRect();return r.width>0&&r.height>0&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom}
+function apDragStop(){const d=AP.drag;AP.drag=null;if(!d)return;if(d.g)d.g.remove();apRoot.classList.remove('ap-drag')}
+function apDrop(e){const d=AP.drag,over=d&&d.on&&apOver(e);apDragStop();if(!over)return;const p=apBy(d.key),c=pt(e),b=D[p.ty].box||[0,0,0,0];
+ const at=[Math.round((c[0]-b[0]-b[2]/2)/10)*10,Math.round((c[1]-b[1]-b[3]/2)/10)*10];
+ // the click that ends the drag must not reach the circuit (it could start a wire on a pin under the pointer)
+ const eat=ev=>{ev.stopPropagation();ev.preventDefault()};addEventListener('click',eat,true);setTimeout(()=>removeEventListener('click',eat,true),0);
+ if(apAdd(p.key,at))apClose()}
+apRoot.addEventListener('pointerdown',e=>{if(!AP.wide||e.button!==0||e.pointerType=='touch')return;const c=e.target.closest('.ap-cd');if(!c)return;const p=apBy(c.dataset.key);
+ if(p&&p.ready&&partOk(p.ty)&&!locked())AP.drag={key:p.key,x:e.clientX,y:e.clientY,id:e.pointerId,on:false,g:null}});
+addEventListener('pointermove',e=>{const d=AP.drag;if(!d||e.pointerId!==d.id)return;
+ if(!d.on){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<8)return;d.on=true;const p=apBy(d.key);d.g=document.createElement('div');d.g.className='ap-ghost';d.g.innerHTML=apImg(p)+`<span>${apE(p.name)}</span>`;document.body.appendChild(d.g);apRoot.classList.add('ap-drag')}
+ d.g.style.transform=`translate(${e.clientX}px,${e.clientY}px)`;d.g.classList.toggle('ap-in',apOver(e))});
+addEventListener('pointerup',e=>{const d=AP.drag;if(!d||e.pointerId!==d.id)return;if(d.on)apDrop(e);else AP.drag=null});
+addEventListener('pointercancel',e=>{if(AP.drag&&e.pointerId===AP.drag.id)apDragStop()});
+// ---- events
+apRoot.addEventListener('click',e=>{if(e.target===apRoot){apClose();return}
+ const b=e.target.closest('[data-close],[data-cat],[data-chip],[data-soon],[data-reset],[data-key],[data-add],[data-open],[data-tile],[data-sub],[data-back]');if(!b||b.disabled)return;const ds=b.dataset;
+ if('close' in ds)apClose();
+ else if('add' in ds)apAdd(ds.add);
+ else if('cat' in ds){AP.cat=ds.cat;AP.q='';$('apQ').value='';AP.added='';apDraw();$('apList').scrollTop=0}
+ else if('chip' in ds){AP.iface=ds.chip;apDraw()}
+ else if('soon' in ds){AP.soon=!AP.soon;try{localStorage.setItem('pf-parts-soon',AP.soon?'1':'0')}catch(_){}apDraw()}
+ else if('reset' in ds){AP.q='';$('apQ').value='';AP.iface='any';AP.soon=true;try{localStorage.setItem('pf-parts-soon','1')}catch(_){}apDraw()}
+ else if('key' in ds)apPick(ds.key);
+ else if('open' in ds){AP.from=AP.scr;AP.sel=ds.open;AP.scr='detail';apDraw()}
+ else if('tile' in ds){AP.cat=ds.tile;AP.scr='list';AP.sub='all';AP.q='';$('apQ').value='';apDraw()}
+ else if('sub' in ds){AP.sub=ds.sub;apDraw()}
+ else if('back' in ds)apBack()});
+apRoot.addEventListener('dblclick',e=>{const c=AP.wide&&e.target.closest('.ap-cd');if(c)apAdd(c.dataset.key)});
+apRoot.addEventListener('input',e=>{if(e.target.id!='apQ')return;AP.q=e.target.value;apDraw()});
+apRoot.addEventListener('keydown',e=>{e.stopPropagation();   // keys typed here are not circuit shortcuts (Delete, R, Ctrl+Enter …)
+ if(e.key=='Escape'){e.preventDefault();apEscape();return}
+ if(e.key=='Tab'){const f=[...apRoot.querySelectorAll('button:not([disabled]),input')].filter(x=>x.getClientRects().length);if(!f.length)return;const a=f[0],z=f[f.length-1];
+  if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}return}
+ if(!AP.wide)return;const inp=e.target.tagName=='INPUT',onCard=e.target.classList.contains('ap-cd');if(!inp&&!onCard)return;
+ const dir={ArrowDown:'d',ArrowUp:'u',ArrowLeft:inp?'':'l',ArrowRight:inp?'':'r'}[e.key];
+ if(dir){e.preventDefault();const c=apMove(dir);if(!c)return;apPick(c.dataset.key);c.scrollIntoView({block:'nearest'});if(onCard)c.focus();return}
+ if(e.key=='Enter'){e.preventDefault();apAdd(AP.sel)}});
+// keys while the library is open but the focus is outside it (it was clicked away): Escape closes, nothing else reaches the circuit
+function apEscape(){if(AP.drag)apDragStop();else if(!AP.wide&&AP.scr!='home')apBack();else apClose()}
+addEventListener('keydown',e=>{if(!AP.on||apRoot.contains(e.target))return;e.stopImmediatePropagation();if(e.key=='Escape'){e.preventDefault();apEscape()}},true);
+addEventListener('resize',()=>{if(AP.on&&(innerWidth>=AP_W)!==AP.wide){AP.wide=innerWidth>=AP_W;if(AP.drag)apDragStop();apBuild()}});
+$('plus').onclick=e=>{e.stopPropagation();if(AP.on)apClose();else apOpen()};
 // ---------- editor
 function hl(s){s=s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
  return s.replace(/(\/\/.*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(#define|#include|\b(?:function|let|const|var|if|else|for|while|return|break|continue|new|true|false|null|int|unsigned|char|void|static|volatile|typedef|struct|sizeof|uint32_t|uint8_t|uint16_t)\b)|\b(P[A-C]\d{1,2}|GPIO[A-C]|RCC|EXTI|AFIO|TIM[2-4]|USART[1-3]|ADC1)\b|\b(0x[0-9a-fA-F]+|\d+(?:\.\d+)?)\b/g,(m,a,b,c,d,e)=>`<span class="c${a?1:b?2:c?3:d?5:6}">${m}</span>`)+'\n'}
@@ -7056,7 +7501,10 @@ const PRACTICE_META=[
  {id:'pr-weather',n:17,title:'Weather station on I2C',topic:'I2C',diff:'Hard'},
  {id:'pr-tft',n:18,title:'Colour bars on a TFT display',topic:'SPI',diff:'Hard'},
  {id:'pr-dac-dma',n:19,title:'A sine wave by DMA',topic:'ADC and DAC',diff:'Hard',why:'the STM32F103 on the Blue Pill has no DAC.'},
- {id:'pr-process',n:20,title:'Watchdog-protected tank controller',topic:'Watchdog and power',diff:'Hard'}];
+ {id:'pr-process',n:20,title:'Watchdog-protected tank controller',topic:'Watchdog and power',diff:'Hard'},
+ {id:'pr-eeprom',n:21,title:'Save a message in an I2C EEPROM',topic:'I2C',diff:'Hard'},
+ {id:'pr-flash-log',n:22,title:'Rewrite a record in SPI flash',topic:'SPI',diff:'Hard'},
+ {id:'pr-encoder',n:23,title:'A volume knob from a bouncing rotary encoder',topic:'Interrupts',diff:'Medium'}];
 
 // --- small helpers shared by the checks
 const prBtn=(b,presses)=>{const f=t=>pbButton(t,presses);f.next=t=>pbButtonNext(t,presses);return{[PRB[b].btn]:f}};
@@ -7890,6 +8338,143 @@ int main(void) {
    return H.levelAt('PB0',9.1)===1||'After the restart the pump does not come back on at 30 %.'}},
  {t:'No reset while the program works',f:H=>{const s=H.ser,i=s.indexOf('hanging');return !/restarted/.test(i<0?s:s.slice(0,i))||'The chip was reset before the hang: the time-out is too short, or the loop does not reload the watchdog.'}}]}));
 
+// ---------- 21. Save a message in an I2C EEPROM (both boards): page writes, the page boundary, ACK polling, a random + sequential read
+// The EEPROM is the AT24Cxx engine of the parts (at24.js): 32-byte pages that wrap, a 5 ms write cycle during which it does not answer.
+const PR_EE_MSG='PinForge: this line lives in the EEPROM.';
+function prEeprom(bus){const spec={size:4096,aw:2,page:32},mem=new Uint8Array(4096).fill(0xFF),ee=eeNew(),d={bus,addr:0x50,mem,writes:[],reads:[]};
+ d.present=t=>t>=ee.busy;   // busy writing: no ACK to its address (the runner logs it as not answered)
+ d.start=(rw,t)=>{const ok=eeStart(ee,mem,spec,rw,t);if(ok&&rw)d.reads.push({t,at:ee.ptr,n:0});return ok};
+ d.write=b=>eeWrite(ee,mem,spec,b);
+ d.read=()=>{const r=d.reads[d.reads.length-1];if(r)r.n++;return eeRead(ee,mem,spec)};
+ d.stop=t=>{const w=ee.mode=='w'&&ee.awLeft==0&&ee.buf.length?{t,at:ee.pg+ee.off,n:ee.buf.length}:null;eeStop(ee,mem,spec,t);if(w){w.end=ee.busy;d.writes.push(w)}};
+ return d}
+const PR_EE_STARTER={bluepill:"#include <stdint.h>\n#include \"stm32f1.h\"\n\n/* A 24C32 EEPROM (4 KB, 32-byte pages, I2C address 0x50) on I2C1: SCL PB6, SDA PB7, 100 kHz.\n   USART1 (PA9) at 115200 baud. 8 MHz HSI. The I2C functions below are done: the EEPROM part is yours. */\nstatic volatile uint32_t ms;\nvoid SysTick_Handler(void) { ms++; }\nstatic void putc_(char c) { while (!(USART1->SR & 0x80)); USART1->DR = c; }\nstatic void puts_(const char *s) { while (*s) putc_(*s++); }\n\nstatic int i2c_wait(uint32_t flag) {             /* 0 = the flag came, 1 = NACK (AF), -1 = time-out */\n    uint32_t t = ms;\n    while (!(I2C1->SR1 & flag)) { if (I2C1->SR1 & I2C_SR1_AF) return 1; if (ms - t > 5) return -1; }\n    return 0;\n}\nstatic int i2c_end(int err) {                    /* STOP (and clear AF after a NACK), then wait for the bus */\n    I2C1->SR1 &= ~I2C_SR1_AF; I2C1->CR1 |= I2C_CR1_STOP;\n    uint32_t t = ms; while ((I2C1->CR1 & I2C_CR1_STOP) && ms - t < 2) { }\n    return err;\n}\nstatic int i2c_addr(uint8_t a) {                 /* START and an address byte: 0, 1 (no ACK) or -1 */\n    I2C1->CR1 |= I2C_CR1_START; if (i2c_wait(I2C_SR1_SB)) return -1;\n    I2C1->DR = a; int e = i2c_wait(I2C_SR1_ADDR); if (e) return e;\n    (void)I2C1->SR2; return 0;                   /* SR1 then SR2 clears ADDR */\n}\n/* START, address + W, n bytes (n may be 0), STOP.\n   0 = done, 1 = the address got no ACK (the chip is busy or absent), 2 = a data byte got no ACK, -1 = time-out */\nstatic int i2c_write(uint8_t addr, const uint8_t *w, int n) {\n    int e = i2c_addr(addr << 1); if (e) return i2c_end(e);\n    for (int i = 0; i < n; i++) { if ((e = i2c_wait(I2C_SR1_TXE))) return i2c_end(e > 0 ? 2 : -1); I2C1->DR = w[i]; }\n    if (n && (e = i2c_wait(I2C_SR1_BTF))) return i2c_end(e > 0 ? 2 : -1);\n    return i2c_end(0);\n}\n/* write nw bytes, repeated START, read nr bytes (nr = 1 or 3 and more), STOP. Same results as i2c_write. */\nstatic int i2c_write_read(uint8_t addr, const uint8_t *w, int nw, uint8_t *r, int nr) {\n    int e = i2c_addr(addr << 1); if (e) return i2c_end(e);\n    for (int i = 0; i < nw; i++) { if ((e = i2c_wait(I2C_SR1_TXE))) return i2c_end(e > 0 ? 2 : -1); I2C1->DR = w[i]; }\n    if ((e = i2c_wait(I2C_SR1_BTF))) return i2c_end(e > 0 ? 2 : -1);\n    I2C1->CR1 |= I2C_CR1_ACK;\n    if ((e = i2c_addr((addr << 1) | 1))) return i2c_end(e);\n    if (nr == 1) {                               /* one byte: NACK it and ask for STOP before it comes */\n        I2C1->CR1 &= ~I2C_CR1_ACK; I2C1->CR1 |= I2C_CR1_STOP;\n        if (i2c_wait(I2C_SR1_RXNE)) return -1; r[0] = I2C1->DR; return 0;\n    }\n    for (int i = 0; i < nr - 3; i++) { if (i2c_wait(I2C_SR1_RXNE)) return i2c_end(-1); r[i] = I2C1->DR; }\n    if (i2c_wait(I2C_SR1_BTF)) return i2c_end(-1);          /* the last three (RM0008, master receiver, N > 2) */\n    I2C1->CR1 &= ~I2C_CR1_ACK; r[nr - 3] = I2C1->DR;\n    if (i2c_wait(I2C_SR1_BTF)) return i2c_end(-1);\n    I2C1->CR1 |= I2C_CR1_STOP; r[nr - 2] = I2C1->DR;\n    if (i2c_wait(I2C_SR1_RXNE)) return -1; r[nr - 1] = I2C1->DR;\n    uint32_t t = ms; while ((I2C1->CR1 & I2C_CR1_STOP) && ms - t < 2) { }\n    return 0;\n}\n\n#define EE 0x50\n/* TODO 1: int ee_ready(void): ACK polling. While the EEPROM writes a page (up to 5 ms) it does not answer its address:\n           call i2c_write(EE, 0, 0) until it returns 0; give up (return -1) after 20 ms or on any other error */\n/* TODO 2: int ee_write(uint16_t mem, const uint8_t *d, int n): send [address high, address low, data...] page by page.\n           A page is 32 bytes (0x0000-0x001F, 0x0020-0x003F, ...) and one write must stay inside its page. Call ee_ready() first. */\n/* TODO 3: int ee_read(uint16_t mem, uint8_t *d, int n): ee_ready(), then i2c_write_read(EE, two address bytes, 2, d, n) */\n\nstatic const char MSG[41] = \"PinForge: this line lives in the EEPROM.\";   /* 40 characters */\n\nint main(void) {\n    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_IOPBEN | RCC_APB2ENR_USART1EN;\n    RCC->APB1ENR |= RCC_APB1ENR_I2C1EN;\n    gpio_cfg(GPIOA, 9, GPIO_AF_PP_2MHZ); USART1->BRR = 69; USART1->CR1 = (1u << 13) | (1u << 3);\n    SysTick->LOAD = 8000 - 1; SysTick->VAL = 0; SysTick->CTRL = 7;\n    gpio_cfg(GPIOB, 6, GPIO_AF_OD_2MHZ); gpio_cfg(GPIOB, 7, GPIO_AF_OD_2MHZ);\n    I2C1->CR2 = 8; I2C1->CCR = 40; I2C1->TRISE = 9; I2C1->CR1 = I2C_CR1_PE;   /* 100 kHz from PCLK1 = 8 MHz */\n\n    /* TODO 4: write the 40 characters of MSG at 0x0010, read 40 bytes back from 0x0010, print them and \"\\r\\n\",\n               then \"verify ok\\r\\n\" if they match MSG, else \"verify failed\\r\\n\" */\n    for (;;) { }\n}\n",lpc1768:"#include <stdint.h>\n#include \"lpc17xx.h\"\n\n/* A 24C32 EEPROM (4 KB, 32-byte pages, I2C address 0x50) on I2C2: SDA P0.10, SCL P0.11, 100 kHz.\n   UART0 (P0.2) at 9600 baud. CCLK = 4 MHz, PCLK = 1 MHz. The I2C functions below are done: the EEPROM part is yours. */\n#define I2C LPC_I2C2\nstatic volatile uint32_t ms;\nvoid SysTick_Handler(void) { ms++; }\nstatic void putc_(char c) { while (!(LPC_UART0->LSR & LSR_THRE)); LPC_UART0->THR = c; }\nstatic void puts_(const char *s) { while (*s) putc_(*s++); }\n\nstatic uint32_t wait_si(void) { uint32_t t = ms; while (!(I2C->I2CONSET & I2C_SI)) if (ms - t > 5) return 0xFFFF; return I2C->I2STAT; }\nstatic uint32_t next(uint32_t clr) { I2C->I2CONCLR = clr; return wait_si(); }\nstatic int end(int err) {                        /* STOP, then wait for the bus */\n    I2C->I2CONCLR = I2C_STA; I2C->I2CONSET = I2C_STO; I2C->I2CONCLR = I2C_SI;\n    uint32_t t = ms; while ((I2C->I2CONSET & I2C_STO) && ms - t < 2) { }\n    return err;\n}\n/* START, address + W, n bytes (n may be 0), STOP.\n   0 = done, 1 = the address got no ACK (the chip is busy or absent), 2 = a data byte got no ACK, -1 = time-out */\nstatic int i2c_write(uint8_t addr, const uint8_t *w, int n) {\n    I2C->I2CONSET = I2C_STA; if (wait_si() != 0x08) return end(-1);\n    I2C->I2DAT = addr << 1; uint32_t s = next(I2C_STA | I2C_SI);\n    if (s == 0x20) return end(1); if (s != 0x18) return end(-1);\n    for (int i = 0; i < n; i++) { I2C->I2DAT = w[i]; s = next(I2C_SI); if (s == 0x30) return end(2); if (s != 0x28) return end(-1); }\n    return end(0);\n}\n/* write nw bytes, repeated START, read nr bytes, STOP. Same results as i2c_write. */\nstatic int i2c_write_read(uint8_t addr, const uint8_t *w, int nw, uint8_t *r, int nr) {\n    I2C->I2CONSET = I2C_STA; if (wait_si() != 0x08) return end(-1);\n    I2C->I2DAT = addr << 1; uint32_t s = next(I2C_STA | I2C_SI);\n    if (s == 0x20) return end(1); if (s != 0x18) return end(-1);\n    for (int i = 0; i < nw; i++) { I2C->I2DAT = w[i]; s = next(I2C_SI); if (s == 0x30) return end(2); if (s != 0x28) return end(-1); }\n    I2C->I2CONSET = I2C_STA; I2C->I2CONCLR = I2C_SI; if (wait_si() != 0x10) return end(-1);\n    I2C->I2DAT = (addr << 1) | 1; s = next(I2C_STA | I2C_SI);\n    if (s == 0x48) return end(1); if (s != 0x40) return end(-1);\n    for (int i = 0; i < nr; i++) {\n        if (i < nr - 1) I2C->I2CONSET = I2C_AA; else I2C->I2CONCLR = I2C_AA;   /* ACK all but the last byte */\n        if (next(I2C_SI) != (i < nr - 1 ? 0x50u : 0x58u)) return end(-1);\n        r[i] = I2C->I2DAT;\n    }\n    return end(0);\n}\n\n#define EE 0x50\n/* TODO 1: int ee_ready(void): ACK polling. While the EEPROM writes a page (up to 5 ms) it does not answer its address:\n           call i2c_write(EE, 0, 0) until it returns 0; give up (return -1) after 20 ms or on any other error */\n/* TODO 2: int ee_write(uint16_t mem, const uint8_t *d, int n): send [address high, address low, data...] page by page.\n           A page is 32 bytes (0x0000-0x001F, 0x0020-0x003F, ...) and one write must stay inside its page. Call ee_ready() first. */\n/* TODO 3: int ee_read(uint16_t mem, uint8_t *d, int n): ee_ready(), then i2c_write_read(EE, two address bytes, 2, d, n) */\n\nstatic const char MSG[41] = \"PinForge: this line lives in the EEPROM.\";   /* 40 characters */\n\nint main(void) {\n    LPC_PINCON->PINSEL0 = (LPC_PINCON->PINSEL0 & ~(0xFu << 4)) | (1u << 4) | (1u << 6);   /* TXD0, RXD0 */\n    LPC_UART0->LCR = LCR_DLAB | 3; LPC_UART0->DLL = 6; LPC_UART0->DLM = 0;\n    LPC_UART0->FDR = (12u << 4) | 1; LPC_UART0->LCR = 3; LPC_UART0->FCR = 7;\n    SysTick->LOAD = 4000 - 1; SysTick->VAL = 0; SysTick->CTRL = 7;\n    LPC_SC->PCONP |= PCONP_PCI2C2;\n    LPC_PINCON->PINSEL0 = (LPC_PINCON->PINSEL0 & ~(0xFu << 20)) | (2u << 20) | (2u << 22);   /* SDA2, SCL2 */\n    LPC_PINCON->PINMODE0 = (LPC_PINCON->PINMODE0 & ~(0xFu << 20)) | (2u << 20) | (2u << 22); /* the module has pull-ups */\n    I2C->I2SCLL = 5; I2C->I2SCLH = 5;           /* PCLK 1 MHz / (5 + 5) = 100 kHz */\n    I2C->I2CONCLR = I2C_AA | I2C_SI | I2C_STA | I2C_I2EN; I2C->I2CONSET = I2C_I2EN;\n\n    /* TODO 4: write the 40 characters of MSG at 0x0010, read 40 bytes back from 0x0010, print them and \"\\r\\n\",\n               then \"verify ok\\r\\n\" if they match MSG, else \"verify failed\\r\\n\" */\n    for (;;) { }\n}\n"};
+prDefine('pr-eeprom',BOTH,b=>{const lpc=b==='lpc1768',bus=lpc?2:0,sda=lpc?'P0.10':'PB7',scl=lpc?'P0.11':'PB6',dev=H=>H.i2cDev[0],hx=v=>'0x'+v.toString(16).toUpperCase().padStart(4,'0');return{
+ pins:[[lpc?'I2C2 SDA, SCL':'I2C1 SCL, SDA',lpc?'P0.10, P0.11':'PB6, PB7'],['24C32 EEPROM','0x50'],['Serial out',lpc?'P0.2 (TXD0), 9600 baud':'PA9 (USART1 TX), 115200 baud']],
+ text:`A 24C32 EEPROM (4 KB) is on ${lpc?'I2C2':'I2C1'} at address 0x50. The I2C functions are already written in the starter; your job is the EEPROM. Store the 40 characters <code>${PR_EE_MSG}</code> at EEPROM address <code>0x0010</code>, read them back from the chip, print them, and then print <code>verify ok</code> (or <code>verify failed</code> if what came back is different). Two things make this harder than it looks: the EEPROM writes in <b>32-byte pages</b>, and a write that runs past the end of its page wraps round to the start of the same page; and after each page write the chip is busy for up to 5 ms and does not answer at all.`,
+ steps:['A write is one I2C transfer: the memory address (high byte, then low byte) followed by the data. The EEPROM keeps the bytes and writes them when it sees STOP.','0x0010 to 0x0037 crosses a page boundary at 0x0020: send 16 bytes for 0x0010-0x001F, then a second write for the other 24 at 0x0020.','Before each write and before the read, ask the chip if it is ready: send just its address; while it is writing it does not ACK (that is <b>ACK polling</b>). Do not wait a fixed time.','To read: write the two address bytes, then a repeated START and read 40 bytes; the chip counts on by itself (a sequential read).'],
+ hints:['If the second half of the text turns up at 0x0000, one write ran past 0x001F and wrapped: split the writes at page boundaries (address % 32 == 0).','i2c_write(0x50, 0, 0) returns 1 while the chip is busy: loop until it returns 0, but give up after about 20 ms so a missing chip does not hang the program.','Compare the bytes that came back from the chip, not the text in your program, before you print verify ok.'],
+ expect:PR_EE_MSG+'\nverify ok',
+ circuit:{parts:[{id:'ee1',type:'at24',x:lpc?250:600,y:lpc?420:300,attrs:{size:'24C32'}}],
+  wires:[['ee1:VCC',lpc?'lpc1768:3V3.1':'bluepill:3V3.2','red'],['ee1:GND',PRB[b].gnd,'black'],['ee1:A0',PRB[b].gnd,'black'],['ee1:A1',PRB[b].gnd,'black'],['ee1:A2',PRB[b].gnd,'black'],
+   ['ee1:WP',PRB[b].gnd,'black'],['ee1:SDA',b+':'+sda,'blue'],['ee1:SCL',b+':'+scl,'yellow']]},
+ run:{tmax:0.6,i2c:()=>[prEeprom(bus)]},
+ starter:PR_EE_STARTER[b],
+ checks:[
+  {t:'The program sends the message to the EEPROM',f:H=>dev(H).writes.length>0||(H.i2c.some(x=>x[1]===0xA0)?'The EEPROM answered, but no write reached it: a write ends with STOP after the two address bytes and the data.':'Nothing was sent to the EEPROM at 0x50 (address byte 0xA0 for a write).')},
+  {t:'Page writes, one per page: 2 here',f:H=>{const w=dev(H).writes;if(!w.length)return 'No page write was made.';
+    const over=w.find(x=>(x.at%32)+x.n>32);if(over)return `A write of ${over.n} bytes at ${hx(over.at)} runs past the end of its page (${hx(over.at-over.at%32+31)}): the bytes after it wrapped to ${hx(over.at-over.at%32)}. Split the write at the page boundary.`;
+    return w.length<=2||`${w.length} write cycles were used; a page write stores up to 32 bytes at once, so 2 are enough (0x0010-0x001F and 0x0020-0x0037). Each extra one costs up to 5 ms.`}},
+  {t:'The 40 bytes are in the EEPROM at 0x0010-0x0037',f:H=>{const m=dev(H).mem,got=String.fromCharCode(...m.slice(0x10,0x38));if(got===PR_EE_MSG)return true;
+    if(String.fromCharCode(...m.slice(0,0x10))===PR_EE_MSG.slice(16,32))return 'The second half of the text was written at 0x0000: a page write wrapped inside the page 0x0000-0x001F. Split the write at 0x0020.';
+    return 'At 0x0010 the EEPROM holds "'+got.replace(/[^ -~]/g,'.')+'"; it should hold the 40 characters of the message.'}},
+  {t:'ACK polling: the next transfer starts as soon as the write cycle is over',f:H=>{const w=dev(H).writes;if(!w.length)return 'No page write was made.';
+    for(const x of w){const tries=H.i2c.filter(e=>(e[1]>>1)===0x50&&e[0]>x.t);const nack=tries.filter(e=>!e[2]&&e[0]<x.end),next=tries.find(e=>e[2]);
+     if(!next)continue;if(!nack.length)return `After the write at ${hx(x.at)} the program waited ${pbMs(next[0]-x.t)} without asking the chip: poll it with its address (it does not ACK while busy) instead of a fixed wait.`;
+     if(next[0]-x.end>0.001)return `The chip was ready ${pbMs(next[0]-x.end)} before the program went on: keep polling without long pauses.`}
+    const busyHit=H.i2c.some(e=>(e[1]>>1)===0x50&&!e[2])&&!w.some(x=>H.i2c.some(e=>(e[1]>>1)===0x50&&!e[2]&&e[0]>x.t&&e[0]<x.end));
+    return !busyHit||'The EEPROM did not answer at a moment it was not busy: check the address (0x50).'}},
+  {t:'The text is read back from the chip and printed, then verify ok',f:H=>{const d=dev(H),lastW=d.writes.length?d.writes[d.writes.length-1].t:Infinity,
+    rd=d.reads.find(r=>r.t>lastW&&r.at===0x10&&r.n>=40);if(!rd)return 'The program did not read 40 bytes from 0x0010 after writing them: write the address 0x0010, then a repeated START and read 40 bytes.';
+    if(!H.ser.includes(PR_EE_MSG+'\n'))return 'The Serial Monitor shows "'+prSer(H.ser)+'"; the text read back should be printed on its own line.';
+    return /verify ok\n/.test(H.ser)||'After the text, the program should print "verify ok" when what it read equals the message.'}}]}});
+
+// ---------- 22. Rewrite a record in SPI flash (both boards): JEDEC ID, Write Enable, erase before program, BUSY polling, read back
+// The flash follows the W25Q rules of the W25Q part (spi-parts.js): commands act when CS goes high, WEL clears itself after each erase or
+// program, programming can only clear bits (new = old AND data), a 4 KB sector erase takes 45 ms and a page program 0.8 ms, and while
+// BUSY every command except Read Status (05h) is ignored.
+const PR_FL_REC='T=23.5C H=41% new record #00042!',PR_FL_OLD='T=19.0C H=55% old record #00041 ';
+function prFlash(bus,csPin){const mem=new Uint8Array(0x10000).fill(0xFF),d={bus,mem,cs:1,fr:null,wel:0,busyTo:0,log:[],progs:[],erases:[],reads:[],jedec:0,polls:0};
+ for(let i=0;i<0x1000;i++)mem[0x1000+i]=PR_FL_OLD.charCodeAt(i%32);   // the sector at 0x1000 holds the old records
+ const busy=t=>{if(d.busyTo&&t>=d.busyTo){d.busyTo=0;d.wel=0}return d.busyTo>0},adr=f=>((f.b[1]<<16)|(f.b[2]<<8)|f.b[3])&0xFFFF;
+ const end=(f,t)=>{const c=f.b[0];if(c===undefined||f.ign||c===0x05||c===0x9F||c===0x03)return;
+  if(c===0x06){d.wel=1;return}if(c===0x04){d.wel=0;return}
+  if(c!==0x20&&c!==0x02){d.log.push({t,c,res:'unknown'});return}
+  if(f.b.length<4){d.log.push({t,c,res:'short'});return}if(!d.wel){d.log.push({t,c,res:'nowel'});return}
+  const a=adr(f);
+  if(c===0x20){const s=a&~0xFFF;mem.fill(0xFF,s,s+0x1000);d.busyTo=t+0.045;d.kind='erase';d.erases.push({t,at:s});return}
+  const data=f.b.slice(4);if(!data.length){d.log.push({t,c,res:'nodata'});return}const pg=a&~255;let erased=true;
+  data.forEach((x,i)=>{const o=pg+((a+i)&255);if(mem[o]!==0xFF)erased=false;mem[o]&=x});d.progs.push({t,at:a,n:data.length,erased});d.busyTo=t+0.0008;d.kind='prog'};
+ d.pin=(n,v,t)=>{if(n!==csPin||v===d.cs)return;d.cs=v;if(!v)d.fr={b:[],t};else if(d.fr){end(d.fr,t);d.fr=null}};
+ d.xfer=(o,t)=>{if(d.cs||!d.fr)return 0xFF;const f=d.fr,i=f.b.length;f.b.push(o);const c=f.b[0];
+  if(i===0&&c!==0x05&&busy(t)){f.ign=1;d.log.push({t,c,res:'busy'})}
+  if(f.ign)return 0xFF;
+  if(c===0x9F){if(i===3)d.jedec++;return i>=1&&i<=3?[0xEF,0x40,0x16][i-1]:0xFF}
+  if(c===0x05){if(i===0)return 0xFF;const s=(busy(t)?1:0)|(d.wel?2:0);if(s&1&&d.kind==='erase')d.polls++;return s}   // polls: status reads during an erase
+  if(c===0x03){if(i<4)return 0xFF;if(i===4)d.reads.push({t,at:adr(f),n:0});const r=d.reads[d.reads.length-1],v=mem[(r.at+r.n)&0xFFFF];r.n++;return v}
+  return 0xFF};
+ return d}
+const PR_FL_STARTER={bluepill:"#include <stdint.h>\n#include \"stm32f1.h\"\n\n/* A W25Q32 SPI flash on SPI1: SCK PA5, MISO PA6, MOSI PA7, CS PA4 (a GPIO pin, active low). SPI mode 0, 1 MHz.\n   USART1 (PA9) at 115200 baud. 8 MHz HSI. The SPI functions below are done: the flash part is yours. */\nstatic volatile uint32_t ms;\nvoid SysTick_Handler(void) { ms++; }\nstatic void putc_(char c) { while (!(USART1->SR & 0x80)); USART1->DR = c; }\nstatic void puts_(const char *s) { while (*s) putc_(*s++); }\nstatic void puthex(uint8_t v) { const char *h = \"0123456789ABCDEF\"; putc_(h[v >> 4]); putc_(h[v & 15]); }\n\nstatic void cs_low(void)  { GPIOA->BRR = 1u << 4; }\nstatic void cs_high(void) { while (SPI1->SR & SPI_SR_BSY) { } GPIOA->BSRR = 1u << 4; }   /* only after the last bit is out */\nstatic uint8_t spi(uint8_t b) {                  /* send one byte, return the byte that came back */\n    while (!(SPI1->SR & SPI_SR_TXE)) { }\n    SPI1->DR = b;\n    while (!(SPI1->SR & SPI_SR_RXNE)) { }\n    return SPI1->DR;\n}\n\n#define SECTOR 0x001000u\n/* TODO 1: read the JEDEC ID: CS low, 9Fh, three bytes back (send 0xFF to clock them in), CS high.\n   TODO 2: erase the 4 KB sector at SECTOR: Write Enable (06h, a CS pulse of its own), then 20h and three address bytes\n           (high byte first) in one CS-low frame; the erase starts when CS goes high.\n   TODO 3: wait until the flash is ready: CS low, 05h, then read status bytes until bit 0 (BUSY) is 0, CS high.\n   TODO 4: program the 32 bytes of REC at SECTOR: Write Enable again, then 02h, three address bytes and the data in one frame.\n   TODO 5: read 32 bytes back with 03h and the address. */\n\nstatic const char REC[33] = \"T=23.5C H=41% new record #00042!\";   /* 32 bytes */\n\nint main(void) {\n    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_USART1EN | RCC_APB2ENR_SPI1EN;\n    gpio_cfg(GPIOA, 9, GPIO_AF_PP_2MHZ); USART1->BRR = 69; USART1->CR1 = (1u << 13) | (1u << 3);\n    SysTick->LOAD = 8000 - 1; SysTick->VAL = 0; SysTick->CTRL = 7;\n    GPIOA->BSRR = 1u << 4; gpio_cfg(GPIOA, 4, GPIO_OUT_PP_2MHZ);              /* CS high */\n    gpio_cfg(GPIOA, 5, GPIO_AF_PP_50MHZ); gpio_cfg(GPIOA, 7, GPIO_AF_PP_50MHZ); /* SCK, MOSI; MISO PA6 is an input */\n    SPI1->CR1 = SPI_CR1_MSTR | SPI_CR1_SSM | SPI_CR1_SSI | (2u << 3);         /* master, mode 0, 8 bit, 8 MHz / 8 = 1 MHz */\n    SPI1->CR1 |= SPI_CR1_SPE;\n\n    /* TODO 6: print \"JEDEC EF 40 16\" (the three ID bytes in hex), replace the old record at SECTOR with REC,\n               read it back from the chip, print it and \"\\r\\n\", then \"verify ok\\r\\n\" or \"verify failed\\r\\n\" */\n    for (;;) { }\n}\n",lpc1768:"#include <stdint.h>\n#include \"lpc17xx.h\"\n\n/* A W25Q32 SPI flash on SSP0: SCK0 P0.15, MISO0 P0.17, MOSI0 P0.18, CS P0.16 (a GPIO pin, active low). SPI mode 0, 500 kHz.\n   UART0 (P0.2) at 9600 baud. CCLK = 4 MHz, PCLK = 1 MHz. The SPI functions below are done: the flash part is yours. */\nstatic volatile uint32_t ms;\nvoid SysTick_Handler(void) { ms++; }\nstatic void putc_(char c) { while (!(LPC_UART0->LSR & LSR_THRE)); LPC_UART0->THR = c; }\nstatic void puts_(const char *s) { while (*s) putc_(*s++); }\nstatic void puthex(uint8_t v) { const char *h = \"0123456789ABCDEF\"; putc_(h[v >> 4]); putc_(h[v & 15]); }\n\nstatic void cs_low(void)  { LPC_GPIO0->FIOCLR = 1u << 16; }\nstatic void cs_high(void) { while (LPC_SSP0->SR & SSP_SR_BSY) { } LPC_GPIO0->FIOSET = 1u << 16; }   /* only after the last bit is out */\nstatic uint8_t spi(uint8_t b) {                  /* send one byte, return the byte that came back */\n    LPC_SSP0->DR = b;\n    while (!(LPC_SSP0->SR & SSP_SR_RNE)) { }\n    return LPC_SSP0->DR;\n}\n\n#define SECTOR 0x001000u\n/* TODO 1: read the JEDEC ID: CS low, 9Fh, three bytes back (send 0xFF to clock them in), CS high.\n   TODO 2: erase the 4 KB sector at SECTOR: Write Enable (06h, a CS pulse of its own), then 20h and three address bytes\n           (high byte first) in one CS-low frame; the erase starts when CS goes high.\n   TODO 3: wait until the flash is ready: CS low, 05h, then read status bytes until bit 0 (BUSY) is 0, CS high.\n   TODO 4: program the 32 bytes of REC at SECTOR: Write Enable again, then 02h, three address bytes and the data in one frame.\n   TODO 5: read 32 bytes back with 03h and the address. */\n\nstatic const char REC[33] = \"T=23.5C H=41% new record #00042!\";   /* 32 bytes */\n\nint main(void) {\n    LPC_PINCON->PINSEL0 = (LPC_PINCON->PINSEL0 & ~(0xFu << 4)) | (1u << 4) | (1u << 6);   /* TXD0, RXD0 */\n    LPC_UART0->LCR = LCR_DLAB | 3; LPC_UART0->DLL = 6; LPC_UART0->DLM = 0;\n    LPC_UART0->FDR = (12u << 4) | 1; LPC_UART0->LCR = 3; LPC_UART0->FCR = 7;\n    SysTick->LOAD = 4000 - 1; SysTick->VAL = 0; SysTick->CTRL = 7;\n    LPC_GPIO0->FIOSET = 1u << 16; LPC_GPIO0->FIODIR |= 1u << 16;               /* CS high */\n    LPC_PINCON->PINSEL0 = (LPC_PINCON->PINSEL0 & ~(3u << 30)) | (2u << 30);    /* P0.15 = SCK0 */\n    LPC_PINCON->PINSEL1 = (LPC_PINCON->PINSEL1 & ~(0xFu << 2)) | (2u << 2) | (2u << 4);   /* P0.17 = MISO0, P0.18 = MOSI0 */\n    LPC_SC->PCONP |= PCONP_PCSSP0;\n    LPC_SSP0->CR0 = 7;                          /* 8-bit frames, SPI mode 0 */\n    LPC_SSP0->CPSR = 2;                         /* PCLK 1 MHz / 2 = 500 kHz */\n    LPC_SSP0->CR1 = SSP_CR1_SSE;\n\n    /* TODO 6: print \"JEDEC EF 40 16\" (the three ID bytes in hex), replace the old record at SECTOR with REC,\n               read it back from the chip, print it and \"\\r\\n\", then \"verify ok\\r\\n\" or \"verify failed\\r\\n\" */\n    for (;;) { }\n}\n"};
+prDefine('pr-flash-log',BOTH,b=>{const lpc=b==='lpc1768',cs=lpc?'P0.16':'PA4',dev=H=>H.spiDev[0],hx=c=>c.toString(16).toUpperCase().padStart(2,'0')+'h';return{
+ pins:[[lpc?'SSP0 SCK, MISO, MOSI':'SPI1 SCK, MISO, MOSI',lpc?'P0.15, P0.17, P0.18':'PA5, PA6, PA7'],['Flash CS',cs],['Serial out',lpc?'P0.2 (TXD0), 9600 baud':'PA9 (USART1 TX), 115200 baud']],
+ text:`A W25Q32 SPI flash chip is on ${lpc?'SSP0':'SPI1'} with its chip select on <code>${cs}</code>. The SPI functions are already in the starter. First print the chip's JEDEC ID as <code>JEDEC EF 40 16</code>. The 4 KB sector at <code>0x001000</code> holds an old record; replace it with the 32 bytes <code>${PR_FL_REC}</code> at 0x001000, read them back from the chip, print them, then <code>verify ok</code>. Flash is not RAM: programming can only turn 1 bits into 0 bits, so the sector must be <b>erased</b> (all bits back to 1) first, every erase and program needs a <b>Write Enable</b> just before it, and while the chip is busy erasing or programming it ignores everything except a status read.`,
+ steps:['JEDEC ID: CS low, send 9Fh, clock in three bytes (send 0xFF for each), CS high.','Each command is one CS-low frame and acts when CS goes high. Write Enable (06h) is a frame of its own.','Sector Erase: 06h, then 20h and the address (three bytes, high first). Then read the status register (05h) until bit 0, BUSY, is 0: about 45 ms here, up to 400 ms on a real chip.','Page Program: 06h again (WEL cleared itself when the erase ended), then 02h, the address and the 32 bytes; wait for BUSY again.','Read Data: 03h, the address, then 32 bytes.'],
+ hints:['If the record reads back as a mix of the old and the new text, the sector was not erased: programming ANDs the new bits into the old ones.','If the erase or the program does nothing at all, look for the Write Enable just before it: the chip forgets it after every erase and program.','Do not wait a fixed time for the erase: read the status register until BUSY is 0. Erase times differ from chip to chip.'],
+ expect:'JEDEC EF 40 16\n'+PR_FL_REC+'\nverify ok',
+ circuit:{parts:[{id:'fl1',type:'w25q',x:lpc?250:600,y:lpc?420:300,attrs:{model:'W25Q32'}}],
+  wires:[['fl1:VCC',lpc?'lpc1768:3V3.1':'bluepill:3V3.2','red'],['fl1:GND',PRB[b].gnd,'black'],['fl1:WP',lpc?'lpc1768:3V3.1':'bluepill:3V3.2','red'],['fl1:HOLD',lpc?'lpc1768:3V3.1':'bluepill:3V3.2','red'],
+   ['fl1:CLK',b+':'+(lpc?'P0.15':'PA5'),'yellow'],['fl1:DO',b+':'+(lpc?'P0.17':'PA6'),'purple'],['fl1:DI',b+':'+(lpc?'P0.18':'PA7'),'green'],['fl1:CS',b+':'+cs,'blue']]},
+ run:{tmax:0.4,spi:()=>[prFlash(0,cs)]},
+ starter:PR_FL_STARTER[b],
+ checks:[
+  {t:'JEDEC ID read from the chip and printed',f:H=>{if(!dev(H).jedec)return 'The chip was never asked for its ID: CS low, 9Fh, three bytes, CS high.';
+    return /JEDEC EF 40 16\n/.test(H.ser)||'The first line should be "JEDEC EF 40 16" (each byte as two hex digits); it is "'+prSer(H.ser.split('\n')[0]||'')+'".'}},
+  {t:'Write Enable before every erase and program',f:H=>{const x=dev(H).log.find(e=>e.res==='nowel');
+    return !x||`The ${x.c===0x20?'Sector Erase (20h)':'Page Program (02h)'} was ignored: Write Enable (06h) was not set just before it. The chip clears it after every erase and program, so send 06h before each one.`}},
+  {t:'The sector is erased before it is programmed',f:H=>{const d=dev(H);if(!d.progs.length)return 'Nothing was programmed at 0x001000.';
+    const p=d.progs.find(x=>!x.erased);if(!p)return true;return d.erases.some(e=>e.t<p.t)?'A program came after the erase but the bytes were not FFh: erase the sector that holds 0x001000 (address 0x001000 with 20h).':'The record was programmed over the old data without an erase: flash bits only go from 1 to 0 when programmed, so the result is old AND new. Erase the 4 KB sector (20h) first.'}},
+  {t:'BUSY is polled: no command while the chip is busy',f:H=>{const d=dev(H),x=d.log.find(e=>e.res==='busy');
+    if(x)return `A command (${hx(x.c)}) came while the chip was still ${d.erases.some(e=>x.t>=e.t&&x.t<e.t+0.045)?'erasing':'programming'} and was ignored: read the status register (05h) until bit 0 (BUSY) is 0.`;
+    if(d.erases.length&&!d.polls)return 'The program waited a fixed time for the erase: read the status register (05h) until BUSY is 0 instead. A real chip can take anywhere up to 400 ms.';
+    return true}},
+  {t:'The new record is in the flash at 0x001000',f:H=>{const m=dev(H).mem,got=String.fromCharCode(...m.slice(0x1000,0x1020));
+    return got===PR_FL_REC||'At 0x001000 the flash holds "'+got.replace(/[^ -~]/g,'.')+'"; it should hold the new record.'}},
+  {t:'The record is read back from the chip and printed, then verify ok',f:H=>{const d=dev(H),last=d.progs.length?d.progs[d.progs.length-1].t:Infinity;
+    if(!d.reads.some(r=>r.t>last&&r.at===0x1000&&r.n>=32))return 'The program did not read 32 bytes from 0x001000 after programming them: 03h, the address, then 32 bytes.';
+    if(!H.ser.includes(PR_FL_REC+'\n'))return 'The Serial Monitor shows "'+prSer(H.ser)+'"; the record read back should be printed on its own line.';
+    return /verify ok\n/.test(H.ser)||'After the record, the program should print "verify ok" when what it read equals the record.'}}]}});
+
+// ---------- 23. A volume knob from a bouncing rotary encoder (both boards): edge interrupts on two pins and a quadrature decoder
+// The encoder: an EC11 with 20 clicks a turn and one full A/B cycle per click (A leads clockwise; both high at rest). Every edge bounces:
+// 0 to 2 short pulses of 30-120 us within 0.45 ms after it (Alps allows up to 3 ms; here they are kept short so that a 100-clicks-a-second
+// flick still has clean quarter steps 1.5 ms apart). The script: 4 slow clicks up, 2 down, 60 fast up (past 100), 110 very fast down
+// (past 0), then 7 up: the knob must end at 7.
+const PR_ENC_SCRIPT=[[0.05,4,12],[0.45,-2,12],[0.70,60,60],[1.80,-110,100],[3.00,7,20]];
+function prEncWave(){let seed=0x2468ACE1;const rnd=()=>{seed=(Math.imul(seed,1103515245)+12345)>>>0;return(seed>>>8)/16777216},ev=[];
+ for(const [t0,n,rate] of PR_ENC_SCRIPT){const per=1/rate,seq=n>0?[['a',0],['b',0],['a',1],['b',1]]:[['b',0],['a',0],['b',1],['a',1]];
+  for(let k=0;k<Math.abs(n);k++)seq.forEach(([ch,v],j)=>{const te=t0+k*per+j*per*0.15;ev.push([te,ch,v]);
+   for(let q=Math.floor(rnd()*3);q>0;q--){const s0=te+0.00005+rnd()*0.0003;ev.push([s0,ch,1-v],[s0+0.00003+rnd()*0.00009,ch,v])}})}
+ ev.sort((x,y)=>x[0]-y[0]);const tl=[[0,1,1]];let A=1,B=1;for(const [t,ch,v] of ev){if(ch==='a')A=v;else B=v;tl.push([t,A,B])}return tl}
+function prEncInputs(pa,pb){const tl=prEncWave(),at=t=>{let lo=0,hi=tl.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(tl[m][0]<=t)lo=m;else hi=m-1}return lo},
+ nx=t=>{const i=at(t)+1;return i<tl.length?tl[i][0]:null},fa=t=>tl[at(t)][1],fb=t=>tl[at(t)][2];fa.next=nx;fb.next=nx;return{[pa]:fa,[pb]:fb}}
+// the printed lines with their times: [[t, value]]
+const prEncLines=H=>{const out=[];let i=0;for(const line of H.ser.split('\n')){i+=line.length+1;const m=/^volume (\d+)$/.exec(line);if(m)out.push([H.serTime(i-1),+m[1]])}return out};
+const PR_ENC_STARTER={bluepill:"#include <stdint.h>\n#include \"stm32f1.h\"\n\n/* An EC11 rotary encoder module (20 clicks a turn, one full A/B cycle per click, 10 k pull-ups on the module): A on PA0, B on PA1.\n   Clockwise, A falls first; at rest both are high. The contacts bounce. USART1 (PA9) at 115200 baud. 8 MHz HSI. */\nstatic void putc_(char c) { while (!(USART1->SR & 0x80)); USART1->DR = c; }\nstatic void puts_(const char *s) { while (*s) putc_(*s++); }\nstatic void put_uint(uint32_t v) { char b[10]; int n = 0; do { b[n++] = '0' + v % 10; v /= 10; } while (v); while (n) putc_(b[--n]); }\nstatic volatile int32_t vol = 50;               /* 0 to 100 */\n\n/* TODO 1: an interrupt on BOTH edges of A (EXTI0) and B (EXTI1): RTSR, FTSR and IMR bits 0 and 1, and both IRQs in the NVIC.\n   TODO 2: in the handlers (clear EXTI->PR first) decode the quadrature: keep the last A/B state, and from the change to the new one\n           work out a quarter step +1, -1 or 0. Add them up; when both pins are high again a click is over: change vol by one\n           (only 0 to 100) if the sum says so, then start again from 0. Counting edges does not work: the contacts bounce. */\n\nint main(void) {\n    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_AFIOEN | RCC_APB2ENR_USART1EN;\n    gpio_cfg(GPIOA, 9, GPIO_AF_PP_2MHZ); USART1->BRR = 69; USART1->CR1 = (1u << 13) | (1u << 3);\n    /* PA0, PA1: floating inputs after reset (the module has the pull-ups) */\n    int32_t shown = -1;\n    for (;;) {\n        int32_t v = vol;\n        if (v != shown) { shown = v; puts_(\"volume \"); put_uint(v); puts_(\"\\r\\n\"); }\n    }\n}\n",lpc1768:"#include <stdint.h>\n#include \"lpc17xx.h\"\n\n/* An EC11 rotary encoder module (20 clicks a turn, one full A/B cycle per click, 10 k pull-ups on the module): A on P2.11, B on P2.12.\n   Clockwise, A falls first; at rest both are high. The contacts bounce. UART0 (P0.2) at 9600 baud. CCLK = 4 MHz. */\nstatic void putc_(char c) { while (!(LPC_UART0->LSR & LSR_THRE)); LPC_UART0->THR = c; }\nstatic void puts_(const char *s) { while (*s) putc_(*s++); }\nstatic void put_uint(uint32_t v) { char b[10]; int n = 0; do { b[n++] = '0' + v % 10; v /= 10; } while (v); while (n) putc_(b[--n]); }\nstatic volatile int32_t vol = 50;               /* 0 to 100 */\n\n/* TODO 1: an interrupt on BOTH edges of A (P2.11) and B (P2.12): IO2IntEnR and IO2IntEnF, and EINT3 in the NVIC\n           (the GPIO interrupts of ports 0 and 2 share it).\n   TODO 2: in EINT3_IRQHandler (clear IO2IntClr first) decode the quadrature: keep the last A/B state, and from the change to the new\n           one work out a quarter step +1, -1 or 0. Add them up; when both pins are high again a click is over: change vol by one\n           (only 0 to 100) if the sum says so, then start again from 0. Counting edges does not work: the contacts bounce. */\n\nint main(void) {\n    LPC_PINCON->PINSEL0 = (LPC_PINCON->PINSEL0 & ~(0xFu << 4)) | (1u << 4) | (1u << 6);   /* TXD0, RXD0 */\n    LPC_UART0->LCR = LCR_DLAB | 3; LPC_UART0->DLL = 6; LPC_UART0->DLM = 0;\n    LPC_UART0->FDR = (12u << 4) | 1; LPC_UART0->LCR = 3; LPC_UART0->FCR = 7;\n    /* P2.11 and P2.12 are GPIO inputs after reset */\n    int32_t shown = -1;\n    for (;;) {\n        int32_t v = vol;\n        if (v != shown) { shown = v; puts_(\"volume \"); put_uint(v); puts_(\"\\r\\n\"); }\n    }\n}\n"};
+prDefine('pr-encoder',BOTH,b=>{const lpc=b==='lpc1768',pa=lpc?'P2.11':'PA0',pb=lpc?'P2.12':'PA1',upTo=(L,t)=>{let v=null;for(const [ts,x] of L){if(ts>t)break;v=x}return v};return{
+ pins:[['Encoder A, B',pa+', '+pb+' (the module has pull-ups)'],['Serial out',lpc?'P0.2 (TXD0), 9600 baud':'PA9 (USART1 TX), 115200 baud']],
+ text:`A rotary encoder (an EC11 with 20 clicks a turn) is a volume knob. Its A contact is on <code>${pa}</code>, B on <code>${pb}</code>; both are high at rest, and each click runs one full cycle: turning clockwise, A falls, then B falls, then A rises, then B rises; anticlockwise B goes first. Keep a volume from 0 to 100 that starts at 50: one up per clockwise click, one down per anticlockwise click, never past 0 or 100. Print <code>volume 50</code> at the start and then <code>volume N</code> whenever it changes (if it changes faster than you can print, print the latest value). The contacts <b>bounce</b>, and during the test the knob is also flicked fast, up to 100 clicks a second.`,
+ steps:[lpc?'Interrupts on both edges of P2.11 and P2.12: <code>IO2IntEnR</code> and <code>IO2IntEnF</code>, then EINT3 in the NVIC (the port 0 and 2 GPIO interrupts share it).':'Interrupts on both edges of PA0 and PA1: EXTI lines 0 and 1 (port A after reset), <code>RTSR</code>, <code>FTSR</code> and <code>IMR</code>, then EXTI0 and EXTI1 in the NVIC.','In the interrupt, read A and B and compare with the last state you saw: each legal change is a quarter step, +1 one way and -1 the other (a 16-entry table indexed by old and new state is the usual way). A bounce goes one way and straight back, so it adds nothing.','When both pins are high again a click has ended: if the quarter steps add up to +2 or more it was clockwise, -2 or less anticlockwise. Change the volume within 0 to 100, then start the sum again.','The main loop prints the volume when it differs from the last one printed.'],
+ hints:['Counting falling edges of A counts a click two or three times when A bounces: decode the quadrature instead.','Reading the pins in the main loop misses steps while a line is being printed: the decoding belongs in the interrupt.','The variables the interrupt changes must be volatile.'],
+ expect:'volume 50\nvolume 51\nvolume 52\nvolume 53\nvolume 54\nvolume 53\nvolume 52\n...\nvolume 100\n...\nvolume 0\n...\nvolume 7',
+ circuit:{parts:[{id:'enc1',type:'ec11',x:lpc?250:600,y:lpc?420:300,attrs:{}}],
+  wires:[['enc1:VCC',lpc?'lpc1768:3V3.1':'bluepill:3V3.2','red'],['enc1:GND',PRB[b].gnd,'black'],['enc1:S1',b+':'+pa,'yellow'],['enc1:S2',b+':'+pb,'green']]},
+ run:{tmax:3.45,inputs:prEncInputs(pa,pb)},
+ starter:PR_ENC_STARTER[b],
+ checks:[
+  {t:'Both encoder pins interrupt on both edges',f:H=>{
+    if(lpc){const r=H.reg(0x400280B0),f=H.reg(0x400280B4);for(const [p,bit] of [['P2.11',11],['P2.12',12]]){if(!((r>>bit)&1)||!((f>>bit)&1))return `${p} needs an interrupt on both edges: set bit ${bit} in IO2IntEnR and in IO2IntEnF.`}
+     return ((H.reg(0xE000E100)>>21)&1)===1||'EINT3 (IRQ 21) is not enabled in the NVIC: NVIC_EnableIRQ(EINT3_IRQn).'}
+    const imr=H.reg(0x40010400),rt=H.reg(0x40010408),ft=H.reg(0x4001040C);for(const [p,bit] of [['PA0',0],['PA1',1]]){if(!((imr>>bit)&1))return `EXTI line ${bit} (${p}) is masked: set IMR bit ${bit}.`;if(!((rt>>bit)&1)||!((ft>>bit)&1))return `EXTI line ${bit} (${p}) needs both edges: set bit ${bit} in RTSR and in FTSR.`}
+    const en=H.reg(0xE000E100);return (((en>>6)&1)===1&&((en>>7)&1)===1)||'EXTI0 and EXTI1 must both be enabled in the NVIC (IRQs 6 and 7).'}},
+  {t:'Slow clicks count one by one: 50 to 54, then back to 52',f:H=>{const L=prEncLines(H).filter(x=>x[0]<0.69).map(x=>x[1]),want=[50,51,52,53,54,53,52];
+    if(!L.length)return 'Nothing like "volume 50" arrived on the Serial Monitor.';if(L.join()===want.join())return true;
+    if(L.some((v,i)=>i&&Math.abs(v-L[i-1])>1))return 'One slow click moved the volume by more than one ('+L.join(', ')+'): the bouncing contacts are being counted. Decode the A/B quadrature.';
+    return 'For 4 clicks up and 2 down the lines should be '+want.join(', ')+'; they are '+L.join(', ')+'.'}},
+  {t:'A fast turn up stops at 100',f:H=>{const L=prEncLines(H);if(L.some(x=>x[1]>100))return 'The volume went past 100 (or below 0 into a huge unsigned number): '+Math.max(...L.map(x=>x[1]))+'.';
+    const v=upTo(L,1.78);return v===100||'After 60 fast clicks up the volume should be 100; it is '+v+'. A fast turn needs every edge: decode in the interrupt.'}},
+  {t:'A very fast turn down stops at 0',f:H=>{const v=upTo(prEncLines(H),2.98);return v===0||'After 110 very fast clicks down (100 a second) the volume should be 0; it is '+v+'.'}},
+  {t:'Every click counts once: it ends at 7',f:H=>{const L=prEncLines(H),v=L.length?L[L.length-1][1]:null;return v===7||'After 7 clicks up from 0 the volume should be 7; the last line says '+v+'.'}}]}});
+
 // ---------- the Blue Pill course's labs and module tests are these practice problems: the same text, circuit, starter and checks, but
 // marked as a lesson of the course (passing every check marks the lesson done, like the LPC1768 course's labs)
 const BP_COURSE={slug:'stm32-blue-pill',title:'STM32 Blue Pill from the registers up',url:'/courses/stm32-blue-pill/'};
@@ -7921,7 +8506,7 @@ function pbRunner(P,bytes){
    const d=opt.sonar.dist(t1),wid=d==null?0.038:d*58.3e-6,f=clk,at=m.cy+Math.round(0.0005*f),sch=(m.schedExt||m.sched).bind(m);SN.busy=1;R.sonar=(R.sonar||[]).concat([[t1,d]]);
    sch(at,()=>{SN.echo=1;if(m.setPin)m.setPin()});sch(at+Math.round(wid*f),()=>{SN.echo=0;SN.busy=0;if(m.setPin)m.setPin()})}};
  // I2C devices (run.i2c: () => [{bus, addr, present(t), start(rw, t), write(byte, t), read(t), stop(t)}], made fresh for every run)
- const DEV=opt.i2c?opt.i2c():[];let cur=null;R.i2c=[];
+ const DEV=opt.i2c?opt.i2c():[];let cur=null;R.i2c=[];R.i2cDev=DEV;
  const i2c=(k,op,x)=>{const t1=now();
   if(op==='addr'){if(cur&&cur.stop)cur.stop(t1);cur=DEV.find(d=>d.bus===k&&d.addr===(x>>1)&&(!d.present||d.present(t1)))||null;R.i2c.push([t1,x,!!cur]);
    if(cur&&cur.start&&cur.start(x&1,t1)===false)cur=null;return !!cur}
@@ -7975,6 +8560,7 @@ function pbHelpers(R,m){
   get dac(){return R.dac},
   get sonar(){return R.sonar||[]},
   get i2c(){return R.i2c},
+  get i2cDev(){return R.i2cDev},                                     // the lab's I2C device models, to look into after the run
   get spiDev(){for(const d of R.spiDev)if(d.settle)d.settle(1e9);return R.spiDev},                                      // the lab's SPI device models, to look into after the run                                            // [[time, address byte, answered]] of every I2C address phase                                    // [[time of the TRIG pulse, distance]] the HC-SR04 answered
   diag:re=>R.dg.some(s=>re.test(s))};
  return H}

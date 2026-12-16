@@ -2,6 +2,7 @@
 // parts as on the LPC1768). The six spi_* examples, the pins (SPI1 on PA4-PA7 or remapped, SPI2 on PB12-PB15), the register names in the
 // messages, and the STM32 NSS output (SSOE: NSS low while SPE = 1, not per frame).
 const {load}=require('./harness');const fs=require('fs'),cp=require('child_process'),path=require('path');
+const LIB=q=>'(()=>{const r=run;run=false;apOpen();Object.assign(AP,{cat:"all",q:'+JSON.stringify(q)+',iface:"any",soon:false});apDraw();const s=[...document.querySelectorAll("#apList .ap-cd")].map(c=>c.textContent).join(" | ");apClose();AP.soon=true;run=r;return s})()';   // the ready parts' cards the parts library (+) shows for a search
 let fails=0,P=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '+x));if(c)P++;else fails++};
 const exIdx=(T,id)=>T.ev(`EXS.findIndex(e=>e.id=="${id}")`);
 const pick=(T,id)=>T.ev(`loadExample(${exIdx(T,id)})`);
@@ -12,7 +13,7 @@ const sample=(T,tEnd,f)=>{const o=[];for(let i=0;i<400000&&T.ev('simT')<tEnd&&!T
  const MU=js=>JSON.parse(T.ev(`JSON.stringify((()=>{${js}})())`));
  const con=()=>T.ev('$("con").textContent'),la=n=>JSON.parse(T.ev(`JSON.stringify(LA[${JSON.stringify(n)}]||[])`));
  T.ev('setBoard("bluepill")');
- ck('Blue Pill parts menu offers the SPI parts (74HC595, W25Q, MCP3008, SD card, MAX7219, TFT)',(m=>['74HC595','W25Q','MCP3008','SD card','MAX7219','TFT'].every(s=>m.includes(s)))(T.ev('$("q").value="";menu();$("pl").textContent')));
+ ck('Blue Pill parts library offers the SPI parts (74HC595, W25Q, MCP3008, SD card, MAX7219, TFT)',(m=>['74HC595','W25Q','MCP3008','SD card','MAX7219','TFT'].every(s=>m.includes(s)))(T.ev(LIB(""))));
  ck('SPI1 pins: PA5 SCK, PA6 MISO, PA7 MOSI, PA4 NSS; SPI2: PB13, PB14, PB15, PB12',JSON.stringify(MU('return[BRD.spiPins(0),BRD.spiPins(1)]'))==='[{"ssel":"PA4","sck":"PA5","miso":"PA6","mosi":"PA7"},{"ssel":"PB12","sck":"PB13","miso":"PB14","mosi":"PB15"}]',JSON.stringify(MU('return[BRD.spiPins(0),BRD.spiPins(1)]')));
 
  // ---- 74HC595

@@ -23,8 +23,8 @@ const con=T=>T.ev('$("con").textContent');
  ck('pin tooltips list the alternate functions (P0.2 = TXD0 / AD0.7)',/P0\.2 · GPIO \/ TXD0 \/ AD0\.7/.test(T.ev('cv.innerHTML')));
  ck('forty-two LPC examples; switching to the LPC1768 loads the first one with its circuit',T.ev('EXS.filter(e=>e.board=="lpc1768").length')==42&&T.ev('FW.name')=='lpc_start.bin'&&T.ev('wires.length')==4&&T.ev('parts.length')==2);
  ck('flash size follows the board: a 512 KB image at address 0',T.ev('image().length')==524288&&T.ev('BRD.flashBase')==0);
- T.ev('$("q").value="";menu()');const menuTxt=T.ev('$("pl").textContent');
- ck('parts menu offers GPIO, ADC, I2C parts and the servo (PWM1 is modelled)',/Potentiometer/.test(menuTxt)&&/Servo/.test(menuTxt)&&/OLED|SSD1306/.test(menuTxt)&&/LED/.test(menuTxt)&&/Keypad/.test(menuTxt),menuTxt.slice(0,120));
+ const menuTxt=T.ev("(()=>{const r=run;run=false;apOpen();Object.assign(AP,{cat:\"all\",q:\"\",iface:\"any\",soon:false});apDraw();const s=[...document.querySelectorAll(\"#apList .ap-cd\")].map(c=>c.textContent).join(\" | \");apClose();AP.soon=true;run=r;return s})()");
+ ck('the parts library offers GPIO, ADC, I2C parts and the servo (PWM1 is modelled)',/Potentiometer/.test(menuTxt)&&/Servo/.test(menuTxt)&&/OLED|SSD1306/.test(menuTxt)&&/LED/.test(menuTxt)&&/Keypad/.test(menuTxt),menuTxt.slice(0,120));
  // ---- start-here example
  start(T,'lpc_start');upto(T,1.3);
  ck('lpc_start: runs on the LPC1768 model and prints its banner on UART0 (Serial Monitor)',/PinForge LPC1768: blink \+ button \+ UART0/.test(con(T))&&!T.ev('M.halted'),con(T)+T.ev('M.halted'));

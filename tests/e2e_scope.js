@@ -15,10 +15,10 @@ const mock=T=>T.ev("window.__t=[];window.__s=0;window.__l=0;window.__ctx=new Pro
 (async()=>{
  const T=await load();T.ev('HTMLCanvasElement.prototype.getContext=function(){return null}');
  // ---- registration
- T.ev('$("q").value="";menu()');const mb=T.ev('$("pl").textContent');
- ck('parts menu lists the digital oscilloscope and the CRO under Instrument',/Digital oscilloscope/.test(mb)&&/CRO \(analog/.test(mb),mb.slice(-200));
+ T.ev('apOpen();AP.cat="instruments";apDraw()');const mb=T.ev('$("apList").textContent');
+ ck('the parts library lists the digital oscilloscope and the CRO under Instruments',/Oscilloscope \(DSO\)/.test(mb)&&/Oscilloscope \(CRO\)/.test(mb),mb.slice(-200));
  ck('the Oscilloscope tab exists in the bottom panel',T.ev('!!document.querySelector("#dock [data-d=scope]")'));
- T.ev('document.querySelector("#pl [data-add=dso]").click()');
+ T.ev('document.querySelector("#apList [data-key=dso]").click();document.querySelector("#apSide [data-add=dso]").click();apClose()');
  ck('adding a scope part opens its tab',T.ev('parts.some(p=>p.type=="dso")')&&T.ev('dockT')=='scope');
  ck('Wokwi-style type names for diagram.json and not I2C devices',T.ev('D.dso.t')=='board-dso'&&T.ev('D.cro.t')=='board-cro'&&!T.ev('D.dso.i2c')&&!T.ev('D.cro.i2c'));
  T.ev('parts=[];wires=[]');
@@ -117,8 +117,8 @@ const mock=T=>T.ev("window.__t=[];window.__s=0;window.__l=0;window.__ctx=new Pro
  for(const [id,W,H] of [['scope_demo',800,400],['scope_demo',360,320],['scope_demo',360,260],['cro_demo',800,400],['cro_demo',360,300]]){const q=lay(id,W,H),bad=q.filter(t=>t[2]>H-2||t[1]<0||t[1]+t[0].length*6.6>W+1);
   ck(`${id} ${W}x${H}: all ${q.length} texts of the screen are inside the canvas`,q.length>3&&bad.length==0,JSON.stringify(bad.slice(0,3)))}
  // ---- LPC1768 board
- T.ev('setBoard("lpc1768")');T.ev('$("q").value="";menu()');
- ck('LPC1768 parts menu offers the oscilloscopes too',/Digital oscilloscope/.test(T.ev('$("pl").textContent')));
+ T.ev('setBoard("lpc1768")');T.ev('apOpen();AP.cat="instruments";apDraw()');
+ ck('LPC1768 parts library offers the oscilloscopes too',/Oscilloscope \(DSO\)/.test(T.ev('$("apList").textContent')));T.ev('apClose()');
  start(T,'lpc_scope');upto(T,0.25);const l1=meas(T,0),l2=meas(T,1),e3l=edges(T,2),ivl=e3l.slice(3).map((e,i)=>e[0]-e3l[i+2][0]).filter(x=>x>1e-5&&x<5e-4);
  ck('LPC1768 timer interrupts: P2.0 = 1 kHz, P2.1 = 3.33 kHz, 50 % duty',near(l1.freq,1000,3)&&near(l1.duty,50,1)&&near(l2.freq,3333,12)&&near(l2.duty,50,1),JSON.stringify([l1.freq,l1.duty,l2.freq,l2.duty]));
  ck('LPC1768 UART0 stream of U: 104 us per bit, continuous frames',ivl.length>50&&near(Math.min(...ivl)*1e6,104,5),Math.min(...ivl)*1e6);
