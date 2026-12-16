@@ -50,6 +50,9 @@ function apPics(){const need=apParts().filter(p=>p.ready&&!(p.ty in apPic));if(!
   try{const xs=new XMLSerializer();body=[...g.childNodes].map(n=>xs.serializeToString(n)).join('')}catch(e){}
   if(body)apPic[p.ty]='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${vb.join(' ')}" font-family="Inter, Arial, sans-serif">${body}</svg>`)}
  svg.remove()}
+// ---- pin names, as text (the pictures' own silkscreen is too small to read): the part's pins, without the ".l", ".r", ".2" that tell
+// two legs of one pin apart (Pushbutton 1.l and 1.r are pin 1), each name once
+const apPins=p=>{const d=p.ready&&D[p.ty];return d&&d.pins?[...new Set(Object.keys(d.pins).map(k=>k.replace(/\.(?:[lr]|\d+)$/,'')))]:[]};
 const apImg=p=>{const u=p.ready&&apPic[p.ty];return u?`<img src="${u}" alt="" draggable="false">`:`<span class="ap-kic" data-pc="${p.cat}">${apIco(p.c.icon,24,1.8)}</span>`};
 // ---- opening, closing, adding
 function apOpen(){if(locked())return;if(AP.cat==null)AP.cat=apRecent().length?'recent':'all';
@@ -96,10 +99,10 @@ function apDrawW(){const all=apParts(),q=AP.q.trim(),{list,groups}=apListW();
  groups.forEach(g=>{h+=`<div class="ap-grp"><div class="ap-gh"><h3>${apE(g.t)}</h3><span>${apN(g.items.length)}</span></div><div class="ap-grid">`+g.items.map(apCard).join('')+'</div></div>'});
  $('apList').innerHTML=h;apSideW()}
 function apCard(p){return`<button class="ap-cd" data-key="${p.key}" aria-pressed="${p.key==AP.sel}"${p.ready?` data-ty="${p.ty}"`:''}><span class="ap-pic">${apImg(p)}${p.ready?'':'<span class="ap-soon">Soon</span>'}</span>
-<span class="ap-nm">${apE(p.name)}</span><span class="ap-wh">${apE(p.what)}</span><span class="ap-tags">${apTags(p).map(t=>`<span>${apE(t)}</span>`).join('')}</span></button>`}
+<span class="ap-nm">${apE(p.name)}</span><span class="ap-wh">${apE(p.what)}</span>${apPins(p).length?`<span class="ap-pins" title="Pins: ${apE(apPins(p).join(', '))}"><span class="ap-sr">Pins: </span>${apPins(p).map(apE).join('\u00a0· ')}</span>`:''}<span class="ap-tags">${apTags(p).map(t=>`<span>${apE(t)}</span>`).join('')}</span></button>`}
 function apSideW(){const p=apBy(AP.sel),s=$('apSide');if(!s)return;if(!p){s.innerHTML='<div class="ap-none">Pick a part to see it here.</div>';return}
  s.innerHTML=`<div class="ap-big">${apImg(p)}</div><div><div class="ap-where" data-pc="${p.cat}">${apE(apWhere(p))}</div><h2>${apE(p.name)}</h2><p>${apE(p.what)}</p></div>${apFacts(p)}<div class="ap-act">${apAct(p,true)}</div>`}
-const apFacts=p=>`<dl class="ap-dl"><dt>Connects by</dt><dd>${apE(apConn(p))}</dd><dt>Supply</dt><dd>${apE(p.volts||'Not needed')}</dd><dt>Works on</dt><dd>${apE(apBoards(p))}</dd><dt>Status</dt><dd class="${p.ready?'ap-st1':'ap-st0'}">${p.ready?'Ready to use':'Coming soon'}</dd></dl>`;
+const apFacts=p=>`<dl class="ap-dl"><dt>Connects by</dt><dd>${apE(apConn(p))}</dd>${apPins(p).length?`<dt>Pins</dt><dd class="ap-pl">${apPins(p).map(x=>`<span>${apE(x)}</span>`).join('')}</dd>`:''}<dt>Supply</dt><dd>${apE(p.volts||'Not needed')}</dd><dt>Works on</dt><dd>${apE(apBoards(p))}</dd><dt>Status</dt><dd class="${p.ready?'ap-st1':'ap-st0'}">${p.ready?'Ready to use':'Coming soon'}</dd></dl>`;
 function apAct(p,wide){if(!p.ready)return`<div class="ap-sbox">Coming soon${wide?'':' to the simulator'}</div>`+(wide?'<div class="ap-note">This part is planned for the simulator.</div>':'');
  if(!partOk(p.ty))return`<div class="ap-sbox">Not on this board</div><div class="ap-note">${apE(BRD.name)} cannot use this part.</div>`;
  const lk=locked();return`<button class="ap-add" data-add="${p.key}"${lk?' disabled':''}>${apIco(AP_I.plus,18,2.2)} Add to circuit</button>`+(wide?`<div class="ap-note">${lk?'Stop the simulation to add parts':'or drag the card onto the circuit'}</div>`:'')}
