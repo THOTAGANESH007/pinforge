@@ -23,7 +23,7 @@ function urlStart(q){
   const i=EXS.findIndex(e=>e.id=='blank'&&(e.board||'bluepill')==BRD.id);
   if(i>=0)loadExample(i);
   else{EXCUR=-1;
-   if(!run)applyCircuit({parts:[],wires:[]});setFw({name:'main.bin',bytes:null,src:LPC_BLANK,dirty:true,used:0});blog('Blank project: write main.c, then press Build.',true)}
+   if(!run)applyCircuit({parts:[],wires:[]});setFw({name:'main.bin',bytes:null,src:LPC_BLANK,dirty:true,used:0});blog('Blank project: write main.c, then press Run.',true)}
  }else if(ex>=0&&exBoard==BRD.id)loadExample(ex);
  pfProjectName(q.get('name')||(blank?'Blank project':ex>=0?EXS[ex].title.split(': ')[0]:''));   // an example from Community shows its name
  const ls=q.get('lesson');if(ls&&/^[\w-]{1,80}$/.test(ls))pfOpenLesson(ls,q.get('draft')=='1');
@@ -39,6 +39,6 @@ function pfOpenLesson(id,draft){
   if(L.circuit&&!run)applyCircuit(L.circuit);
   setFw({name:'main.c',bytes:null,src:L.code||LPC_BLANK,dirty:true,used:0});
   pfProjectName((L.n?L.n+' ':'')+(L.title||'Lesson'));
-  blog('The circuit and code of lesson '+(L.n||id)+' are loaded: press Build, then Run.',true);
+  blog('The circuit and code of lesson '+(L.n||id)+' are loaded: press Run.',true);
  }).catch(e=>log('Could not open the lesson: '+e.message))}
 try{urlStart(new URLSearchParams(location.search))}catch(e){log('Could not read the page address: '+e.message)}

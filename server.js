@@ -73,7 +73,8 @@ async function compile(code, opt, target) {
       const sig = r.err && (r.err.signal || ''), tail = (r.stderr || '').split('\n').filter(l => l && !/^\.+ /.test(l)).join(' ').slice(-300);
       return 'error: the ' + stage + ' step ' + (r.err && r.err.killed ? 'timed out' : 'failed') + ' (exit ' + (r.err && r.err.code) + ', signal ' + (sig || 'none') + ')' + (tail ? ' - ' + clean(tail) : '') + (r.err && r.err.killed ? ' - the free server is slow, try again.' : '');
     };
-    const clean = s => s.split(dir + '/').join('').split(TC + '/').join('').trim();
+    const clean = s => s.split(dir + '/').join('').split(TC + '/').join('')
+      .replace(/^\S*\/bin\/ld: (?:\S+\.o: )?/gm, 'linker: ').replace(/^(main\.c:\d+):\([^)]*\):/gm, '$1:').replace(/^collect2: error: ld returned \d+ exit status\n?/gm, '').trim();
     const inc = ['-nostdinc', '-isystem', GCCINC, '-I', TC, '-ffreestanding'];
     // 1) preprocess, and check which files were really included
     let [c, a] = lim('arm-none-eabi-gcc', ['-E', '-H', ...inc, 'main.c', '-o', 'pre.i']);

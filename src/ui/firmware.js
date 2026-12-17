@@ -11,16 +11,35 @@ const API=(window.PINFORGE_API||'')+'/api';
 // the debug information of an ELF file (for the debugger's C source level), or null
 function dbgInfo(u8){try{return DWF.parse(u8)}catch(e){console.warn('debug information not read: '+e.message);return null}}
 // opt: 'Os' (Build and Run) or 'O0' (the debugger's build that keeps every variable visible); FW.opt says which one FW.bytes is
-async function doBuild(opt){opt=opt==='O0'?'O0':'Os';if(!CAN||building||!FW||FW.src==null)return;building=true;chips();setDock('build');blog('Compiling main.c with arm-none-eabi-gcc (-'+opt+(opt=='O0'?', the debug build: every variable visible':'')+')…',true);
+async function doBuild(opt){opt=opt==='O0'?'O0':'Os';if(!CAN||building||!FW||FW.src==null)return;building=true;ERRL={};sync();chips();setDock('build');blog('Compiling main.c with arm-none-eabi-gcc (-'+opt+(opt=='O0'?', the debug build: every variable visible':'')+')…',true);
  try{const r=await fetch(API+'/compile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:FW.src,opt,target:BRD.target})}),j=await r.json();
   if(j.log)blog(j.log);
-  if(!j.ok){blog('\nBuild failed.');$('chipBuild').className='chip err';$('chipBuild').textContent='Build failed';building=false;chips();$('chipBuild').className='chip err';$('chipBuild').textContent='Build failed';return}
+  if(!j.ok){blog('\nBuild failed.');const E=buildErrors(j.log);E.forEach(e=>{if(!ERRL[e.line])ERRL[e.line]=e.text});
+   if(E.length){const b=$('blog');b.textContent='Build failed · line '+E[0].line+': '+E[0].text+'\n\n'+b.textContent;if(fileTab!=='c')showFile('c');sync();
+    if(innerWidth<760&&view!=='code')setView('code');setTimeout(()=>srcReveal(E[0].line),40)}
+   building=false;chips();$('chipBuild').className='chip err';$('chipBuild').textContent='Build failed'+(E.length?' · line '+E[0].line:'');return}
   const im=image();im.set(b64(j.bin));FW.bytes=im;FW.dirty=false;FW.info={size:j.size,text:j.text,data:j.data,bss:j.bss};FW.dbg=j.dbg?dbgInfo(b64(j.dbg)):null;FW.opt=opt;blog('\nBuild OK: '+j.size+' bytes (text '+j.text+', data '+j.data+', bss '+j.bss+')'+(run?'\nStop and press Run to load the new build.':''))}
  catch(e){blog('Build failed: could not reach the compile server ('+e.message+')')}
  building=false;chips()}
-function doRun(){audioEnsure();if(run||building||!FW||!FW.bytes)return;if(FW.dirty){blog('Source changed since the last build — press Build first.',false);setDock('build');chips();return}
- // after debugging with the -O0 debug build, Run builds the normal -Os program again first
- if(FW.src!=null&&CAN&&FW.opt&&FW.opt!=='Os'){const f0=FW;doBuild('Os').then(()=>{if(FW===f0&&!FW.dirty&&FW.opt==='Os'&&!run)bootFw()});return}bootFw()}
+// Run is the one button a beginner needs: when the code changed (or was never built), or the last build was the -O0 debug build, it builds
+// the normal -Os program first and starts it if the build worked. Build alone only checks the code.
+function doRun(){audioEnsure();if(run||building||!FW)return;
+ if(FW.src!=null&&CAN&&(FW.dirty||!FW.bytes||FW.opt&&FW.opt!=='Os')){const f0=FW;doBuild('Os').then(()=>{if(FW===f0&&!FW.dirty&&FW.bytes&&FW.opt==='Os'&&!run&&!building)bootFw()});return}
+ if(!FW.bytes)return;if(FW.dirty){blog('Source changed since the last build — press Build first.',false);setDock('build');chips();return}bootFw()}
+// a failed build in plain words: the first error and its line, marked in the code (ERRL: line -> message, drawn by editor.js sync())
+let ERRL={};
+const ERR_PLAIN=[[/undefined reference to [`'](\w+)'/,m=>'`'+m[1]+'` is used but never defined. Check its spelling, or write it.'],
+ [/'(\w+)' undeclared/,m=>'`'+m[1]+'` is not declared. Check its spelling, or declare it before this line.'],
+ [/implicit declaration of function '(\w+)'/,m=>'`'+m[1]+'()` is not declared. Check its spelling, or the #include at the top.'],
+ [/expected ';'/,()=>'A ; is missing, at the end of this line or the line before.'],
+ [/expected '[)\]}]'|expected declaration or statement at end of input/,()=>'A bracket is missing: every ( { [ needs its ) } ].'],
+ [/has no member named '(\w+)'/,m=>'There is no `'+m[1]+'` here. Check the register or field name.'],
+ [/too (few|many) arguments to function '(\w+)'/,m=>'`'+m[2]+'()` is given too '+m[1]+' values.'],
+ [/stray '.+' in program/,()=>'A character C does not know (often a curly quote copied from a web page).'],
+ [/redefinition of '(\w+)'|conflicting types for '(\w+)'/,m=>'`'+(m[1]||m[2])+'` is defined twice.']];
+function buildErrors(log){const errs=[],warns=[];for(const l of String(log||'').split('\n')){const m=/^main\.c:(\d+):(?:\d+:)?\s*(?:(fatal error|error|warning|note):)?\s*(.+)$/.exec(l);if(!m||m[2]==='note')continue;
+  const e={line:+m[1],msg:m[3].replace(/\s*\[-W[^\]]*\]$/,'')};(m[2]==='warning'?warns:errs).push(e)}
+ return(errs.length?errs:warns).map(e=>{for(const[re,f]of ERR_PLAIN){const m=re.exec(e.msg);if(m)return{line:e.line,text:f(m)}}return{line:e.line,text:e.msg}})}
 function initS(){S={};BN.forEach(b=>{if(BRD.gpio.test(b.l))S[b.l]={m:'INPUT',o:0,pw:null}})}
 // a pin's level from its net, worked out only when that pin is read (lvAt): the stamp moves on when anything is written or a contact
 // changes (ver), and, with a part that drives a pin as a function of time, every 512 cycles (readPin)

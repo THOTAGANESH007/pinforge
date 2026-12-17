@@ -44,6 +44,7 @@ button,select,input{font:inherit;color:inherit}
 #note{padding:5px 12px;font-size:11px;color:var(--mu);background:var(--pn2);border-bottom:1px solid var(--bd);flex:none}
 .ed{flex:1;display:flex;min-height:0;background:var(--cb)}
 #gut{margin:0;padding:12px 8px 12px 12px;text-align:right;color:var(--cln);font:13px/20px ui-monospace,Menlo,Consolas,monospace;overflow:hidden;user-select:none}
+#gut .gerr{color:var(--er);font-weight:700;box-shadow:inset -3px 0 var(--er);padding-right:5px;cursor:help}
 .cw{position:relative;flex:1;min-width:0}
 #hl,#code{position:absolute;inset:0;margin:0;padding:12px;color:var(--ctx);font:13px/20px ui-monospace,Menlo,Consolas,monospace;white-space:pre;tab-size:2;border:0;outline:0}
 #hl{overflow:hidden;pointer-events:none}#code{background:transparent;color:transparent;caret-color:var(--caret);resize:none;overflow:auto;z-index:1}#code::selection{background:var(--csel)}
@@ -3892,14 +3893,17 @@ $('plus').onclick=e=>{e.stopPropagation();if(AP.on)apClose();else apOpen()};
 function hl(s){s=s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
  return s.replace(/(\/\/.*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(#define|#include|\b(?:function|let|const|var|if|else|for|while|return|break|continue|new|true|false|null|int|unsigned|char|void|static|volatile|typedef|struct|sizeof|uint32_t|uint8_t|uint16_t)\b)|\b(P[A-C]\d{1,2}|GPIO[A-C]|RCC|EXTI|AFIO|TIM[2-4]|USART[1-3]|ADC1)\b|\b(0x[0-9a-fA-F]+|\d+(?:\.\d+)?)\b/g,(m,a,b,c,d,e)=>`<span class="c${a?1:b?2:c?3:d?5:6}">${m}</span>`)+'\n'}
 function setCode(v){$('code').value=v;sync()}
-function sync(){const v=$('code').value;$('hl').innerHTML=hl(v);if(document.body.classList.contains('dbg'))srcMarks();else $('gut').textContent=Array.from({length:v.split('\n').length},(_,i)=>i+1).join('\n')}
+function sync(){const v=$('code').value;$('hl').innerHTML=hl(v);if(document.body.classList.contains('dbg'))srcMarks();
+ else{const n=v.split('\n').length,er=typeof ERRL!='undefined'&&fileTab==='c'?ERRL:{};   // a failed build marks its lines (firmware.js)
+  if(!Object.keys(er).length)$('gut').textContent=Array.from({length:n},(_,i)=>i+1).join('\n');
+  else $('gut').innerHTML=Array.from({length:n},(_,i)=>er[i+1]?'<span class="gerr" title="'+String(er[i+1]).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')+'">'+(i+1)+'</span>':i+1).join('\n')}}
 const csrc=()=>FW&&FW.src!=null?FW.src:'/* Custom firmware: '+(FW?FW.name:'none')+'\n   No source is available for loaded binaries.\n   Initial SP: 0x'+(FW?new DataView(FW.bytes.buffer).getUint32(0,true).toString(16):'-')+'\n   Reset vector: 0x'+(FW?new DataView(FW.bytes.buffer).getUint32(4,true).toString(16):'-')+' */';
 function codeEditable(){if(document.body.classList.contains('dbg'))return false;return fileTab=='c'?(CAN&&FW&&FW.src!=null&&!building):!run}
 function showFile(t){fileTab=t;document.querySelectorAll('.ftabs span').forEach(x=>x.classList.toggle('a',x.dataset.f==t));if(t=='c')setCode(csrc());else draw();$('code').readOnly=!codeEditable();noteUpdate()}
 document.querySelectorAll('.ftabs span').forEach(s=>s.onclick=()=>showFile(s.dataset.f));
 $('code').addEventListener('input',()=>{if(fileTab=='c'){if(CAN&&FW&&FW.src!=null){FW.src=$('code').value;FW.dirty=true;chips()}}else if(!run){try{skipJson=true;applyDiagram(JSON.parse($('code').value))}catch(e){skipJson=false}}sync()});
 $('code').addEventListener('scroll',()=>{$('gut').scrollTop=$('hl').scrollTop=$('code').scrollTop;$('hl').scrollLeft=$('code').scrollLeft});
-function noteUpdate(){$('note').textContent=fileTab=='json'?(run?'Read-only while the simulation runs.':'Wokwi-style circuit description — edits update the circuit.'):CAN?(FW&&FW.src!=null?'Edit main.c, press Build (Ctrl+B), then Run (Ctrl+Enter). Build compiles with arm-none-eabi-gcc; Run starts the last build.':'Loaded binary — no source. Press Run.'):'No compile server connected: examples and loaded .bin/.elf/.hex files run, but editing needs the hosted compile server.'}
+function noteUpdate(){$('note').textContent=fileTab=='json'?(run?'Read-only while the simulation runs.':'Wokwi-style circuit description — edits update the circuit.'):CAN?(FW&&FW.src!=null?'Write your program in main.c and press Run (Ctrl+Enter): it builds the code and starts it. Build (Ctrl+B) only checks the code.':'Loaded binary — no source. Press Run.'):'No compile server connected: examples and loaded .bin/.elf/.hex files run, but editing needs the hosted compile server.'}
 // ---------- tabs & layout
 function setView(v){view=v;$('work').dataset.v=v;document.querySelectorAll('#views .tb').forEach(b=>b.classList.toggle('a',b.dataset.v==v));setTimeout(()=>{laDraw()},30)}
 document.querySelectorAll('#views .tb').forEach(b=>b.onclick=()=>setView(b.dataset.v));addEventListener('resize',()=>setView(view));
@@ -3908,14 +3912,15 @@ let dockT='serial';document.querySelectorAll('#dtabs .tb[data-d]').forEach(b=>b.
 $('dmin').onclick=()=>{$('dock').classList.toggle('min');$('dmin').innerHTML=$('dock').classList.contains('min')?'&#9652;':'&#9662;';setTimeout(laDraw,30)};
 // ---------- status / chips
 function chips(){const m=$('chipMode'),b=$('chipBuild');m.className='chip'+(run?' run':'');m.textContent=run?'Running · circuit locked':'Edit mode';
- let t='Ready',c='chip';if(building){t='Building…';c='chip warn'}else if(FW&&FW.dirty){t='Source changed — press Build';c='chip warn'}else if(FW&&FW.info){t='Built · '+FW.info.size+' B';c='chip ok'}else if(FW&&FW.src==null){t='Binary loaded';c='chip ok'}
- b.className=c;b.textContent=t;$('circPane').classList.toggle('locked',run);$('plus').disabled=run;$('plus').title=run?'Circuit is locked while running — press Stop to add parts':'Add a part';
+ let t='Ready',c='chip';if(building){t='Building…';c='chip warn'}else if(FW&&FW.dirty){t='Code changed';c='chip warn'}else if(FW&&FW.info){t='Built · '+FW.info.size+' B';c='chip ok'}else if(FW&&FW.src==null){t='Binary loaded';c='chip ok'}
+ b.className=c;b.textContent=t;$('circPane').classList.toggle('locked',run);$('sb').disabled=!run;$('sb').title=run?'':'Run the program first: it receives what you send';$('plus').disabled=run;$('plus').title=run?'Circuit is locked while running — press Stop to add parts':'Add a part';
  $('bBuild').disabled=building||!CAN||(FW&&FW.src==null);$('bBuild').title=CAN?'Compile main.c (Ctrl+B)':'Needs the hosted compile server';$('bRun').disabled=run||building;$('bStop').disabled=!run;
  $('stRun').textContent=run?'Running':'Stopped';$('stFlash').textContent=FW&&FW.bytes?'Flash '+(FW.info?FW.info.size:FW.used||'–')+' / '+BRD.flashSize+' B':'Flash –';$('code').readOnly=!codeEditable();$('brd').disabled=run;$('ld').disabled=run;noteUpdate();barKey='';bar()}
 // ---------- build log / serial
 const log=t=>{const c=$('con');c.textContent+=t+'\n';c.scrollTop=1e9};
 const blog=(t,reset)=>{const b=$('blog');b.textContent=(reset?'':b.textContent+'\n')+t};
-function sendSerial(){const v=$('si').value;if(!v)return;rx+=v+'\n';$('si').value='';if(M&&run){log('> '+v);termSend(v+'\n')}}
+function sendSerial(){const v=$('si').value;if(!v||!(M&&run))return;rx+=v+'\n';   // (stopped: the text stays in the box; Send is off until Run)
+ $('si').value='';if(M&&run){log('> '+v);termSend(v+'\n')}}
 $('sb').onclick=sendSerial;$('si').addEventListener('keydown',e=>{if(e.key=='Enter')sendSerial()});
 // ---------- Serial Monitor as a real terminal (a USB-serial adapter and a terminal program): it listens and sends at its own baud rate, chosen next to Send.
 // Every character the chip sends is a frame on its TX line (start bit, data bits LSB first, parity bit if any, stop bits) at the chip's own bit time and format. The monitor samples that
@@ -4000,16 +4005,35 @@ const API=(window.PINFORGE_API||'')+'/api';
 // the debug information of an ELF file (for the debugger's C source level), or null
 function dbgInfo(u8){try{return DWF.parse(u8)}catch(e){console.warn('debug information not read: '+e.message);return null}}
 // opt: 'Os' (Build and Run) or 'O0' (the debugger's build that keeps every variable visible); FW.opt says which one FW.bytes is
-async function doBuild(opt){opt=opt==='O0'?'O0':'Os';if(!CAN||building||!FW||FW.src==null)return;building=true;chips();setDock('build');blog('Compiling main.c with arm-none-eabi-gcc (-'+opt+(opt=='O0'?', the debug build: every variable visible':'')+')…',true);
+async function doBuild(opt){opt=opt==='O0'?'O0':'Os';if(!CAN||building||!FW||FW.src==null)return;building=true;ERRL={};sync();chips();setDock('build');blog('Compiling main.c with arm-none-eabi-gcc (-'+opt+(opt=='O0'?', the debug build: every variable visible':'')+')…',true);
  try{const r=await fetch(API+'/compile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:FW.src,opt,target:BRD.target})}),j=await r.json();
   if(j.log)blog(j.log);
-  if(!j.ok){blog('\nBuild failed.');$('chipBuild').className='chip err';$('chipBuild').textContent='Build failed';building=false;chips();$('chipBuild').className='chip err';$('chipBuild').textContent='Build failed';return}
+  if(!j.ok){blog('\nBuild failed.');const E=buildErrors(j.log);E.forEach(e=>{if(!ERRL[e.line])ERRL[e.line]=e.text});
+   if(E.length){const b=$('blog');b.textContent='Build failed · line '+E[0].line+': '+E[0].text+'\n\n'+b.textContent;if(fileTab!=='c')showFile('c');sync();
+    if(innerWidth<760&&view!=='code')setView('code');setTimeout(()=>srcReveal(E[0].line),40)}
+   building=false;chips();$('chipBuild').className='chip err';$('chipBuild').textContent='Build failed'+(E.length?' · line '+E[0].line:'');return}
   const im=image();im.set(b64(j.bin));FW.bytes=im;FW.dirty=false;FW.info={size:j.size,text:j.text,data:j.data,bss:j.bss};FW.dbg=j.dbg?dbgInfo(b64(j.dbg)):null;FW.opt=opt;blog('\nBuild OK: '+j.size+' bytes (text '+j.text+', data '+j.data+', bss '+j.bss+')'+(run?'\nStop and press Run to load the new build.':''))}
  catch(e){blog('Build failed: could not reach the compile server ('+e.message+')')}
  building=false;chips()}
-function doRun(){audioEnsure();if(run||building||!FW||!FW.bytes)return;if(FW.dirty){blog('Source changed since the last build — press Build first.',false);setDock('build');chips();return}
- // after debugging with the -O0 debug build, Run builds the normal -Os program again first
- if(FW.src!=null&&CAN&&FW.opt&&FW.opt!=='Os'){const f0=FW;doBuild('Os').then(()=>{if(FW===f0&&!FW.dirty&&FW.opt==='Os'&&!run)bootFw()});return}bootFw()}
+// Run is the one button a beginner needs: when the code changed (or was never built), or the last build was the -O0 debug build, it builds
+// the normal -Os program first and starts it if the build worked. Build alone only checks the code.
+function doRun(){audioEnsure();if(run||building||!FW)return;
+ if(FW.src!=null&&CAN&&(FW.dirty||!FW.bytes||FW.opt&&FW.opt!=='Os')){const f0=FW;doBuild('Os').then(()=>{if(FW===f0&&!FW.dirty&&FW.bytes&&FW.opt==='Os'&&!run&&!building)bootFw()});return}
+ if(!FW.bytes)return;if(FW.dirty){blog('Source changed since the last build — press Build first.',false);setDock('build');chips();return}bootFw()}
+// a failed build in plain words: the first error and its line, marked in the code (ERRL: line -> message, drawn by editor.js sync())
+let ERRL={};
+const ERR_PLAIN=[[/undefined reference to [`'](\w+)'/,m=>'`'+m[1]+'` is used but never defined. Check its spelling, or write it.'],
+ [/'(\w+)' undeclared/,m=>'`'+m[1]+'` is not declared. Check its spelling, or declare it before this line.'],
+ [/implicit declaration of function '(\w+)'/,m=>'`'+m[1]+'()` is not declared. Check its spelling, or the #include at the top.'],
+ [/expected ';'/,()=>'A ; is missing, at the end of this line or the line before.'],
+ [/expected '[)\]}]'|expected declaration or statement at end of input/,()=>'A bracket is missing: every ( { [ needs its ) } ].'],
+ [/has no member named '(\w+)'/,m=>'There is no `'+m[1]+'` here. Check the register or field name.'],
+ [/too (few|many) arguments to function '(\w+)'/,m=>'`'+m[2]+'()` is given too '+m[1]+' values.'],
+ [/stray '.+' in program/,()=>'A character C does not know (often a curly quote copied from a web page).'],
+ [/redefinition of '(\w+)'|conflicting types for '(\w+)'/,m=>'`'+(m[1]||m[2])+'` is defined twice.']];
+function buildErrors(log){const errs=[],warns=[];for(const l of String(log||'').split('\n')){const m=/^main\.c:(\d+):(?:\d+:)?\s*(?:(fatal error|error|warning|note):)?\s*(.+)$/.exec(l);if(!m||m[2]==='note')continue;
+  const e={line:+m[1],msg:m[3].replace(/\s*\[-W[^\]]*\]$/,'')};(m[2]==='warning'?warns:errs).push(e)}
+ return(errs.length?errs:warns).map(e=>{for(const[re,f]of ERR_PLAIN){const m=re.exec(e.msg);if(m)return{line:e.line,text:f(m)}}return{line:e.line,text:e.msg}})}
 function initS(){S={};BN.forEach(b=>{if(BRD.gpio.test(b.l))S[b.l]={m:'INPUT',o:0,pw:null}})}
 // a pin's level from its net, worked out only when that pin is read (lvAt): the stamp moves on when anything is written or a contact
 // changes (ver), and, with a part that drives a pin as a function of time, every 512 cycles (readPin)
@@ -8465,7 +8489,7 @@ function urlStart(q){
   const i=EXS.findIndex(e=>e.id=='blank'&&(e.board||'bluepill')==BRD.id);
   if(i>=0)loadExample(i);
   else{EXCUR=-1;
-   if(!run)applyCircuit({parts:[],wires:[]});setFw({name:'main.bin',bytes:null,src:LPC_BLANK,dirty:true,used:0});blog('Blank project: write main.c, then press Build.',true)}
+   if(!run)applyCircuit({parts:[],wires:[]});setFw({name:'main.bin',bytes:null,src:LPC_BLANK,dirty:true,used:0});blog('Blank project: write main.c, then press Run.',true)}
  }else if(ex>=0&&exBoard==BRD.id)loadExample(ex);
  pfProjectName(q.get('name')||(blank?'Blank project':ex>=0?EXS[ex].title.split(': ')[0]:''));   // an example from Community shows its name
  const ls=q.get('lesson');if(ls&&/^[\w-]{1,80}$/.test(ls))pfOpenLesson(ls,q.get('draft')=='1');
@@ -8481,7 +8505,7 @@ function pfOpenLesson(id,draft){
   if(L.circuit&&!run)applyCircuit(L.circuit);
   setFw({name:'main.c',bytes:null,src:L.code||LPC_BLANK,dirty:true,used:0});
   pfProjectName((L.n?L.n+' ':'')+(L.title||'Lesson'));
-  blog('The circuit and code of lesson '+(L.n||id)+' are loaded: press Build, then Run.',true);
+  blog('The circuit and code of lesson '+(L.n||id)+' are loaded: press Run.',true);
  }).catch(e=>log('Could not open the lesson: '+e.message))}
 try{urlStart(new URLSearchParams(location.search))}catch(e){log('Could not read the page address: '+e.message)}
 // ---------- Problem mode labs: the task, the starter code and circuit, and the checks that run the student's build on the emulator (problem-mode.js).

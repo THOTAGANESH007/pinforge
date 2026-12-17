@@ -3,6 +3,7 @@
    as there is room for, big type and spacing scale with the window (tools/build-site.js turns them into clamp()), wide content
    scrolls inside its own box, and the header moves its links into a menu when they do not fit on one line. */
 html,body{margin:0}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}   /* (without it, text that sets no font of its own, like the sign-in page's header, came out in Times) */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 [hidden]{display:none!important}
 html[data-pf-theme="dark"] .pf-moon,html:not([data-pf-theme="dark"]) .pf-sun{display:none}

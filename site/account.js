@@ -178,17 +178,21 @@
     var msg = $('[data-acc-msg]', card), step = 'start', flow = null, email = '';
     var say = function (t, good) { msg.textContent = t || ''; msg.hidden = !t; msg.className = 'acc-msg' + (good ? ' ok' : ''); };
     var show = function (s) { step = s; all('[data-step]', card).forEach(function (x) { x.hidden = x.getAttribute('data-step') !== s; }); $('[data-acc-sub]', card).hidden = s !== 'start'; };
+    // Google only (the decision of 15 Dec 2026) when the email codes are off: one button, no email form and no tabs
+    var gOnly = !!ACC.google && !ACC.mail;
     var tab = function (t) {
       all('[data-tab]', card).forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-tab') === t ? 'true' : 'false'); });
-      $('[data-form="signin"]', card).hidden = t !== 'signin';
+      $('[data-acc-tabs]', card).hidden = gOnly;
+      $('[data-form="signin"]', card).hidden = t !== 'signin' || gOnly;
       $('[data-form="signup"]', card).hidden = t !== 'signup' || !ACC.mail;
-      $('[data-acc-nomail]', card).hidden = t !== 'signup' || !!ACC.mail;
+      $('[data-acc-nomail]', card).hidden = t !== 'signup' || !!ACC.mail || gOnly;
       $('[data-acc-title]', card).textContent = t === 'signup' ? 'Create your free account' : 'Sign in to PinForge';
+      if (gOnly) $('[data-acc-sub]', card).textContent = t === 'signup' ? 'It is free: continue with Google and your PinForge account is made for you.' : 'Use the simulator, solve practice problems and keep your progress on every device.';
       say('');
     };
     var g = $('[data-acc-google]', card); g.href = API + '/google/start?next=' + encodeURIComponent(next);
-    g.hidden = !ACC.google; $('[data-acc-or]', card).hidden = !ACC.google;
-    if (q.get('error') === 'google') say('Signing in with Google did not work. Try again, or use your email.');
+    g.hidden = !ACC.google; $('[data-acc-or]', card).hidden = !ACC.google || gOnly;
+    if (q.get('error') === 'google') say('Signing in with Google did not work. Try again' + (gOnly ? '.' : ', or use your email.'));
     if (q.get('error') === 'disabled') say('This account is switched off. Write to us if you think this is a mistake.');
     if (ACC.user) { $('[data-acc-me]', card).textContent = ACC.user.email; $('[data-acc-next]', card).href = next; $('[data-acc-title]', card).textContent = 'You are signed in'; $('[data-acc-sub]', card).hidden = true; show('done'); return; }
     if (!ACC.on) { say('Accounts are not switched on yet. Everything on the site works without signing in for now.'); all('form button, form input', card).forEach(function (x) { x.disabled = true; }); }
