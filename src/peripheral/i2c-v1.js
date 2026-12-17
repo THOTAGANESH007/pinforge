@@ -69,9 +69,9 @@ function makeI2C(T,k){
  I.clearAddr=()=>{I.sr1&=~ADDR;I.addrRead=false;if(I.mode=='tx')I.pump();else if(I.mode=='rx')I.startRx();T.level()};
  I.rd=o=>{switch(o){
   case 0:return I.cr1;case 4:return I.cr2;case 8:return I.oar1;case 0xC:return I.oar2;
-  case 0x10:{const v=I.dr&255;if(I.mode=='rx'||I.mode=='rxdone'){if(I.shFull){I.dr=I.sh;I.shFull=false;I.sr1&=~BTF;I.startRx()}else I.sr1&=~RXNE}else I.sr1&=~RXNE;T.level();return v}
-  case 0x14:if(I.sr1&ADDR)I.addrRead=true;return I.sr1;
-  case 0x18:{const v=I.sr2|((!(I.sr2&1)&&I.low())?2:0);if(I.addrRead&&(I.sr1&ADDR))I.clearAddr();return v}
+  case 0x10:{const v=I.dr&255;if(T.peeking)return v;if(I.mode=='rx'||I.mode=='rxdone'){if(I.shFull){I.dr=I.sh;I.shFull=false;I.sr1&=~BTF;I.startRx()}else I.sr1&=~RXNE}else I.sr1&=~RXNE;T.level();return v}
+  case 0x14:if(I.sr1&ADDR&&!T.peeking)I.addrRead=true;return I.sr1;
+  case 0x18:{const v=I.sr2|((!(I.sr2&1)&&I.low())?2:0);if(I.addrRead&&(I.sr1&ADDR)&&!T.peeking)I.clearAddr();return v}
   case 0x1C:return I.ccr;case 0x20:return I.trise}return 0};
  I.wr=(o,v)=>{switch(o){
   case 0:{if(v&0x8000){I.cr1=0x8000;I.hw();T.level();return}

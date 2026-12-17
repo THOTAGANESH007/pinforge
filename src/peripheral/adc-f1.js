@@ -83,7 +83,7 @@ function AdcF1(T,c){
    switch(o){case 0:return a.sr;case 4:return a.cr1;case 8:return a.cr2|(a.cal?4:0)|(a.pon?1:0);case 0xC:return a.smpr1;case 0x10:return a.smpr2;
     case 0x14:case 0x18:case 0x1C:case 0x20:return a.jofr[(o-0x14)>>2];case 0x24:return a.htr;case 0x28:return a.ltr;case 0x2C:return a.sqr[0];case 0x30:return a.sqr[1];case 0x34:return a.sqr[2];
     case 0x38:return a.jsqr;case 0x3C:case 0x40:case 0x44:case 0x48:return a.jdr[(o-0x3C)>>2];
-    case 0x4C:{a.sr&=~2;T.level();if(k==0&&(a.cr1>>16)&15)return a.dr|(A[1].dr<<16);return a.dr}}return 0},
+    case 0x4C:{if(!T.peeking){a.sr&=~2;T.level()}if(k==0&&(a.cr1>>16)&15)return a.dr|(A[1].dr<<16);return a.dr}}return 0},
   wr(ad,n,v){const k=kOf(ad);if(!on(k)){diag('adcclk'+k,name(k)+' was written while its clock is off: set RCC->APB2ENR bit '+c.bit[k]+' ('+name(k)+'EN) first.');return}
    const a=A[k],o=ad-c.base[k];v>>>=0;
    if(o==0){a.sr&=v|~0x1F;T.level();return}

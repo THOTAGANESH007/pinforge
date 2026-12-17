@@ -322,4 +322,14 @@ static inline uint32_t NVIC_GetPriority(IRQn_Type n) { return ((int)n < 0 ? SCB-
 static inline void NVIC_SetPriorityGrouping(uint32_t g) { SCB->AIRCR = SCB_AIRCR_VECTKEY | ((g & 7u) << 8) | (SCB->AIRCR & ~(0xFFFF0700u)); }
 static inline uint32_t NVIC_GetPriorityGrouping(void) { return (SCB->AIRCR >> 8) & 7u; }
 static inline void NVIC_SystemReset(void) { __DSB(); SCB->AIRCR = SCB_AIRCR_VECTKEY | (SCB->AIRCR & 0x700u) | SCB_AIRCR_SYSRESETREQ; __DSB(); for (;;) { } }
+/* ITM (CMSIS core_cm3.h names): text through the debug port, shown in the debugger's "Debug (printf)" window. The debugger turns
+   the ITM on while it debugs, as a debug probe does; when it is off ITM_SendChar does nothing. */
+typedef struct { volatile union { volatile uint8_t u8; volatile uint16_t u16; volatile uint32_t u32; } PORT[32]; uint32_t RESERVED0[864];
+  volatile uint32_t TER; uint32_t RESERVED1[15]; volatile uint32_t TPR; uint32_t RESERVED2[15]; volatile uint32_t TCR; } ITM_Type;
+#define ITM ((ITM_Type *)0xE0000000)
+#define ITM_TCR_ITMENA_Msk (1u<<0)
+static inline uint32_t ITM_SendChar(uint32_t ch) {
+    if ((ITM->TCR & ITM_TCR_ITMENA_Msk) && (ITM->TER & 1u)) { while (ITM->PORT[0].u32 == 0u) { } ITM->PORT[0].u8 = (uint8_t)ch; }
+    return ch;
+}
 #endif

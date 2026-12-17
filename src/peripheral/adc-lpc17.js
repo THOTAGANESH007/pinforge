@@ -47,9 +47,9 @@ function AdcLpc17(T,c){
  return{name:'adc',regions:[[c.base,c.base+0x1000]],
   rd(x){if(!c.on())return 0;const o=x-c.base;
    if(o==0)return a.cr;
-   if(o==4){const v=((a.gres<<4)|(a.gchn<<24)|(a.gover<<30)|(a.gdone<<31))>>>0;a.gdone=0;a.gover=0;T.level();return v}
+   if(o==4){const v=((a.gres<<4)|(a.gchn<<24)|(a.gover<<30)|(a.gdone<<31))>>>0;if(!T.peeking){a.gdone=0;a.gover=0;T.level()}return v}
    if(o==0xC)return a.inten;
-   if(o>=0x10&&o<=0x2C){const n=(o-0x10)>>2,v=((a.res[n]<<4)|(a.over[n]<<30)|(a.done[n]<<31))>>>0;a.done[n]=0;a.over[n]=0;T.level();return v}
+   if(o>=0x10&&o<=0x2C){const n=(o-0x10)>>2,v=((a.res[n]<<4)|(a.over[n]<<30)|(a.done[n]<<31))>>>0;if(!T.peeking){a.done[n]=0;a.over[n]=0;T.level()}return v}
    if(o==0x30){let ov=0;for(let i=0;i<8;i++)ov|=a.over[i]<<i;return(doneBits()|(ov<<8)|(adint()<<16))>>>0}
    if(o==0x34)return a.trm;return 0},
   wr(x,n,v){if(!c.on())return;const o=x-c.base;

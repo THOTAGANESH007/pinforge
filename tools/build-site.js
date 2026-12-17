@@ -1,6 +1,6 @@
 'use strict';
 /* Builds the PinForge website into public/ from site/:
-     site/pages/*.html      fixed pages (Home, Community, Reference, New project, Debugger, Sign in, Privacy policy)
+     site/pages/*.html      fixed pages (Home, Community, Reference, New project, Sign in, Privacy policy), and Debugger, which only sends to the simulator
      site/courses.json      every course, module and lesson; the templates below turn it into pages
      site/partials, css, img, theme.css, base.css, site.js
    No dependencies. Run:  node tools/build-site.js   (the simulator itself is built by tools/build.js) */
@@ -578,7 +578,7 @@ function build() {
   staticPage('community', 'community/index.html');
   staticPage('reference', 'reference/index.html');
   staticPage('new', 'simulator/new/index.html');
-  staticPage('debugger', 'debugger/index.html');
+  staticPage('debugger', 'debugger/index.html');   // the debugger is in the simulator now: this page only sends people there
   staticPage('signin', 'signin/index.html');
   staticPage('privacy', 'privacy/index.html');
   coursesPage();

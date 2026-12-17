@@ -86,7 +86,8 @@ async function compile(code, opt, target) {
     const pre = await fsp.readFile(path.join(dir, 'pre.i'), 'utf8');
     const bad2 = validatePre(pre); if (bad2) return { ok: false, log: 'error: ' + bad2 };
     // 2) compile exactly the text that was checked, link with our startup + linker script
-    [c, a] = lim('arm-none-eabi-gcc', ['-mcpu=cortex-m3', '-mthumb', O, '-Wall', '-Wextra', '-fmax-errors=20', '-fno-diagnostics-color', '-nostdlib', '-ffreestanding', '-ffunction-sections', '-fdata-sections',
+    // -g: debug information for the debugger's C source level (it does not change the code gcc makes: checked on every example)
+    [c, a] = lim('arm-none-eabi-gcc', ['-mcpu=cortex-m3', '-mthumb', O, '-g', '-Wall', '-Wextra', '-fmax-errors=20', '-fno-diagnostics-color', '-nostdlib', '-ffreestanding', '-ffunction-sections', '-fdata-sections',
       '-T', path.join(TC, TG.ld), '-Wl,--gc-sections', path.join(TC, TG.startup), '-x', 'cpp-output', 'pre.i', '-o', 'out.elf', '-lgcc']);
     const r = await run(c, a, { cwd: dir, env, timeout: TMO });
     if (r.err) return { ok: false, log: clean(r.stderr) || why(r, 'compile/link') };
@@ -96,7 +97,10 @@ async function compile(code, opt, target) {
     if (bin.length > TG.flash) return { ok: false, log: 'error: program is larger than the ' + TG.label + ' Flash.' };
     if (TG.checksum) bin = require('./toolchain/lpc-checksum.js').patch(bin);   // the LPC boot ROM only starts code with a valid vector checksum
     const sz = await run('arm-none-eabi-size', ['out.elf'], { cwd: dir, env }); const p = sz.stdout.split('\n')[1] ? sz.stdout.split('\n')[1].trim().split(/\s+/).map(Number) : [];
-    return { ok: true, bin: bin.toString('base64'), size: bin.length, text: p[0], data: p[1], bss: p[2], log: clean(r.stderr) };
+    // the debug information alone (symbols and DWARF, no code): about 10 KB for an example
+    const d = await run('arm-none-eabi-objcopy', ['--only-keep-debug', 'out.elf', 'out.dbg'], { cwd: dir, env });
+    const dbg = d.err ? null : (await fsp.readFile(path.join(dir, 'out.dbg'))).toString('base64');
+    return { ok: true, bin: bin.toString('base64'), size: bin.length, text: p[0], data: p[1], bss: p[2], log: clean(r.stderr), dbg };
   } finally { fsp.rm(dir, { recursive: true, force: true }).catch(() => {}); }
 }
 

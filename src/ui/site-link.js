@@ -10,7 +10,6 @@ function pfSetTheme(t,keep){document.documentElement.setAttribute('data-pf-theme
 if($('thm'))$('thm').addEventListener('click',()=>pfSetTheme(pfTheme()=='dark'?'light':'dark'));
 addEventListener('storage',e=>{if(e.key=='pf-theme'&&(e.newValue=='light'||e.newValue=='dark'))pfSetTheme(e.newValue,false)});
 pfThemeLabel();
-if($('bDebug'))$('bDebug').addEventListener('click',()=>pfToast('Breakpoints and stepping are coming soon. <a href="/debugger/" target="_blank" rel="noopener">See the preview</a>'));
 
 // a blank LPC1768 project (the Blue Pill has the 'blank' example)
 const LPC_BLANK='#include <stdint.h>\n#include "lpc17xx.h"\n\nint main(void) {\n    /* your code here */\n    for (;;) {\n    }\n}\n';

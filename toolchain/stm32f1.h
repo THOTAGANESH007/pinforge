@@ -8628,4 +8628,14 @@ static inline void gpio_cfg(GPIO_TypeDef *g, int pin, uint32_t nib) {
     volatile uint32_t *r = pin < 8 ? &g->CRL : &g->CRH; int s = (pin & 7) * 4;
     *r = (*r & ~(0xFu << s)) | (nib << s);
 }
+/* ITM (CMSIS core_cm3.h names): text through the debug port, shown in the debugger's "Debug (printf)" window. The debugger turns
+   the ITM on while it debugs, as a debug probe does; when it is off ITM_SendChar does nothing. */
+typedef struct { volatile union { volatile uint8_t u8; volatile uint16_t u16; volatile uint32_t u32; } PORT[32]; uint32_t RESERVED0[864];
+  volatile uint32_t TER; uint32_t RESERVED1[15]; volatile uint32_t TPR; uint32_t RESERVED2[15]; volatile uint32_t TCR; } ITM_Type;
+#define ITM ((ITM_Type *)0xE0000000)
+#define ITM_TCR_ITMENA_Msk (1u<<0)
+static inline uint32_t ITM_SendChar(uint32_t ch) {
+    if ((ITM->TCR & ITM_TCR_ITMENA_Msk) && (ITM->TER & 1u)) { while (ITM->PORT[0].u32 == 0u) { } ITM->PORT[0].u8 = (uint8_t)ch; }
+    return ch;
+}
 #endif

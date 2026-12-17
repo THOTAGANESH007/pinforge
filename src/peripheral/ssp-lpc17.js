@@ -85,7 +85,7 @@ const pull=(p,i)=>{const m=T.pinMode(p,i);return T.host.readPin?T.host.readPin(p
   rd(a){const k=kOf(a);if(!c.on(k))return 0;const s=T.ssp[k],o=a-c.base[k];
    switch(o){
     case 0x00:return s.cr0;case 0x04:return s.cr1;
-    case 0x08:{if(!s.rx.length)return 0;const v=s.rx.shift();if(!s.rx.length)clearRt(s);else rtArm(k,s);T.level();return v}
+    case 0x08:{if(!s.rx.length)return 0;if(T.peeking)return s.rx[0];const v=s.rx.shift();if(!s.rx.length)clearRt(s);else rtArm(k,s);T.level();return v}
     case 0x0C:return(s.tx.length==0?1:0)|(s.tx.length<8?2:0)|(s.rx.length?4:0)|(s.rx.length>=8?8:0)|((s.busy||s.tx.length)?0x10:0);
     case 0x10:return s.cpsr;case 0x14:return s.imsc;case 0x18:return rise(s);case 0x1C:return rise(s)&s.imsc;case 0x24:return s.dmacr}
    return 0},

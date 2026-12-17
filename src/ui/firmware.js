@@ -8,14 +8,19 @@ function parseFw(b){const im=image();const dv=new DataView(b.buffer,b.byteOffset
  if(im.every(x=>x==0xFF))throw Error('no data in the Flash range 0x'+BRD.flashBase.toString(16).padStart(8,'0')+' to 0x'+(BRD.flashBase+BRD.flashSize-1).toString(16).padStart(8,'0'));
  if(BRD.patchLoad&&BRD.patchLoad(im))log('Boot checksum written into the vector table (an ISP tool does this when programming a real LPC chip).');return im}
 const API=(window.PINFORGE_API||'')+'/api';
-async function doBuild(){if(!CAN||building||!FW||FW.src==null)return;building=true;chips();setDock('build');blog('Compiling main.c with arm-none-eabi-gcc (-Os)…',true);
- try{const r=await fetch(API+'/compile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:FW.src,opt:'Os',target:BRD.target})}),j=await r.json();
+// the debug information of an ELF file (for the debugger's C source level), or null
+function dbgInfo(u8){try{return DWF.parse(u8)}catch(e){console.warn('debug information not read: '+e.message);return null}}
+// opt: 'Os' (Build and Run) or 'O0' (the debugger's build that keeps every variable visible); FW.opt says which one FW.bytes is
+async function doBuild(opt){opt=opt==='O0'?'O0':'Os';if(!CAN||building||!FW||FW.src==null)return;building=true;chips();setDock('build');blog('Compiling main.c with arm-none-eabi-gcc (-'+opt+(opt=='O0'?', the debug build: every variable visible':'')+')…',true);
+ try{const r=await fetch(API+'/compile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:FW.src,opt,target:BRD.target})}),j=await r.json();
   if(j.log)blog(j.log);
   if(!j.ok){blog('\nBuild failed.');$('chipBuild').className='chip err';$('chipBuild').textContent='Build failed';building=false;chips();$('chipBuild').className='chip err';$('chipBuild').textContent='Build failed';return}
-  const im=image();im.set(b64(j.bin));FW.bytes=im;FW.dirty=false;FW.info={size:j.size,text:j.text,data:j.data,bss:j.bss};blog('\nBuild OK: '+j.size+' bytes (text '+j.text+', data '+j.data+', bss '+j.bss+')'+(run?'\nStop and press Run to load the new build.':''))}
+  const im=image();im.set(b64(j.bin));FW.bytes=im;FW.dirty=false;FW.info={size:j.size,text:j.text,data:j.data,bss:j.bss};FW.dbg=j.dbg?dbgInfo(b64(j.dbg)):null;FW.opt=opt;blog('\nBuild OK: '+j.size+' bytes (text '+j.text+', data '+j.data+', bss '+j.bss+')'+(run?'\nStop and press Run to load the new build.':''))}
  catch(e){blog('Build failed: could not reach the compile server ('+e.message+')')}
  building=false;chips()}
-function doRun(){audioEnsure();if(run||building||!FW||!FW.bytes)return;if(FW.dirty){blog('Source changed since the last build — press Build first.',false);setDock('build');chips();return}bootFw()}
+function doRun(){audioEnsure();if(run||building||!FW||!FW.bytes)return;if(FW.dirty){blog('Source changed since the last build — press Build first.',false);setDock('build');chips();return}
+ // after debugging with the -O0 debug build, Run builds the normal -Os program again first
+ if(FW.src!=null&&CAN&&FW.opt&&FW.opt!=='Os'){const f0=FW;doBuild('Os').then(()=>{if(FW===f0&&!FW.dirty&&FW.opt==='Os'&&!run)bootFw()});return}bootFw()}
 function initS(){S={};BN.forEach(b=>{if(BRD.gpio.test(b.l))S[b.l]={m:'INPUT',o:0,pw:null}})}
 function refreshLV(){const f=netf();for(let p=0;p<BRD.ports;p++)for(let i=0;i<BRD.npins;i++){const n=pn(p,i);if(!S[n]){LV[p][i]=0;continue}const o=sense(f,BID+':'+n);LV[p][i]=o.lo?0:o.hi?1:o.an!=null?(o.an>2047?1:0):i2cPulled(f,BID+':'+n)?1:2}lvv=ver}
 const simNow=()=>M?simT+(M.cy-tickC0)/tickClk:simT;
@@ -33,19 +38,20 @@ const HOST={
  aout(){scSample()},                   // an analog output (the DAC) changed: a scope probe on that net records the new level
  serial(){},   // shown through uartTx: the Serial Monitor samples the TX line at its own baud rate (terminal.js)
  diag(m,note){if(note)return;const c=$('con');if(sbuf){c.textContent+=sbuf;sbuf=''}if(c.textContent&&!c.textContent.endsWith('\n'))c.textContent+='\n';log('⚠ '+m)}};   // the chip's notes on mistakes real silicon punishes (and events such as a watchdog reset)
-function fwTick(){if(!M||!run)return;const w0=performance.now(),clk=M.sysclk(),want=clk*0.01;tickC0=M.cy;tickClk=clk;let n=0;btnTick();M.setPin();
- while(M.cy-tickC0<want&&!M.halted){M.step();if(!(++n&1023)){M.setPin();if(performance.now()-w0>8)break}}
+function fwTick(){if(!M||!run)return;if(DBG.on&&DBG.paused)return;const w0=performance.now(),clk=M.sysclk(),want=clk*0.01;tickC0=M.cy;tickClk=clk;let n=0;btnTick();M.setPin();
+ if(DBG.on)dbgLoop(want,w0);else while(M.cy-tickC0<want&&!M.halted){M.step();if(!(++n&1023)){M.setPin();if(performance.now()-w0>8)break}}
  const dc=M.cy-tickC0;simT+=dc/clk;tickC0=M.cy;devStep(simT);spd=spd*.9+0.1*Math.min(1,(dc/clk)/0.01);
  termPoll(simNow());if(sbuf){const c=$('con');c.textContent+=sbuf;sbuf='';c.scrollTop=1e9}
- if(M.halted){if(!/^✖/.test(M.halted))log('CPU halted: '+M.halted);stopSim()}}   // a damaged board (damage.js) has already said why
+ if(M.halted){if(!/^✖/.test(M.halted))log('CPU halted: '+M.halted);stopSim();return}
+ if(DBG.on&&DBG.paused)dbgShow()}   // a damaged board (damage.js) has already said why
 function bootFw(){initS();devReset();dmgReset();btnReset();$('con').textContent='';rx='';sbuf='';termReset();LA={};SC={};SCALIAS={};SCC={};SCS={};PWMON={};UARTON={};txEnd=[0,0,0];LAalias={};I2CON={};SPION={};SPLS={};LANAME={};I2CLOG.length=0;I2CDGL.length=0;I2CLS[0]={};I2CLS[1]={};I2CLS[2]={};I2CSEL=[null,null,null];I2CC={};I2CDG={};DRVP=parts.some(p=>I2CD[p.type]&&I2CD[p.type].drive&&!I2CD[p.type].evt);i2cMonLast='';
  M=BRD.create(HOST);M.load(FW.bytes,BRD.flashBase);const sp=M.rd32(BRD.flashBase),rv=M.rd32(BRD.flashBase+4);
  if(!BRD.vecOk(sp,rv)){log('Invalid firmware: bad vector table (SP=0x'+sp.toString(16)+', reset=0x'+rv.toString(16)+')');M=null;return}
  simT=0;tickC0=0;spd=1;sel=sel&&sel.k=='p'?sel:null;run=true;log('Running '+FW.name);M.reset();tickC0=M.cy;laSample();scSample();fwTimer=setInterval(fwTick,10);setDock(dockT=='build'?'serial':dockT);chips();draw()}   // 'Running' first: a fault found at reset (damage.js) comes after it
-function stopSim(){if(!run&&!M)return;clearInterval(fwTimer);run=false;M=null;pend=null;Object.keys(S).forEach(p=>S[p]={m:'INPUT',o:0,pw:null});chips();draw()}
-$('bBuild').onclick=doBuild;$('bRun').onclick=doRun;$('bStop').onclick=()=>{if(run){stopSim();log('Simulation stopped.')}};
+function stopSim(){if(!run&&!M)return;if(DBG.on)dbgEnd();clearInterval(fwTimer);run=false;M=null;pend=null;Object.keys(S).forEach(p=>S[p]={m:'INPUT',o:0,pw:null});chips();draw()}
+$('bBuild').onclick=()=>doBuild();$('bRun').onclick=doRun;$('bStop').onclick=()=>{if(run){stopSim();log('Simulation stopped.')}};
 function setFw(f){if(run)stopSim();FW=f;if(fileTab=='c')showFile('c');chips();$('stFlash').textContent='Flash '+(f.info?f.info.size:f.used||'–')+' / '+BRD.flashSize+' B'}
 function loadExample(i){const e=EXS[i];if(!e)return;if((e.board||'bluepill')!==BRD.id)setBoard(e.board||'bluepill');EXCUR=i;   // an example always runs on its own board
  setBaud(e.baud||(BRD&&BRD.baud)||9600);setFmt(e.fmt||'8N1');if(e.circuit&&!run)applyCircuit(e.circuit);setFw({name:e.id+'.bin',bytes:b64(e.b64),src:e.src,dirty:false,used:b64(e.b64).length});blog('Prebuilt example — press Run, or edit and Build.',true)}
 $('ld').onclick=()=>$('fl').click();
-$('fl').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;try{const im=parseFw(new Uint8Array(await f.arrayBuffer()));EXCUR=-1;pfProjectName(f.name);setFw({name:f.name,bytes:im,src:null,dirty:false,used:im.lastIndexOf?(()=>{let n=65536;while(n>0&&im[n-1]==0xFF)n--;return n})():0})}catch(e){blog('Could not load '+f.name+': '+e.message,true);setDock('build')}ev.target.value=''};
+$('fl').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;try{const u8=new Uint8Array(await f.arrayBuffer()),im=parseFw(u8);EXCUR=-1;pfProjectName(f.name);setFw({name:f.name,bytes:im,src:null,dirty:false,dbg:u8[0]==0x7f&&u8[1]==0x45?dbgInfo(u8):null,used:im.lastIndexOf?(()=>{let n=65536;while(n>0&&im[n-1]==0xFF)n--;return n})():0})}catch(e){blog('Could not load '+f.name+': '+e.message,true);setDock('build')}ev.target.value=''};

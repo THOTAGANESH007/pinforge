@@ -105,13 +105,13 @@ function UartLpc17(T,c){
  const mcrRd=(k,u)=>{if(lb(k,u))return u.mcr&0xDC;return (u.mcr&0xDD)|(((u.mcr&0x40)?u.rtsA:(u.mcr&2))?2:0)};   // DTR / RTS read 0 in loopback; with auto-RTS bit 1 shows RTS1
  return{name:'uart',regions:c.base.map(b=>[b,b+0x1000]),
   rd(a){const k=kOf(a);if(!c.on(k))return 0;const u=T.uart[k],o=a-c.base[k],dlab=u.lcr&0x80,m=isM(k);
-   if(o==0){if(dlab)return u.dll;if(!fifo(u)&&u.rx.length)fifoOff(k);const v=u.rx.length?u.rx.shift()&0xFF:0;if(!u.rx.length)u.cti=false;rxChanged(k,u);T.level();return v}
+   if(o==0){if(dlab)return u.dll;if(T.peeking)return u.rx.length?u.rx[0]&0xFF:0;if(!fifo(u)&&u.rx.length)fifoOff(k);const v=u.rx.length?u.rx.shift()&0xFF:0;if(!u.rx.length)u.cti=false;rxChanged(k,u);T.level();return v}
    if(o==4)return dlab?u.dlm:u.ier;
-   if(o==8){const v=iir(k,u);if((v&0xF)==2){u.thrClr=true;T.level()}return v}
+   if(o==8){const v=iir(k,u);if((v&0xF)==2&&!T.peeking){u.thrClr=true;T.level()}return v}
    if(o==0xC)return u.lcr;if(o==0x10)return m?mcrRd(k,u):0;
-   if(o==0x14){const top=u.rx.length?u.rx[0]:0,v=(u.rx.length?1:0)|(u.oe?2:0)|(top&0x100?4:0)|(top&0x200?8:0)|(!u.q.length?0x20:0)|(!u.q.length&&!u.busy?0x40:0)|(u.rxfe?0x80:0);
+   if(o==0x14){const top=u.rx.length?u.rx[0]:0,v=(u.rx.length?1:0)|(u.oe?2:0)|(top&0x100?4:0)|(top&0x200?8:0)|(!u.q.length?0x20:0)|(!u.q.length&&!u.busy?0x40:0)|(u.rxfe?0x80:0);if(T.peeking)return v;
     u.oe=false;if(top&0x300)u.rx[0]&=0xFF;if(!u.rx.some(e=>e&0x300))u.rxfe=false;T.level();return v}
-   if(o==0x18){if(!m)return 0;msUpd(k);const v=u.ms|u.msr;u.msr=0;T.level();return v}
+   if(o==0x18){if(!m)return 0;if(T.peeking)return u.ms|u.msr;msUpd(k);const v=u.ms|u.msr;u.msr=0;T.level();return v}
    if(o==0x1C)return u.scr;if(o==0x20)return u.acr;if(o==0x24)return m?0:u.icr;if(o==0x28)return u.fdr;if(o==0x30)return u.ter;
    if(m&&o==0x4C)return u.rsc;if(m&&o==0x50)return u.adr;if(m&&o==0x54)return u.dly;
    if(o==0x58){lvlWarn(k,u);return Math.min(u.rx.length,15)|Math.min(u.q.length,15)<<8}

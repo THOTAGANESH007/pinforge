@@ -180,8 +180,8 @@ function TimerF1(T,c){
    switch(o){case 0:return t.cr1&0x3FF;case 4:return t.cr2&(adv?0x7FFD:0xF8);case 8:return t.smcr&0xFFF7;case 0xC:return t.dier&(adv?0x7FFF:0x5F5F);
     case 0x10:return t.sr&(adv?0x1EFF:0x1E5F);case 0x14:return 0;case 0x18:return t.ccmr[0];case 0x1C:return t.ccmr[1];case 0x20:return t.ccer&(adv?0xBFFF:0x3333);
     case 0x24:return t.cnt;case 0x28:return t.psc;case 0x2C:return t.arr;case 0x30:return adv?t.rcr:0;
-    case 0x34:case 0x38:case 0x3C:case 0x40:{const ch=(o-0x34)>>2;if(ccs(t,ch)){t.sr&=~(2<<ch);T.level()}return ccs(t,ch)?t.ccr[ch]:t.ccr[ch]}
-    case 0x44:return adv?t.bdtr:0;case 0x48:return t.dcr;case 0x4C:{const o2=((t.dcr&31)+t.dbi)*4;t.dbi=(t.dbi+1)%(((t.dcr>>8)&31)+1);return o2<0x4C?this.rd(U[k].base+o2):0}}return 0},
+    case 0x34:case 0x38:case 0x3C:case 0x40:{const ch=(o-0x34)>>2;if(ccs(t,ch)&&!T.peeking){t.sr&=~(2<<ch);T.level()}return ccs(t,ch)?t.ccr[ch]:t.ccr[ch]}
+    case 0x44:return adv?t.bdtr:0;case 0x48:return t.dcr;case 0x4C:{const o2=((t.dcr&31)+t.dbi)*4;if(T.peeking)return o2<0x4C?this.rd(U[k].base+o2):0;t.dbi=(t.dbi+1)%(((t.dcr>>8)&31)+1);return o2<0x4C?this.rd(U[k].base+o2):0}}return 0},
   wr(a,n,v){if(kOf(a)<0)return;this.wrx(a,n,v);for(let j=0;j<N;j++)plan(j)},
   wrx(a,n,v){const k=kOf(a);if(k<0)return;if(!on(k)){diag('timclk'+k,U[k].name+' was written while its clock is off: set '+(U[k].apb==2?'RCC->APB2ENR':'RCC->APB1ENR')+' bit '+U[k].bit+' ('+U[k].name+'EN) first. Until then it ignores writes.');return}
    const t=tm[k],o=a-U[k].base,adv=U[k].adv;v>>>=0;sync(k);

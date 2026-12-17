@@ -12,8 +12,10 @@ function laSample(){if(!run&&!M)return;const t=simNow(),pr=probes();
   if(v==3&&!o.hi&&!o.lo)for(const m of nd){if(f(m)!=r||!m.startsWith(BID+':'))continue;const q=S[base(m.slice(BID.length+1))];if(q&&q.m=='INPUT_PULLUP'){v=1;break}if(q&&q.pd){v=0;break}}
   laRec(key,t,v)})}
 function laChannels(){const pr=probes();if(pr.length){const f=netf(),nd=nodes();return pr.map(({key,k})=>{const r=f(key);let lab=null,other=null;for(const m of nd){if(m==key||f(m)!=r)continue;if(m.startsWith(BID+':')){const l=base(m.slice(BID.length+1));if(!['GND','3V3','5V'].includes(l)){lab=l;break}other=other||l}else other=other||m.replace(':','.')}
-  return{key,name:'D'+k+' '+(lab||other||'—'),ser:()=>LAalias[key]?LA[LAalias[key]]||[]:LA[key]||[]}})}
- return Object.keys(LA).filter(n=>!n.includes(':')).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).map(n=>({key:n,name:LANAME[n]||n,ser:()=>LA[n]||[]}))}
+  return{key,name:'D'+k+' '+(lab||other||'—'),ser:()=>LAalias[key]?LA[LAalias[key]]||[]:LA[key]||[]}}).reduce((a,c)=>(a.push(c),a),laVarCh())}
+ return laVarCh().concat(Object.keys(LA).filter(n=>!n.includes(':')).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).map(n=>({key:n,name:LANAME[n]||n,ser:()=>LA[n]||[]})))}// (variables first: they are what the debugger added)
+// variables (debugger, debugger-x.js): their value at every write, drawn as a step line scaled to the values in view
+const laVarCh=()=>DBG.on?DX.laVars.map(c=>({key:'var:'+c.expr,name:c.expr,ser:()=>c.ser,v:c})):[];
 const fmtF=f=>f>=1e6?(f/1e6).toFixed(2)+' MHz':f>=1e3?(f/1e3).toFixed(2)+' kHz':f.toFixed(2)+' Hz';
 const fmtT=(t,step)=>step<0.001?(t*1e6).toFixed(0)+' µs':step<1?(t*1e3).toFixed(step<0.01?1:0)+' ms':t.toFixed(step<1?1:0)+' s';
 function measure(a,t0,t1){const rise=[],fall=[];let prev=null;for(const[t,v]of a){const hi=v==1?1:v==0?0:null;if(hi===null){prev=null;continue}if(prev!==null&&hi!==prev&&t>=t0&&t<=t1)(hi?rise:fall).push(t);prev=hi}
@@ -29,13 +31,16 @@ function laDraw(){if(dockT!='logic'||$('dock').classList.contains('min'))return;
  if(!ch.length){x.fillStyle=PL.tick;x.font='12px system-ui';x.fillText('Waveforms appear for output pins, pulled-up inputs and wired pins — or add a Logic Analyzer part with +, and wire its channels to any pin.',12,28);return}
  const rh=Math.min(44,(H-18)/ch.length),raw=win/6,pow=Math.pow(10,Math.floor(Math.log10(raw))),step=[1,2,5,10].map(m=>m*pow).find(v=>v>=raw);
  x.font='10px ui-monospace,monospace';x.lineWidth=1;x.strokeStyle=PL.grid;x.fillStyle=PL.tick;for(let g=Math.ceil(t0/step)*step;g<=t1+1e-12;g+=step){const gx=px(g);x.beginPath();x.moveTo(gx,0);x.lineTo(gx,H-14);x.stroke();x.fillText(fmtT(g,step),gx+2,H-3)}
- ch.forEach((cx,k)=>{const y0=4+k*rh,hi=y0+5,lo=y0+rh-12,col=PL.col[k%8],a=cx.ser();x.font='11px ui-monospace,monospace';x.fillStyle=PL.name;x.fillText(cx.name,6,y0+13);x.font='10px ui-monospace,monospace';x.fillStyle=PL.sub;const la=a.length?a[a.length-1][1]:0;x.fillText(la>=100?(la-100)+' · '+((la-100)/4095*3.3).toFixed(2)+' V':measure(a,t0,t1),6,y0+26);
-  const yv=v=>v>=100?lo-(lo-hi)*((v-100)/4095):v==1?hi:v==0?lo:(hi+lo)/2;let cv0=a.length?a[0][1]:3;for(const e of a){if(e[0]<=t0)cv0=e[1];else break}
+ ch.forEach((cx,k)=>{const y0=4+k*rh,hi=y0+5,lo=y0+rh-12,col=PL.col[k%8],a=cx.ser();x.font='11px ui-monospace,monospace';x.fillStyle=PL.name;x.fillText(cx.name,6,y0+13);x.font='10px ui-monospace,monospace';x.fillStyle=PL.sub;const la=a.length?a[a.length-1][1]:0;let vmin=0,vmax=1;if(cx.v){vmin=Infinity;vmax=-Infinity;let cur=a.length?a[0][1]:0;for(const e of a){if(e[0]<=t0){cur=e[1];continue}if(e[0]>t1)break;vmin=Math.min(vmin,e[1]);vmax=Math.max(vmax,e[1])}vmin=Math.min(vmin,cur);vmax=Math.max(vmax,cur);if(vmax===vmin){vmax+=1;vmin-=1}}
+  x.fillText(cx.v?'= '+(+la.toPrecision(7))+'  ['+(+vmin.toPrecision(4))+' … '+(+vmax.toPrecision(4))+']':la>=100?(la-100)+' · '+((la-100)/4095*3.3).toFixed(2)+' V':measure(a,t0,t1),6,y0+26);
+  const yv=cx.v?(v=>lo-(lo-hi)*((v-vmin)/(vmax-vmin))):(v=>v>=100?lo-(lo-hi)*((v-100)/4095):v==1?hi:v==0?lo:(hi+lo)/2);let cv0=a.length?a[0][1]:3;for(const e of a){if(e[0]<=t0)cv0=e[1];else break}
   const seg=[];let sx=lw,lvl=cv0;for(const e of a){if(e[0]<=t0)continue;if(e[0]>t1)break;const ex=px(e[0]);seg.push([sx,ex,lvl]);seg.push([ex,ex,lvl,e[1]]);sx=ex;lvl=e[1]}seg.push([sx,lw+pw,lvl]);
-  x.lineWidth=2;seg.forEach(g=>{x.strokeStyle=g[2]==3?PL.hiz:col;x.setLineDash(g[2]==3?[4,4]:[]);x.beginPath();if(g.length==4){x.moveTo(g[0],yv(g[2]));x.lineTo(g[0],yv(g[3]))}else{x.moveTo(g[0],yv(g[2]));x.lineTo(g[1],yv(g[2]))}x.stroke()});x.setLineDash([]);
+  x.lineWidth=2;seg.forEach(g=>{x.strokeStyle=g[2]==3&&!cx.v?PL.hiz:col;x.setLineDash(g[2]==3&&!cx.v?[4,4]:[]);x.beginPath();if(g.length==4){x.moveTo(g[0],yv(g[2]));x.lineTo(g[0],yv(g[3]))}else{x.moveTo(g[0],yv(g[2]));x.lineTo(g[1],yv(g[2]))}x.stroke()});x.setLineDash([]);
   x.strokeStyle=PL.sep;x.lineWidth=1;x.beginPath();x.moveTo(0,y0+rh-3);x.lineTo(W,y0+rh-3);x.stroke()});
  if(laMouse!==null&&laMouse>=lw){x.strokeStyle='#ffffff55';x.setLineDash([3,3]);x.beginPath();x.moveTo(laMouse,0);x.lineTo(laMouse,H-14);x.stroke();x.setLineDash([])}}
 $('la').addEventListener('mousemove',e=>{laMouse=e.offsetX;laDraw()});$('la').addEventListener('mouseleave',()=>{laMouse=null;laDraw()});
 $('laHold').onchange=e=>{laHold=e.target.checked;laDraw()};
 $('laWin').onchange=laDraw;
-setInterval(()=>{if(run){const s=simT;$('tm').textContent=String(s/60|0).padStart(2,'0')+':'+(s%60).toFixed(3).padStart(6,'0');$('stRun').textContent='Running · '+Math.round(spd*100)+'% · '+Math.round(M.sysclk()/1e6)+' MHz';regsDraw();dmaDraw();laDraw();scDraw();i2cMonDraw();audioUpdate();if(parts.some(p=>DEVDRAW[p.type]))rdraw()}else{audioUpdate()}},120);
+setInterval(()=>{if(run){const s=simT;$('tm').textContent=String(s/60|0).padStart(2,'0')+':'+(s%60).toFixed(3).padStart(6,'0');$('stRun').textContent=DBG.on&&DBG.paused?'Paused (debug)':(DBG.on?'Debug · ':'Running · ')+Math.round(spd*100)+'% · '+Math.round(M.sysclk()/1e6)+' MHz';regsDraw();dmaDraw();laDraw();scDraw();i2cMonDraw();audioUpdate();if(parts.some(p=>DEVDRAW[p.type]))rdraw()}else{audioUpdate()}},120);
+
+$('laVar').addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.value.trim())return;try{laVarAdd(e.target.value.trim());dxCmdLog('LA '+e.target.value.trim());e.target.value=''}catch(x){log('Logic Analyzer: '+x.message)}});

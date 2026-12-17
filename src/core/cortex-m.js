@@ -46,7 +46,7 @@ function CortexM(host,cfg){
  const STKRESET=(((cfg.cpuid||0x411FC231)>>>20)&15)>=2?0x200:0;   // CCR.STKALIGN resets to 1 on Cortex-M3 r2p0 and later, 0 on r1
  T.scb={vtor:0,prigroup:0,scr:0,ccr:STKRESET,shcsr:0,cfsr:0,hfsr:0,dfsr:0,mmfar:0,bfar:0,afsr:0};
  T.st={ctrl:0,load:0,val:0,flag:0,acc:0};
- T.dwt={demcr:0,ctrl:0,val:0,base:0,run:false};
+ T.dwt={demcr:0,ctrl:0,val:0,base:0,run:false};T.itm={ter:0,tpr:0,tcr:0};T.onItm=null;
  T.evq=[];T.sched=function(at,f,ext){const q=T.evq;let i=q.length;while(i>0&&q[i-1].at>at)i--;q.splice(i,0,{at,f,ext:!!ext})};
  T.schedExt=(at,f)=>T.sched(at,f,true);   // for the parts outside the chip: their events survive an internal chip reset
  T.runEv=function(){const q=T.evq;while(q.length&&q[0].at<=T.cy){const e=q.shift();e.f()}};
@@ -63,11 +63,11 @@ function CortexM(host,cfg){
  T.ramZero=!!cfg.ramZero;
  const ramNoise=(a,seed)=>{if(T.ramZero){a.fill(0);return}let s=(seed>>>0)||1;for(let i=0;i<a.length;i+=4){s^=s<<13;s^=s>>>17;s^=s<<5;a[i]=s;a[i+1]=s>>>8;a[i+2]=s>>>16;a[i+3]=s>>>24}};
  T.reset=function(kind){kind=kind||'por';const por=kind=='por';T.resetKind=kind;T.resetReq=null;
-  T.r.fill(0);T.N=T.Z=T.C=T.V=T.Q=0;T.it=0;T.ipsr=0;T.primask=0;T.halted=null;if(por)T.cy=0;T.pend=[];T.act=[];T.ipr.fill(0);T.shp.fill(0);
+  T.r.fill(0);T.N=T.Z=T.C=T.V=T.Q=0;T.it=0;T.ipsr=0;T.primask=0;T.halted=null;T.lastFault=null;if(por)T.cy=0;T.pend=[];T.act=[];T.ipr.fill(0);T.shp.fill(0);
   T.control=0;T.basepri=0;T.faultmask=0;T.excl=null;T.event=0;T.sleeping=null;T.locked=false;T.lp=null;T.inExec=false;T.pendImp=false;
   T.scb={vtor:0,prigroup:0,scr:0,ccr:STKRESET,shcsr:0,cfsr:0,hfsr:0,dfsr:0,mmfar:0,bfar:0,afsr:0};
   T.msp=(T.rd32(FB)&~3)|0;T.psp=0;T.r[13]=T.msp;const rv=T.rd32(FB+4);T.r[15]=rv&~1;T.tbit=rv&1;T.r[14]=-1;
-  T.st={ctrl:0,load:0,val:0,flag:0,acc:0};T.dwt={demcr:0,ctrl:0,val:0,base:0,run:false};if(por||kind=='dpd'){ramNoise(T.ram,T.ramSeed);T.banks.forEach((b,i)=>ramNoise(b.data,T.ramSeed+i+1))}   // deep power-down cuts the power to RAM too
+  T.st={ctrl:0,load:0,val:0,flag:0,acc:0};T.dwt={demcr:0,ctrl:0,val:0,base:0,run:false};T.itm={ter:0,tpr:0,tcr:0};if(por||kind=='dpd'){ramNoise(T.ram,T.ramSeed);T.banks.forEach((b,i)=>ramNoise(b.data,T.ramSeed+i+1))}   // deep power-down cuts the power to RAM too
   T.nvEn=[0,0,0];T.nvPend=[0,0,0];T.evq=por?[]:T.evq.filter(e=>e.ext);
   for(const m of T.periph)if(m.reset)m.reset(kind);
   for(const f of T.postHooks)f()};
@@ -114,7 +114,19 @@ const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return
   if(w&&!(a>=0xE0000000&&a<0xE0100000)){T.scb.cfsr|=1<<10;T.pendImp=true;T.fltNote='write to '+hx8(a);return 0}   // the Private Peripheral Bus (SCS...) is strongly ordered: precise
   T.flt={kind:5,bits:(1<<9)|(1<<15),addr:a>>>0,what:(w?'write to ':'read from ')+hx8(a)+(a>=0xE000E000&&a<0xE000F000&&unpriv()?' by unprivileged code (CONTROL.nPRIV = 1)':'')};throw FLT};
  T.usage=function(bit,what){T.flt={kind:6,bits:1<<bit,what};throw FLT};
- T.rdQ=a=>{T.quiet=true;T.qerr=false;let v=0;try{v=T.rd(a,4)}finally{T.quiet=false}return v};
+ // The debugger's view (T.peek): a read with no side effect at all. A status register is not cleared, a receive FIFO is not popped, nothing is
+// reported and no fault is taken; every peripheral model checks T.peeking where its read changes something. T.mapped: does anything answer at a?
+// The debugger's data breakpoints and data trace: T.watch([{lo, hi, r, w, cb}]) calls cb(a, n, isWrite, value) after every access by an
+// instruction (not by DMA, not by the debugger) that touches [lo, hi); T.watch([]) removes them. The plain T.rd / T.wr run when there are none.
+const rd0=T.rd,wr0=T.wr;T.watches=[];
+T.watch=function(list){T.watches=list||[];const R=T.watches.filter(x=>x.r),W=T.watches.filter(x=>x.w);
+ T.rd=R.length?function(a,n){const v=rd0(a,n);if(T.inExec){a>>>=0;for(const x of R)if(a<x.hi&&a+n>x.lo)x.cb(a,n,false,v)}return v}:rd0;
+ T.wr=W.length?function(a,n,v){wr0(a,n,v);if(T.inExec){a>>>=0;for(const x of W)if(a<x.hi&&a+n>x.lo)x.cb(a,n,true,v)}}:wr0};
+T.peeking=false;
+T.peek=function(a,n){a>>>=0;n=n||4;const d=T.diag,ie=T.inExec;T.peeking=true;T.diag=()=>{};T.inExec=false;try{return T.rd(a,n)>>>0}catch(e){return 0}finally{T.peeking=false;T.diag=d;T.inExec=ie}};
+T.mapped=function(a){a>>>=0;if((a-RB)>>>0<RS||(a-FB)>>>0<FS||(AL>=0&&(a-AL)>>>0<FS)||inBB(a))return true;for(const b of T.banks)if((a-b.base)>>>0<b.size)return true;
+ if((a>=0xE000E000&&a<0xE000F000)||(a>=0xE0000000&&a<0xE0002000))return true;for(const g of T.regions)if(a>=g.lo&&a<g.hi)return true;return false};
+T.rdQ=a=>{T.quiet=true;T.qerr=false;let v=0;try{v=T.rd(a,4)}finally{T.quiet=false}return v};
  T.wrQ=(a,v)=>{T.quiet=true;T.qerr=false;try{T.wr(a,4,v)}finally{T.quiet=false}return!T.qerr};
  // bus-master access for a block that moves data on its own (DMA): the same memory map as rd / wr, but an address that nothing answers, the System Control Space (the core's private bus)
  // or a write to flash is reported through T.merr (true after the call) instead of halting the CPU: the master gets an error response, like an AHB master on real silicon.
@@ -135,11 +147,13 @@ const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return
  T.prd=function(a,n){
   if(a>=0xE000E000&&a<0xE000F000){if(unpriv()&&T.inExec)return T.berr(a,false,n);return scsRd(a,n)}
   if(a>=0xE0001000&&a<0xE0002000)return dwtRd(a);
+  if(a>=0xE0000000&&a<0xE0001000)return itmRd(a);
   for(const g of T.regions)if(a>=g.lo&&a<g.hi)return g.m.rd(a,n);
   return noPeriph(a,false,n)};
  T.pwr=function(a,n,v){
   if(a>=0xE000E000&&a<0xE000F000){if(unpriv()&&T.inExec&&!(a==0xE000EF00&&(T.scb.ccr&2)))return T.berr(a,true,n);scsWr(a,n,v);return}
   if(a>=0xE0001000&&a<0xE0002000){dwtWr(a,v>>>0);return}
+  if(a>=0xE0000000&&a<0xE0001000){itmWr(a,n,v>>>0);return}
   for(const g of T.regions)if(a>=g.lo&&a<g.hi){g.m.wr(a,n,v);return}
   noPeriph(a,true,n)};
  const unpriv=()=>T.ipsr==0&&(T.control&1)!=0;
@@ -153,9 +167,15 @@ const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return
  const dwtRd=a=>{const d=T.dwt;if(!((d.demcr>>>24)&1))return 0;if(a==0xE0001000)return(0x40000000|d.ctrl)>>>0;if(a==0xE0001004)return dwtCnt();return 0};
  const dwtWr=(a,v)=>{const d=T.dwt;if(!((d.demcr>>>24)&1)){if(T.diag)T.diag('dwtoff','The DWT (at '+hx8(a)+') was written while CoreDebug->DEMCR bit 24 (TRCENA) is 0: the DWT is switched off and ignores writes. Set CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk first.');return}
   if(a==0xE0001000){d.ctrl=v&1;dwtSync()}else if(a==0xE0001004){d.val=v;d.base=T.cy}};
+ // ---- ITM (ARMv7-M ARM C1.7, Instrumentation Trace Macrocell): a write to a stimulus port goes to the host (T.onItm: the debugger's "Debug (printf)"
+ //      window) while DEMCR.TRCENA, TCR.ITMENA and the port's TER bit are set; a port then reads 1 (its FIFO is always ready). A debugger turns it on.
+ const itmOn=()=>((T.dwt.demcr>>>24)&1)&&(T.itm.tcr&1);
+ const itmRd=a=>{const o=a-0xE0000000;if(o<0x80)return itmOn()&&((T.itm.ter>>>(o>>2))&1)?1:0;if(o==0xE00)return T.itm.ter;if(o==0xE40)return T.itm.tpr;if(o==0xE80)return T.itm.tcr;if(o==0xFB4)return 1;return 0};
+ const itmWr=(a,n,v)=>{const o=a-0xE0000000;if(o<0x80){const p=o>>2;if(itmOn()&&((T.itm.ter>>>p)&1)&&T.onItm)T.onItm(p,n==1?v&255:n==2?v&0xFFFF:v,n);return}
+  if(o==0xE00)T.itm.ter=v;else if(o==0xE40)T.itm.tpr=v&0xF;else if(o==0xE80)T.itm.tcr=v&0x00FF3F1F};
  // ---- System Control Space: SysTick, NVIC, SCB subset
  const scsRd=(a,n)=>{
-  if(a>=0xE000E010&&a<=0xE000E01C){const s=T.st;if(a==0xE000E010){const v=s.ctrl|(s.flag<<16);s.flag=0;return v}if(a==0xE000E014)return s.load;if(a==0xE000E018)return s.val;return T.stCalib||0}   // CALIB: per chip (T.stCalib), 0 if the chip does not say
+  if(a>=0xE000E010&&a<=0xE000E01C){const s=T.st;if(a==0xE000E010){const v=s.ctrl|(s.flag<<16);if(!T.peeking)s.flag=0;return v}if(a==0xE000E014)return s.load;if(a==0xE000E018)return s.val;return T.stCalib||0}   // CALIB: per chip (T.stCalib), 0 if the chip does not say
   if(a>=0xE000E400&&a<0xE000E460){let v=0;for(let i=0;i<n;i++)v|=T.ipr[a-0xE000E400+i]<<(8*i);return v>>>0}
   if(a>=0xE000ED18&&a<0xE000ED24){let v=0;for(let i=0;i<n;i++)v|=T.shp[a-0xE000ED18+i]<<(8*i);return v>>>0}
   if(a>=0xE000E100&&a<0xE000E10C)return T.nvEn[(a-0xE000E100)>>2];
@@ -272,11 +292,13 @@ T.bw=function(a){T.r[15]=a&~1};   // ADD / MOV to the PC: a plain branch
 // ---- faults: a configurable fault is taken if it is enabled (SHCSR) and can pre-empt, otherwise it escalates to HardFault (HFSR.FORCED);
 // a fault that cannot pre-empt even as HardFault (in NMI / HardFault, or FAULTMASK) locks the core up. ret: the faulting instruction.
 const FNAME={4:'MemManage',5:'BusFault',6:'UsageFault'};
+T.lastFault=null;   // the debugger's account of the last fault: {kind, e (the exception taken), ret, what, addr, cy}
 T.takeFault=function(kind,bits,ret,what,addr){const B=T.scb;
  B.cfsr|=bits;if(bits&(1<<15))B.bfar=addr>>>0;if(bits&(1<<7))B.mmfar=addr>>>0;
  let e=kind;if(e!=3&&!(B.shcsr&(1<<(12+e))&&T.grp(T.prio(e))<T.execPrio()))e=3;
- if(e==3&&T.execPrio()<=-1){lockup((FNAME[kind]||'HardFault')+' ('+what+') inside a handler that runs at priority -1 or above');return}
+ if(e==3&&T.execPrio()<=-1){T.lastFault={kind,e:0,ret:ret>>>0,what,addr:addr==null?null:addr>>>0,cy:T.cy,lockup:true};lockup((FNAME[kind]||'HardFault')+' ('+what+') inside a handler that runs at priority -1 or above');return}
  if(e==3&&kind!=3)B.hfsr|=1<<30;
+ T.lastFault={kind,e,ret:ret>>>0,what,addr:addr==null?null:addr>>>0,cy:T.cy};
  if(T.diag)T.diag('flt'+kind+'_'+(ret>>>0),(e==3?'HardFault':FNAME[e])+': '+what+' by the instruction at '+hx8(ret)+(e==3&&kind!=3?' ('+FNAME[kind]+' is not enabled in SHCSR, so it escalates)':'')+
   ': CFSR '+hx8(B.cfsr)+', HFSR '+hx8(B.hfsr)+(bits&(1<<15)?', BFAR '+hx8(B.bfar):'')+'. The program\'s '+(e==3?'HardFault':FNAME[e])+'_Handler runs now, as on a board.');
  unpend(e);T.enter(e,ret)};

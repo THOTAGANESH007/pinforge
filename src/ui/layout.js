@@ -1,7 +1,7 @@
 // ---------- tabs & layout
 function setView(v){view=v;$('work').dataset.v=v;document.querySelectorAll('#views .tb').forEach(b=>b.classList.toggle('a',b.dataset.v==v));setTimeout(()=>{laDraw()},30)}
 document.querySelectorAll('#views .tb').forEach(b=>b.onclick=()=>setView(b.dataset.v));addEventListener('resize',()=>setView(view));
-function setDock(d){document.querySelectorAll('#dtabs .tb[data-d]').forEach(b=>b.classList.toggle('a',b.dataset.d==d));document.querySelectorAll('.dpane').forEach(p=>p.classList.toggle('a',p.id=='p-'+d));$('dock').classList.remove('min');$('dock').classList.toggle('tall',d=='scope');dockT=d;if(d=='logic')setTimeout(laDraw,30);if(d=='scope')setTimeout(()=>scDraw(true),30);regsDraw();dmaDraw();i2cMonDraw()}
+function setDock(d){document.querySelectorAll('#dtabs .tb[data-d]').forEach(b=>b.classList.toggle('a',b.dataset.d==d));document.querySelectorAll('#dp .dpane').forEach(p=>p.classList.toggle('a',p.id=='p-'+d));$('dock').classList.remove('min');$('dock').classList.toggle('tall',d=='scope');dockT=d;if(d=='logic')setTimeout(laDraw,30);if(d=='scope')setTimeout(()=>scDraw(true),30);regsDraw();dmaDraw();i2cMonDraw();if(typeof dxShow=='function')dxShow()}
 let dockT='serial';document.querySelectorAll('#dtabs .tb[data-d]').forEach(b=>b.onclick=()=>setDock(b.dataset.d));
 $('dmin').onclick=()=>{$('dock').classList.toggle('min');$('dmin').innerHTML=$('dock').classList.contains('min')?'&#9652;':'&#9662;';setTimeout(laDraw,30)};
 // ---------- status / chips

@@ -23,7 +23,7 @@ function WdtLpc17(T,c){
  const feedErr=()=>{if(w.aa){w.aa=false;if(w.run){T.diag('wdtfeederr','Watchdog feed error: after 0xAA was written to WDFEED, another watchdog register was accessed before 0x55. On the chip this times the watchdog out at once (reset or interrupt). Write 0xAA and 0x55 back to back, with interrupts disabled.');timeout()}}};
  return{name:'wdt',regions:[[c.base,c.base+0x1000]],
   runsIn:lp=>lp=='deep'&&(w.sel&3)==0,   // UM10360 4.8.8: in Deep-sleep the watchdog keeps running (and can wake the chip) only when clocked by the IRC
-  rd(a,n){const o=a&0xFFF;if(o!=8)feedErr();
+  rd(a,n){const o=a&0xFFF;if(o!=8&&!T.peeking)feedErr();
    const v=o==0?w.mod:o==4?w.tc:o==0xC?w.tv:o==0x10?w.sel:0;return n==1?v&255:n==2?v&0xFFFF:v>>>0},
   wr(a,n,v){const o=a&0xFFF;
    if(o==8){v&=255;if(w.aa&&v==0x55){w.aa=false;w.tv=w.tc;w.acc=0;if(w.mod&1)w.run=true;return}

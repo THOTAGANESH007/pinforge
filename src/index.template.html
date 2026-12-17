@@ -239,6 +239,129 @@ html,body{overflow-x:hidden}
 @media(max-width:900px){#prob{display:none}#views .pv{display:block}#pbody:has(#work[data-v=problem]) #prob{display:flex;flex:1;border:0}#pbody:has(#work[data-v=problem]) #pcol{display:none}}
 /* the bottom panel tabs slide sideways on narrow screens without showing a scrollbar */
 #dtabs{scrollbar-width:none}#dtabs::-webkit-scrollbar{display:none}
+/* ---- debugger, stage 4 (debugger-x.js) */
+.dbgonly{display:none!important}
+body.dbg .tb.dbgonly{display:block!important}body.dbg .dmw.dbgonly{display:block!important}body.dbg input.dbgonly{display:inline-block!important}
+body.dbg #dtabs .tb[data-d="build"]{display:none}
+#dMoreMenu{display:none;position:fixed;z-index:60;background:var(--pn);border:1px solid var(--bd);border-radius:8px;box-shadow:0 8px 22px rgba(0,0,0,.16);padding:4px;min-width:190px}
+#dMoreMenu.open{display:block}#dMoreMenu button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--tx);font:13px Inter,system-ui,sans-serif;padding:7px 10px;border-radius:6px;cursor:pointer}#dMoreMenu button:hover{background:var(--csel)}
+#p-cmd.a{display:flex;flex-direction:column}#cmdOut{flex:1;margin:0;overflow:auto;padding:8px 10px;font:12.5px 'JetBrains Mono',ui-monospace,monospace;white-space:pre-wrap;color:var(--tx)}
+.cmdl{display:flex;align-items:center;gap:6px;border-top:1px solid var(--bd);padding:4px 10px;font:12.5px 'JetBrains Mono',ui-monospace,monospace}.cmdl input{flex:1;border:0;background:transparent;color:var(--tx);font:inherit;outline:0;height:24px}
+#itmOut{margin:0;padding:8px 10px;font:12.5px 'JetBrains Mono',ui-monospace,monospace;white-space:pre-wrap;color:var(--tx);overflow:auto;height:100%;box-sizing:border-box}
+#p-trace,#p-perf,#p-cov{overflow:auto}
+.trk{display:inline-block;width:110px;height:8px;border-radius:4px;background:var(--pn2,#eef2f0);vertical-align:middle;overflow:hidden}.trk .bar{display:block;height:100%;background:#16a34a;border-radius:4px}.trk .bar.part{background:#d97706}.trk .bar.none{background:#9ca3af}
+.vt.trc tr[data-tpc]{cursor:pointer}.vt.trc tr.trx td{color:#b45309;font-style:italic}
+.cvg{color:#15803d}.cvp{color:#b45309}.cvn{color:#6b7280}
+#gut .gl.cv2{color:#15803d;font-weight:700}#gut .gl.cv1{color:#b45309;font-weight:700}#gut .gl.cv0{color:#9ca3af;text-decoration:line-through}
+.bpnew{flex-wrap:wrap}.bpnew select,.bpnew input{height:28px;border:1px solid var(--bd);border-radius:6px;background:var(--pn);color:var(--tx);font:12.5px Inter,system-ui,sans-serif;padding:0 7px}
+.bpnew #bpWhere{width:210px}.bpnew #bpCond{width:180px}.bpnew #bpCount{width:58px}.bpnew .sp{flex:1}
+.wpk{display:inline-block;padding:0 5px;border-radius:4px;background:#f1ebfe;color:#6d28d9;font:600 11px Inter,system-ui,sans-serif}
+.bpt td.bpw,.bpt td.bphits{cursor:text}
+#disList .dr.cvx{box-shadow:inset 3px 0 #16a34a}#disList .dr.cvo{box-shadow:inset 3px 0 #d1d5db}
+#laVar{height:24px;border:1px solid var(--bd);border-radius:6px;background:var(--pn);color:var(--tx);font:12px Inter,system-ui,sans-serif;padding:0 7px;width:190px}
+/* ---- debugger, hardware views (debugger-hw.js) */
+#hwPane{display:none}
+body.dbg #hwPane{display:flex;flex-direction:column;flex:0 0 44%;min-height:150px;border-top:1px solid var(--bd);background:var(--pn)}
+#hwtabs{display:flex;gap:2px;padding:0 8px;border-bottom:1px solid var(--bd);flex:none}
+#hwBody{flex:1;overflow:auto;min-height:0}
+.hwbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--bd);position:sticky;top:0;background:var(--pn);z-index:2}
+.hwbar select,.hwbar input{height:26px;border:1px solid var(--bd);border-radius:6px;background:var(--pn);color:var(--tx);font:12.5px Inter,system-ui,sans-serif;padding:0 6px}
+.hwbar input.mono{font-family:'JetBrains Mono',ui-monospace,monospace;width:170px}
+.hwp{height:24px;padding:0 8px;border:1px solid var(--bd);border-radius:6px;background:var(--pn);color:var(--tx);font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
+.hwp.a{background:#e8f0fe;border-color:#b9cdf8;color:#1d4ed8}
+html[data-pf-theme=dark] .hwp.a{background:rgba(59,130,246,.16);border-color:rgba(96,165,250,.45);color:#93c5fd}
+.hwtitle{padding:6px 8px;font-size:12.5px;color:var(--mu)}.hwtitle b{color:var(--tx)}
+.warn{color:#b45309}html[data-pf-theme=dark] .warn{color:#fcd34d}
+.vt.hwr tr.hrg{cursor:pointer}.vt.hwr tr.hrg td{font-weight:600}.vt.hwr tr.fd td{height:19px;font-size:12px}
+.vt.hwr input[type=checkbox],.vt.hwi input[type=checkbox]{margin:0;vertical-align:middle}
+.hwsec{padding:8px 8px 4px;font:600 12.5px Inter,system-ui,sans-serif;display:flex;gap:10px;align-items:center}
+.hwsec label{font-weight:400;font-size:12px}
+.vt.hwi th:nth-child(1){width:40%}.vt.hwi th{width:15%}
+.vt.hwk td:nth-child(1){width:22%}.vt.hwk td:nth-child(2){width:22%}.vt.hwk td{white-space:normal;height:auto;vertical-align:top}
+.hwok{padding:2px 8px;color:#15803d;font-size:12.5px}html[data-pf-theme=dark] .hwok{color:#6ee7b7}
+.hwf{margin:2px 8px 6px;padding:6px 8px;border-radius:6px;background:#fdecec;color:#991b1b;font-size:12.5px}html[data-pf-theme=dark] .hwf{background:rgba(220,38,38,.18);color:#fca5a5}
+.vt.mem td{height:20px}.vt.mem td:first-child{width:86px}.vt.mem .mcs{white-space:pre}.vt.mem .mc{display:inline-block;padding:0 3px;cursor:text}.vt.mem .mc.chg{color:#2563eb;font-weight:600}.vt.mem .mtx{width:150px;color:var(--mu);white-space:pre}
+#drtabs .tbplus{min-width:28px;padding:0 8px;font-weight:700}
+/* ---- debugger, source level (debugger-src.js) */
+#curBand{display:none;position:absolute;left:0;right:0;background:#fef6c7;pointer-events:none;z-index:0}
+#curBand.frm{background:#dff3e8}
+html[data-pf-theme=dark] #curBand{background:rgba(250,204,21,.16)}
+html[data-pf-theme=dark] #curBand.frm{background:rgba(52,211,153,.14)}
+#hl{z-index:0}
+body.dbg #gut{padding-left:24px;cursor:pointer;overflow:hidden}
+#gut .gl{position:relative;display:inline-block;min-width:100%}
+body.dbg #gut .gl:hover::before{content:'';position:absolute;left:-18px;top:5px;width:10px;height:10px;border-radius:50%;background:#dc2626;opacity:.25}
+#gut .gl.bp::before{content:'';position:absolute;left:-18px;top:5px;width:10px;height:10px;border-radius:50%;background:#dc2626;opacity:1}
+#gut .gl.bp.off::before{background:none;border:1.5px solid #dc2626;box-sizing:border-box}
+#gut .gl.cur::after{content:'➜';position:absolute;left:-15px;top:0;color:var(--or);font-size:12px}
+#gut .gl.frm::after{content:'▶';position:absolute;left:-14px;top:0;color:#16a34a;font-size:10px}
+#gut .gl.cur,#gut .gl.frm{color:var(--tx);font-weight:700}
+.sbl{font-size:12.5px;color:var(--mu);margin-left:4px}
+.seg{display:inline-flex;border:1px solid var(--bd);border-radius:7px;overflow:hidden}
+.seg button{height:28px;padding:0 10px;border:0;background:var(--pn);color:var(--mu);font:600 12.5px Inter,system-ui,sans-serif;cursor:pointer}
+.seg button+button{border-left:1px solid var(--bd)}
+.seg button.a{background:var(--acs,#e6f4ee);color:var(--tx)}
+.seg button:disabled{opacity:.45;cursor:default}
+.vtw{outline:0}
+.vt{width:100%;border-collapse:collapse;font:12.5px 'JetBrains Mono',ui-monospace,monospace;table-layout:fixed}
+.vt th{position:sticky;top:0;background:var(--pn);text-align:left;font:500 12px Inter,system-ui,sans-serif;color:var(--mu);padding:4px 8px;border-bottom:1px solid var(--bd);z-index:1}
+.vt th:nth-child(1){width:34%}.vt th:nth-child(2){width:38%}
+.vt td{padding:1px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:21px}
+.vt tr.pick td{background:var(--csel)}
+.vt tr.fr td{font-family:Inter,system-ui,sans-serif;font-weight:600}
+.vt tr.fr.sel td{background:#fef6c7;color:#10201a}
+.vt tr.fr.mk td{font-weight:500;color:var(--mu);font-size:12px}
+.vt tr.par .vn{font-style:italic}
+.vt .tw{display:inline-block;width:14px;font-style:normal;color:var(--mu);cursor:pointer;transition:transform .1s}
+.vt .tw.o{transform:rotate(90deg)}
+.vt .vv.chg{color:#2563eb;font-weight:600}
+.vt .vty{color:var(--mu)}
+.vt td[data-ed]{cursor:text}
+.vt tr.add input{width:100%;box-sizing:border-box;border:0;background:transparent;color:var(--tx);font:12.5px 'JetBrains Mono',ui-monospace,monospace;padding:3px 0;outline:0}
+.vt tr.add input::placeholder{color:var(--mu);font-family:Inter,system-ui,sans-serif}
+.vt.sym tr.fn{cursor:pointer}
+.vt.sym th:nth-child(1){width:26%}.vt.sym th:nth-child(2){width:15%}.vt.sym th:nth-child(3){width:9%}.vt.sym th:nth-child(4){width:30%}
+.symf{display:flex;align-items:center;gap:10px;padding:6px 8px}
+.symf input{flex:0 1 260px;height:28px;padding:0 9px;border:1px solid var(--bd);border-radius:7px;background:var(--pn);color:var(--tx);font:13px Inter,system-ui,sans-serif}
+.mu{color:var(--mu)}
+.dlab{height:20px;line-height:20px;padding-left:32px;color:var(--ac);font-weight:700;white-space:pre}
+.dsrc{height:20px;line-height:20px;padding-left:32px;color:#15803d;white-space:pre;overflow:hidden;text-overflow:ellipsis}
+html[data-pf-theme=dark] .dsrc{color:#6ee7b7}
+.dsrc .ln{display:inline-block;min-width:44px;color:var(--cln)}
+.dbgtip{position:fixed;z-index:50;display:none;max-width:520px;padding:5px 9px;border-radius:7px;background:#10201a;color:#f4faf7;font:12.5px 'JetBrains Mono',ui-monospace,monospace;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none;white-space:pre-wrap}
+/* ---- debugger (debugger.js): shown only while debugging */
+#dl{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}#dr,#dbar,#regPane,#disPane,#dbgSt,#dbgT{display:none}
+body.dbg #pbar,body.dbg .runbar,body.dbg #chipMode,body.dbg #tm,body.dbg #dtabs .tb[data-d=regs]{display:none}
+body.dbg #dbgSt{display:inline-flex;align-items:center;height:30px;padding:0 11px;border-radius:8px;background:var(--ams);color:var(--am);font-size:13px;font-weight:600;white-space:nowrap;max-width:46vw;overflow:hidden;text-overflow:ellipsis}#dbgSt.run{background:var(--oks);color:var(--ok)}
+body.dbg #dbgT{display:inline;font:12.5px 'JetBrains Mono',ui-monospace,monospace;color:var(--pre);white-space:nowrap}
+body.dbg #dbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 10px;background:var(--pn);border-bottom:1px solid var(--bd);flex:none}
+#dbar .gh{height:32px;display:inline-flex;align-items:center;gap:6px}#dbar kbd{font:500 11px 'JetBrains Mono',monospace;color:var(--mu);background:var(--pn2);border:1px solid var(--bd);border-radius:4px;padding:0 4px}#dbar .btn kbd{color:inherit;background:transparent;border-color:currentColor;opacity:.8}
+#dbar .dk{border:1px solid;font-weight:600}
+#dbar .dk kbd{color:inherit;background:rgba(255,255,255,.65);border-color:currentColor;opacity:.75}
+#dbar .dstep{background:#e8f0fe;border-color:#b9cdf8;color:#1d4ed8}#dbar .dstep:hover:not(:disabled){background:#d6e4fd}
+#dbar .dcur{background:#f1ebfe;border-color:#d3c4fa;color:#6d28d9}#dbar .dcur:hover:not(:disabled){background:#e6dcfd}
+#dbar .dpause{background:#fff3df;border-color:#f3cf98;color:#b45309}#dbar .dpause:hover:not(:disabled){background:#ffe8c2}
+#dbar .dreset{background:#e2f6f2;border-color:#a8e0d5;color:#0f766e}#dbar .dreset:hover:not(:disabled){background:#cdeee7}
+html[data-pf-theme=dark] #dbar .dk kbd{background:rgba(0,0,0,.25)}
+html[data-pf-theme=dark] #dbar .dstep{background:rgba(59,130,246,.16);border-color:rgba(96,165,250,.45);color:#93c5fd}
+html[data-pf-theme=dark] #dbar .dcur{background:rgba(139,92,246,.16);border-color:rgba(167,139,250,.45);color:#c4b5fd}
+html[data-pf-theme=dark] #dbar .dpause{background:rgba(245,158,11,.15);border-color:rgba(251,191,36,.45);color:#fcd34d}
+html[data-pf-theme=dark] #dbar .dreset{background:rgba(20,184,166,.15);border-color:rgba(45,212,191,.45);color:#5eead4}
+#dbar .gh:disabled,#dbar .btn:disabled{opacity:.45;cursor:default}.dsep{width:1px;height:24px;background:var(--bd)}#dbar .sp{flex:1}
+body.dbg #regPane{display:flex;flex-direction:column;flex:0 0 236px;min-width:0;border-right:1px solid var(--bd);background:var(--pn);overflow:auto}
+.dph{display:flex;align-items:center;justify-content:space-between;gap:8px;height:30px;padding:0 10px;border-bottom:1px solid var(--bd);background:var(--pn2);font-size:12px;font-weight:600;color:var(--pre);flex:none}.dph .mu{font-weight:500;color:var(--mu);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#regsDbg{padding:4px 0 8px}.rgh{font-size:12px;font-weight:600;color:var(--pre);padding:6px 10px 2px}.rg{display:flex;justify-content:space-between;align-items:center;height:19px;padding:0 10px 0 20px;font:12px 'JetBrains Mono',ui-monospace,monospace;color:var(--tx)}
+.rg.sub{padding-left:30px;color:var(--mu)}.rg[data-r]{cursor:text}.rg .v.chg{background:var(--c0);color:var(--c0t);border-radius:3px;padding:0 4px}.rgn{margin:8px 10px 0;font-size:11.5px;line-height:1.4;color:var(--mu)}
+body.dbg #disPane{display:flex;flex-direction:column;flex:0 0 52%;min-height:140px;border-top:1px solid var(--bd);background:var(--cb)}
+#disList{flex:1;overflow:auto;padding:4px 0;position:relative;font:12.5px/20px 'JetBrains Mono',ui-monospace,monospace;color:var(--ctx)}
+.dr{display:flex;align-items:center;height:20px;white-space:pre;cursor:default}.dr:hover{background:var(--pn2)}.dr.sel{background:var(--csel)}.dr.cur{background:#fef6c7;color:#10201a}
+.dr .bpg{flex:0 0 18px;height:20px;display:flex;align-items:center;justify-content:center;cursor:pointer}.bpd{width:11px;height:11px;border-radius:50%;background:#dc2626;display:block}.bpd.off{background:none;border:1.5px solid #dc2626;box-sizing:border-box}
+.dr .ar{flex:0 0 14px;color:var(--or)}.dr .ad{flex:0 0 96px;color:var(--cln)}.dr.cur .ad{color:#10201a;font-weight:700}.dr .hx{flex:0 0 86px;color:var(--cln)}.dr .mn{flex:0 0 74px}.dr .op{flex:0 1 auto}.dr .cm{color:var(--cln);margin-left:14px}
+.dbe{margin:10px 12px;font:13px Inter,system-ui,sans-serif;color:var(--mu)}
+body.dbg #dock{flex-direction:row}body.dbg #dr{display:flex;flex:1;flex-direction:column;min-width:0;border-left:1px solid var(--bd)}
+#drtabs{display:flex;align-items:center;background:var(--pn);border-bottom:1px solid var(--bd);flex:none;overflow-x:auto}#drp{flex:1;min-height:0;position:relative}
+.bph{display:flex;gap:6px;padding:6px 10px}.bph .gh{height:28px}.bpt{width:100%;border-collapse:collapse;font-size:12.5px}.bpt th{text-align:left;font-weight:500;color:var(--mu);padding:3px 10px;border-bottom:1px solid var(--bd)}.bpt td{padding:2px 10px}.bpt .mono{font-family:'JetBrains Mono',monospace}
+@media(max-width:900px){body.dbg #regPane{display:none}body.dbg #dock{flex-direction:column}body.dbg #dr{border-left:0;border-top:1px solid var(--bd)}}
 </style></head><body>
 <header id="top"><a class="logo" href="/" title="PinForge home"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--ac)"/><rect x="9" y="9" width="14" height="14" rx="2.5" fill="var(--act)"/><circle cx="16" cy="16" r="3" fill="#c87533"/><path d="M12 5v4M16 5v4M20 5v4M12 23v4M16 23v4M20 23v4M5 12h4M5 16h4M5 20h4M23 12h4M23 16h4M23 20h4" stroke="var(--act)" stroke-width="1.6" stroke-linecap="round"/></svg><span class="lt">PinForge</span></a>
 <span class="crumb hideS"><a href="/simulator/new/" title="Start a new project">Projects</a><span aria-hidden="true">/</span><b id="pname">Playground</b></span>
@@ -248,25 +371,32 @@ html,body{overflow-x:hidden}
 <div class="runbar"><button class="btn blue" id="bBuild" title="Compile main.c (Ctrl+B)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5h5l1.2 2.2-2 1-1-1.2H8.5z"/><path d="M9.3 5.2L3 11.5l1.5 1.5 6.3-6.3"/></svg><span class="lb">Build</span></button>
 <button class="btn green" id="bRun" title="Run the last build (Ctrl+Enter)"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l9 6-9 6z" fill="currentColor"/></svg><span class="lb">Run</span></button>
 <button class="btn red" id="bStop" disabled title="Stop the simulation"><svg width="11" height="11" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5" fill="currentColor"/></svg><span class="lb">Stop</span></button>
-<button class="btn orange" id="bDebug" title="Step-by-step debugging (coming soon)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="6" height="8" rx="3"/><path d="M8 5V3M5 8H2.5M11 8h2.5M5.5 11.5L3.5 13M10.5 11.5l2 1.5M5.5 5.5L4 4M10.5 5.5L12 4"/></svg><span class="lb">Debug</span></button></div>
+<button class="btn orange" id="bDebug" title="Debug: run the program step by step, with breakpoints"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="6" height="8" rx="3"/><path d="M8 5V3M5 8H2.5M11 8h2.5M5.5 11.5L3.5 13M10.5 11.5l2 1.5M5.5 5.5L4 4M10.5 5.5L12 4"/></svg><span class="lb">Debug</span></button></div>
+<span id="dbgSt" class="dbgst" role="status"></span><span id="dbgT" class="dbgt"></span>
 <button class="ib" id="thm" data-pf-toggle aria-label="Switch theme" title="Switch theme"><svg class="pf-moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z"/></svg><svg class="pf-sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg></button></header>
 <div id="pbar"><select id="brd" title="Board" aria-label="Board"></select><button class="gh" id="ld" title="Load a .bin, .elf or .hex">Load…</button><input type="file" id="fl" accept=".bin,.elf,.hex" hidden>
 <span class="sp"></span><span class="chip" id="chipBuild">Ready</span></div>
+<div id="dbar" role="toolbar" aria-label="Debug"><button class="btn green" id="dbCont" title="Continue (F5)"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l9 6-9 6z" fill="currentColor"/></svg>Continue <kbd>F5</kbd></button><button class="gh dk dpause" id="dbPause" title="Pause (F5)">Pause</button>
+<span class="dsep"></span><button class="gh dk dstep" id="dbInto" title="Step into (F11)">Step into <kbd>F11</kbd></button><button class="gh dk dstep" id="dbOver" title="Step over (F10): a call runs to its end">Step over <kbd>F10</kbd></button><button class="gh dk dstep" id="dbOut" title="Step out (Shift+F11): run until this function returns">Step out <kbd>⇧F11</kbd></button><button class="gh dk dcur" id="dbCur" title="Run to the line where the cursor is (Ctrl+F10)">Run to cursor <kbd>Ctrl F10</kbd></button>
+<span class="dsep"></span><span class="sbl">Step by</span><span id="dbStepBy" class="seg" role="group" aria-label="Step by"><button data-sb="line" class="a" title="F10 / F11 go one C line (clicking in the code chooses this)">C line</button><button data-sb="inst" title="F10 / F11 go one instruction (clicking in the Disassembly chooses this)">Instruction</button></span>
+<span class="dsep"></span><span class="sbl">Build</span><span id="dbOpt" class="seg" role="group" aria-label="Debug build"><button data-opt="O0" title="Debug build at -O0: every variable can be seen (the program runs slower than with Run)">All variables</button><button data-opt="Os" title="Debug the same -Os program as Run (some variables are optimized out)">Like Run</button></span>
+<span class="sp"></span><button class="gh dk dreset" id="dbReset" title="Start the program again from reset (breakpoints stay)">Reset</button><button class="btn red" id="dbStop" title="Stop debugging"><svg width="11" height="11" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5" fill="currentColor"/></svg>Stop debugging</button></div>
 <main id="work" data-v="split">
+<section id="regPane" aria-label="Registers"><div class="dph"><span>Registers</span><span class="mu">hex</span></div><div id="regsDbg"></div></section>
 <section id="codePane"><div class="ftabs"><span class="a" data-f="c">main.c</span><span data-f="json">diagram.json</span><div class="zm" id="zmCode" title="Code text size (also Ctrl + mouse wheel over the code)"><button data-z="-1" aria-label="Smaller code text">&minus;</button><output id="zmCodeV" title="Back to 100%">100%</output><button data-z="1" aria-label="Larger code text">+</button></div></div><div id="note"></div>
-<div class="ed"><pre id="gut"></pre><div class="cw"><pre id="hl"></pre><textarea id="code" spellcheck="false" autocapitalize="off" aria-label="Code editor"></textarea></div></div></section>
+<div class="ed"><pre id="gut"></pre><div class="cw"><div id="curBand" aria-hidden="true"></div><pre id="hl"></pre><textarea id="code" spellcheck="false" autocapitalize="off" aria-label="Code editor"></textarea></div></div><div id="disPane" aria-label="Disassembly"><div class="dph"><span>Disassembly</span><span class="mu">click the margin for a breakpoint · select a line for Run to cursor</span></div><div id="disList"></div></div></section>
 <div id="sgrip" role="separator" aria-orientation="vertical" aria-label="Resize code and circuit" tabindex="0" title="Drag to resize code / circuit · double-click: back to the default"></div>
 <section id="circPane"><div id="cwrap"><div class="zm" id="czm" title="Circuit zoom (also the mouse wheel or two fingers; drag an empty spot to move the view)"><button data-z="-1" aria-label="Zoom out">&minus;</button><output id="zmCircV" title="Back to 100%">100%</output><button data-z="1" aria-label="Zoom in">+</button><button data-z="0" aria-label="Fit the board" title="Fit the board (100%, centred)">&#10530;</button></div><svg id="cv" viewBox="0 0 760 520" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Circuit canvas"><g id="cvb" pointer-events="none"></g><g id="cvd"></g><g id="cvt" pointer-events="none" aria-hidden="true"></g></svg>
 <div id="lockb"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 7h8v7H4zM6 7V5a2 2 0 0 1 4 0v2" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>Circuit locked while running<span class="lk"> · press Stop to edit</span></div>
 <div id="hint">Click a pin to start a wire, click empty spots to bend it, click the target pin to finish</div>
 
-<button id="plus" title="Add a part" aria-label="Add a part">+</button></div><div id="insp"></div></section></main>
-<section id="dock"><div id="dgrip" role="separator" aria-orientation="horizontal" aria-label="Resize the bottom panel" tabindex="0" title="Drag to resize the panel · double-click: back to the default"></div><div id="dtabs"><button class="tb a" data-d="serial">Serial Monitor</button><button class="tb" data-d="regs">CPU Registers</button><button class="tb" data-d="logic">Logic Analyzer</button><button class="tb" data-d="scope">Oscilloscope</button><button class="tb" data-d="dma" id="dmaTab" style="display:none">DMA</button><button class="tb" data-d="i2c">I²C Monitor</button><button class="tb" data-d="build">Build Log</button><span class="sp"></span><div class="zm" id="zmDock" title="Panel text size (also Ctrl + mouse wheel over the panel)"><button data-z="-1" aria-label="Smaller panel text">&minus;</button><output id="zmDockV" title="Back to 100%">100%</output><button data-z="1" aria-label="Larger panel text">+</button></div><button class="tb" id="dmin" title="Collapse / expand">&#9662;</button></div>
-<div id="dp"><div class="dpane a" id="p-serial"><div id="con"></div><div id="sr"><input id="si" placeholder="Send to Serial (USART1)…" autocomplete="off"><select id="sbaud" title="Serial Monitor baud rate: like a real terminal it must match the rate your program uses" aria-label="Serial Monitor baud rate"></select><select id="sfmt" title="Serial Monitor frame format (data bits, parity, stop bits): like a real terminal it must match the format your program uses" aria-label="Serial Monitor frame format"></select><button id="sb">Send</button></div></div>
+<button id="plus" title="Add a part" aria-label="Add a part">+</button></div><div id="insp"></div><div id="hwPane" aria-label="Peripherals and core"><div id="hwtabs" role="tablist"><button class="tb a" data-hw="per">Peripherals</button><button class="tb" data-hw="core">Core (NVIC, SysTick, faults)</button></div><div id="hwBody" class="vtw"></div></div></section></main>
+<section id="dock"><div id="dgrip" role="separator" aria-orientation="horizontal" aria-label="Resize the bottom panel" tabindex="0" title="Drag to resize the panel · double-click: back to the default"></div><div id="dl"><div id="dtabs"><button class="tb dbgonly" data-d="cmd">Command</button><button class="tb a" data-d="serial">Serial Monitor</button><button class="tb dbgonly" data-d="itm" title="Text the program sends with ITM_SendChar (the debug port): printf without UART pins">Debug (printf)</button><button class="tb" data-d="regs">CPU Registers</button><button class="tb" data-d="logic">Logic Analyzer</button><button class="tb" data-d="scope">Oscilloscope</button><button class="tb" data-d="dma" id="dmaTab" style="display:none">DMA</button><button class="tb" data-d="i2c">I²C Monitor</button><button class="tb" data-d="build">Build Log</button><span class="dmw dbgonly"><button class="tb" id="dMore" aria-haspopup="true">More ▾</button><span id="dMoreMenu" role="menu"><button data-dm="trace" role="menuitem">Instruction trace</button><button data-dm="perf" role="menuitem">Performance analyzer</button><button data-dm="cov" role="menuitem">Code coverage</button><button data-dm="build" role="menuitem">Build Log</button></span></span><span class="sp"></span><div class="zm" id="zmDock" title="Panel text size (also Ctrl + mouse wheel over the panel)"><button data-z="-1" aria-label="Smaller panel text">&minus;</button><output id="zmDockV" title="Back to 100%">100%</output><button data-z="1" aria-label="Larger panel text">+</button></div><button class="tb" id="dmin" title="Collapse / expand">&#9662;</button></div>
+<div id="dp"><div class="dpane" id="p-cmd"><pre id="cmdOut"></pre><div class="cmdl"><span>&gt;</span><input id="cmdIn" autocomplete="off" spellcheck="false" placeholder="type a command: G, T, P, BS, BK, WS, D, E, U, ? expression … (HELP lists them, Tab completes)" aria-label="Debugger command"></div></div><div class="dpane" id="p-itm"><pre id="itmOut"></pre></div><div class="dpane" id="p-trace"></div><div class="dpane" id="p-perf"></div><div class="dpane" id="p-cov"></div><div class="dpane a" id="p-serial"><div id="con"></div><div id="sr"><input id="si" placeholder="Send to Serial (USART1)…" autocomplete="off"><select id="sbaud" title="Serial Monitor baud rate: like a real terminal it must match the rate your program uses" aria-label="Serial Monitor baud rate"></select><select id="sfmt" title="Serial Monitor frame format (data bits, parity, stop bits): like a real terminal it must match the format your program uses" aria-label="Serial Monitor frame format"></select><button id="sb">Send</button></div></div>
 <div class="dpane" id="p-regs"><pre id="regs">Not running.</pre></div>
 <div class="dpane" id="p-dma"><pre id="dmamon">Not running.</pre></div>
-<div class="dpane" id="p-logic"><div id="laTools"><span>Window</span><select id="laWin"><option value="0.001">1 ms</option><option value="0.01">10 ms</option><option value="0.1">100 ms</option><option value="0.5">0.5 s</option><option value="2" selected>2 s</option><option value="10">10 s</option></select><label style="display:flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" id="laHold"> Hold</label><span id="laInfo"></span></div><canvas id="la"></canvas></div>
+<div class="dpane" id="p-logic"><div id="laTools"><span>Window</span><select id="laWin"><option value="0.001">1 ms</option><option value="0.01">10 ms</option><option value="0.1">100 ms</option><option value="0.5">0.5 s</option><option value="2" selected>2 s</option><option value="10">10 s</option></select><label style="display:flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" id="laHold"> Hold</label><input id="laVar" class="dbgonly" placeholder="+ variable (debug): e.g. t, duty" aria-label="Add a variable to the Logic Analyzer"><span id="laInfo"></span></div><canvas id="la"></canvas></div>
 <div class="dpane" id="p-scope"><div id="scTools"><span>Instrument</span><select id="scSel"></select><span class="scHint">drag nothing: use the controls; mouse wheel changes the time base</span></div><div id="scMain"><div id="scBody"><canvas id="scope"></canvas></div><div id="scCtl"></div></div></div>
 <div class="dpane" id="p-i2c"><pre id="i2cmon">Run a program that uses I2C1 / I2C2 to see the bus traffic here.</pre></div>
-<div class="dpane" id="p-build"><pre id="blog">No build yet.</pre></div></div></section>
+<div class="dpane" id="p-build"><pre id="blog">No build yet.</pre></div></div></div><div id="dr"><div id="drtabs"><button class="tb a" data-dr="stack">Call Stack + Locals</button><button class="tb" data-dr="w1">Watch 1</button><button class="tb" data-dr="w2">Watch 2</button><button class="tb tbplus" id="memPlus" title="Open another Memory window (up to 4)" aria-label="Open a Memory window">+</button><button class="tb" data-dr="bp">Breakpoints</button><button class="tb" data-dr="sym">Symbols</button></div><div id="drp"><div class="dpane a" id="dr-stack"><div id="stackList" class="vtw"></div></div><div class="dpane" id="dr-w1"><div id="w1List" class="vtw"></div></div><div class="dpane" id="dr-w2"><div id="w2List" class="vtw"></div></div><div class="dpane" id="dr-mem"><div id="memList" class="vtw"></div></div><div class="dpane" id="dr-bp"><div id="bpList"></div></div><div class="dpane" id="dr-sym"><div id="symList" class="vtw"></div></div></div></div></section>
 <footer id="status"><span id="stChip">STM32F103C8 · 8 MHz</span><span id="stFlash">Flash –</span><span class="sp"></span><span id="stRun">Stopped</span></footer>

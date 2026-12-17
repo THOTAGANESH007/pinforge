@@ -38,8 +38,8 @@ function SpiLpc17(T,c){
   rd(a){if(!c.on())return 0;const o=a-c.base;
    switch(o){
     case 0x00:return s.cr;
-    case 0x04:{const v=s.sr;s.srRead=(v&0xC0)!=0;s.modfRead=(v&0x10)!=0;s.sr&=~0x28;return v}   // ABRT and ROVR clear on this read
-    case 0x08:if(s.srRead){s.sr&=~0xC0;s.srRead=false}return s.dr;
+    case 0x04:{const v=s.sr;if(T.peeking)return v;s.srRead=(v&0xC0)!=0;s.modfRead=(v&0x10)!=0;s.sr&=~0x28;return v}   // ABRT and ROVR clear on this read
+    case 0x08:if(s.srRead&&!T.peeking){s.sr&=~0xC0;s.srRead=false}return s.dr;
     case 0x0C:return s.ccr;case 0x1C:return s.int}
    return 0},
   wr(a,n,v){if(!c.on())return;const o=a-c.base;

@@ -58,6 +58,7 @@ function UsartV1(T,c){
  const off=(k,how)=>diag('usclk'+k,name(k)+' was '+how+' while its clock is off: set '+(k==0?'RCC->APB2ENR bit 14 (USART1EN)':'RCC->APB1ENR bit '+(16+k)+' (USART'+(k+1)+'EN)')+' first. Until then it reads 0 and ignores writes.');
  return{name:'usart',regions:c.base.map(b=>[b,b+0x400]),
   rd(a){const k=kOf(a),u=T.us[k],o=a&0x3FF;if(!on(k)){off(k,'read');return 0}
+   if(T.peeking)return o==0?sr(u):o==4?u.rdr:o==8?u.brr:o==0xC?u.cr1:o==0x10?u.cr2:o==0x14?u.cr3:o==0x18?u.gtpr:0;
    if(o==0){u.srRead=true;return sr(u)}
    if(o==4){const v=u.rdr;u.rxne=false;if(u.srRead){u.ore=false;u.pe=false;u.fe=false;u.idle=false}u.srRead=false;rtsOut(k);T.level();if(T.dmaKick)T.dmaKick();return v}
    u.srRead=false;return o==8?u.brr:o==0xC?u.cr1:o==0x10?u.cr2:o==0x14?u.cr3:o==0x18?u.gtpr:0},

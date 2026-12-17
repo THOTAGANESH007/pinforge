@@ -50,9 +50,9 @@ function SpiF1(T,c){
  const kOf=a=>c.base.findIndex(b=>a>=b&&a<b+0x400);
  return{name:'spi',regions:c.base.map(b=>[b,b+0x400]),
   rd(a){const k=kOf(a);if(!on(k))return 0;const s=S[k],o=a-c.base[k];
-   if(o==8){s.srRead=1;return s.rxne|((s.txb==null?1:0)<<1)|(s.udr<<3)|(s.crcerr<<4)|(s.modf<<5)|(s.ovr<<6)|((s.sh||s.txb!=null&&master(s)?1:0)<<7)}
-   if(o==0xC){const v=s.rxb;s.rxne=0;if(s.srRead)s.ovr=0;s.srRead=0;T.level();if(T.dmaKick)T.dmaKick();if(rxOnly(s)&&master(s))pump(k);return v}
-   s.srRead=0;return o==0?s.cr1:o==4?s.cr2:o==0x10?s.crcpr:o==0x14?s.rxcrc:o==0x18?s.txcrc:0},
+   if(o==8){if(!T.peeking)s.srRead=1;return s.rxne|((s.txb==null?1:0)<<1)|(s.udr<<3)|(s.crcerr<<4)|(s.modf<<5)|(s.ovr<<6)|((s.sh||s.txb!=null&&master(s)?1:0)<<7)}
+   if(o==0xC){const v=s.rxb;if(T.peeking)return v;s.rxne=0;if(s.srRead)s.ovr=0;s.srRead=0;T.level();if(T.dmaKick)T.dmaKick();if(rxOnly(s)&&master(s))pump(k);return v}
+   if(!T.peeking)s.srRead=0;return o==0?s.cr1:o==4?s.cr2:o==0x10?s.crcpr:o==0x14?s.rxcrc:o==0x18?s.txcrc:0},
   wr(a,n,v){const k=kOf(a);if(!on(k)){diag('spiclk'+k,nm(k)+' was written while its clock is off: set RCC->'+(c.apb[k]==2?'APB2ENR':'APB1ENR')+' bit '+c.bit[k]+' first.');return}
    const s=S[k],o=a-c.base[k];v>>>=0;s.srRead&&o!=0xC&&(s.srRead=0);
    if(o==0){const was=s.cr1;if(s.sh&&((v^was)&0xBB))diag('spibr'+k,nm(k)+': BR, CPOL, CPHA or LSBFIRST changed while a frame was being sent (BSY = 1). RM0008 (25.5.1): do not change them during a transfer; wait until BSY = 0.',true);

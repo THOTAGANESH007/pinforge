@@ -36,7 +36,7 @@ function GpioF1(T,c){
  return{name:'gpio',regions:[[c.base,c.base+0x400*NP]],
   rd(a){const p=(a-c.base)>>10,o=(a-c.base)&0x3FF,g=T.gp[p];if(!c.enabled(p))return 0;
    if(o==0)return g.crl>>>0;if(o==4)return g.crh>>>0;if(o==8){let v=0;for(let i=0;i<16;i++)v|=T.pinIn(p,i)<<i;return v}if(o==12)return g.odr;
-   if(o==0x18){if(g.seq==3)g.seq=4;else if(g.seq==4){g.seq=0;g.lckk=1}return (g.lckk<<16)|g.lck}return 0},
+   if(o==0x18){if(T.peeking){}else if(g.seq==3)g.seq=4;else if(g.seq==4){g.seq=0;g.lckk=1}return (g.lckk<<16)|g.lck}return 0},
   wr(a,n,v){const p=(a-c.base)>>10,o=(a-c.base)&0x3FF,g=T.gp[p];if(!c.enabled(p))return;v>>>=0;
    if(n<4){const sh=(a&3)*8,m=(n==1?0xFF:0xFFFF)<<sh;const cur=o<8?(o<4?g.crl:g.crh):o==12?g.odr:0;v=((cur&~m)|((v<<sh)&m))>>>0}   // byte / halfword writes (RM0008: word, half-word and byte access)
    const ow=o&~3;

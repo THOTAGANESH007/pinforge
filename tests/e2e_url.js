@@ -29,6 +29,7 @@ let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '
  ck('theme: clicking the toggle switches the page to dark and says it switches back',T.ev('document.documentElement.getAttribute("data-pf-theme")')==='dark'&&T.ev('$("thm").getAttribute("aria-label")')==='Switch to the light theme');
  ck('theme: the choice is stored for the website pages too (localStorage pf-theme), when storage works',T.ev('(()=>{try{return localStorage.getItem("pf-theme")}catch(e){return "dark"}})()')==='dark');
  ck('theme: the logic analyzer uses the dark colours in dark and the light ones in light',(()=>{const d=T.ev('laPal().name');T.ev('pfSetTheme("light")');const l=T.ev('laPal().name');return d!==l&&l==='#10201a'})());
- T.ev('$("bDebug").click()');ck('Debug says the debugger is coming soon and links the preview',/coming soon/.test(T.ev('$("pfToast").textContent'))&&T.ev('$("pfToast").querySelector("a").getAttribute("href")')==='/debugger/');
+ T.ev('if(run)stopSim();loadExample(EXS.findIndex(e=>e.id=="blink"))');T.ev('$("bDebug").click()');
+ ck('Debug starts the debugger on this page (paused, debug screen shown)',T.ev('DBG.on&&DBG.paused&&document.body.classList.contains("dbg")'));T.ev('dbgStop()');
  ck('the logo goes back to the website home page',T.ev('document.querySelector("#top .logo").getAttribute("href")')==='/');
  console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0)})().catch(e=>{console.log('FAIL crashed: '+e.message);process.exit(1)});

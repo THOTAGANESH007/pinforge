@@ -53,7 +53,7 @@ I am continuing a project called **PinForge**: a browser-based microcontroller s
 **Plan (my original order, one at a time)**
 1. DONE (needs the hardware answers above): SPI/SSP, DMA, data sheet check of the from-memory models. Next: calibrate the DMA timing and the unverified details with the board; STM32 DMA1 for the Blue Pill (7 channels, CCR / CNDTR / CPAR / CMAR, circular mode, HT / TC / TE flags; the request/ownership framework in `gpdma-lpc17.js` is LPC specific, only the idea of source objects carries over); I2S on the LPC1768.
 2. STM32F411 Black Pill (needs Cortex-M4F instructions).
-3. DONE: multi-page website with my mockup theme, Problem mode labs. Next for it: write the remaining lessons and labs, a real step debugger (breakpoints, stepping, watch) behind the Debug button, payments for paid modules.
+3. DONE: multi-page website with my mockup theme, Problem mode labs. Next for it: write the remaining lessons and labs, payments for paid modules. (The debugger behind the Debug button is DONE, 17 Dec 2026: see the README section *Debugger*.)
 4. ST HAL / CubeMX support.
 5. More chips and parts (for example DS18B20 1-wire).
 
@@ -120,7 +120,7 @@ Order the user asked for: 1) diagrams, 2) Practice tab + 20 problems on any boar
 - Bit-banding (16 Dec 2026, pushed with the 3 problems below): `src/core/cortex-m.js` maps the alias regions 0x22000000-0x23FFFFFF (SRAM, first 1 MB) and 0x42000000-0x43FFFFFF (peripherals) for both chips (cfg.bitband false would turn it off for a core without it). Reads give the bit; writes are a read-modify-write of the target at the alias access size (real side effects; on write-1-to-clear registers such as T0IR every set flag gets cleared, as on the chip). LPC1768: AHB SRAM and GPIO (0x2009C000) are in the region, the main SRAM at 0x10000000 is not. Tests: firmware bp_bitband.c (t_bp, 7 checks), t_bitband.c (t_lpc, 6 checks).
 - Practice problems 21-23 (16 Dec 2026; the user: "quality, not quantity"): 21 pr-eeprom (I2C, Hard: 24C32 at 0x50, 32-byte page writes and the 0x0020 boundary, ACK polling, random + sequential read; device prEeprom() on the parts' AT24 engine), 22 pr-flash-log (SPI, Hard: W25Q32, JEDEC ID, Write Enable before each erase / program, erase before program (old record in the sector), BUSY polling during the 45 ms erase; device prFlash()), 23 pr-encoder (Interrupts, Medium: EC11 on two pins with scripted bounce, edge interrupts on both pins, quadrature table, 0-100 clamp, 100 clicks a second). The starters give working I2C / SPI functions so the problem is the device's rules. Each: both boards, reference solutions in src/problems, 4-5 typical mistakes in e2e_problems. problem-mode.js: H.i2cDev (the run's I2C device models). b_practice counts updated (23 problems, Hard 6).
 - Parts library (16 Dec 2026, built from the user's "Parts library" design artifact): `src/ui/parts-menu.js` (dialog on wide windows, bottom sheet under 900 px; pictures = partSvg of each part as data: SVG images, made once; recently used in localStorage pf-parts-recent; the coming-soon switch in pf-parts-soon) and `src/ui/parts-catalog.js` (PK_CATS, PK_ROWS: category|sub|type|name|what|ifaces|supply|conn; rows without a type are the planned parts). A new part needs a PK_ROWS line (else it lands by its CAT group). Tests: tests/browser/b_parts_menu.js (92 checks, both boards, light / dark, phone), e2e_layout / e2e_more / e2e_scope use apOpen / #apList / #apSide.
-- Next parts groups from the list (sensors, inputs, displays) are still to do; so are the user's other items: Google keys, 20 more problems, Debug button, students list in admin.
+- Next parts groups from the list (sensors, inputs, displays) are still to do; so are the user's other items: Google keys, 20 more problems, students list in admin (the Debug button is done: the debugger).
 
 ## Test repo THOTAGANESH007/pinforge (Render deploys from it: https://pinforge-ywtt.onrender.com/) and work of 16-17 Dec 2026
 - Synced from AkashRommala/Pinforge at 1c56e7d (db6e2ff, f03da54). Keep this repo's own render.yaml service name (pinforge-akash) and vercel.json. Next sync: bring over only what is new in AkashRommala since 1c56e7d (diff + `git apply -3`, then rebuild), never an rsync --delete over this repo's own changes.
@@ -128,4 +128,22 @@ Order the user asked for: 1) diagrams, 2) Practice tab + 20 problems on any boar
 - Parts group 3 (17 Dec, the user's photos and parts list; IRLZ44N built although the photo shows an IRFZ44N: the user was told): `src/parts/industrial.js` (manifest after sensors2.js): irlz44n, heater, max31865, adxl345, acs712, tower, estop, pc817, lj12a3, e18d80nk. Helpers there: netLevel (a gate held through resistors), brdPin (a board pin on a net through plain wires). dcmotor attr `load` (%). ADXL345 model fix: data held for the whole transfer (the LPC example saw torn 2-byte reads). Examples heater_pid / motor_health / conveyor_sort + lpc_ versions (102 examples). Note: a part's VCC on a derived rail (the L298N's 5V pin, the MAX31865's 3V3) is not counted by devPower/railV, so the examples feed the ACS712 from the board 5V / a psu5.
 - Tests: tests/e2e_parts3.js (in run-all.sh; firmware tests/fw/bp/bp_adxl_spi.c). The YF-S201 animation is checked there too.
 - Fixes found while testing the examples (17 Dec): the servo counts its GND as connected when the net holds the board GND (netHasGnd), since a gate pull-down resistor between a pin and GND merges the two nets in the logic model (resistors are wires in netf() unless netf(true)) and lvl() of that net is then null; dcsup and psu5 are `evt:1` (constant outputs: before, any of them made the page re-work every pin's level every 512 CPU cycles while a program polled a pin, heater_pid ran 5x slower); AFIO dbgPin answers non-debug pins at once (an IDR read asks for all 16 pins).
+- **Debugger (17 Dec 2026; the user wanted about 80 % of the Keil µVision debugger, on one screen; layout approved from the design artifact 9d0113d1-8e35-48b8-919a-9e1d66c83519; README *Debugger*):**
+  - Files:
+    - `src/ui/disasm.js`: a Thumb-2 disassembler, the same as objdump (`tests/t_disasm.js`).
+    - `src/ui/dwarf.js`: DWARF 2-5 + ELF symbols, line table, scopes, types, location lists, CFI unwinding through interrupts, entry values and tail calls (`tests/t_dwarf.js` checks it against gdb-multiarch and core files; it needs `apt-get install gdb-multiarch` and is skipped without it).
+    - `src/ui/debugger.js`: engine, Registers, Disassembly, Breakpoints.
+    - `src/ui/debugger-src.js`: C lines, steps, Call Stack + Locals, Watch, hover, Symbols.
+    - `src/ui/debugger-hw.js`: Peripherals from SVD, Core (NVIC / SysTick / faults), Memory 1-4.
+    - `src/ui/debugger-x.js`: conditions and hit counts, watchpoints, trace, performance, coverage, ITM Debug (printf), Logic Analyzer variables, the Command window.
+  - Core additions:
+    - `T.peek` / `T.peeking`: side-effect-free reads; every peripheral checks it where its read changes state; `tests/e2e_debug_hw.js` proves it.
+    - `T.mapped`.
+    - `T.watch(list)`: data watches, which swap T.rd / T.wr only while there are any.
+    - `T.lastFault`.
+    - The ITM at 0xE0000000 (`T.itm`, `T.onItm`).
+  - The compile server compiles with `-g` (no change to the code: checked on every example) and returns `dbg` (`objcopy --only-keep-debug`, about 5-10 KB).
+  - Debug builds at `-O0` by default (FW.opt). Run rebuilds `-Os` after a debug build.
+  - SVD: `node tools/build-svd.js STM32F103xx.svd LPC176x5x_v0.2.svd` (from github.com/cmsis-svd/cmsis-svd-data) writes `public/simulator/svd/*.json`.
+  - `/debugger/` only sends people to the simulator now.
 

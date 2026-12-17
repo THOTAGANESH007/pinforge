@@ -12,6 +12,8 @@ const F1='#include "stm32f1.h"\nint main(void){RCC->APB2ENR|=RCC_APB2ENR_IOPCEN;
  try{for(let i=0;i<50;i++){try{await new Promise((r,j)=>http.get({port:PORT,path:'/api/health'},x=>{x.resume();x.on('end',r)}).on('error',j));break}catch(e){await new Promise(r=>setTimeout(r,100))}}
   let r=await post({code:LPC,opt:'Os',target:'lpc1768'});
   ok('server: LPC1768 program compiles',r.ok,r.log);
+  {const DWF=require('../src/ui/dwarf.js');const D=r.dbg&&DWF.parse(Buffer.from(r.dbg,'base64'));const m=D&&D.funcs.find(f=>f.name==='main');
+   ok('server: the build carries its debug information for the debugger (main and its C lines in main.c; '+(r.dbg?Math.round(r.dbg.length*3/4/1024):0)+' KB)',!!(m&&D.files[m.file].base==='main.c'&&D.lineAt(m.lo)&&D.symbol('main')),r.dbg?'parsed':'no dbg');}
   {const C=v=>'#include "lpc17xx.h"\nvolatile unsigned x;\nint main(void){'+v+'for(;;){}}\n';
    const a=await post({code:C('x=__get_PRIMASK();__set_BASEPRI(4<<3);x+=__get_CONTROL();x+=__LDREXW(&x);x+=__STREXW(1,&x);__enable_fault_irq();__asm volatile("svc #3");if(x==99)NVIC_SystemReset();'),opt:'Os',target:'lpc1768'});
    ok('server: the CMSIS core helpers of lpc17xx.h compile (MRS / MSR, LDREX / STREX, CPSIE f, SVC n, NVIC_SystemReset)',a.ok,a.log);
