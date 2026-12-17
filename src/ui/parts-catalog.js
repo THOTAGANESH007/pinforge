@@ -26,7 +26,7 @@ inputs|||Keypad 4×3|12-key phone keypad|GPIO|
 inputs|||Joystick (2-axis)|Two pots and a button|Analog+GPIO|3.3–5 V
 inputs|||Toggle switch|Panel on/off switch|GPIO|
 inputs|||DIP switch (8-way)|Eight setting switches|GPIO|
-inputs|||Limit switch|End stop for machines|GPIO|
+inputs||limitsw|Limit switch (lever)|End stop for machines, C / NO / NC|GPIO|
 inputs||estop|Emergency stop button|Latching red stop button, 1 NO + 1 NC|GPIO|
 inputs|||MPR121 touch controller|12 capacitive touch pads|I²C|3.3 V
 lights||led|LED|Single light, any colour|GPIO+PWM|
@@ -87,6 +87,7 @@ sensors|Position and orientation||BNO055|Absolute orientation|I²C|3.3 V
 sensors|Position and orientation||QMC5883L|Compass|I²C|3.3 V
 sensors|Position and orientation||AS5600|Magnetic angle sensor|I²C+Analog|3.3–5 V
 sensors|Position and orientation||A3144 Hall sensor|Notices a magnet|GPIO|3.3–5 V
+sensors|Position and orientation|enc600|Incremental encoder 600 P/R|Shaft position, A/B pulses|Timer|5–24 V
 sensors|Gas and air||SCD40|CO₂ sensor|I²C|3.3 V
 sensors|Gas and air||SGP30|Air quality (TVOC)|I²C|3.3 V
 sensors|Gas and air||PMS5003|Dust particles (PM2.5)|UART|5 V
@@ -94,13 +95,14 @@ sensors|Gas and air||MQ-2 gas sensor|Smoke and flammable gas|Analog+GPIO|5 V
 sensors|Current and power||INA219|Current and voltage|I²C|3.3–5 V
 sensors|Current and power|acs712|ACS712 (5 A)|Hall-effect current sensor|Analog|5 V
 sensors|Current and power||ZMPT101B|Mains voltage sensor|Analog|5 V
-sensors|Current and power||PZEM-004T|Energy meter|UART|5 V
+sensors|Current and power|pzem004t|PZEM-004T v3.0|AC energy meter (V, A, W, kWh)|UART|5 V
 sensors|Force and pressure|hx711|HX711 load-cell amplifier|Reads a load cell, 24-bit|GPIO|2.6–5.5 V
 sensors|Force and pressure|loadcell|Load cell (50 kg)|Strain-gauge weight sensor|||Wires to an HX711
 sensors|Force and pressure||FSR 402|Force-sensing resistor|Analog|
+sensors|Force and pressure|ptx420|Pressure transmitter 0–10 bar|Industrial 4–20 mA output|4–20 mA|12–30 V
 sensors|Force and pressure||Pressure transducer|0–1.2 MPa, 0.5–4.5 V out|Analog|5 V
 sensors|Liquid|yfs201|YF-S201 flow sensor|Water flow pulses|GPIO|5–24 V
-sensors|Liquid||Float switch|Tank level switch|GPIO|
+sensors|Liquid|floatsw|Float level switch|Tank level switch, in a tank|GPIO|
 sensors|Liquid||Capacitive soil moisture|How wet the soil is|Analog|3.3–5 V
 sensors|Liquid||pH sensor module|Acidity of water|Analog|5 V
 sensors|Sound||MAX4466 microphone|Analog microphone|Analog|3.3–5 V
@@ -118,12 +120,13 @@ motors||a4988|A4988 stepper driver|Steps a motor on STEP and DIR|GPIO|8–35 V m
 motors||nema17|NEMA 17 stepper motor|1.8° a step, 1.7 A|||Wires to a stepper driver
 motors|||DRV8825|Stepper driver, 1/32 step|GPIO|8–45 V
 motors|||TB6612FNG|Dual DC motor driver|GPIO+PWM|2.7–5.5 V
-motors|||BTS7960|43 A motor driver|PWM|6–27 V
+motors||bts7960|BTS7960 motor driver (IBT-2)|43 A H-bridge with current sense|PWM|6–27 V motor
 motors|||PCA9685 servo driver|16 PWM channels|I²C|3.3–5 V
 motors|||4-channel relay module|Four switched loads|GPIO|5 V
-motors|||Solid-state relay|Silent AC switching|GPIO|3–32 V
-motors|||Solenoid valve|Opens and closes water flow|GPIO|12 V
+motors||ssr40da|Solid-state relay SSR-40DA|Switches an AC load, zero-cross|GPIO|3–32 V in
+motors||valve12|Solenoid valve 12 V (NC)|Opens and closes water flow|GPIO|12 V
 motors|||BLDC motor + ESC|Brushless motor|PWM|7–12 V
+motors||pump12|Diaphragm pump 12 V|Pumps water, up to 2.5 bar|PWM|12 V
 motors|||Submersible pump|Small DC water pump|PWM|5 V
 motors|||Linear actuator|Pushes and pulls|GPIO|12 V
 memory||at24|AT24Cxx EEPROM|Keeps data without power|I²C|1.8–5.5 V
@@ -140,6 +143,7 @@ chips|||74HC165 shift register|8 more inputs|SPI|3.3–5 V
 chips|||PCF8574 I/O expander|8 pins on I²C|I²C|3.3–5 V
 chips|||MCP23017 I/O expander|16 pins on I²C|I²C|3.3–5 V
 chips|||ADS1115 ADC|16-bit analog inputs|I²C|3.3–5 V
+chips||rx420|4–20 mA receiver (ADS1115)|Reads a 4–20 mA loop on I²C|I²C|5 V
 chips|||MCP4725 DAC|Analog voltage out|I²C|3.3–5 V
 chips|||CD4051 analog mux|8 inputs to 1 pin|GPIO+Analog|3.3–5 V
 chips|||TCA9548A I²C mux|Eight I²C buses|I²C|3.3–5 V

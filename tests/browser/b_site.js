@@ -116,7 +116,7 @@ let pass = 0, fail = 0; const ck = (n, c, d) => { if (c) { pass++; console.log('
     if (NL > 25) await pg.click('[data-exmore]');
     ck(`community: after Show more all ${NL} LPC1768 examples show`, (await shown()).length === NL && (await shown()).includes('lpc_start'), (await shown()).length);
     await pg.click('[data-exf=""]'); await pg.fill('#ps', 'relay');
-    ck('community: searching "relay" finds the relay examples on both boards', JSON.stringify((await shown()).sort()) === JSON.stringify(['lpc_relay', 'relay_module']), await shown());
+    ck('community: searching "relay" finds the relay examples on both boards (the relay module, and the solid-state relay of the energy monitor)', JSON.stringify((await shown()).sort()) === JSON.stringify(['energy_meter', 'lpc_energy_meter', 'lpc_relay', 'relay_module']), await shown());
     await pg.fill('#ps', 'no such part xyz');
     ck('community: no match says so', (await shown()).length === 0 && await pg.$eval('[data-exnone]', x => !x.hidden));
     await pg.fill('#ps', 'relay');

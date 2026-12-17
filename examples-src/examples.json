@@ -6831,5 +6831,980 @@
         ]
       ]
     }
+  },
+  {
+    "id": "tank_fill",
+    "title": "Tank filling: pump + solenoid valve between two float switches, line pressure from a 4-20 mA transmitter (ADS1115 receiver on I2C2)",
+    "file": "tank_fill.c",
+    "baud": "115200",
+    "circuit": {
+      "parts": [
+        {
+          "id": "pump1",
+          "type": "pump12",
+          "x": 560,
+          "y": 560,
+          "attrs": {}
+        },
+        {
+          "id": "v1",
+          "type": "valve12",
+          "x": 940,
+          "y": 560,
+          "attrs": {
+            "supply": "2"
+          }
+        },
+        {
+          "id": "q1",
+          "type": "irlz44n",
+          "x": 560,
+          "y": 760,
+          "attrs": {}
+        },
+        {
+          "id": "q2",
+          "type": "irlz44n",
+          "x": 880,
+          "y": 760,
+          "attrs": {}
+        },
+        {
+          "id": "r1",
+          "type": "res",
+          "x": 400,
+          "y": 860,
+          "attrs": {
+            "value": "10000"
+          }
+        },
+        {
+          "id": "r2",
+          "type": "res",
+          "x": 720,
+          "y": 860,
+          "attrs": {
+            "value": "10000"
+          }
+        },
+        {
+          "id": "fl1",
+          "type": "floatsw",
+          "x": 1240,
+          "y": 80,
+          "attrs": {
+            "level": "12",
+            "at": "6",
+            "drain": "0.5",
+            "litres": "0.5",
+            "mount": "up"
+          }
+        },
+        {
+          "id": "fl2",
+          "type": "floatsw",
+          "x": 1560,
+          "y": 80,
+          "attrs": {
+            "level": "12",
+            "at": "16",
+            "drain": "0",
+            "litres": "0.5",
+            "mount": "up"
+          }
+        },
+        {
+          "id": "pt1",
+          "type": "ptx420",
+          "x": 700,
+          "y": 260,
+          "attrs": {
+            "src": "auto",
+            "pressure": "2"
+          }
+        },
+        {
+          "id": "rx1",
+          "type": "rx420",
+          "x": 300,
+          "y": 140,
+          "attrs": {
+            "addr": "0x48",
+            "src": "loop",
+            "ma": "12",
+            "pullups": "on"
+          }
+        },
+        {
+          "id": "sup1",
+          "type": "dcsup",
+          "x": 1220,
+          "y": 760,
+          "attrs": {
+            "volts": "12"
+          }
+        },
+        {
+          "id": "sup2",
+          "type": "dcsup",
+          "x": 980,
+          "y": 300,
+          "attrs": {
+            "volts": "24"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "rx1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "rx1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "rx1:SDA",
+          "bluepill:PB11",
+          "blue"
+        ],
+        [
+          "rx1:SCL",
+          "bluepill:PB10",
+          "yellow"
+        ],
+        [
+          "sup2:+",
+          "pt1:+",
+          "red"
+        ],
+        [
+          "pt1:-",
+          "rx1:IN",
+          "blue"
+        ],
+        [
+          "rx1:LG",
+          "sup2:-",
+          "black"
+        ],
+        [
+          "sup1:+",
+          "pump1:+",
+          "red"
+        ],
+        [
+          "pump1:-",
+          "q1:D",
+          "orange"
+        ],
+        [
+          "q1:S",
+          "sup1:-",
+          "black"
+        ],
+        [
+          "q1:G",
+          "bluepill:PA0",
+          "yellow"
+        ],
+        [
+          "r1:1",
+          "q1:G",
+          "yellow"
+        ],
+        [
+          "r1:2",
+          "q1:S",
+          "black"
+        ],
+        [
+          "sup1:+",
+          "v1:T1",
+          "red"
+        ],
+        [
+          "v1:T2",
+          "q2:D",
+          "orange"
+        ],
+        [
+          "q2:S",
+          "sup1:-",
+          "black"
+        ],
+        [
+          "q2:G",
+          "bluepill:PA1",
+          "yellow"
+        ],
+        [
+          "r2:1",
+          "q2:G",
+          "yellow"
+        ],
+        [
+          "r2:2",
+          "q2:S",
+          "black"
+        ],
+        [
+          "sup1:-",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "sup2:-",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "fl1:W1",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "fl1:W2",
+          "bluepill:PB12",
+          "green"
+        ],
+        [
+          "fl2:W1",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "fl2:W2",
+          "bluepill:PB13",
+          "green"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "axis_home",
+    "title": "Positioning axis: DC motor on a BTS7960, 600 P/R encoder (TIM4 encoder mode), homing on a lever limit switch, moves in mm",
+    "file": "axis_home.c",
+    "baud": "115200",
+    "circuit": {
+      "parts": [
+        {
+          "id": "drv1",
+          "type": "bts7960",
+          "x": 480,
+          "y": 120,
+          "attrs": {}
+        },
+        {
+          "id": "mot1",
+          "type": "dcmotor",
+          "x": 820,
+          "y": 140,
+          "attrs": {
+            "rated": "12",
+            "rpm": "150",
+            "vstart": "1",
+            "stall": "2",
+            "load": "0"
+          }
+        },
+        {
+          "id": "enc1",
+          "type": "enc600",
+          "x": 860,
+          "y": 560,
+          "attrs": {
+            "src": "auto",
+            "rpm": "60"
+          }
+        },
+        {
+          "id": "ls1",
+          "type": "limitsw",
+          "x": 520,
+          "y": 640,
+          "attrs": {
+            "src": "auto",
+            "dist": "12",
+            "side": "rev",
+            "lead": "8"
+          }
+        },
+        {
+          "id": "sup1",
+          "type": "dcsup",
+          "x": 1180,
+          "y": 300,
+          "attrs": {
+            "volts": "12"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "drv1:RPWM",
+          "bluepill:PA6",
+          "yellow"
+        ],
+        [
+          "drv1:LPWM",
+          "bluepill:PA7",
+          "orange"
+        ],
+        [
+          "drv1:R_EN",
+          "bluepill:PB0",
+          "green"
+        ],
+        [
+          "drv1:L_EN",
+          "bluepill:PB0",
+          "green"
+        ],
+        [
+          "drv1:R_IS",
+          "bluepill:PA0",
+          "blue"
+        ],
+        [
+          "drv1:L_IS",
+          "bluepill:PA1",
+          "blue"
+        ],
+        [
+          "drv1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "drv1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "sup1:+",
+          "drv1:B+",
+          "red"
+        ],
+        [
+          "sup1:-",
+          "drv1:B-",
+          "black"
+        ],
+        [
+          "drv1:M+",
+          "mot1:M1",
+          "orange"
+        ],
+        [
+          "drv1:M-",
+          "mot1:M2",
+          "purple"
+        ],
+        [
+          "enc1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "enc1:GND",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "enc1:A",
+          "bluepill:PB6",
+          "green"
+        ],
+        [
+          "enc1:B",
+          "bluepill:PB7",
+          "white"
+        ],
+        [
+          "ls1:C",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "ls1:NC",
+          "bluepill:PB12",
+          "green"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "energy_meter",
+    "title": "Energy monitor: PZEM-004T v3.0 over Modbus RTU (USART2), a heater switched by an SSR-40DA, power alarm",
+    "file": "energy_meter.c",
+    "baud": "115200",
+    "circuit": {
+      "parts": [
+        {
+          "id": "pz1",
+          "type": "pzem004t",
+          "x": 420,
+          "y": 200,
+          "attrs": {
+            "volts": "230",
+            "hz": "50",
+            "watts": "1000",
+            "pf": "1.00",
+            "load": "heater"
+          }
+        },
+        {
+          "id": "ssr1",
+          "type": "ssr40da",
+          "x": 520,
+          "y": 640,
+          "attrs": {
+            "watts": "60"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "pz1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "pz1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "pz1:TX",
+          "bluepill:PA3",
+          "green"
+        ],
+        [
+          "pz1:RX",
+          "bluepill:PA2",
+          "yellow"
+        ],
+        [
+          "ssr1:IN+",
+          "bluepill:PB0",
+          "orange"
+        ],
+        [
+          "ssr1:IN-",
+          "bluepill:GND.3",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_tank_fill",
+    "board": "lpc1768",
+    "title": "LPC1768 tank filling: pump + solenoid valve between two float switches, 4-20 mA line pressure (ADS1115 receiver on I2C2)",
+    "file": "lpc_tank_fill.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "rx1",
+          "type": "rx420",
+          "x": 100,
+          "y": -270,
+          "attrs": {
+            "addr": "0x48",
+            "src": "loop",
+            "ma": "12",
+            "pullups": "on"
+          }
+        },
+        {
+          "id": "pt1",
+          "type": "ptx420",
+          "x": 360,
+          "y": -220,
+          "attrs": {
+            "src": "auto",
+            "pressure": "2"
+          }
+        },
+        {
+          "id": "sup2",
+          "type": "dcsup",
+          "x": 680,
+          "y": -140,
+          "attrs": {
+            "volts": "24"
+          }
+        },
+        {
+          "id": "fl1",
+          "type": "floatsw",
+          "x": 900,
+          "y": -320,
+          "attrs": {
+            "level": "12",
+            "at": "6",
+            "drain": "0.5",
+            "litres": "0.5",
+            "mount": "up"
+          }
+        },
+        {
+          "id": "fl2",
+          "type": "floatsw",
+          "x": 1180,
+          "y": -320,
+          "attrs": {
+            "level": "12",
+            "at": "16",
+            "drain": "0",
+            "litres": "0.5",
+            "mount": "up"
+          }
+        },
+        {
+          "id": "psu1",
+          "type": "psu5",
+          "x": -140,
+          "y": 120,
+          "attrs": {}
+        },
+        {
+          "id": "pump1",
+          "type": "pump12",
+          "x": 100,
+          "y": 560,
+          "attrs": {}
+        },
+        {
+          "id": "q1",
+          "type": "irlz44n",
+          "x": 100,
+          "y": 740,
+          "attrs": {}
+        },
+        {
+          "id": "r1",
+          "type": "res",
+          "x": -20,
+          "y": 820,
+          "attrs": {
+            "value": "10000"
+          }
+        },
+        {
+          "id": "v1",
+          "type": "valve12",
+          "x": 500,
+          "y": 560,
+          "attrs": {
+            "supply": "2"
+          }
+        },
+        {
+          "id": "q2",
+          "type": "irlz44n",
+          "x": 500,
+          "y": 740,
+          "attrs": {}
+        },
+        {
+          "id": "r2",
+          "type": "res",
+          "x": 380,
+          "y": 820,
+          "attrs": {
+            "value": "10000"
+          }
+        },
+        {
+          "id": "sup1",
+          "type": "dcsup",
+          "x": 880,
+          "y": 760,
+          "attrs": {
+            "volts": "12"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "psu1:5V",
+          "rx1:VCC",
+          "red"
+        ],
+        [
+          "psu1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "rx1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "rx1:SDA",
+          "lpc1768:P0.10",
+          "blue"
+        ],
+        [
+          "rx1:SCL",
+          "lpc1768:P0.11",
+          "yellow"
+        ],
+        [
+          "sup2:+",
+          "pt1:+",
+          "red"
+        ],
+        [
+          "pt1:-",
+          "rx1:IN",
+          "blue"
+        ],
+        [
+          "rx1:LG",
+          "sup2:-",
+          "black"
+        ],
+        [
+          "sup2:-",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "sup1:+",
+          "pump1:+",
+          "red"
+        ],
+        [
+          "pump1:-",
+          "q1:D",
+          "orange"
+        ],
+        [
+          "q1:S",
+          "sup1:-",
+          "black"
+        ],
+        [
+          "q1:G",
+          "lpc1768:P2.0",
+          "yellow"
+        ],
+        [
+          "r1:2",
+          "q1:G",
+          "yellow"
+        ],
+        [
+          "r1:1",
+          "q1:S",
+          "black"
+        ],
+        [
+          "sup1:+",
+          "v1:T1",
+          "red"
+        ],
+        [
+          "v1:T2",
+          "q2:D",
+          "orange"
+        ],
+        [
+          "q2:S",
+          "sup1:-",
+          "black"
+        ],
+        [
+          "q2:G",
+          "lpc1768:P2.1",
+          "yellow"
+        ],
+        [
+          "r2:2",
+          "q2:G",
+          "yellow"
+        ],
+        [
+          "r2:1",
+          "q2:S",
+          "black"
+        ],
+        [
+          "sup1:-",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "fl1:W1",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "fl1:W2",
+          "lpc1768:P2.2",
+          "green"
+        ],
+        [
+          "fl2:W1",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "fl2:W2",
+          "lpc1768:P2.3",
+          "green"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_axis_home",
+    "board": "lpc1768",
+    "title": "LPC1768 positioning axis: DC motor on a BTS7960, 600 P/R encoder (GPIO interrupts), homing on a lever limit switch",
+    "file": "lpc_axis_home.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "drv1",
+          "type": "bts7960",
+          "x": 180,
+          "y": -330,
+          "attrs": {}
+        },
+        {
+          "id": "mot1",
+          "type": "dcmotor",
+          "x": 520,
+          "y": -260,
+          "attrs": {
+            "rated": "12",
+            "rpm": "150",
+            "vstart": "1",
+            "stall": "2",
+            "load": "0"
+          }
+        },
+        {
+          "id": "sup1",
+          "type": "dcsup",
+          "x": 960,
+          "y": -180,
+          "attrs": {
+            "volts": "12"
+          }
+        },
+        {
+          "id": "enc1",
+          "type": "enc600",
+          "x": 300,
+          "y": 660,
+          "attrs": {
+            "src": "auto",
+            "rpm": "60"
+          }
+        },
+        {
+          "id": "ls1",
+          "type": "limitsw",
+          "x": 560,
+          "y": 640,
+          "attrs": {
+            "src": "auto",
+            "dist": "12",
+            "side": "rev",
+            "lead": "8"
+          }
+        },
+        {
+          "id": "psu1",
+          "type": "psu5",
+          "x": -140,
+          "y": 120,
+          "attrs": {}
+        }
+      ],
+      "wires": [
+        [
+          "drv1:RPWM",
+          "lpc1768:P2.0",
+          "yellow"
+        ],
+        [
+          "drv1:LPWM",
+          "lpc1768:P2.1",
+          "orange"
+        ],
+        [
+          "drv1:R_EN",
+          "lpc1768:P0.0",
+          "green"
+        ],
+        [
+          "drv1:L_EN",
+          "lpc1768:P0.0",
+          "green"
+        ],
+        [
+          "drv1:R_IS",
+          "lpc1768:P0.23",
+          "blue"
+        ],
+        [
+          "drv1:L_IS",
+          "lpc1768:P0.24",
+          "blue"
+        ],
+        [
+          "drv1:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "drv1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "sup1:+",
+          "drv1:B+",
+          "red"
+        ],
+        [
+          "sup1:-",
+          "drv1:B-",
+          "black"
+        ],
+        [
+          "drv1:M+",
+          "mot1:M1",
+          "orange"
+        ],
+        [
+          "drv1:M-",
+          "mot1:M2",
+          "purple"
+        ],
+        [
+          "psu1:5V",
+          "enc1:VCC",
+          "red"
+        ],
+        [
+          "psu1:GND",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "enc1:GND",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "enc1:A",
+          "lpc1768:P2.12",
+          "green"
+        ],
+        [
+          "enc1:B",
+          "lpc1768:P2.13",
+          "white"
+        ],
+        [
+          "ls1:C",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "ls1:NC",
+          "lpc1768:P2.11",
+          "green"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_energy_meter",
+    "board": "lpc1768",
+    "title": "LPC1768 energy monitor: PZEM-004T v3.0 over Modbus RTU (UART1), a heater switched by an SSR-40DA, power alarm",
+    "file": "lpc_energy_meter.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "pz1",
+          "type": "pzem004t",
+          "x": 200,
+          "y": -200,
+          "attrs": {
+            "volts": "230",
+            "hz": "50",
+            "watts": "1000",
+            "pf": "1.00",
+            "load": "heater"
+          }
+        },
+        {
+          "id": "ssr1",
+          "type": "ssr40da",
+          "x": 360,
+          "y": 640,
+          "attrs": {
+            "watts": "60"
+          }
+        },
+        {
+          "id": "psu1",
+          "type": "psu5",
+          "x": -140,
+          "y": 120,
+          "attrs": {}
+        }
+      ],
+      "wires": [
+        [
+          "psu1:5V",
+          "pz1:VCC",
+          "red"
+        ],
+        [
+          "psu1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "pz1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "pz1:TX",
+          "lpc1768:P0.16",
+          "green"
+        ],
+        [
+          "pz1:RX",
+          "lpc1768:P0.15",
+          "yellow"
+        ],
+        [
+          "ssr1:IN+",
+          "lpc1768:P2.5",
+          "orange"
+        ],
+        [
+          "ssr1:IN-",
+          "lpc1768:GND.3",
+          "black"
+        ]
+      ]
+    }
   }
 ]

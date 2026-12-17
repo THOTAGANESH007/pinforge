@@ -225,7 +225,7 @@ function motAdvance(p,st,t){if(st.t==null){st.t=t;return}const dt=t-st.t;if(dt<=
  const ke=Math.exp(-dt/MOT.tauE);st.va=st.vin+(st.va-st.vin)*ke;st.dr=st.drv+(st.dr-st.drv)*ke;
  const r=sv(p,'rated',6),n0=sv(p,'rpm',200),vs=Math.min(sv(p,'vstart',1),r*0.9),s=Math.abs(st.va),ld=clamp(sv(p,'load',0)/100,0,1),tgt=s<=vs?0:Math.sign(st.va)*(s-vs)/(r-vs)*n0*(1-ld);   // a mechanical load slows it (100 % = stalled); the current then rises (less back-voltage)
  const tau=st.dr>0.5?(Math.abs(st.va)<0.05&&st.brk?MOT.tauBrake:MOT.tau):MOT.tauCoast,km=Math.exp(-dt/tau);
- st.ang=(st.ang+6*(tgt*dt+(st.rpm-tgt)*tau*(1-km)))%360;st.rpm=tgt+(st.rpm-tgt)*km}
+ const dg=6*(tgt*dt+(st.rpm-tgt)*tau*(1-km));st.ang=(st.ang+dg)%360;st.deg=(st.deg||0)+dg;st.rpm=tgt+(st.rpm-tgt)*km}   // deg: the shaft's whole travel (an encoder, a lead screw)
 regSensor('dcmotor',{name:'DC motor',vmin:0,vmax:99,group:'Motors and actuators',attrs:{rated:'6',rpm:'200',vstart:'1',stall:'1.5',load:'0'},pos:[460,280],
  state:()=>({t:null,rpm:0,ang:0,va:0,dr:0,vin:0,drv:0,brk:false,i:0}),
  tick(p,st,t){motAdvance(p,st,t);const a=netVolt(p.id+':M1'),b=netVolt(p.id+':M2');
