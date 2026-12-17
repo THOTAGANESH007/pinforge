@@ -6,7 +6,7 @@ BOARDS.bluepill=(()=>{
  const p=makePins([{ls:L,x:60,y:60,dy:G,d:[-1,0]},{ls:R,x:180,y:60,dy:G,d:[1,0]}],l=>ALT[l]?l+' · GPIO, '+ALT[l]:null);
  return{id:'bluepill',name:'STM32 Blue Pill',...p,svg:bluepillSvg,bg:'',vb:'0 0 760 520',
   ports:3,npins:16,gpio:/^P[A-C]\d+$/,pn:(p,i)=>'P'+'ABC'[p]+i,parse:l=>{const m=/^P([A-C])(\d+)$/.exec(l);return m?['ABC'.indexOf(m[1]),+m[2]]:null},
-  utx:['PA9','PA2','PB10'],create:h=>new CM3(h),target:'stm32f103',flashBase:0x08000000,flashSize:65536,vecOk:(sp,rv)=>sp>=0x20000000&&sp<=0x20005000&&rv>=0x08000000&&rv<0x08010000,
+  utx:['PA9','PA2','PB10'],create:h=>new (pfEngine().CM3)(h),target:'stm32f103',flashBase:0x08000000,flashSize:65536,vecOk:(sp,rv)=>sp>=0x20000000&&sp<=0x20005000&&rv>=0x08000000&&rv<0x08010000,
   status:'STM32F103C8 · 8 MHz',serialName:'USART1',baud:115200,diagType:'board-stm32-bluepill',noParts:new Set(),noI2C:false,noSPI:false,i2c0:1,
   // SPI1 (AFIO_MAPR.SPI1_REMAP: PA4-PA7 or PA15 / PB3-PB5) and SPI2 (PB12-PB15); the chip drives NSS itself (SSOE), the bus does not draw it
   spiPins:k=>k==0?((M&&M.afio&&(M.afio.mapr&1))?{ssel:'PA15',sck:'PB3',miso:'PB4',mosi:'PB5'}:{ssel:'PA4',sck:'PA5',miso:'PA6',mosi:'PA7'}):k==1?{ssel:'PB12',sck:'PB13',miso:'PB14',mosi:'PB15'}:null,

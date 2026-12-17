@@ -652,7 +652,8 @@ T.rdQ=a=>{T.quiet=true;T.qerr=false;let v=0;try{v=T.rd(a,4)}finally{T.quiet=fals
  // In Deep-sleep / Power-down (T.lp) the clocks stop: SysTick and the peripherals stand still, except a module whose runsIn(lp) says it runs on
  T.adv=function(c){T.cy+=c;if(T.evq.length&&T.evq[0].at<=T.cy)T.runEv();const s=T.st;
   if(T.lp){for(const m of T.periph)if(m.tick&&m.runsIn&&m.runsIn(T.lp))m.tick(c);return}
-  if(s.ctrl&1){s.acc+=c;const div=(s.ctrl&4)?1:8;while(s.acc>=div){s.acc-=div;if(s.val==0)s.val=s.load;else{s.val--;if(s.val==0){s.flag=1;if(s.ctrl&2)T.raise(15)}}}}
+  if(s.ctrl&1){s.acc+=c;const div=(s.ctrl&4)?1:8;if(s.acc>=div){let n=div===1?s.acc:(s.acc>>>3);s.acc-=n*div;   // n SysTick clocks: a reload takes one, a run of k decrements at once
+   while(n>0){if(s.val==0){if(s.load==0)break;s.val=s.load;n--;continue}const k=n<s.val?n:s.val;s.val-=k;n-=k;if(s.val==0){s.flag=1;if(s.ctrl&2)T.raise(15)}}}}
   for(const f of T.tickers)f(c)};
  // ---- exceptions
 T.xpsr=()=>((T.N<<31)|(T.Z<<30)|(T.C<<29)|(T.V<<28)|(T.Q<<27)|(T.tbit<<24)|((T.it&3)<<25)|((T.it>>2)<<10)|T.ipsr)>>>0;
@@ -725,6 +726,9 @@ const IDLE=4;   // cycles per step while the core sleeps or is locked up: the sa
 // in a deep low-power mode (T.lp; the chip sets T.lpSkip) nothing but scheduled events can happen: go straight to the next one (at most 2^16 cycles,
 // so that a host polling the pins between steps still sees them in time)
 const lpStep=()=>{const q=T.evq;const d=q.length?q[0].at-T.cy:65536;return Math.max(IDLE,Math.min(65536,d))};
+// The page's run loop, inside the emulator: up to `want` cycles, T.setPin every 1024 instructions, and back after `ms` of wall time.
+// (Called once per 10 ms tick: the loop then stays in this copy of the code, which V8 keeps monomorphic; see pfEngine in boards.js.)
+T.runFor=function(want,ms,w0){const c0=T.cy;let n=0;while(T.cy-c0<want&&!T.halted){T.step();if(!(++n&1023)){T.setPin();if(performance.now()-w0>ms)break}}};
 T.step=function(){
  if(T.halted)return 0;
  if(T.resetReq){T.reset(T.resetReq);return 1}   // requested inside an instruction (watchdog time-out, SYSRESETREQ): done between instructions
@@ -992,7 +996,7 @@ function RccF1(T,c){
      GPIO setting: the pin shows the debug function (input with its pull) and a write to ODR does not reach it. */
 function GpioF1(T,c){
  const NP=c.ports,HP=c.hostPorts==null?NP:c.hostPorts;T.hostPorts=HP;
- const port=()=>({crl:0x44444444,crh:0x44444444,odr:0,lck:0,lckk:0,seq:0});
+ const port=()=>({crl:0x44444444,crh:0x44444444,odr:0,lck:0,lckk:0,seq:0,idc:null});
  T.gp=[...Array(NP).keys()].map(port);
  T.shadow=[...Array(NP).keys()].map(()=>new Int32Array(16).fill(-1));
  const cfgOf=(g,i)=>(i<8?g.crl>>>(i*4):g.crh>>>((i-8)*4))&15;
@@ -1000,16 +1004,25 @@ function GpioF1(T,c){
  T.pinAF=(p,i)=>{if(p>=NP||!c.enabled(p))return false;const f=cfgOf(T.gp[p],i);return (f&3)!==0&&(f>>2)>=2};   // alternate-function output
  const dbg=(p,i)=>T.dbgPin?T.dbgPin(p,i):null;   // {pull: 1 up / 0 down / -1 none} while the debug port owns the pin
  T.gpioSync=function(p){if(!T.host.gpio||p>=HP)return;const g=T.gp[p],en=c.enabled(p),sh=T.shadow[p];
-  for(let i=0;i<16;i++){const d=dbg(p,i),cfg=cfgOf(g,i),odr=(g.odr>>i)&1;
-   const q=d?{mode:0,cnf:d.pull<0?1:2,odr:d.pull>0?1:0}:en?{mode:cfg&3,cnf:cfg>>2,odr}:{mode:0,cnf:1,odr:0};
-   const key=q.mode|(q.cnf<<2)|(q.odr<<4)|32|(d?64:0);
-   if(sh[i]!==key){sh[i]=key;T.host.gpio(p,i,q)}}};
+  for(let i=0;i<16;i++){const d=dbg(p,i),cfg=cfgOf(g,i);let mode,cnf,odr;   // (the setting object is made only when it changed)
+   if(d){mode=0;cnf=d.pull<0?1:2;odr=d.pull>0?1:0}else if(en){mode=cfg&3;cnf=cfg>>2;odr=(g.odr>>i)&1}else{mode=0;cnf=1;odr=0}
+   const key=mode|(cnf<<2)|(odr<<4)|32|(d?64:0);
+   if(sh[i]!==key){sh[i]=key;T.host.gpio(p,i,{mode,cnf,odr})}}};
  const ext=(p,i,cnf,odr)=>p<HP&&T.host.readPin?T.host.readPin(p,i,cnf,odr):(cnf==2?odr:0);
  T.pinIn=function(p,i){const g=T.gp[p],d=dbg(p,i);if(d)return ext(p,i,d.pull<0?1:2,d.pull>0?1:0);
   const cfg=cfgOf(g,i),mode=cfg&3,cnf=cfg>>2,odr=(g.odr>>i)&1;
   if(!mode){if(cnf==0)return 0;return ext(p,i,cnf,odr)}                                       // analog: 0;  floating / pull: the pin
   if(cnf==0)return odr;if(cnf==1)return odr?ext(p,i,1,1):0;                                      // push-pull: own level; open-drain: the pin while released
   const af=T.afLevel?T.afLevel(p,i):null;return af==null?(cnf==3?ext(p,i,1,1):odr):(cnf==3&&af?ext(p,i,1,1):af)};
+ // IDR. A program that polls a pin reads it every few cycles: when the host says the outside has not changed (pinStamp) and the port's
+ // setting is the same, the last value is given again, except for the alternate-function outputs (their level moves with their peripheral:
+ // read every time)
+ const afMask=g=>{let m=0;for(let i=0;i<16;i++){const f=cfgOf(g,i);if((f&3)&&(f>>2)>=2)m|=1<<i}return m};
+ const idr=(p,g)=>{const st=p<HP&&T.host.pinStamp?T.host.pinStamp():null,dk=p<2&&T.dbgPin?(dbg(0,13)?4:0)|(dbg(0,15)?1:0)|(dbg(1,4)?2:0):0;
+  const C=g.idc;if(st!=null&&C&&C.st===st&&C.crl===g.crl&&C.crh===g.crh&&C.odr===g.odr&&C.dk===dk){let v=C.v;const m=C.af;
+   if(m)for(let i=0;i<16;i++)if((m>>i)&1)v|=T.pinIn(p,i)<<i;return v}
+  let v=0;for(let i=0;i<16;i++)v|=T.pinIn(p,i)<<i;
+  if(st!=null){const af=afMask(g);g.idc={st,crl:g.crl,crh:g.crh,odr:g.odr,dk,v:v&~af,af}}else g.idc=null;return v};
  const lockMask=g=>g.lckk?g.lck:0;
  const setCr=(g,hi,v)=>{const m=lockMask(g)>>(hi?8:0);let keep=0;for(let k=0;k<8;k++)if((m>>k)&1)keep|=15<<(k*4);
   if(hi)g.crh=((g.crh&keep)|(v&~keep))>>>0;else g.crl=((g.crl&keep)|(v&~keep))>>>0;
@@ -1017,7 +1030,7 @@ function GpioF1(T,c){
  const warnDbg=(p,i,v)=>{if(!T.diag)return;const f=v&3;if(f&&dbg(p,i))T.diag('dbg'+p+i,'P'+'ABCDE'[p]+i+' is set as an output, but it still belongs to the '+(p==0&&i>=13&&i<=14?'SWD':'JTAG')+' debug port after reset (RM0008 9.3.5): the pin ignores its GPIO setting. Enable the AFIO clock and set AFIO_MAPR.SWJ_CFG ('+(p==0&&i>=13&&i<=14?'100: JTAG and SWD off, which also stops a debugger':'010: JTAG off, SWD kept')+') first.')};
  return{name:'gpio',regions:[[c.base,c.base+0x400*NP]],
   rd(a){const p=(a-c.base)>>10,o=(a-c.base)&0x3FF,g=T.gp[p];if(!c.enabled(p))return 0;
-   if(o==0)return g.crl>>>0;if(o==4)return g.crh>>>0;if(o==8){let v=0;for(let i=0;i<16;i++)v|=T.pinIn(p,i)<<i;return v}if(o==12)return g.odr;
+   if(o==0)return g.crl>>>0;if(o==4)return g.crh>>>0;if(o==8)return idr(p,g);if(o==12)return g.odr;
    if(o==0x18){if(T.peeking){}else if(g.seq==3)g.seq=4;else if(g.seq==4){g.seq=0;g.lckk=1}return (g.lckk<<16)|g.lck}return 0},
   wr(a,n,v){const p=(a-c.base)>>10,o=(a-c.base)&0x3FF,g=T.gp[p];if(!c.enabled(p))return;v>>>=0;
    if(n<4){const sh=(a&3)*8,m=(n==1?0xFF:0xFFFF)<<sh;const cur=o<8?(o<4?g.crl:g.crh):o==12?g.odr:0;v=((cur&~m)|((v<<sh)&m))>>>0}   // byte / halfword writes (RM0008: word, half-word and byte access)
@@ -1044,8 +1057,9 @@ function AfioF1(T,c){
  const warned={};const off=how=>{if(!warned[how]&&T.diag){warned[how]=1;T.diag('afioclk'+how,'AFIO was '+how+' while its clock is off: set RCC->APB2ENR bit 0 (AFIOEN) first. Until then AFIO reads 0 and ignores writes (EXTI line selection and remaps stay at their reset value).')}};
  const DBG={'0.13':1,'0.14':0,'0.15':1,'1.3':-1,'1.4':1};
  // the quick test first: an IDR read asks for all 16 pins
- T.dbgPin=(p,i)=>{if(!((p===0&&i>=13)||(p===1&&(i===3||i===4))))return null;const k=p+'.'+i;if(!(k in DBG))return null;const s=A.swj;if(s>=4)return null;
-  if(s==2&&!(p==0&&(i==13||i==14)))return null;if(s==1&&p==1&&i==4)return null;return {pull:DBG[k]}};
+ const DBGO={'0.13':{pull:1},'0.14':{pull:0},'0.15':{pull:1},'1.3':{pull:-1},'1.4':{pull:1}};   // made once: an IDR read asks 16 times
+ T.dbgPin=(p,i)=>{if(!((p===0&&i>=13)||(p===1&&(i===3||i===4))))return null;const s=A.swj;if(s>=4)return null;
+  if(s==2&&!(p==0&&(i==13||i==14)))return null;if(s==1&&p==1&&i==4)return null;return DBGO[p===0?(i===13?'0.13':i===14?'0.14':'0.15'):(i===3?'1.3':'1.4')]};
  const F={spi1:[0,1],i2c1:[1,1],usart1:[2,1],usart2:[3,1],usart3:[4,3],tim1:[6,3],tim2:[8,3],tim3:[10,3],tim4:[12,1],can:[13,3],pd01:[15,1],adc1inj:[17,1],adc1reg:[18,1],adc2inj:[19,1],adc2reg:[20,1]};
  T.remap=n=>{const f=F[n];return f?(A.mapr>>f[0])&f[1]:0};
  const P=s=>s?['ABCDE'.indexOf(s[1]),+s.slice(2)]:null;
@@ -2027,18 +2041,17 @@ function GpioLpc17(T,c){
  const pm=T.pinMode=(p,i)=>(st.mode[p*2+(i>>4)]>>>((i&15)*2))&3;
  const inQ=(p,i)=>{const m=pm(p,i);return m==0?{mode:0,cnf:2,odr:1}:m==3?{mode:0,cnf:2,odr:0}:{mode:0,cnf:1,odr:0}};
  T.gpioSync=function(p){if(!T.host.gpio)return;const sh=shadow[p];
-  for(let i=0;i<32;i++){const f=fn(p,i);let q;
-   if(f==0&&((st.dir[p]>>>i)&1))q={mode:3,cnf:(st.od[p]>>>i)&1?1:0,odr:(st.out[p]>>>i)&1};
-   else if(f!=0&&T.afOut.has(p+'.'+i+'.'+f))q={mode:3,cnf:T.afOut.get(p+'.'+i+'.'+f),odr:0};
-   else q=inQ(p,i);
-   const key=1<<20|q.mode<<8|q.cnf<<4|q.odr;
-   if(sh[i]!==key){sh[i]=key;T.host.gpio(p,i,q)}}};
- T.pinIn=function(p,i){const q=inQ(p,i),f=fn(p,i);
+  for(let i=0;i<32;i++){const f=fn(p,i);let mode=0,cnf,odr;   // (as inQ for an input; the setting object is made only when it changed)
+   if(f==0&&((st.dir[p]>>>i)&1)){mode=3;cnf=(st.od[p]>>>i)&1?1:0;odr=(st.out[p]>>>i)&1}
+   else{const a=f!=0?T.afOut.get(p+'.'+i+'.'+f):undefined;if(a!==undefined){mode=3;cnf=a;odr=0}else{const m=pm(p,i);cnf=m==0||m==3?2:1;odr=m==0?1:0}}
+   const key=1<<20|mode<<8|cnf<<4|odr;
+   if(sh[i]!==key){sh[i]=key;T.host.gpio(p,i,{mode,cnf,odr})}}};
+ T.pinIn=function(p,i){const f=fn(p,i);
   if(f!=0)for(const lv of T.afLv){const v=lv(p,i,f);if(v!=null)return v}   // FIOPIN shows the level the peripheral drives on the pin
   if(f==0&&((st.dir[p]>>>i)&1)){const l=(st.out[p]>>>i)&1;if(!((st.od[p]>>>i)&1)||!l)return l}
-  return T.host.readPin?T.host.readPin(p,i,q.cnf,q.odr):0};
- const fioRd=(p,o)=>{if(o==0)return st.dir[p];if(o==0x10)return st.mask[p];
-  if(o==0x14){let v=0;for(let i=0;i<32;i++)if(!((st.mask[p]>>>i)&1))v|=T.pinIn(p,i)<<i;return v>>>0}
+  const q=inQ(p,i);return T.host.readPin?T.host.readPin(p,i,q.cnf,q.odr):0};   // (the pin's input setting only when the outside is read: a FIOPIN read asks 32 pins)
+ const fioRd=(p,o,lm=0xFFFFFFFF)=>{if(o==0)return st.dir[p];if(o==0x10)return st.mask[p];
+  if(o==0x14){let v=0;const want=lm&~st.mask[p];for(let i=0;i<32;i++)if((want>>>i)&1)v|=T.pinIn(p,i)<<i;return v>>>0}   // (a byte or halfword read asks only its own pins)
   if(o==0x18)return st.out[p];return 0};
  // lm: the bits this access covers. UM10360 tables 104-110: every FIO register can also be accessed as bytes (FIOxDIR0-3, FIOxPIN0-3...) or
  // halfwords (FIOxDIRL / H...); such an access changes only its own lane, the other bits keep their value.
@@ -2055,8 +2068,8 @@ function GpioLpc17(T,c){
    ei.last[e]=v}};
  T.setPin=function(){
   for(const[p,k]of[[0,0],[2,1]])for(let i=0;i<32;i++){
-   if(fn(p,i)!=0||((st.dir[p]>>>i)&1)){lastIn[p][i]=-1;continue}
-   const v=T.host.readPin?T.host.readPin(p,i,inQ(p,i).cnf,inQ(p,i).odr):0,l=lastIn[p][i];
+   if(fn(p,i)!=0||((st.dir[p]>>>i)&1)||!(((gi.enR[k]|gi.enF[k])>>>i)&1)){lastIn[p][i]=-1;continue}   // (a pin with no edge enabled is not looked at)
+   const q=T.host.readPin?inQ(p,i):null,v=q?T.host.readPin(p,i,q.cnf,q.odr):0,l=lastIn[p][i];
    if(l>=0&&l!=v){if(v&&((gi.enR[k]>>>i)&1))gi.stR[k]|=1<<i;if(!v&&((gi.enF[k]>>>i)&1))gi.stF[k]|=1<<i}
    lastIn[p][i]=v}
   evalEint();T.level()};
@@ -2065,7 +2078,7 @@ function GpioLpc17(T,c){
  const pcon=()=>(T.pconpOn?T.pconpOn(15,'GPIO / pin connect block / GPIO interrupts'):true);
  return{name:'gpio',regions:[[c.fio,c.fio+0x20*NP],[c.pincon,c.pincon+0x80],[c.gpioint,c.gpioint+0x40]],
   rd(a,n=4){
-   if(a>=c.fio&&a<c.fio+0x20*NP){if(!pcon())return 0;const L=lane(a,n);return((fioRd(L.p,L.o)&L.lm)>>>L.sh)>>>0}
+   if(a>=c.fio&&a<c.fio+0x20*NP){if(!pcon())return 0;const L=lane(a,n);return((fioRd(L.p,L.o,L.lm)&L.lm)>>>L.sh)>>>0}
    if(a>=c.pincon){if(!pcon())return 0;const o=a-c.pincon;if(o<0x2C)return st.sel[o>>2];if(o>=0x40&&o<0x68)return st.mode[(o-0x40)>>2];if(o>=0x68&&o<0x7C)return st.od[(o-0x68)>>2];if(o==0x7C)return st.pad;return 0}
    if(!pcon())return 0;const o=a-c.gpioint;
    if(o==0)return((gi.stR[0]|gi.stF[0])?1:0)|((gi.stR[1]|gi.stF[1])?4:0);
@@ -2078,7 +2091,9 @@ function GpioLpc17(T,c){
     if(o<0x68)T.pinSelChanged&&T.pinSelChanged();return}   // PINSEL or PINMODE: a pin function or pull change can be an edge for a capture input
    if(!pcon())return;const o=a-c.gpioint;
    if(o==0x0C){gi.stR[0]&=~v;gi.stF[0]&=~v}else if(o==0x2C){gi.stR[1]&=~v;gi.stF[1]&=~v}   // IOnIntClr: write 1 to clear
-   else if(o==0x10)gi.enR[0]=v;else if(o==0x14)gi.enF[0]=v;else if(o==0x30)gi.enR[1]=v;else if(o==0x34)gi.enF[1]=v;
+   else if(o==0x10||o==0x14||o==0x30||o==0x34){const k=o>=0x30?1:0,p=k?2:0,was=gi.enR[k]|gi.enF[k];if(o&4)gi.enF[k]=v;else gi.enR[k]=v;
+    const nw=(gi.enR[k]|gi.enF[k])&~was;   // an edge enabled now is seen from the level the pin has now
+    if(nw&&T.host.readPin)for(let i=0;i<32;i++)if(((nw>>>i)&1)&&fn(p,i)==0&&!((st.dir[p]>>>i)&1)){const q=inQ(p,i);lastIn[p][i]=T.host.readPin(p,i,q.cnf,q.odr)}}
    T.level()},
   reset(){for(const k of['sel','mode','od','dir','mask','out'])st[k].fill(0);st.pad=0;gi.enR=[0,0];gi.enF=[0,0];gi.stR=[0,0];gi.stF=[0,0];ei.flags=ei.mode=ei.pol=0;ei.last=[-1,-1,-1,-1];lastIn.forEach(a=>a.fill(-1));shadow.forEach(a=>a.fill(-1))},
   post(){for(let p=0;p<NP;p++)T.gpioSync(p)},
@@ -2104,14 +2119,16 @@ function TimerLpc17(T,c){
  const sent={};   // last level sent to the host per pin, so that a pin function change can re-send the level
  const emit=(k,n,force)=>{if(!T.host.pwmEdge||!c.mat)return;const lv=(T.tmr[k].emr>>n)&1;
   for(const [p,i,f] of c.mat[k][n]){if(T.pinFn(p,i)!=f)continue;const key=p+'.'+i;if(!force&&sent[key]===lv)continue;sent[key]=lv;T.host.pwmEdge(p,i,lv)}};
- T.afLv.push((p,i,f)=>{if(!c.mat)return null;for(let k=0;k<T.tmr.length;k++)for(let n=0;n<4;n++)for(const [pp,ii,ff] of c.mat[k][n])if(pp==p&&ii==i&&ff==f)return (T.tmr[k].emr>>n)&1;return null});
+ // the match output pins, looked up once: a FIOPIN read asks every peripheral about every pin
+ const matOf=new Map();if(c.mat)for(let k=0;k<c.mat.length;k++)for(let n=0;n<4;n++)for(const [pp,ii,ff] of c.mat[k][n])if(!matOf.has(pp*128+ii*4+ff))matOf.set(pp*128+ii*4+ff,[k,n]);
+ T.afLv.push((p,i,f)=>{const m=matOf.get(p*128+i*4+f);return m?(T.tmr[m[0]].emr>>m[1])&1:null});
  T.matSync=()=>{for(let k=0;k<T.tmr.length;k++)for(let n=0;n<4;n++){if(!c.mat)return;for(const [p,i,f] of c.mat[k][n])if(T.pinFn(p,i)!=f)delete sent[p+'.'+i];emit(k,n)}};
  const match=(k,t)=>{const prev=t.ir;for(let i=0;i<4;i++)if(t.tc===(t.mr[i]>>>0)){if(i<2){t.dreq|=1<<i;if(T.dmaKick)T.dmaKick()}const m=(t.mcr>>(3*i))&7;if(m&1)t.ir|=1<<i;if(m&2)t.rst=true;if(m&4)t.tcr&=~1;
    const e=(t.emr>>(4+2*i))&3;if(e){const was=(t.emr>>i)&1,now=e==1?0:e==2?1:was^1;if(now!=was){t.emr=(t.emr&~(1<<i))|now<<i;emit(k,i)}}}
   if(t.ir&~prev)T.irq(c.irq[k])};   // edge only: a still-set flag re-pends on exception return (T.level), not while the handler runs
  // TC only changes when the prescaler wraps; a pending reset (MCR.MRnR) is applied on that same boundary, so the period is (MR+1) x (PR+1) PCLK cycles.
  // (To be confirmed on silicon: tests/hw-validation, question H1.)
- const step=(k,t)=>{if(t.pc>=t.pr){t.pc=0;if(t.rst){t.rst=false;t.tc=0}else{t.tc=(t.tc+1)>>>0;match(k,t)}}else t.pc++};/* a reset to 0 does not re-trigger a match (confirmed on a real board: MR0 = 0 with reset gives no periodic flags) */
+ const step=(k,t)=>{if(t.pc>=t.pr){t.pc=0;if(t.rst){t.rst=false;t.tc=0}else{const v=t.tc=(t.tc+1)>>>0,m=t.mr;if(v===m[0]>>>0||v===m[1]>>>0||v===m[2]>>>0||v===m[3]>>>0)match(k,t)}}else t.pc++};   // (match() only where TC equals a match register)/* a reset to 0 does not re-trigger a match (confirmed on a real board: MR0 = 0 with reset gives no periodic flags) */
  const cap=LpcCapture(T,{n:c.base.length,st:k=>T.tmr[k],pins:k=>c.cap?c.cap[k]:[],on:k=>((T.pconp()>>c.pbit[k])&1)==1,step:k=>step(k,T.tmr[k]),irq:k=>T.irq(c.irq[k])});
  const ctrCheck=(k,t)=>{const m=t.ctcr&3,n=(t.ctcr>>2)&3;if(!m)return;
   if(n>1)T.diag('tmrctrsel'+k,'Timer'+k+' CTCR bits 3:2 = '+n+' is reserved: use 0 (CAP'+k+'.0) or 1 (CAP'+k+'.1)');
@@ -2184,7 +2201,8 @@ function PwmLpc17(T,c){
  const ctrCheck=()=>{const m=t.ctcr&3,n=(t.ctcr>>2)&3;if(!m)return;
   if(n>1)T.diag('pwmctrsel','PWM1 CTCR bits 3:2 = '+n+' is reserved: use 0 (PCAP1.0) or 1 (PCAP1.1)');
   else if((t.ccr>>(3*n))&7)T.diag('pwmctrccr','PWM1 counts edges on PCAP1.'+n+' (CTCR), so the 3 CCR bits of that input must be 0 (UM10360): capture on the other input only')};
- T.afLv.push((p,i,f)=>{for(let n=1;n<=6;n++)for(const [pp,ii,ff] of c.pins[n])if(pp==p&&ii==i&&ff==f)return t.lv[n]?1:0;return null});   // FIOPIN shows the level the output drives
+ const pinOf=new Map();for(let n=1;n<=6;n++)for(const [pp,ii,ff] of c.pins[n])if(!pinOf.has(pp*128+ii*4+ff))pinOf.set(pp*128+ii*4+ff,n);   // looked up once
+ T.afLv.push((p,i,f)=>{const n=pinOf.get(p*128+i*4+f);return n==null?null:t.lv[n]?1:0});   // FIOPIN shows the level the output drives
  return{name:'pwm1',regions:[[c.base,c.base+0x1000]],
   rd(a){if(!c.on(0))return 0;const o=a-c.base,i=idxOf(o);
    if(i>=0)return t.sh[i]>>>0;   // reads return what was written (measured on a real board), the live value only drives the outputs
@@ -2514,9 +2532,9 @@ function SspLpc17(T,c){
   [[c.sck,m],[c.ssel,m],[c.mosi,m],[c.miso,!m&&!(s.cr1&8)]].forEach(([l,out])=>l[k].forEach(([p,i,f])=>{const key=p+'.'+i+'.'+f,has=T.afOut.has(key);if(out&&!has){T.afOut.set(key,2);ch=true}else if(!out&&has){T.afOut.delete(key);ch=true}}));
   if(ch)for(let p=0;p<5;p++)T.gpioSync(p)};
  // FIOPIN of a pin driven by the SSP shows the level the SSP drives: SCK idles at CPOL (SPI) or low (TI, Microwire); SSEL idles high (SPI, Microwire) and is low while a frame is selected. Data pins come from the circuit.
- T.afLv.push((p,i,f)=>{for(let k=0;k<NK;k++){const s=T.ssp[k];if(!ms(s)){const fr=(s.cr0>>4)&3;
-   if(c.sck[k].some(([pp,ii,ff])=>pp==p&&ii==i&&ff==f))return fr==0?(s.cr0>>6)&1:0;
-   if(c.ssel[k].some(([pp,ii,ff])=>pp==p&&ii==i&&ff==f))return fr==1?0:(s.sel?0:1)}}return null});
+ const sspPin=new Map();for(let k=0;k<NK;k++){for(const [pp,ii,ff] of c.sck[k])if(!sspPin.has(pp*128+ii*4+ff))sspPin.set(pp*128+ii*4+ff,[k,0]);for(const [pp,ii,ff] of c.ssel[k])if(!sspPin.has(pp*128+ii*4+ff))sspPin.set(pp*128+ii*4+ff,[k,1])}   // looked up once
+ T.afLv.push((p,i,f)=>{const w=sspPin.get(p*128+i*4+f);if(!w)return null;const s=T.ssp[w[0]];if(ms(s))return null;const fr=(s.cr0>>4)&3;
+   return w[1]===0?(fr==0?(s.cr0>>6)&1:0):(fr==1?0:(s.sel?0:1))});
 const pull=(p,i)=>{const m=T.pinMode(p,i);return T.host.readPin?T.host.readPin(p,i,m==0||m==3?2:1,m==0?1:0):0};   // PINMODE: 0 pull-up, 3 pull-down, else floating
  const misoLevel=k=>{for(const [p,i,f] of c.miso[k])if(T.pinFn(p,i)===f)return pull(p,i);return 0};
  // ---- FIFOs / flags
@@ -3099,15 +3117,25 @@ const $=i=>document.getElementById(i),cv=$('cv'),G=20,snap=v=>Math.round(v/G)*G;
 // ports / npins (GPIO geometry), gpio (regex of GPIO labels), pn(p,i) / parse(label) (port,pin <-> label), utx (UART TX pin per UART),
 // create(host) (chip), flashBase / flashSize / vecOk(sp,reset), target (compile server), status, serialName, diagType, noParts / noI2C,
 // i2cPins(k), adcPin(ch), examples are the EXS entries whose "board" matches.
-const BOARDS={};let BRD,BID,BN=[],DUP=new Set(),LV=[];
+const BOARDS={};let BRD,BID,BN=[],DUP=new Set(),LV=[],LVS=[],lvStamp=1,lvVer=-1;   // LV: each pin's level from its net; LVS: the stamp it was worked out at
 const base=n=>{const m=/^(.*)\.\d$/.exec(n);return m&&DUP.has(m[1])?m[1]:n};
 // groups of pins -> BN. A label that occurs more than once (GND, 3V3) gets a .N suffix so every physical pin has its own id.
 function makePins(groups,tip){const cl={},sn={},bn=[];groups.forEach(g=>g.ls.forEach(l=>cl[l]=(cl[l]||0)+1));
  groups.forEach(g=>g.ls.forEach((l,i)=>bn.push({id:cl[l]>1?l+'.'+(sn[l]=(sn[l]||0)+1):l,l,x:g.x+(g.dx||0)*i,y:g.y+(g.dy||0)*i,d:g.d,side:g.d[0]<0?'l':'r',tip:tip&&tip(l)||l})));
  return{BN:bn,DUP:new Set(Object.keys(cl).filter(k=>cl[k]>1))}}
-function useBoard(b){BRD=b;BID=b.id;BN=b.BN;DUP=b.DUP;LV=[...Array(b.ports)].map(()=>new Int8Array(b.npins))}
+function useBoard(b){BRD=b;BID=b.id;BN=b.BN;DUP=b.DUP;LV=[...Array(b.ports)].map(()=>new Int8Array(b.npins));LVS=[...Array(b.ports)].map(()=>new Int32Array(b.npins));lvStamp++}
 const pn=(p,i)=>BRD.pn(p,i);
 const partOk=t=>!BRD.noParts.has(t)&&!(BRD.noI2C&&D[t]&&D[t].i2c)&&!(BRD.noSPI&&D[t]&&D[t].spi);
+
+// A fresh copy of the emulator for every run. V8 optimises a function best while only one closure of it exists; with a new CPU object built
+// by the same code at every Run, the hot code (step, exec, the bus, the peripherals' ticks) lost that and ran about 6 times slower from the
+// second Run on (17 Dec 2026: blink 17.8 M cycles/s on the first Run, 3.0 on the next). Each copy is compiled from the emulator <script>'s
+// own text, so copies share nothing; if that text cannot be found, the page's own CM3 / LPC1768 are used.
+let ENG_SRC=null;
+function pfEngine(){pfEngine.n=pfEngine.n||0;if(ENG_SRC==null){const s=[...document.scripts].find(x=>!x.src&&x.textContent.includes('function CortexM('));ENG_SRC=s?s.textContent:''}
+ // (the comment with a counter makes each source unique: V8 caches the code of identical source text, and the copies would share it again)
+ if(ENG_SRC)try{return new Function(ENG_SRC+'\n;return{CM3,LPC1768}\n//'+(++pfEngine.n))()}catch(e){console.warn('emulator copy: '+e.message)}
+ return{CM3,LPC1768}}
 // ---------- board: STM32 Blue Pill (STM32F103C8T6)
 BOARDS.bluepill=(()=>{
  const L=['PB12','PB13','PB14','PB15','PA8','PA9','PA10','PA11','PA12','PA15','PB3','PB4','PB5','PB6','PB7','PB8','PB9','5V','GND','3V3'];
@@ -3116,7 +3144,7 @@ BOARDS.bluepill=(()=>{
  const p=makePins([{ls:L,x:60,y:60,dy:G,d:[-1,0]},{ls:R,x:180,y:60,dy:G,d:[1,0]}],l=>ALT[l]?l+' · GPIO, '+ALT[l]:null);
  return{id:'bluepill',name:'STM32 Blue Pill',...p,svg:bluepillSvg,bg:'',vb:'0 0 760 520',
   ports:3,npins:16,gpio:/^P[A-C]\d+$/,pn:(p,i)=>'P'+'ABC'[p]+i,parse:l=>{const m=/^P([A-C])(\d+)$/.exec(l);return m?['ABC'.indexOf(m[1]),+m[2]]:null},
-  utx:['PA9','PA2','PB10'],create:h=>new CM3(h),target:'stm32f103',flashBase:0x08000000,flashSize:65536,vecOk:(sp,rv)=>sp>=0x20000000&&sp<=0x20005000&&rv>=0x08000000&&rv<0x08010000,
+  utx:['PA9','PA2','PB10'],create:h=>new (pfEngine().CM3)(h),target:'stm32f103',flashBase:0x08000000,flashSize:65536,vecOk:(sp,rv)=>sp>=0x20000000&&sp<=0x20005000&&rv>=0x08000000&&rv<0x08010000,
   status:'STM32F103C8 · 8 MHz',serialName:'USART1',baud:115200,diagType:'board-stm32-bluepill',noParts:new Set(),noI2C:false,noSPI:false,i2c0:1,
   // SPI1 (AFIO_MAPR.SPI1_REMAP: PA4-PA7 or PA15 / PB3-PB5) and SPI2 (PB12-PB15); the chip drives NSS itself (SSOE), the bus does not draw it
   spiPins:k=>k==0?((M&&M.afio&&(M.afio.mapr&1))?{ssel:'PA15',sck:'PB3',miso:'PB4',mosi:'PB5'}:{ssel:'PA4',sck:'PA5',miso:'PA6',mosi:'PA7'}):k==1?{ssel:'PB12',sck:'PB13',miso:'PB14',mosi:'PB15'}:null,
@@ -3149,7 +3177,7 @@ BOARDS.lpc1768=(()=>{
   l=>ALT[l]?l+' · GPIO'+ALT[l].filter(Boolean).map(a=>' / '+a).join(''):l=='3V3'||l=='GND'?l+' (power)':null);
  return{id:'lpc1768',name:'PinForge LPC1768 board',...p,svg:()=>'',bg:LPC_BG,vb:'0 0 760 600',
   ports:5,npins:32,gpio:/^P[0-4]\.\d+$/,pn:(p,i)=>'P'+p+'.'+i,parse:l=>{const m=/^P([0-4])\.(\d+)$/.exec(l);return m?[+m[1],+m[2]]:null},
-  utx:['P0.2','P0.15','P0.10','P0.0'],create:h=>new LPC1768(h),target:'lpc1768',flashBase:0,flashSize:0x80000,
+  utx:['P0.2','P0.15','P0.10','P0.0'],create:h=>new (pfEngine().LPC1768)(h),target:'lpc1768',flashBase:0,flashSize:0x80000,
   vecOk:(sp,rv)=>sp>=0x10000000&&sp<=0x10008000&&rv<0x80000,
   patchLoad:im=>{let s=0;for(let i=0;i<7;i++)s=(s+(im[4*i]|im[4*i+1]<<8|im[4*i+2]<<16|im[4*i+3]<<24))>>>0;const c=(0x100000000-s)>>>0;
    if(!(im[28]==(c&255)&&im[29]==(c>>8&255)&&im[30]==(c>>16&255)&&im[31]==(c>>>24))){im[28]=c&255;im[29]=c>>8&255;im[30]=c>>16&255;im[31]=c>>>24;return true}return false},
@@ -3187,7 +3215,8 @@ const LC={red:'#ff3b3b',green:'#35e06b',blue:'#4aa3ff',yellow:'#ffd400',white:'#
 let parts=[{id:'btn1',type:'btn',x:360,y:100,rot:0,attrs:{color:'green'},down:false},{id:'led1',type:'led',x:360,y:240,rot:0,attrs:{color:'red'}}],
 wires=[['led1:A',BID+':PA5','green'],['led1:C',BID+':GND.3','black'],['btn1:1.l',BID+':PA0','blue'],['btn1:2.l',BID+':GND.2','black']],
 S={},pend=null,dragFrom=null,cur=[0,0],sel=null,drag=null,dragH=null,run=false,building=false,CAN=false,ver=1,lvv=-1,rq=0,cnt=5,fileTab='c',view='split',barKey='',skipJson=false,M=null,FW=null,simT=0,tickC0=0,tickClk=8e6,fwTimer=0,spd=1,sbuf='',rx='',LA={},PWMON={},UARTON={},txEnd=[0,0,0],LAalias={},laHold=false,laFroz=0,laMouse=null;
-const part=id=>parts.find(t=>t.id==id);
+// (while a program runs the parts cannot change: their lookup by id is a map made once per run)
+let PARTC=null;const part=id=>{if(run&&M){if(!circOk(PARTC)){PARTC=circMark({map:new Map(parts.map(t=>[t.id,t]))})}return PARTC.map.get(id)}return parts.find(t=>t.id==id)};
 const locked=()=>run;
 function rotv(v,r){r=((r||0)%4+4)%4;return[[v[0],v[1]],[-v[1],v[0]],[-v[0],-v[1]],[v[1],-v[0]]][r]}
 function pinGeo(n){const i=n.indexOf(':'),id=n.slice(0,i),pin=n.slice(i+1);
@@ -3364,12 +3393,27 @@ function wFromWokwi(from,to,ins){if(!Array.isArray(ins)||!ins.length)return null
  const A=[a.p[0]+a.d[0]*G,a.p[1]+a.d[1]*G],B=[b.p[0]+b.d[0]*G,b.p[1]+b.d[1]*G];
  const v=wSimplify(S.slice(1).concat(T.slice(1).reverse())).filter(p=>!ptEq(p,A)&&!ptEq(p,B)&&!ptEq(p,a.p)&&!ptEq(p,b.p));return v.length?v.map(p=>[+p[0].toFixed(2),+p[1].toFixed(2)]):null}
 // ---------- electrical model
-function nodes(){const a=BN.map(b=>BID+':'+b.id);parts.forEach(t=>Object.keys(D[t.type].pins).forEach(k=>a.push(t.id+':'+k)));return a}
-function netf(nr){const p={};const f=x=>{p[x]=p[x]||x;while(p[x]!==x){p[x]=p[p[x]]||p[x];x=p[x]}return x},u=(a,b)=>{p[f(a)]=f(b)};
+// While a program runs the circuit is locked (no wire, part or board change), so the node list and the nets are worked out once per run (per M)
+// and again only when a contact changes: a button, a keypad key, a switch, a relay (netDyn). sense() then looks only at its own net's nodes.
+// (17 Dec 2026: every GPIO write re-made the nets and looked at every node for every pin; a bit-banged program ran at 3 % of real time.)
+// circOk(c): c was made in this run for the same wire and part lists (the page locks them while running; a test can still change them)
+function circOk(c){return!!c&&c.m===M&&c.cw===wires&&c.cwl===wires.length&&c.cp===parts&&c.cpl===parts.length}
+function circMark(o){o.m=M;o.cw=wires;o.cwl=wires.length;o.cp=parts;o.cpl=parts.length;return o}
+let NODEC=null;const NETC={n:null,r:null};
+function nodes(){if(run&&M&&circOk(NODEC))return NODEC.a;const a=BN.map(b=>BID+':'+b.id);parts.forEach(t=>Object.keys(D[t.type].pins).forEach(k=>a.push(t.id+':'+k)));if(run&&M)NODEC=circMark({a});return a}
+// the parts whose contacts can change while running (made once per run)
+let DYNP=null;
+function netDyn(){let L=parts;if(run&&M){if(!circOk(DYNP))DYNP=circMark({a:parts.filter(t=>t.type=='btn'||t.type=='kp'||t.type=='sw'||(typeof I2CD!='undefined'&&I2CD[t.type]&&I2CD[t.type].links))});L=DYNP.a;if(!L.length)return''}
+ let k='';for(const t of L){if(t.type=='btn')k+=btnClosed(t)?'1':'0';else if(t.type=='kp')k+=(t.kdown||[]).join(',')+';';else if(t.type=='sw')k+=t.pos?'1':'0';
+ const L=typeof I2CD!='undefined'&&I2CD[t.type]&&I2CD[t.type].links;if(L)k+='|'+L(t).join(';')}return k}
+function netf(nr){let key=null;if(run&&M){key=netDyn();const c=nr?NETC.r:NETC.n;if(circOk(c)&&c.k===key)return c.f}const f=netf0(nr);if(key!=null){if(nr)NETC.r=circMark({k:key,f});else NETC.n=circMark({k:key,f})}return f}
+// the members of every net of f, in node order (made once per f)
+function netMembers(f){if(f._mem)return f._mem;const m=new Map();for(const x of nodes()){const r=f(x);let l=m.get(r);if(!l)m.set(r,l=[]);l.push(x)}f._mem=m;return m}
+function netf0(nr){const p={};const f=x=>{p[x]=p[x]||x;while(p[x]!==x){p[x]=p[p[x]]||p[x];x=p[x]}return x},u=(a,b)=>{p[f(a)]=f(b)};
  wires.forEach(w=>u(w[0],w[1]));BN.forEach(b=>{if(['GND','3V3','5V'].includes(b.l))u(BID+':'+b.id,BID+':'+b.l)});
  parts.forEach(t=>{if(t.type=='res'&&!nr)u(t.id+':1',t.id+':2');if(t.type=='btn'){u(t.id+':1.l',t.id+':1.r');u(t.id+':2.l',t.id+':2.r');if(btnClosed(t))u(t.id+':1.l',t.id+':2.l')}if(t.type=='kp')(t.kdown||[]).forEach(k=>u(t.id+':R'+(1+(k>>2)),t.id+':C'+(1+(k&3))));if(t.type=='sw')u(t.id+':2',t.id+':'+(t.pos?3:1));const L=typeof I2CD!='undefined'&&I2CD[t.type]&&I2CD[t.type].links;if(L)L(t).forEach(([x,y])=>u(t.id+':'+x,t.id+':'+y))});return f}   // links: contacts a part closes (relay)
 function sense(f,n){const r=f(n),o={hi:0,lo:0,an:null,lvl:0};
- nodes().forEach(m=>{if(f(m)!=r)return;
+ (netMembers(f).get(r)||[]).forEach(m=>{
   if(m.startsWith(BID+':')){const l=base(m.slice(BID.length+1));if(l=='GND')o.lo=1;else if(l=='3V3'||l=='5V'){o.hi=1;o.lvl=1}else{const s=S[l];if(s&&s.m=='OUTPUT'&&!s.od){const v=s.pw!=null?s.pw:s.o;if(v>0){o.hi=1;o.lvl=Math.max(o.lvl,v)}else o.lo=1}
    else{const q=/^P(\d)\.(\d+)$/.exec(l),an=q&&M&&M.pinAn?M.pinAn(+q[1],+q[2]):null;if(an!=null)o.an=an}}}
   else if(anOf(m)!=null){o.an=anOf(m)}else{const dv=drvOf(m);if(dv===1){o.hi=1;o.lvl=Math.max(o.lvl,1)}else if(dv===0)o.lo=1}});return o}
@@ -3967,16 +4011,21 @@ function doRun(){audioEnsure();if(run||building||!FW||!FW.bytes)return;if(FW.dir
  // after debugging with the -O0 debug build, Run builds the normal -Os program again first
  if(FW.src!=null&&CAN&&FW.opt&&FW.opt!=='Os'){const f0=FW;doBuild('Os').then(()=>{if(FW===f0&&!FW.dirty&&FW.opt==='Os'&&!run)bootFw()});return}bootFw()}
 function initS(){S={};BN.forEach(b=>{if(BRD.gpio.test(b.l))S[b.l]={m:'INPUT',o:0,pw:null}})}
-function refreshLV(){const f=netf();for(let p=0;p<BRD.ports;p++)for(let i=0;i<BRD.npins;i++){const n=pn(p,i);if(!S[n]){LV[p][i]=0;continue}const o=sense(f,BID+':'+n);LV[p][i]=o.lo?0:o.hi?1:o.an!=null?(o.an>2047?1:0):i2cPulled(f,BID+':'+n)?1:2}lvv=ver}
+// a pin's level from its net, worked out only when that pin is read (lvAt): the stamp moves on when anything is written or a contact
+// changes (ver), and, with a part that drives a pin as a function of time, every 512 cycles (readPin)
+function lvPin(f,p,i){const n=pn(p,i);if(!S[n]){LV[p][i]=0;return}const o=sense(f,BID+':'+n);LV[p][i]=o.lo?0:o.hi?1:o.an!=null?(o.an>2047?1:0):i2cPulled(f,BID+':'+n)?1:2}
+function lvAt(p,i){if(lvVer!==ver){lvVer=ver;lvStamp++}const s=LVS[p];if(s[i]!==lvStamp){lvPin(netf(),p,i);s[i]=lvStamp}return LV[p][i]}
+function refreshLV(){const f=netf();if(lvVer!==ver){lvVer=ver;lvStamp++}for(let p=0;p<BRD.ports;p++)for(let i=0;i<BRD.npins;i++){lvPin(f,p,i);LVS[p][i]=lvStamp}lvv=ver}
 const simNow=()=>M?simT+(M.cy-tickC0)/tickClk:simT;
 let chipTemp=25;   // C: the Blue Pill's die temperature, changed with the "chip temperature" slider (works while running)
 const HOST={
  gpio(p,i,q){const s=S[pn(p,i)];if(!s)return;let m='INPUT',o=q.odr;if(q.mode){if(q.cnf&1){if(q.odr)m='INPUT';else{m='OUTPUT';o=0}}else m='OUTPUT'}else if(q.cnf==2)m=q.odr?'INPUT_PULLUP':'INPUT';
-  s.m=m;s.o=o;s.af=!!(q.mode&&q.cnf>=2);s.od=!!(q.mode&&q.cnf==3);if(s.od){s.m='OUTPUT';s.o=1}s.pd=!q.mode&&q.cnf==2&&!q.odr;if(m!='OUTPUT')s.pw=null;ver++;laSample();scSample();devStep(simNow());rdraw()},
+  s.m=m;s.o=o;s.af=!!(q.mode&&q.cnf>=2);s.od=!!(q.mode&&q.cnf==3);if(s.od){s.m='OUTPUT';s.o=1}s.pd=!q.mode&&q.cnf==2&&!q.odr;if(m!='OUTPUT')s.pw=null;ver++;laSample(pn(p,i));scSample();devStep(simNow());rdraw()},
  pwm(p,i,d){const n=pn(p,i),s=S[n];if(!s)return;s.pw=d;if(d===null){delete PWMON[n];s.pl=null}ver++;rdraw()},
  pwmEdge(p,i,v){const n=pn(p,i);PWMON[n]=1;if(S[n])S[n].pl=v;laRec(n,simNow(),v);ver++;devStep(simNow())},
  uartTx(k,c,brr,fmt){if(!M||!brr)return;const n=UTX[k],bit=brr/M.sysclk(),t=Math.max(simNow(),txEnd[k]),f={...fmtOf(fmt),c},nb=fBits(f);termTx(k,c,t,bit,fmt);if(typeof partUartTx=='function')partUartTx(k,c,t,bit,fmt);if(!S[n]){txEnd[k]=t+nb*bit;return}UARTON[n]=1;laRec(n,Math.max(0,t-bit),1);for(let b=0;b<=nb-f.sb;b++)laRec(n,t+b*bit,fBit(f,b));txEnd[k]=t+nb*bit},   // fmt: the chip's frame format (8N1 if not given)
- readPin(p,i,cnf,odr){if(lvv!==ver||(DRVP&&(M.cy>>9)!==drvC)){drvC=M.cy>>9;if(DRVP)NCv=-1;refreshLV()}const v=LV[p][i];return v==2?(cnf==2?odr:0):v},
+ pinStamp(){if(DRVP&&(M.cy>>9)!==drvC){drvC=M.cy>>9;NCv=-1;lvStamp++}if(lvVer!==ver){lvVer=ver;lvStamp++}return lvStamp},   // changes whenever a pin level from outside may have changed
+ readPin(p,i,cnf,odr){if(DRVP&&(M.cy>>9)!==drvC){drvC=M.cy>>9;NCv=-1;lvStamp++}const v=lvAt(p,i);return v==2?(cnf==2?odr:0):v},
  analog(ch){const n=BRD.adcPin(ch);return n?aread(n):0},
  analogR(ch){const n=BRD.adcPin(ch);return n?ares(n):Infinity},
  dieTemp(){return chipTemp},          // the chip's temperature in C (Blue Pill: the ADC's temperature sensor, channel 16); set in the bar under the board   // source resistance (ohms) of what drives that ADC pin; Infinity = floating
@@ -3984,12 +4033,12 @@ const HOST={
  serial(){},   // shown through uartTx: the Serial Monitor samples the TX line at its own baud rate (terminal.js)
  diag(m,note){if(note)return;const c=$('con');if(sbuf){c.textContent+=sbuf;sbuf=''}if(c.textContent&&!c.textContent.endsWith('\n'))c.textContent+='\n';log('⚠ '+m)}};   // the chip's notes on mistakes real silicon punishes (and events such as a watchdog reset)
 function fwTick(){if(!M||!run)return;if(DBG.on&&DBG.paused)return;const w0=performance.now(),clk=M.sysclk(),want=clk*0.01;tickC0=M.cy;tickClk=clk;let n=0;btnTick();M.setPin();
- if(DBG.on)dbgLoop(want,w0);else while(M.cy-tickC0<want&&!M.halted){M.step();if(!(++n&1023)){M.setPin();if(performance.now()-w0>8)break}}
+ if(DBG.on)dbgLoop(want,w0);else M.runFor(want,8,w0);
  const dc=M.cy-tickC0;simT+=dc/clk;tickC0=M.cy;devStep(simT);spd=spd*.9+0.1*Math.min(1,(dc/clk)/0.01);
  termPoll(simNow());if(sbuf){const c=$('con');c.textContent+=sbuf;sbuf='';c.scrollTop=1e9}
  if(M.halted){if(!/^✖/.test(M.halted))log('CPU halted: '+M.halted);stopSim();return}
  if(DBG.on&&DBG.paused)dbgShow()}   // a damaged board (damage.js) has already said why
-function bootFw(){initS();devReset();dmgReset();btnReset();$('con').textContent='';rx='';sbuf='';termReset();LA={};SC={};SCALIAS={};SCC={};SCS={};PWMON={};UARTON={};txEnd=[0,0,0];LAalias={};I2CON={};SPION={};SPLS={};LANAME={};I2CLOG.length=0;I2CDGL.length=0;I2CLS[0]={};I2CLS[1]={};I2CLS[2]={};I2CSEL=[null,null,null];I2CC={};I2CDG={};DRVP=parts.some(p=>I2CD[p.type]&&I2CD[p.type].drive&&!I2CD[p.type].evt);i2cMonLast='';
+function bootFw(){initS();lvStamp++;devReset();dmgReset();btnReset();$('con').textContent='';rx='';sbuf='';termReset();LA={};SC={};SCALIAS={};SCC={};SCS={};PWMON={};UARTON={};txEnd=[0,0,0];LAalias={};I2CON={};SPION={};SPLS={};LANAME={};I2CLOG.length=0;I2CDGL.length=0;I2CLS[0]={};I2CLS[1]={};I2CLS[2]={};I2CSEL=[null,null,null];I2CC={};I2CDG={};DRVP=parts.some(p=>I2CD[p.type]&&I2CD[p.type].drive&&!I2CD[p.type].evt);i2cMonLast='';
  M=BRD.create(HOST);M.load(FW.bytes,BRD.flashBase);const sp=M.rd32(BRD.flashBase),rv=M.rd32(BRD.flashBase+4);
  if(!BRD.vecOk(sp,rv)){log('Invalid firmware: bad vector table (SP=0x'+sp.toString(16)+', reset=0x'+rv.toString(16)+')');M=null;return}
  simT=0;tickC0=0;spd=1;sel=sel&&sel.k=='p'?sel:null;run=true;log('Running '+FW.name);M.reset();tickC0=M.cy;laSample();scSample();fwTimer=setInterval(fwTick,10);setDock(dockT=='build'?'serial':dockT);chips();draw()}   // 'Running' first: a fault found at reset (damage.js) comes after it
@@ -5114,14 +5163,24 @@ function dmaDraw(){if(dockT!='dma')return;const el=$('dmamon');if(!el)return;
 let UTX=['PA9','PA2','PB10'];
 const laRec=(k,t,v)=>{const a=LA[k]||(LA[k]=[]);if(a.length&&a[a.length-1][1]===v)return;a.push([t,v]);if(a.length>90000)a.splice(0,30000)};
 function laLevel(n){const s=S[n];if(!s)return null;if(s.m=='OUTPUT'){if(s.af)return(UTX.includes(n)||s.od)?1:3;return s.pw!=null?(s.pw>0?1:0):s.o}
- if(lvv!==ver)refreshLV();const pi=BRD.parse(n);if(!pi)return null;const v=LV[pi[0]][pi[1]];return v==2?(s.m=='INPUT_PULLUP'?1:s.pd?0:3):v}
+ const pi=BRD.parse(n);if(!pi)return null;const v=lvAt(pi[0],pi[1]);return v==2?(s.m=='INPUT_PULLUP'?1:s.pd?0:3):v}
 const probes=()=>{const o=[];parts.filter(p=>p.type=='la').forEach(p=>{for(let k=0;k<8;k++){const node=p.id+':D'+k;if(wires.some(w=>w[0]==node||w[1]==node))o.push({key:node,k})}});return o};
-function laSample(){if(!run&&!M)return;const t=simNow(),pr=probes();
- if(!pr.length){const wired=new Set();wires.forEach(w=>[w[0],w[1]].forEach(x=>{if(x.startsWith(BID+':'))wired.add(base(x.slice(BID.length+1)))}));
-  for(const n in S){const s=S[n];if(PWMON[n]||UARTON[n]||I2CON[n]||SPION[n])continue;if(!(s.m=='OUTPUT'||s.m=='INPUT_PULLUP'||wired.has(n)||LA[n]))continue;const v=laLevel(n);if(v!==null)laRec(n,t,v)}return}
- const f=netf(),g=netf(true),nd=nodes();pr.forEach(({key})=>{const r=f(key);let alias=null;for(const m of nd){if(g(m)!=g(key)||!m.startsWith(BID+':'))continue;const l=base(m.slice(BID.length+1));if(PWMON[l]||UARTON[l]||I2CON[l]||SPION[l]){alias=l;break}}
+// the probes and the wired board pins do not change while a program runs: made once per run (LAC)
+let LAC=null;
+// an input pin with no wire: its pull, or the analog level the chip itself puts on it (the LPC1768 DAC); as laLevel would give
+function laSolo(n,s){if(M&&M.pinAn){const pi=BRD.parse(n),an=pi?M.pinAn(pi[0],pi[1]):null;if(an!=null)return an>2047?1:0}return s.m=='INPUT_PULLUP'?1:s.pd?0:3}
+function laWired(){const wired=new Set();wires.forEach(w=>[w[0],w[1]].forEach(x=>{if(x.startsWith(BID+':'))wired.add(base(x.slice(BID.length+1)))}));return wired}
+// only: the one pin a GPIO write changed. Then only it and the wired pins can have a new level (an output elsewhere keeps its level, a pin with
+// no wire has only its own setting): the others are left out
+function laSample(only){if(!run&&!M)return;const t=simNow();let pr,wired,wl=null;
+ if(run&&M){if(!circOk(LAC))LAC=circMark({pr:probes(),w:laWired()});pr=LAC.pr;wired=LAC.w;if(only)wl=LAC.wl||(LAC.wl=[...wired].filter(n=>S[n]))}else{pr=probes();wired=laWired()}
+ if(!pr.length){
+  const one=n=>{const s=S[n];if(!s||PWMON[n]||UARTON[n]||I2CON[n]||SPION[n])return;const w=wired.has(n);if(!(s.m=='OUTPUT'||s.m=='INPUT_PULLUP'||w||LA[n]))return;
+   const v=w||s.m=='OUTPUT'?laLevel(n):laSolo(n,s);if(v!==null)laRec(n,t,v)};
+  if(wl){one(only);for(const n of wl)if(n!==only)one(n)}else for(const n in S)one(n);return}
+ const f=netf(),g=netf(true);pr.forEach(({key})=>{const r=f(key);let alias=null;for(const m of netMembers(g).get(g(key))||[]){if(!m.startsWith(BID+':'))continue;const l=base(m.slice(BID.length+1));if(PWMON[l]||UARTON[l]||I2CON[l]||SPION[l]){alias=l;break}}
   LAalias[key]=alias;if(alias)return;const o=sense(f,key);let v=o.an!=null?100+o.an:(o.hi&&!o.lo)?1:(o.lo&&!o.hi)?0:3;
-  if(v==3&&!o.hi&&!o.lo)for(const m of nd){if(f(m)!=r||!m.startsWith(BID+':'))continue;const q=S[base(m.slice(BID.length+1))];if(q&&q.m=='INPUT_PULLUP'){v=1;break}if(q&&q.pd){v=0;break}}
+  if(v==3&&!o.hi&&!o.lo)for(const m of netMembers(f).get(r)||[]){if(!m.startsWith(BID+':'))continue;const q=S[base(m.slice(BID.length+1))];if(q&&q.m=='INPUT_PULLUP'){v=1;break}if(q&&q.pd){v=0;break}}
   laRec(key,t,v)})}
 function laChannels(){const pr=probes();if(pr.length){const f=netf(),nd=nodes();return pr.map(({key,k})=>{const r=f(key);let lab=null,other=null;for(const m of nd){if(m==key||f(m)!=r)continue;if(m.startsWith(BID+':')){const l=base(m.slice(BID.length+1));if(!['GND','3V3','5V'].includes(l)){lab=l;break}other=other||l}else other=other||m.replace(':','.')}
   return{key,name:'D'+k+' '+(lab||other||'—'),ser:()=>LAalias[key]?LA[LAalias[key]]||[]:LA[key]||[]}}).reduce((a,c)=>(a.push(c),a),laVarCh())}
@@ -5159,10 +5218,15 @@ $('laVar').addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.value.tr
 // ---------- I/O devices (levels come from the wired nets; edge-accurate because they update on every GPIO event)
 const FONT5='0000000000 00005F0000 0007000700 147F147F14 242A7F2A12 2313086462 3649562050 0008070300 001C224100 0041221C00 2A1C7F1C2A 08083E0808 0080703000 0808080808 0000606000 2010080402 3E5149453E 00427F4000 7249494946 2141494D33 1814127F10 2745454539 3C4A494931 4121110907 3649494936 464949291E 0000140000 0040340000 0008142241 1414141414 0041221408 0201590906 3E415D594E 7C1211127C 7F49494936 3E41414122 7F4141413E 7F49494941 7F09090901 3E41415173 7F0808087F 00417F4100 2040413F01 7F08142241 7F40404040 7F021C027F 7F0408107F 3E4141413E 7F09090906 3E4151215E 7F09192946 2649494932 03017F0103 3F4040403F 1F2040201F 3F4038403F 6314081463 0304780403 6159494D43 007F414141 0204081020 0041417F00 0402010204 4040404040 0003070800 2054547840 7F28444438 3844444428 384444287F 3854545418 00087E0902 18A4A49C78 7F08040478 00447D4000 2040403D00 7F10284400 00417F4000 7C04780478 7C08040478 3844444438 FC18242418 18242418FC 7C08040408 4854545424 04043F4424 3C4040207C 1C2040201C 3C4030403C 4428102844 4C9090907C 4464544C44 0008364100 0000770000 0041360800 0201020402'.split(' ').map(h=>[0,1,2,3,4].map(i=>parseInt(h.substr(i*2,2),16)));
 let NC=null,NCv=-1;
+// what drives each net, made again whenever something changed (ver). Only the nodes that can drive (board pins, parts with an analog or a
+// driven output) are looked at; which ones they are is worked out once per set of nets (f._ni). A net with none of them has no entry (= floating).
+function netNodes(f){if(f._ni)return f._ni;const L=[];for(const n of nodes()){const r=f(n);if(n.startsWith(BID+':')){L.push({r,l:base(n.slice(BID.length+1))});continue}
+  const i=n.lastIndexOf(':'),t=part(n.slice(0,i)),pin=n.slice(i+1),d=t&&I2CD[t.type];const an=!!t&&((t.type=='pot'&&pin=='SIG')||!!(d&&d.analog)),dr=!!(d&&d.drive);if(an||dr)L.push({r,n,an,dr})}
+ return f._ni=L}
 function netCache(){if(NCv===ver&&NC)return NC;const f=netf(),m={};
- nodes().forEach(n=>{const r=f(n),o=m[r]||(m[r]={hi:0,lo:0,an:null});
-  if(n.startsWith(BID+':')){const l=base(n.slice(BID.length+1));if(l=='GND')o.lo=1;else if(l=='3V3'||l=='5V')o.hi=1;else{const s=S[l];if(s&&s.m=='OUTPUT'&&!s.od){const v=(PWMON[l]&&s.pl!=null)?s.pl:s.pw!=null?(s.pw>0?1:0):s.o;v?o.hi=1:o.lo=1}}}
-  else if(anOf(n)!=null){o.an=anOf(n)}else{const dv=drvOf(n);dv===1?o.hi=1:dv===0?o.lo=1:0}});NC={f,m};NCv=ver;return NC}
+ for(const x of netNodes(f)){const o=m[x.r]||(m[x.r]={hi:0,lo:0,an:null});
+  if(x.l!=null){const l=x.l;if(l=='GND')o.lo=1;else if(l=='3V3'||l=='5V')o.hi=1;else{const s=S[l];if(s&&s.m=='OUTPUT'&&!s.od){const v=(PWMON[l]&&s.pl!=null)?s.pl:s.pw!=null?(s.pw>0?1:0):s.o;v?o.hi=1:o.lo=1}}}
+  else{const a=x.an?anOf(x.n):null;if(a!=null){o.an=a}else if(x.dr){const dv=drvOf(x.n);dv===1?o.hi=1:dv===0?o.lo=1:0}}}NC={f,m};NCv=ver;return NC}
 function lvl(node){const c=netCache(),o=c.m[c.f(node)];if(!o)return null;if(o.hi&&!o.lo)return 1;if(o.lo&&!o.hi)return 0;if(o.an!=null)return o.an>2047?1:0;return null}
 const DV={},TAU=0.005,DEVT={};
 const devNow=()=>M?simNow():simT;
@@ -5264,8 +5328,8 @@ const sv=(p,k,d)=>{const v=parseFloat((p.attrs||{})[k]);return isNaN(v)?d:v};
 const I2CDGL=[];
 function i2cDiag(key,msg,t){if(I2CDG[key])return;I2CDG[key]=1;I2CDGL.push({t:t==null?devNow():t,msg});if(I2CDGL.length>40)I2CDGL.shift()}
 // supply voltage seen at a node: 5 V, 3.3 V or 0
-function netHasGnd(f,node){const r=f(node);for(const m of nodes())if(f(m)===r&&m.startsWith(BID+':')&&base(m.slice(BID.length+1))=='GND')return true;return false}
-function railV(f,node){const r=f(node);let v=0;for(const m of nodes()){if(f(m)!==r)continue;if(m==BID+':5V')v=Math.max(v,5);else if(m.startsWith(BID+':3V3'))v=Math.max(v,3.3);else if(!m.startsWith(BID+':')){const i=m.lastIndexOf(':'),q=part(m.slice(0,i));if(q&&q.type=='psu5'&&m.slice(i+1)=='5V')v=Math.max(v,5);else if(q&&I2CD[q.type]&&I2CD[q.type].rail&&!I2CD[q.type].derived)v=Math.max(v,I2CD[q.type].rail(q,m.slice(i+1))||0)}}return v}   // part sources: 5 V supply, DC supply
+function netHasGnd(f,node){const r=f(node);for(const m of netMembers(f).get(r)||[])if(m.startsWith(BID+':')&&base(m.slice(BID.length+1))=='GND')return true;return false}
+function railV(f,node){const r=f(node);let v=0;for(const m of netMembers(f).get(r)||[]){if(m==BID+':5V')v=Math.max(v,5);else if(m.startsWith(BID+':3V3'))v=Math.max(v,3.3);else if(!m.startsWith(BID+':')){const i=m.lastIndexOf(':'),q=part(m.slice(0,i));if(q&&q.type=='psu5'&&m.slice(i+1)=='5V')v=Math.max(v,5);else if(q&&I2CD[q.type]&&I2CD[q.type].rail&&!I2CD[q.type].derived)v=Math.max(v,I2CD[q.type].rail(q,m.slice(i+1))||0)}}return v}   // part sources: 5 V supply, DC supply
 function i2cDevsOn(k){const pins=i2cPins(k),key='d'+k+pins.join();if(I2CC[key])return I2CC[key];const f=netf();
  return I2CC[key]=parts.filter(p=>D[p.type].i2c&&f(p.id+':SCL')==f(BID+':'+pins[0])&&f(p.id+':SDA')==f(BID+':'+pins[1]))}
 // is a module powered? Above its operating maximum it still works, with a note; above its absolute maximum (damage.js) it is destroyed for the rest of
@@ -6215,8 +6279,11 @@ tftReg('tft7735',TFTM.tft7735);tftReg('tft9341',TFTM.tft9341);
 // Sources: the board's 5V / 3V3 pins (negative: board GND), and parts with rail(p, pin) / railNeg(p) (5 V supply, DC supply, the L298N 5 V regulator).
 // Two passes: first the board and plain sources, then sources made from another supply (derived: the L298N's regulator), worked out from the first list.
 let SUPC=null,SUPC0=null,SUPV=-1,supBusy=false;
+// the parts that can be a supply (made once per run: the circuit does not change while running)
+let RAILP=null;
+function railParts(){if(run&&M&&circOk(RAILP))return RAILP.a;const a=parts.filter(t=>I2CD[t.type]&&I2CD[t.type].rail);if(run&&M)RAILP=circMark({a});return a}
 function supplies(base){if(SUPV!==ver){SUPV=ver;SUPC=SUPC0=null}if(base?SUPC0:SUPC)return base?SUPC0:SUPC;const f=netCache().f,g=f(BID+':GND');
- const add=(L,derived)=>{for(const t of parts){const d=I2CD[t.type];if(!d||!d.rail||!!d.derived!==derived)continue;
+ const add=(L,derived)=>{for(const t of railParts()){const d=I2CD[t.type];if(!!d.derived!==derived)continue;
   for(const pin of Object.keys(D[t.type].pins)){const v=d.rail(t,pin);if(v>0)L.push({pos:f(t.id+':'+pin),neg:f(t.id+':'+d.railNeg(t,pin)),v,src:t.id})}}};
  if(!SUPC0){const L=[];if(BN.some(b=>b.l=='5V'))L.push({pos:f(BID+':5V'),neg:g,v:5,brd:1});if(BN.some(b=>b.l=='3V3'))L.push({pos:f(BID+':3V3'),neg:g,v:3.3,brd:1});add(L,false);SUPC0=L}
  if(base)return SUPC0;if(supBusy)return SUPC0;supBusy=true;try{const L=SUPC0.slice();add(L,true);SUPC=L}finally{supBusy=false}return SUPC}
@@ -6224,7 +6291,7 @@ function supplies(base){if(SUPV!==ver){SUPV=ver;SUPC=SUPC0=null}if(base?SUPC0:SU
 function supV(p,vcc,gnd,base){const f=netCache().f,a=f(p.id+':'+vcc),b=f(p.id+':'+gnd);let v=0;for(const s of supplies(base))if(s.pos===a&&s.neg===b)v=Math.max(v,s.v);return v}
 // voltage on a net as seen by a load: a supply or ground, a driver output (vout), or a GPIO output (gpio: it cannot deliver motor current). null = nothing drives it.
 function netVolt(node){const c=netCache(),f=c.f,r=f(node);let best=null;
- for(const m of nodes()){if(f(m)!==r)continue;let o=null;
+ for(const m of netMembers(f).get(r)||[]){let o=null;
   if(m.startsWith(BID+':')){const l=base(m.slice(BID.length+1));
    if(l=='GND')o={v:0};else if(l=='5V')o={v:5,brd:1};else if(l=='3V3')o={v:3.3,brd:1};
    else{const s=S[l];if(s&&s.m=='OUTPUT'&&!s.od){const lv=(PWMON[l]&&s.pl!=null)?s.pl:s.pw!=null?(s.pw>0?1:0):s.o;o={v:lv?3.3:0,gpio:l}}}}
@@ -6688,7 +6755,7 @@ function owMasterLow(node){const a=NC,b=NCv;NCv=-1;drvBusy=true;let o;try{const 
 function owPull(node){const g=netf(true),gr=g(node);let r=null;
  for(const t of parts){if(t.type!='res')continue;const a=g(t.id+':1'),b=g(t.id+':2'),val=Math.max(1,+(t.attrs||{}).value||220);
   if(a==gr&&railV(g,t.id+':2')>0)r=r?1/(1/r+1/val):val;else if(b==gr&&railV(g,t.id+':1')>0)r=r?1/(1/r+1/val):val}
- if(r)return{r,ext:1};const f=netf();for(const m of nodes())if(f(m)===f(node)&&m.startsWith(BID+':')){const s=S[base(m.slice(BID.length+1))];if(s&&s.m=='INPUT_PULLUP')return{r:40000,int:1}}return null}
+ if(r)return{r,ext:1};const f=netf();for(const m of netMembers(f).get(f(node))||[])if(m.startsWith(BID+':')){const s=S[base(m.slice(BID.length+1))];if(s&&s.m=='INPUT_PULLUP')return{r:40000,int:1}}return null}
 function dsRom(p){let s=0;for(const ch of p.id+((p.attrs||{}).serial||''))s=(s*131+ch.charCodeAt(0))>>>0;const r=[0x28];for(let i=0;i<6;i++){s=(s*1103515245+12345)>>>0;r.push((s>>>16)&255)}r.push(OW_CRC(r));return r}
 const dsBits=bytes=>{const o=[];for(const b of bytes)for(let i=0;i<8;i++)o.push((b>>i)&1);return o};
 function dsRaw(p,st){const T=clamp(sv(p,'temperature',22.5),-55,125),res=9+((st.cfg>>5)&3),mask=~((1<<(12-res))-1)&0xFFFF;return (Math.round(T*16)&0xFFFF)&mask}
@@ -7441,13 +7508,13 @@ const svTerm=(x,y,n,w,h)=>{let s=`<rect x="${x}" y="${y}" width="${n*w}" height=
 const svWires=(x0,y0,list)=>list.map(([x,col])=>`<path d="M${x0} ${y0}C${x0} ${(y0*0.45).toFixed(1)} ${x} ${(y0*0.5).toFixed(1)} ${x} -3" fill="none" stroke="#111" stroke-width="4.2" stroke-linecap="round"/><path d="M${x0} ${y0}C${x0} ${(y0*0.45).toFixed(1)} ${x} ${(y0*0.5).toFixed(1)} ${x} -3" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round"/>`).join('');
 const svState=(p,x,y,s)=>upright(p,x,y,pill(x,y,s));   // a readout pill that stays upright
 // the board pin (not a supply pin) on the net of a part's pin through plain wires, if any: whatever mode the pin is in
-function brdPin(node){const f=netf(true),r=f(node);let pin=null;for(const m of nodes())if(f(m)===r&&m.startsWith(BID+':')){const l=base(m.slice(BID.length+1));if(l=='GND'||l=='5V'||l=='3V3')return null;pin=pin||l}return pin}   // null too when the net is a supply or GND (a closed switch, a MOSFET that is on)
+function brdPin(node){const f=netf(true),r=f(node);let pin=null;for(const m of netMembers(f).get(r)||[])if(m.startsWith(BID+':')){const l=base(m.slice(BID.length+1));if(l=='GND'||l=='5V'||l=='3V3')return null;pin=pin||l}return pin}   // null too when the net is a supply or GND (a closed switch, a MOSFET that is on)
 
 // a level that a net is held at through resistors (a pull-down on a MOSFET gate, a gate resistor from a pin): what is directly on the net counts first,
 // else the sources behind the resistors that touch it, weighted by 1/R. null = floating.
 function netLevel(node){const g=netf(true),r=g(node),dir=netVolt(node);
  // netVolt works on the net with resistors merged: only trust it when nothing but plain wires joins node to the source
- let direct=null;for(const m of nodes()){if(g(m)!==r)continue;
+ let direct=null;for(const m of netMembers(g).get(r)||[]){
   if(m.startsWith(BID+':')){const l=base(m.slice(BID.length+1));if(l=='GND')direct={v:0};else if(l=='5V')direct={v:5};else if(l=='3V3')direct={v:3.3};
    else{const s=S[l];if(s&&s.m=='OUTPUT'&&!s.od){const lv=(PWMON[l]&&s.pl!=null)?s.pl:s.pw!=null?(s.pw>0?1:0):s.o;direct={v:lv?3.3:0,gpio:l}}}}
   else{const i=m.lastIndexOf(':'),t=part(m.slice(0,i)),d=t&&I2CD[t.type],pin=m.slice(i+1);if(d&&d.vout){const x=d.vout(t,pin);if(x!=null)direct={v:x,src:t.id}}else if(d&&d.rail){const x=d.rail(t,pin);if(x>0)direct={v:x,src:t.id}}}
@@ -8070,12 +8137,12 @@ function scDriverV(f,r,nd){for(const q of parts){const d=I2CD[q.type];if(!d||!d.
 function scVolt(f,key,nd){const r=f(key),o=sense(f,key);
  if(o.lo)return 0;if(o.an!=null)return o.an/4095*3.3;
  if(o.hi){const v=railV(f,key);return v>0?v:(scDriverV(f,r,nd)||3.3)}
- for(const m of nd){if(f(m)!=r||!m.startsWith(BID+':'))continue;const q=S[base(m.slice(BID.length+1))];if(q&&q.m=='INPUT_PULLUP')return 3.3;if(q&&q.pd)return 0}
+ for(const m of netMembers(f).get(r)||[]){if(!m.startsWith(BID+':'))continue;const q=S[base(m.slice(BID.length+1))];if(q&&q.m=='INPUT_PULLUP')return 3.3;if(q&&q.pd)return 0}
  return NaN}
 function scRec(key,t,v){const s=SC[key]||(SC[key]={t:[],v:[]}),n=s.t.length;if(n){const a=s.v[n-1];if((Number.isNaN(a)&&Number.isNaN(v))||Math.abs(a-v)<5e-4)return;if(t<s.t[n-1])t=s.t[n-1]}
  s.t.push(t);s.v.push(v);if(s.t.length>120000){s.t.splice(0,40000);s.v.splice(0,40000)}}
 // a probe on a pin whose waveform the UI synthesizes (PWM, UART TX, I2C) reads the logic analyzer's series: which pin that is can only be known once the peripheral is active
-function scAlias(p,k){const f=netf(true),r=f(scKey(p,k));for(const m of nodes()){if(f(m)!=r||!m.startsWith(BID+':'))continue;const l=base(m.slice(BID.length+1));if(PWMON[l]||UARTON[l]||I2CON[l]||SPION[l])return l}return null}
+function scAlias(p,k){const f=netf(true),r=f(scKey(p,k));for(const m of netMembers(f).get(r)||[]){if(!m.startsWith(BID+':'))continue;const l=base(m.slice(BID.length+1));if(PWMON[l]||UARTON[l]||I2CON[l]||SPION[l])return l}return null}
 function scSample(){const ps=scParts();if(!ps.length||(!run&&!M))return;const t=simNow(),f=netf(),nd=nodes();
  for(const p of ps)for(let k=0;k<scN(p);k++){if(!scWired(p,k))continue;const key=scKey(p,k),alias=scAlias(p,k);
   if(alias){SCALIAS[key]=alias;continue}SCALIAS[key]=null;

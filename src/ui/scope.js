@@ -15,12 +15,12 @@ function scDriverV(f,r,nd){for(const q of parts){const d=I2CD[q.type];if(!d||!d.
 function scVolt(f,key,nd){const r=f(key),o=sense(f,key);
  if(o.lo)return 0;if(o.an!=null)return o.an/4095*3.3;
  if(o.hi){const v=railV(f,key);return v>0?v:(scDriverV(f,r,nd)||3.3)}
- for(const m of nd){if(f(m)!=r||!m.startsWith(BID+':'))continue;const q=S[base(m.slice(BID.length+1))];if(q&&q.m=='INPUT_PULLUP')return 3.3;if(q&&q.pd)return 0}
+ for(const m of netMembers(f).get(r)||[]){if(!m.startsWith(BID+':'))continue;const q=S[base(m.slice(BID.length+1))];if(q&&q.m=='INPUT_PULLUP')return 3.3;if(q&&q.pd)return 0}
  return NaN}
 function scRec(key,t,v){const s=SC[key]||(SC[key]={t:[],v:[]}),n=s.t.length;if(n){const a=s.v[n-1];if((Number.isNaN(a)&&Number.isNaN(v))||Math.abs(a-v)<5e-4)return;if(t<s.t[n-1])t=s.t[n-1]}
  s.t.push(t);s.v.push(v);if(s.t.length>120000){s.t.splice(0,40000);s.v.splice(0,40000)}}
 // a probe on a pin whose waveform the UI synthesizes (PWM, UART TX, I2C) reads the logic analyzer's series: which pin that is can only be known once the peripheral is active
-function scAlias(p,k){const f=netf(true),r=f(scKey(p,k));for(const m of nodes()){if(f(m)!=r||!m.startsWith(BID+':'))continue;const l=base(m.slice(BID.length+1));if(PWMON[l]||UARTON[l]||I2CON[l]||SPION[l])return l}return null}
+function scAlias(p,k){const f=netf(true),r=f(scKey(p,k));for(const m of netMembers(f).get(r)||[]){if(!m.startsWith(BID+':'))continue;const l=base(m.slice(BID.length+1));if(PWMON[l]||UARTON[l]||I2CON[l]||SPION[l])return l}return null}
 function scSample(){const ps=scParts();if(!ps.length||(!run&&!M))return;const t=simNow(),f=netf(),nd=nodes();
  for(const p of ps)for(let k=0;k<scN(p);k++){if(!scWired(p,k))continue;const key=scKey(p,k),alias=scAlias(p,k);
   if(alias){SCALIAS[key]=alias;continue}SCALIAS[key]=null;

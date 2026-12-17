@@ -147,3 +147,9 @@ Order the user asked for: 1) diagrams, 2) Practice tab + 20 problems on any boar
   - SVD: `node tools/build-svd.js STM32F103xx.svd LPC176x5x_v0.2.svd` (from github.com/cmsis-svd/cmsis-svd-data) writes `public/simulator/svd/*.json`.
   - `/debugger/` only sends people to the simulator now.
 
+- **Simulator speed (17 Dec 2026; `node tools/bench.js [secs] [ids]` gives each example's real-time factor, the page needs about 1.25x):**
+  - Every Run gets a fresh copy of the emulator code (`pfEngine()` in boards.js, `new Function` with a unique comment): a new CortexM on the same code made the 2nd and later runs about 6x slower in V8. The run loop is in the engine (`T.runFor`).
+  - While running, the circuit is locked: nodes, nets (`netf`, key `netDyn()` from the parts whose contacts move, listed once per run), net members (`netMembers(f)`), supplies (`railParts()`), the logic-analyzer probes and wired pins (`LAC`) are made once per run. Helpers look only at their own net's members, never at every node.
+  - Pin levels (`LV`) are worked out per pin when read (`lvAt`, stamp `lvStamp`, bumped by `ver` or every 512 cycles with a time-driven part). The host's `pinStamp()` lets the Blue Pill IDR give its last value when nothing changed (alternate-function pins are read every time). A GPIO write samples only that pin and the wired pins for the logic analyzer.
+  - LPC: a FIOPIN byte read asks only its own 8 pins; the GPIO interrupt scan looks only at pins with an edge enabled (the level is taken when it is enabled). SysTick counts down in runs.
+  - From 37 of 102 examples below 1.25x to about 15, most of them 0.8-1.2x (jsdom, drawing every 120 ms). `lpc_pll100` (100 MHz) cannot reach real time.

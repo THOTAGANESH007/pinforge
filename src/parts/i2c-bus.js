@@ -8,8 +8,8 @@ const sv=(p,k,d)=>{const v=parseFloat((p.attrs||{})[k]);return isNaN(v)?d:v};
 const I2CDGL=[];
 function i2cDiag(key,msg,t){if(I2CDG[key])return;I2CDG[key]=1;I2CDGL.push({t:t==null?devNow():t,msg});if(I2CDGL.length>40)I2CDGL.shift()}
 // supply voltage seen at a node: 5 V, 3.3 V or 0
-function netHasGnd(f,node){const r=f(node);for(const m of nodes())if(f(m)===r&&m.startsWith(BID+':')&&base(m.slice(BID.length+1))=='GND')return true;return false}
-function railV(f,node){const r=f(node);let v=0;for(const m of nodes()){if(f(m)!==r)continue;if(m==BID+':5V')v=Math.max(v,5);else if(m.startsWith(BID+':3V3'))v=Math.max(v,3.3);else if(!m.startsWith(BID+':')){const i=m.lastIndexOf(':'),q=part(m.slice(0,i));if(q&&q.type=='psu5'&&m.slice(i+1)=='5V')v=Math.max(v,5);else if(q&&I2CD[q.type]&&I2CD[q.type].rail&&!I2CD[q.type].derived)v=Math.max(v,I2CD[q.type].rail(q,m.slice(i+1))||0)}}return v}   // part sources: 5 V supply, DC supply
+function netHasGnd(f,node){const r=f(node);for(const m of netMembers(f).get(r)||[])if(m.startsWith(BID+':')&&base(m.slice(BID.length+1))=='GND')return true;return false}
+function railV(f,node){const r=f(node);let v=0;for(const m of netMembers(f).get(r)||[]){if(m==BID+':5V')v=Math.max(v,5);else if(m.startsWith(BID+':3V3'))v=Math.max(v,3.3);else if(!m.startsWith(BID+':')){const i=m.lastIndexOf(':'),q=part(m.slice(0,i));if(q&&q.type=='psu5'&&m.slice(i+1)=='5V')v=Math.max(v,5);else if(q&&I2CD[q.type]&&I2CD[q.type].rail&&!I2CD[q.type].derived)v=Math.max(v,I2CD[q.type].rail(q,m.slice(i+1))||0)}}return v}   // part sources: 5 V supply, DC supply
 function i2cDevsOn(k){const pins=i2cPins(k),key='d'+k+pins.join();if(I2CC[key])return I2CC[key];const f=netf();
  return I2CC[key]=parts.filter(p=>D[p.type].i2c&&f(p.id+':SCL')==f(BID+':'+pins[0])&&f(p.id+':SDA')==f(BID+':'+pins[1]))}
 // is a module powered? Above its operating maximum it still works, with a note; above its absolute maximum (damage.js) it is destroyed for the rest of

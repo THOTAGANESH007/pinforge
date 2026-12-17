@@ -193,7 +193,7 @@ function owMasterLow(node){const a=NC,b=NCv;NCv=-1;drvBusy=true;let o;try{const 
 function owPull(node){const g=netf(true),gr=g(node);let r=null;
  for(const t of parts){if(t.type!='res')continue;const a=g(t.id+':1'),b=g(t.id+':2'),val=Math.max(1,+(t.attrs||{}).value||220);
   if(a==gr&&railV(g,t.id+':2')>0)r=r?1/(1/r+1/val):val;else if(b==gr&&railV(g,t.id+':1')>0)r=r?1/(1/r+1/val):val}
- if(r)return{r,ext:1};const f=netf();for(const m of nodes())if(f(m)===f(node)&&m.startsWith(BID+':')){const s=S[base(m.slice(BID.length+1))];if(s&&s.m=='INPUT_PULLUP')return{r:40000,int:1}}return null}
+ if(r)return{r,ext:1};const f=netf();for(const m of netMembers(f).get(f(node))||[])if(m.startsWith(BID+':')){const s=S[base(m.slice(BID.length+1))];if(s&&s.m=='INPUT_PULLUP')return{r:40000,int:1}}return null}
 function dsRom(p){let s=0;for(const ch of p.id+((p.attrs||{}).serial||''))s=(s*131+ch.charCodeAt(0))>>>0;const r=[0x28];for(let i=0;i<6;i++){s=(s*1103515245+12345)>>>0;r.push((s>>>16)&255)}r.push(OW_CRC(r));return r}
 const dsBits=bytes=>{const o=[];for(const b of bytes)for(let i=0;i<8;i++)o.push((b>>i)&1);return o};
 function dsRaw(p,st){const T=clamp(sv(p,'temperature',22.5),-55,125),res=9+((st.cfg>>5)&3),mask=~((1<<(12-res))-1)&0xFFFF;return (Math.round(T*16)&0xFFFF)&mask}

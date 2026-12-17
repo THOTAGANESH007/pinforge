@@ -249,7 +249,8 @@ T.rdQ=a=>{T.quiet=true;T.qerr=false;let v=0;try{v=T.rd(a,4)}finally{T.quiet=fals
  // In Deep-sleep / Power-down (T.lp) the clocks stop: SysTick and the peripherals stand still, except a module whose runsIn(lp) says it runs on
  T.adv=function(c){T.cy+=c;if(T.evq.length&&T.evq[0].at<=T.cy)T.runEv();const s=T.st;
   if(T.lp){for(const m of T.periph)if(m.tick&&m.runsIn&&m.runsIn(T.lp))m.tick(c);return}
-  if(s.ctrl&1){s.acc+=c;const div=(s.ctrl&4)?1:8;while(s.acc>=div){s.acc-=div;if(s.val==0)s.val=s.load;else{s.val--;if(s.val==0){s.flag=1;if(s.ctrl&2)T.raise(15)}}}}
+  if(s.ctrl&1){s.acc+=c;const div=(s.ctrl&4)?1:8;if(s.acc>=div){let n=div===1?s.acc:(s.acc>>>3);s.acc-=n*div;   // n SysTick clocks: a reload takes one, a run of k decrements at once
+   while(n>0){if(s.val==0){if(s.load==0)break;s.val=s.load;n--;continue}const k=n<s.val?n:s.val;s.val-=k;n-=k;if(s.val==0){s.flag=1;if(s.ctrl&2)T.raise(15)}}}}
   for(const f of T.tickers)f(c)};
  // ---- exceptions
 T.xpsr=()=>((T.N<<31)|(T.Z<<30)|(T.C<<29)|(T.V<<28)|(T.Q<<27)|(T.tbit<<24)|((T.it&3)<<25)|((T.it>>2)<<10)|T.ipsr)>>>0;
@@ -322,6 +323,9 @@ const IDLE=4;   // cycles per step while the core sleeps or is locked up: the sa
 // in a deep low-power mode (T.lp; the chip sets T.lpSkip) nothing but scheduled events can happen: go straight to the next one (at most 2^16 cycles,
 // so that a host polling the pins between steps still sees them in time)
 const lpStep=()=>{const q=T.evq;const d=q.length?q[0].at-T.cy:65536;return Math.max(IDLE,Math.min(65536,d))};
+// The page's run loop, inside the emulator: up to `want` cycles, T.setPin every 1024 instructions, and back after `ms` of wall time.
+// (Called once per 10 ms tick: the loop then stays in this copy of the code, which V8 keeps monomorphic; see pfEngine in boards.js.)
+T.runFor=function(want,ms,w0){const c0=T.cy;let n=0;while(T.cy-c0<want&&!T.halted){T.step();if(!(++n&1023)){T.setPin();if(performance.now()-w0>ms)break}}};
 T.step=function(){
  if(T.halted)return 0;
  if(T.resetReq){T.reset(T.resetReq);return 1}   // requested inside an instruction (watchdog time-out, SYSRESETREQ): done between instructions

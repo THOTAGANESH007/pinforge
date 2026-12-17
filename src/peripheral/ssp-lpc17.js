@@ -40,9 +40,9 @@ function SspLpc17(T,c){
   [[c.sck,m],[c.ssel,m],[c.mosi,m],[c.miso,!m&&!(s.cr1&8)]].forEach(([l,out])=>l[k].forEach(([p,i,f])=>{const key=p+'.'+i+'.'+f,has=T.afOut.has(key);if(out&&!has){T.afOut.set(key,2);ch=true}else if(!out&&has){T.afOut.delete(key);ch=true}}));
   if(ch)for(let p=0;p<5;p++)T.gpioSync(p)};
  // FIOPIN of a pin driven by the SSP shows the level the SSP drives: SCK idles at CPOL (SPI) or low (TI, Microwire); SSEL idles high (SPI, Microwire) and is low while a frame is selected. Data pins come from the circuit.
- T.afLv.push((p,i,f)=>{for(let k=0;k<NK;k++){const s=T.ssp[k];if(!ms(s)){const fr=(s.cr0>>4)&3;
-   if(c.sck[k].some(([pp,ii,ff])=>pp==p&&ii==i&&ff==f))return fr==0?(s.cr0>>6)&1:0;
-   if(c.ssel[k].some(([pp,ii,ff])=>pp==p&&ii==i&&ff==f))return fr==1?0:(s.sel?0:1)}}return null});
+ const sspPin=new Map();for(let k=0;k<NK;k++){for(const [pp,ii,ff] of c.sck[k])if(!sspPin.has(pp*128+ii*4+ff))sspPin.set(pp*128+ii*4+ff,[k,0]);for(const [pp,ii,ff] of c.ssel[k])if(!sspPin.has(pp*128+ii*4+ff))sspPin.set(pp*128+ii*4+ff,[k,1])}   // looked up once
+ T.afLv.push((p,i,f)=>{const w=sspPin.get(p*128+i*4+f);if(!w)return null;const s=T.ssp[w[0]];if(ms(s))return null;const fr=(s.cr0>>4)&3;
+   return w[1]===0?(fr==0?(s.cr0>>6)&1:0):(fr==1?0:(s.sel?0:1))});
 const pull=(p,i)=>{const m=T.pinMode(p,i);return T.host.readPin?T.host.readPin(p,i,m==0||m==3?2:1,m==0?1:0):0};   // PINMODE: 0 pull-up, 3 pull-down, else floating
  const misoLevel=k=>{for(const [p,i,f] of c.miso[k])if(T.pinFn(p,i)===f)return pull(p,i);return 0};
  // ---- FIFOs / flags

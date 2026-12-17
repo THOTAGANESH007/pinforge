@@ -2,14 +2,24 @@
 let UTX=['PA9','PA2','PB10'];
 const laRec=(k,t,v)=>{const a=LA[k]||(LA[k]=[]);if(a.length&&a[a.length-1][1]===v)return;a.push([t,v]);if(a.length>90000)a.splice(0,30000)};
 function laLevel(n){const s=S[n];if(!s)return null;if(s.m=='OUTPUT'){if(s.af)return(UTX.includes(n)||s.od)?1:3;return s.pw!=null?(s.pw>0?1:0):s.o}
- if(lvv!==ver)refreshLV();const pi=BRD.parse(n);if(!pi)return null;const v=LV[pi[0]][pi[1]];return v==2?(s.m=='INPUT_PULLUP'?1:s.pd?0:3):v}
+ const pi=BRD.parse(n);if(!pi)return null;const v=lvAt(pi[0],pi[1]);return v==2?(s.m=='INPUT_PULLUP'?1:s.pd?0:3):v}
 const probes=()=>{const o=[];parts.filter(p=>p.type=='la').forEach(p=>{for(let k=0;k<8;k++){const node=p.id+':D'+k;if(wires.some(w=>w[0]==node||w[1]==node))o.push({key:node,k})}});return o};
-function laSample(){if(!run&&!M)return;const t=simNow(),pr=probes();
- if(!pr.length){const wired=new Set();wires.forEach(w=>[w[0],w[1]].forEach(x=>{if(x.startsWith(BID+':'))wired.add(base(x.slice(BID.length+1)))}));
-  for(const n in S){const s=S[n];if(PWMON[n]||UARTON[n]||I2CON[n]||SPION[n])continue;if(!(s.m=='OUTPUT'||s.m=='INPUT_PULLUP'||wired.has(n)||LA[n]))continue;const v=laLevel(n);if(v!==null)laRec(n,t,v)}return}
- const f=netf(),g=netf(true),nd=nodes();pr.forEach(({key})=>{const r=f(key);let alias=null;for(const m of nd){if(g(m)!=g(key)||!m.startsWith(BID+':'))continue;const l=base(m.slice(BID.length+1));if(PWMON[l]||UARTON[l]||I2CON[l]||SPION[l]){alias=l;break}}
+// the probes and the wired board pins do not change while a program runs: made once per run (LAC)
+let LAC=null;
+// an input pin with no wire: its pull, or the analog level the chip itself puts on it (the LPC1768 DAC); as laLevel would give
+function laSolo(n,s){if(M&&M.pinAn){const pi=BRD.parse(n),an=pi?M.pinAn(pi[0],pi[1]):null;if(an!=null)return an>2047?1:0}return s.m=='INPUT_PULLUP'?1:s.pd?0:3}
+function laWired(){const wired=new Set();wires.forEach(w=>[w[0],w[1]].forEach(x=>{if(x.startsWith(BID+':'))wired.add(base(x.slice(BID.length+1)))}));return wired}
+// only: the one pin a GPIO write changed. Then only it and the wired pins can have a new level (an output elsewhere keeps its level, a pin with
+// no wire has only its own setting): the others are left out
+function laSample(only){if(!run&&!M)return;const t=simNow();let pr,wired,wl=null;
+ if(run&&M){if(!circOk(LAC))LAC=circMark({pr:probes(),w:laWired()});pr=LAC.pr;wired=LAC.w;if(only)wl=LAC.wl||(LAC.wl=[...wired].filter(n=>S[n]))}else{pr=probes();wired=laWired()}
+ if(!pr.length){
+  const one=n=>{const s=S[n];if(!s||PWMON[n]||UARTON[n]||I2CON[n]||SPION[n])return;const w=wired.has(n);if(!(s.m=='OUTPUT'||s.m=='INPUT_PULLUP'||w||LA[n]))return;
+   const v=w||s.m=='OUTPUT'?laLevel(n):laSolo(n,s);if(v!==null)laRec(n,t,v)};
+  if(wl){one(only);for(const n of wl)if(n!==only)one(n)}else for(const n in S)one(n);return}
+ const f=netf(),g=netf(true);pr.forEach(({key})=>{const r=f(key);let alias=null;for(const m of netMembers(g).get(g(key))||[]){if(!m.startsWith(BID+':'))continue;const l=base(m.slice(BID.length+1));if(PWMON[l]||UARTON[l]||I2CON[l]||SPION[l]){alias=l;break}}
   LAalias[key]=alias;if(alias)return;const o=sense(f,key);let v=o.an!=null?100+o.an:(o.hi&&!o.lo)?1:(o.lo&&!o.hi)?0:3;
-  if(v==3&&!o.hi&&!o.lo)for(const m of nd){if(f(m)!=r||!m.startsWith(BID+':'))continue;const q=S[base(m.slice(BID.length+1))];if(q&&q.m=='INPUT_PULLUP'){v=1;break}if(q&&q.pd){v=0;break}}
+  if(v==3&&!o.hi&&!o.lo)for(const m of netMembers(f).get(r)||[]){if(!m.startsWith(BID+':'))continue;const q=S[base(m.slice(BID.length+1))];if(q&&q.m=='INPUT_PULLUP'){v=1;break}if(q&&q.pd){v=0;break}}
   laRec(key,t,v)})}
 function laChannels(){const pr=probes();if(pr.length){const f=netf(),nd=nodes();return pr.map(({key,k})=>{const r=f(key);let lab=null,other=null;for(const m of nd){if(m==key||f(m)!=r)continue;if(m.startsWith(BID+':')){const l=base(m.slice(BID.length+1));if(!['GND','3V3','5V'].includes(l)){lab=l;break}other=other||l}else other=other||m.replace(':','.')}
   return{key,name:'D'+k+' '+(lab||other||'—'),ser:()=>LAalias[key]?LA[LAalias[key]]||[]:LA[key]||[]}}).reduce((a,c)=>(a.push(c),a),laVarCh())}

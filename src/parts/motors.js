@@ -6,8 +6,11 @@
 // Sources: the board's 5V / 3V3 pins (negative: board GND), and parts with rail(p, pin) / railNeg(p) (5 V supply, DC supply, the L298N 5 V regulator).
 // Two passes: first the board and plain sources, then sources made from another supply (derived: the L298N's regulator), worked out from the first list.
 let SUPC=null,SUPC0=null,SUPV=-1,supBusy=false;
+// the parts that can be a supply (made once per run: the circuit does not change while running)
+let RAILP=null;
+function railParts(){if(run&&M&&circOk(RAILP))return RAILP.a;const a=parts.filter(t=>I2CD[t.type]&&I2CD[t.type].rail);if(run&&M)RAILP=circMark({a});return a}
 function supplies(base){if(SUPV!==ver){SUPV=ver;SUPC=SUPC0=null}if(base?SUPC0:SUPC)return base?SUPC0:SUPC;const f=netCache().f,g=f(BID+':GND');
- const add=(L,derived)=>{for(const t of parts){const d=I2CD[t.type];if(!d||!d.rail||!!d.derived!==derived)continue;
+ const add=(L,derived)=>{for(const t of railParts()){const d=I2CD[t.type];if(!!d.derived!==derived)continue;
   for(const pin of Object.keys(D[t.type].pins)){const v=d.rail(t,pin);if(v>0)L.push({pos:f(t.id+':'+pin),neg:f(t.id+':'+d.railNeg(t,pin)),v,src:t.id})}}};
  if(!SUPC0){const L=[];if(BN.some(b=>b.l=='5V'))L.push({pos:f(BID+':5V'),neg:g,v:5,brd:1});if(BN.some(b=>b.l=='3V3'))L.push({pos:f(BID+':3V3'),neg:g,v:3.3,brd:1});add(L,false);SUPC0=L}
  if(base)return SUPC0;if(supBusy)return SUPC0;supBusy=true;try{const L=SUPC0.slice();add(L,true);SUPC=L}finally{supBusy=false}return SUPC}
@@ -15,7 +18,7 @@ function supplies(base){if(SUPV!==ver){SUPV=ver;SUPC=SUPC0=null}if(base?SUPC0:SU
 function supV(p,vcc,gnd,base){const f=netCache().f,a=f(p.id+':'+vcc),b=f(p.id+':'+gnd);let v=0;for(const s of supplies(base))if(s.pos===a&&s.neg===b)v=Math.max(v,s.v);return v}
 // voltage on a net as seen by a load: a supply or ground, a driver output (vout), or a GPIO output (gpio: it cannot deliver motor current). null = nothing drives it.
 function netVolt(node){const c=netCache(),f=c.f,r=f(node);let best=null;
- for(const m of nodes()){if(f(m)!==r)continue;let o=null;
+ for(const m of netMembers(f).get(r)||[]){let o=null;
   if(m.startsWith(BID+':')){const l=base(m.slice(BID.length+1));
    if(l=='GND')o={v:0};else if(l=='5V')o={v:5,brd:1};else if(l=='3V3')o={v:3.3,brd:1};
    else{const s=S[l];if(s&&s.m=='OUTPUT'&&!s.od){const lv=(PWMON[l]&&s.pl!=null)?s.pl:s.pw!=null?(s.pw>0?1:0):s.o;o={v:lv?3.3:0,gpio:l}}}}

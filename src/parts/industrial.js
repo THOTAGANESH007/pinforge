@@ -14,13 +14,13 @@ const svTerm=(x,y,n,w,h)=>{let s=`<rect x="${x}" y="${y}" width="${n*w}" height=
 const svWires=(x0,y0,list)=>list.map(([x,col])=>`<path d="M${x0} ${y0}C${x0} ${(y0*0.45).toFixed(1)} ${x} ${(y0*0.5).toFixed(1)} ${x} -3" fill="none" stroke="#111" stroke-width="4.2" stroke-linecap="round"/><path d="M${x0} ${y0}C${x0} ${(y0*0.45).toFixed(1)} ${x} ${(y0*0.5).toFixed(1)} ${x} -3" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round"/>`).join('');
 const svState=(p,x,y,s)=>upright(p,x,y,pill(x,y,s));   // a readout pill that stays upright
 // the board pin (not a supply pin) on the net of a part's pin through plain wires, if any: whatever mode the pin is in
-function brdPin(node){const f=netf(true),r=f(node);let pin=null;for(const m of nodes())if(f(m)===r&&m.startsWith(BID+':')){const l=base(m.slice(BID.length+1));if(l=='GND'||l=='5V'||l=='3V3')return null;pin=pin||l}return pin}   // null too when the net is a supply or GND (a closed switch, a MOSFET that is on)
+function brdPin(node){const f=netf(true),r=f(node);let pin=null;for(const m of netMembers(f).get(r)||[])if(m.startsWith(BID+':')){const l=base(m.slice(BID.length+1));if(l=='GND'||l=='5V'||l=='3V3')return null;pin=pin||l}return pin}   // null too when the net is a supply or GND (a closed switch, a MOSFET that is on)
 
 // a level that a net is held at through resistors (a pull-down on a MOSFET gate, a gate resistor from a pin): what is directly on the net counts first,
 // else the sources behind the resistors that touch it, weighted by 1/R. null = floating.
 function netLevel(node){const g=netf(true),r=g(node),dir=netVolt(node);
  // netVolt works on the net with resistors merged: only trust it when nothing but plain wires joins node to the source
- let direct=null;for(const m of nodes()){if(g(m)!==r)continue;
+ let direct=null;for(const m of netMembers(g).get(r)||[]){
   if(m.startsWith(BID+':')){const l=base(m.slice(BID.length+1));if(l=='GND')direct={v:0};else if(l=='5V')direct={v:5};else if(l=='3V3')direct={v:3.3};
    else{const s=S[l];if(s&&s.m=='OUTPUT'&&!s.od){const lv=(PWMON[l]&&s.pl!=null)?s.pl:s.pw!=null?(s.pw>0?1:0):s.o;direct={v:lv?3.3:0,gpio:l}}}}
   else{const i=m.lastIndexOf(':'),t=part(m.slice(0,i)),d=t&&I2CD[t.type],pin=m.slice(i+1);if(d&&d.vout){const x=d.vout(t,pin);if(x!=null)direct={v:x,src:t.id}}else if(d&&d.rail){const x=d.rail(t,pin);if(x>0)direct={v:x,src:t.id}}}

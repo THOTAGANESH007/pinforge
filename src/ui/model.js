@@ -18,7 +18,8 @@ const LC={red:'#ff3b3b',green:'#35e06b',blue:'#4aa3ff',yellow:'#ffd400',white:'#
 let parts=[{id:'btn1',type:'btn',x:360,y:100,rot:0,attrs:{color:'green'},down:false},{id:'led1',type:'led',x:360,y:240,rot:0,attrs:{color:'red'}}],
 wires=[['led1:A',BID+':PA5','green'],['led1:C',BID+':GND.3','black'],['btn1:1.l',BID+':PA0','blue'],['btn1:2.l',BID+':GND.2','black']],
 S={},pend=null,dragFrom=null,cur=[0,0],sel=null,drag=null,dragH=null,run=false,building=false,CAN=false,ver=1,lvv=-1,rq=0,cnt=5,fileTab='c',view='split',barKey='',skipJson=false,M=null,FW=null,simT=0,tickC0=0,tickClk=8e6,fwTimer=0,spd=1,sbuf='',rx='',LA={},PWMON={},UARTON={},txEnd=[0,0,0],LAalias={},laHold=false,laFroz=0,laMouse=null;
-const part=id=>parts.find(t=>t.id==id);
+// (while a program runs the parts cannot change: their lookup by id is a map made once per run)
+let PARTC=null;const part=id=>{if(run&&M){if(!circOk(PARTC)){PARTC=circMark({map:new Map(parts.map(t=>[t.id,t]))})}return PARTC.map.get(id)}return parts.find(t=>t.id==id)};
 const locked=()=>run;
 function rotv(v,r){r=((r||0)%4+4)%4;return[[v[0],v[1]],[-v[1],v[0]],[-v[0],-v[1]],[v[1],-v[0]]][r]}
 function pinGeo(n){const i=n.indexOf(':'),id=n.slice(0,i),pin=n.slice(i+1);

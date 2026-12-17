@@ -12,8 +12,9 @@ function AfioF1(T,c){
  const warned={};const off=how=>{if(!warned[how]&&T.diag){warned[how]=1;T.diag('afioclk'+how,'AFIO was '+how+' while its clock is off: set RCC->APB2ENR bit 0 (AFIOEN) first. Until then AFIO reads 0 and ignores writes (EXTI line selection and remaps stay at their reset value).')}};
  const DBG={'0.13':1,'0.14':0,'0.15':1,'1.3':-1,'1.4':1};
  // the quick test first: an IDR read asks for all 16 pins
- T.dbgPin=(p,i)=>{if(!((p===0&&i>=13)||(p===1&&(i===3||i===4))))return null;const k=p+'.'+i;if(!(k in DBG))return null;const s=A.swj;if(s>=4)return null;
-  if(s==2&&!(p==0&&(i==13||i==14)))return null;if(s==1&&p==1&&i==4)return null;return {pull:DBG[k]}};
+ const DBGO={'0.13':{pull:1},'0.14':{pull:0},'0.15':{pull:1},'1.3':{pull:-1},'1.4':{pull:1}};   // made once: an IDR read asks 16 times
+ T.dbgPin=(p,i)=>{if(!((p===0&&i>=13)||(p===1&&(i===3||i===4))))return null;const s=A.swj;if(s>=4)return null;
+  if(s==2&&!(p==0&&(i==13||i==14)))return null;if(s==1&&p==1&&i==4)return null;return DBGO[p===0?(i===13?'0.13':i===14?'0.14':'0.15'):(i===3?'1.3':'1.4')]};
  const F={spi1:[0,1],i2c1:[1,1],usart1:[2,1],usart2:[3,1],usart3:[4,3],tim1:[6,3],tim2:[8,3],tim3:[10,3],tim4:[12,1],can:[13,3],pd01:[15,1],adc1inj:[17,1],adc1reg:[18,1],adc2inj:[19,1],adc2reg:[20,1]};
  T.remap=n=>{const f=F[n];return f?(A.mapr>>f[0])&f[1]:0};
  const P=s=>s?['ABCDE'.indexOf(s[1]),+s.slice(2)]:null;

@@ -19,14 +19,16 @@ function TimerLpc17(T,c){
  const sent={};   // last level sent to the host per pin, so that a pin function change can re-send the level
  const emit=(k,n,force)=>{if(!T.host.pwmEdge||!c.mat)return;const lv=(T.tmr[k].emr>>n)&1;
   for(const [p,i,f] of c.mat[k][n]){if(T.pinFn(p,i)!=f)continue;const key=p+'.'+i;if(!force&&sent[key]===lv)continue;sent[key]=lv;T.host.pwmEdge(p,i,lv)}};
- T.afLv.push((p,i,f)=>{if(!c.mat)return null;for(let k=0;k<T.tmr.length;k++)for(let n=0;n<4;n++)for(const [pp,ii,ff] of c.mat[k][n])if(pp==p&&ii==i&&ff==f)return (T.tmr[k].emr>>n)&1;return null});
+ // the match output pins, looked up once: a FIOPIN read asks every peripheral about every pin
+ const matOf=new Map();if(c.mat)for(let k=0;k<c.mat.length;k++)for(let n=0;n<4;n++)for(const [pp,ii,ff] of c.mat[k][n])if(!matOf.has(pp*128+ii*4+ff))matOf.set(pp*128+ii*4+ff,[k,n]);
+ T.afLv.push((p,i,f)=>{const m=matOf.get(p*128+i*4+f);return m?(T.tmr[m[0]].emr>>m[1])&1:null});
  T.matSync=()=>{for(let k=0;k<T.tmr.length;k++)for(let n=0;n<4;n++){if(!c.mat)return;for(const [p,i,f] of c.mat[k][n])if(T.pinFn(p,i)!=f)delete sent[p+'.'+i];emit(k,n)}};
  const match=(k,t)=>{const prev=t.ir;for(let i=0;i<4;i++)if(t.tc===(t.mr[i]>>>0)){if(i<2){t.dreq|=1<<i;if(T.dmaKick)T.dmaKick()}const m=(t.mcr>>(3*i))&7;if(m&1)t.ir|=1<<i;if(m&2)t.rst=true;if(m&4)t.tcr&=~1;
    const e=(t.emr>>(4+2*i))&3;if(e){const was=(t.emr>>i)&1,now=e==1?0:e==2?1:was^1;if(now!=was){t.emr=(t.emr&~(1<<i))|now<<i;emit(k,i)}}}
   if(t.ir&~prev)T.irq(c.irq[k])};   // edge only: a still-set flag re-pends on exception return (T.level), not while the handler runs
  // TC only changes when the prescaler wraps; a pending reset (MCR.MRnR) is applied on that same boundary, so the period is (MR+1) x (PR+1) PCLK cycles.
  // (To be confirmed on silicon: tests/hw-validation, question H1.)
- const step=(k,t)=>{if(t.pc>=t.pr){t.pc=0;if(t.rst){t.rst=false;t.tc=0}else{t.tc=(t.tc+1)>>>0;match(k,t)}}else t.pc++};/* a reset to 0 does not re-trigger a match (confirmed on a real board: MR0 = 0 with reset gives no periodic flags) */
+ const step=(k,t)=>{if(t.pc>=t.pr){t.pc=0;if(t.rst){t.rst=false;t.tc=0}else{const v=t.tc=(t.tc+1)>>>0,m=t.mr;if(v===m[0]>>>0||v===m[1]>>>0||v===m[2]>>>0||v===m[3]>>>0)match(k,t)}}else t.pc++};   // (match() only where TC equals a match register)/* a reset to 0 does not re-trigger a match (confirmed on a real board: MR0 = 0 with reset gives no periodic flags) */
  const cap=LpcCapture(T,{n:c.base.length,st:k=>T.tmr[k],pins:k=>c.cap?c.cap[k]:[],on:k=>((T.pconp()>>c.pbit[k])&1)==1,step:k=>step(k,T.tmr[k]),irq:k=>T.irq(c.irq[k])});
  const ctrCheck=(k,t)=>{const m=t.ctcr&3,n=(t.ctcr>>2)&3;if(!m)return;
   if(n>1)T.diag('tmrctrsel'+k,'Timer'+k+' CTCR bits 3:2 = '+n+' is reserved: use 0 (CAP'+k+'.0) or 1 (CAP'+k+'.1)');

@@ -39,7 +39,8 @@ function PwmLpc17(T,c){
  const ctrCheck=()=>{const m=t.ctcr&3,n=(t.ctcr>>2)&3;if(!m)return;
   if(n>1)T.diag('pwmctrsel','PWM1 CTCR bits 3:2 = '+n+' is reserved: use 0 (PCAP1.0) or 1 (PCAP1.1)');
   else if((t.ccr>>(3*n))&7)T.diag('pwmctrccr','PWM1 counts edges on PCAP1.'+n+' (CTCR), so the 3 CCR bits of that input must be 0 (UM10360): capture on the other input only')};
- T.afLv.push((p,i,f)=>{for(let n=1;n<=6;n++)for(const [pp,ii,ff] of c.pins[n])if(pp==p&&ii==i&&ff==f)return t.lv[n]?1:0;return null});   // FIOPIN shows the level the output drives
+ const pinOf=new Map();for(let n=1;n<=6;n++)for(const [pp,ii,ff] of c.pins[n])if(!pinOf.has(pp*128+ii*4+ff))pinOf.set(pp*128+ii*4+ff,n);   // looked up once
+ T.afLv.push((p,i,f)=>{const n=pinOf.get(p*128+i*4+f);return n==null?null:t.lv[n]?1:0});   // FIOPIN shows the level the output drives
  return{name:'pwm1',regions:[[c.base,c.base+0x1000]],
   rd(a){if(!c.on(0))return 0;const o=a-c.base,i=idxOf(o);
    if(i>=0)return t.sh[i]>>>0;   // reads return what was written (measured on a real board), the live value only drives the outputs

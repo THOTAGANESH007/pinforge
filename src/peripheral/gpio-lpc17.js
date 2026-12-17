@@ -16,18 +16,17 @@ function GpioLpc17(T,c){
  const pm=T.pinMode=(p,i)=>(st.mode[p*2+(i>>4)]>>>((i&15)*2))&3;
  const inQ=(p,i)=>{const m=pm(p,i);return m==0?{mode:0,cnf:2,odr:1}:m==3?{mode:0,cnf:2,odr:0}:{mode:0,cnf:1,odr:0}};
  T.gpioSync=function(p){if(!T.host.gpio)return;const sh=shadow[p];
-  for(let i=0;i<32;i++){const f=fn(p,i);let q;
-   if(f==0&&((st.dir[p]>>>i)&1))q={mode:3,cnf:(st.od[p]>>>i)&1?1:0,odr:(st.out[p]>>>i)&1};
-   else if(f!=0&&T.afOut.has(p+'.'+i+'.'+f))q={mode:3,cnf:T.afOut.get(p+'.'+i+'.'+f),odr:0};
-   else q=inQ(p,i);
-   const key=1<<20|q.mode<<8|q.cnf<<4|q.odr;
-   if(sh[i]!==key){sh[i]=key;T.host.gpio(p,i,q)}}};
- T.pinIn=function(p,i){const q=inQ(p,i),f=fn(p,i);
+  for(let i=0;i<32;i++){const f=fn(p,i);let mode=0,cnf,odr;   // (as inQ for an input; the setting object is made only when it changed)
+   if(f==0&&((st.dir[p]>>>i)&1)){mode=3;cnf=(st.od[p]>>>i)&1?1:0;odr=(st.out[p]>>>i)&1}
+   else{const a=f!=0?T.afOut.get(p+'.'+i+'.'+f):undefined;if(a!==undefined){mode=3;cnf=a;odr=0}else{const m=pm(p,i);cnf=m==0||m==3?2:1;odr=m==0?1:0}}
+   const key=1<<20|mode<<8|cnf<<4|odr;
+   if(sh[i]!==key){sh[i]=key;T.host.gpio(p,i,{mode,cnf,odr})}}};
+ T.pinIn=function(p,i){const f=fn(p,i);
   if(f!=0)for(const lv of T.afLv){const v=lv(p,i,f);if(v!=null)return v}   // FIOPIN shows the level the peripheral drives on the pin
   if(f==0&&((st.dir[p]>>>i)&1)){const l=(st.out[p]>>>i)&1;if(!((st.od[p]>>>i)&1)||!l)return l}
-  return T.host.readPin?T.host.readPin(p,i,q.cnf,q.odr):0};
- const fioRd=(p,o)=>{if(o==0)return st.dir[p];if(o==0x10)return st.mask[p];
-  if(o==0x14){let v=0;for(let i=0;i<32;i++)if(!((st.mask[p]>>>i)&1))v|=T.pinIn(p,i)<<i;return v>>>0}
+  const q=inQ(p,i);return T.host.readPin?T.host.readPin(p,i,q.cnf,q.odr):0};   // (the pin's input setting only when the outside is read: a FIOPIN read asks 32 pins)
+ const fioRd=(p,o,lm=0xFFFFFFFF)=>{if(o==0)return st.dir[p];if(o==0x10)return st.mask[p];
+  if(o==0x14){let v=0;const want=lm&~st.mask[p];for(let i=0;i<32;i++)if((want>>>i)&1)v|=T.pinIn(p,i)<<i;return v>>>0}   // (a byte or halfword read asks only its own pins)
   if(o==0x18)return st.out[p];return 0};
  // lm: the bits this access covers. UM10360 tables 104-110: every FIO register can also be accessed as bytes (FIOxDIR0-3, FIOxPIN0-3...) or
  // halfwords (FIOxDIRL / H...); such an access changes only its own lane, the other bits keep their value.
@@ -44,8 +43,8 @@ function GpioLpc17(T,c){
    ei.last[e]=v}};
  T.setPin=function(){
   for(const[p,k]of[[0,0],[2,1]])for(let i=0;i<32;i++){
-   if(fn(p,i)!=0||((st.dir[p]>>>i)&1)){lastIn[p][i]=-1;continue}
-   const v=T.host.readPin?T.host.readPin(p,i,inQ(p,i).cnf,inQ(p,i).odr):0,l=lastIn[p][i];
+   if(fn(p,i)!=0||((st.dir[p]>>>i)&1)||!(((gi.enR[k]|gi.enF[k])>>>i)&1)){lastIn[p][i]=-1;continue}   // (a pin with no edge enabled is not looked at)
+   const q=T.host.readPin?inQ(p,i):null,v=q?T.host.readPin(p,i,q.cnf,q.odr):0,l=lastIn[p][i];
    if(l>=0&&l!=v){if(v&&((gi.enR[k]>>>i)&1))gi.stR[k]|=1<<i;if(!v&&((gi.enF[k]>>>i)&1))gi.stF[k]|=1<<i}
    lastIn[p][i]=v}
   evalEint();T.level()};
@@ -54,7 +53,7 @@ function GpioLpc17(T,c){
  const pcon=()=>(T.pconpOn?T.pconpOn(15,'GPIO / pin connect block / GPIO interrupts'):true);
  return{name:'gpio',regions:[[c.fio,c.fio+0x20*NP],[c.pincon,c.pincon+0x80],[c.gpioint,c.gpioint+0x40]],
   rd(a,n=4){
-   if(a>=c.fio&&a<c.fio+0x20*NP){if(!pcon())return 0;const L=lane(a,n);return((fioRd(L.p,L.o)&L.lm)>>>L.sh)>>>0}
+   if(a>=c.fio&&a<c.fio+0x20*NP){if(!pcon())return 0;const L=lane(a,n);return((fioRd(L.p,L.o,L.lm)&L.lm)>>>L.sh)>>>0}
    if(a>=c.pincon){if(!pcon())return 0;const o=a-c.pincon;if(o<0x2C)return st.sel[o>>2];if(o>=0x40&&o<0x68)return st.mode[(o-0x40)>>2];if(o>=0x68&&o<0x7C)return st.od[(o-0x68)>>2];if(o==0x7C)return st.pad;return 0}
    if(!pcon())return 0;const o=a-c.gpioint;
    if(o==0)return((gi.stR[0]|gi.stF[0])?1:0)|((gi.stR[1]|gi.stF[1])?4:0);
@@ -67,7 +66,9 @@ function GpioLpc17(T,c){
     if(o<0x68)T.pinSelChanged&&T.pinSelChanged();return}   // PINSEL or PINMODE: a pin function or pull change can be an edge for a capture input
    if(!pcon())return;const o=a-c.gpioint;
    if(o==0x0C){gi.stR[0]&=~v;gi.stF[0]&=~v}else if(o==0x2C){gi.stR[1]&=~v;gi.stF[1]&=~v}   // IOnIntClr: write 1 to clear
-   else if(o==0x10)gi.enR[0]=v;else if(o==0x14)gi.enF[0]=v;else if(o==0x30)gi.enR[1]=v;else if(o==0x34)gi.enF[1]=v;
+   else if(o==0x10||o==0x14||o==0x30||o==0x34){const k=o>=0x30?1:0,p=k?2:0,was=gi.enR[k]|gi.enF[k];if(o&4)gi.enF[k]=v;else gi.enR[k]=v;
+    const nw=(gi.enR[k]|gi.enF[k])&~was;   // an edge enabled now is seen from the level the pin has now
+    if(nw&&T.host.readPin)for(let i=0;i<32;i++)if(((nw>>>i)&1)&&fn(p,i)==0&&!((st.dir[p]>>>i)&1)){const q=inQ(p,i);lastIn[p][i]=T.host.readPin(p,i,q.cnf,q.odr)}}
    T.level()},
   reset(){for(const k of['sel','mode','od','dir','mask','out'])st[k].fill(0);st.pad=0;gi.enR=[0,0];gi.enF=[0,0];gi.stR=[0,0];gi.stF=[0,0];ei.flags=ei.mode=ei.pol=0;ei.last=[-1,-1,-1,-1];lastIn.forEach(a=>a.fill(-1));shadow.forEach(a=>a.fill(-1))},
   post(){for(let p=0;p<NP;p++)T.gpioSync(p)},
