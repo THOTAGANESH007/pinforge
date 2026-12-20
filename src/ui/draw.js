@@ -12,6 +12,7 @@ function partSvg(t,f){const a=t.attrs||{};let h='';
  return h}
 // The scene is one string. While a program runs most of it stays the same from one frame to the next (the board, the wires, the pins) and only the
 // parts showing live values change: then only those parts' groups are rebuilt (one circuit of 9 modules took 21 ms a frame in full, mostly parsing).
+// A part may split its drawing into layers with <!--~--> (the still artwork, then what moves): each layer is a <g> and only a changed one is rebuilt.
 let DRAWN=null;
 function draw(){ver++;const f=netf();let h='<g data-board>'+boardSvg()+'</g>',cnts={};const ins=[];   // the group lets the circuit view measure the board (view-adjust.js)
  wires.forEach(w=>{cnts[w[0]]=(cnts[w[0]]||0)+1;cnts[w[1]]=(cnts[w[1]]||0)+1});
@@ -22,7 +23,7 @@ function draw(){ver++;const f=netf();let h='<g data-board>'+boardSvg()+'</g>',cn
   if(s&&!locked())wHandles(r).forEach(q=>hs+=`<rect data-h="${i}:${q.k}" x="${q.x-5}" y="${q.y-5}" width="10" height="10" rx="2" fill="#fff" stroke="#2f6fed" stroke-width="2" style="cursor:${q.ax?'ns':'ew'}-resize"/>`)});
  parts.forEach(t=>{const d=D[t.type],s=sel&&sel.k=='p'&&sel.id==t.id,bx=d.box;
   const dv=DV[t.id],bad=dv&&dv.burnt;
-  const inner=`<rect x="${bx[0]}" y="${bx[1]}" width="${bx[2]}" height="${bx[3]}" fill="transparent"${s?' stroke="#3ddc97" stroke-dasharray="4 3" rx="4"':''}/>${partSvg(t,f)}`;ins.push(inner);
+  const inner=`<rect x="${bx[0]}" y="${bx[1]}" width="${bx[2]}" height="${bx[3]}" fill="transparent"${s?' stroke="#3ddc97" stroke-dasharray="4 3" rx="4"':''}/>${partSvg(t,f)}`;ins.push(inner.split('<!--~-->'));
   h+=`<g data-p="${t.id}" transform="translate(${t.x},${t.y}) rotate(${(t.rot||0)*90})" style="cursor:${locked()?'default':'move'}"${bad?' opacity=".6"':''}>\u0000</g>`;
   const c=rotv([bx[0]+bx[2]/2,bx[1]+bx[3]/2],t.rot),ex=(t.rot%2?bx[3]:bx[2])/2,ey=(t.rot%2?bx[2]:bx[3])/2;
   h+=`<text x="${t.x+c[0]}" y="${d.lblb?t.y+c[1]+ey+13:t.y+c[1]-ey-5}" class="plbl" fill="#8fa0b5" font-size="9" text-anchor="middle" font-family="monospace">${t.id}${t.type=='res'?' '+(t.attrs.value||220)+'Ω':''}</text>`;
@@ -34,8 +35,9 @@ function draw(){ver++;const f=netf();let h='<g data-board>'+boardSvg()+'</g>',cn
  all.forEach(([n,x,y,l])=>{const c=cnts[n]||0;h+=`<rect class="pin" data-n="${n}" x="${x-4.5}" y="${y-4.5}" width="9" height="9" rx="1.5" fill="${pend==n?'#fff':c?'#ffd166':'#d9b56a'}" stroke="#222"/>`+(c>1?`<circle cx="${x}" cy="${y}" r="3.2" fill="#111" pointer-events="none"/>`:'')});
  const cv=$('cvd'),L=DRAWN;let part1=false;
  if(L&&L.el===cv&&L.h===h&&L.ins.length===ins.length&&cv.childNodes.length===L.n&&L.g.every(g=>g&&g.isConnected)){part1=true;
-  for(let i=0;i<ins.length;i++)if(ins[i]!==L.ins[i])L.g[i].innerHTML=ins[i]}
- if(!part1){let k=0;cv.innerHTML=h.replace(/\u0000/g,()=>ins[k++]);const gs=cv.querySelectorAll(':scope > g[data-p]');DRAWN={el:cv,h,ins,g:parts.map((t,i)=>gs[i]&&gs[i].getAttribute('data-p')===t.id?gs[i]:null),n:cv.childNodes.length}}
+  for(let i=0;i<ins.length;i++){const a=ins[i],b=L.ins[i],g=L.g[i];if(a.length!==b.length||g.children.length!==a.length){g.innerHTML=a.map(c=>'<g>'+c+'</g>').join('');continue}
+   for(let k=0;k<a.length;k++)if(a[k]!==b[k])g.children[k].innerHTML=a[k]}}   // a part's drawing in layers split by <!--~-->: only the layers that changed
+ if(!part1){let k=0;cv.innerHTML=h.replace(/\u0000/g,()=>ins[k++].map(c=>'<g>'+c+'</g>').join(''));const gs=cv.querySelectorAll(':scope > g[data-p]');DRAWN={el:cv,h,ins,g:parts.map((t,i)=>gs[i]&&gs[i].getAttribute('data-p')===t.id?gs[i]:null),n:cv.childNodes.length}}
  else DRAWN.ins=ins;
  POSTDRAW.forEach(f=>f());bar();wHint();if(fileTab=='json'&&!skipJson)setCode(JSON.stringify(toDiagram(),null,2));skipJson=false;laSample();scSample()}
 const POSTDRAW=[];   // functions run right after the scene has been rebuilt (parts that paint a <canvas> do it here, synchronously, so nothing blinks)

@@ -88,22 +88,22 @@ regSensor('max485',{name:'MAX485 RS-485 module',vmin:0,vmax:99,group:'Communicat
   if(st.deOpen!=null&&t-st.deOpen>1)mwarn(p,st,'deopen','DE is not connected: the driver state is undefined. Wire DE (and RE) to a GPIO pin.')},
  drive:(p,st,pin)=>pin=='RO'&&I2CD.max485.pw(p)>=3&&st.re===0?1:null,
  ins:p=>{const st=devOf(p);return `<span>Board side: VCC 5 V, GND, DI from the board's TX pin, RO to its RX pin, DE and RE to one GPIO (high = send, low = receive). Bus side: A to the other device's A (or 485+), B to B (or 485-), twisted pair. Send: DE high, write the bytes, wait for transmission complete (TC), DE low. Characters on the bus so far: ${st.tx} sent, ${st.rx} received.</span>`},
- svg:(p,pw)=>{const st=devOf(p),id=p.id,on=I2CD.max485.pw(p)>=3,sending=run&&M&&on&&st.de===1;
-  let s=`<defs><linearGradient id="mx${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2667c9"/><stop offset="1" stop-color="#174a98"/></linearGradient></defs>`
-   +`<rect x="-16" y="-25" width="${mm6(44)}" height="${mm6(14)}" rx="3" fill="url(#mx${id})" stroke="#0c2f66" stroke-width="1.2"/>`
-   +svTxt(18,-14,'C25B','#e9f1ff',6,'start',1)
-   +['RO','RE','DE','DI'].map((n,i)=>g6pinH(0,i*20)+svTxt(10,i*20+2.2,n,'#e9f1ff',5.4,'start',1)).join('')
-   +[0,1,2,3].map(i=>svSmd(30,i*20-3,13,6,'103')+svTxt(48,i*20+2,'R'+(i+1),'#e9f1ff',4.2,'start')).join('')
-   +`<rect x="78" y="10" width="46" height="30" rx="1.5" fill="#17181b"/>`+[0,1,2,3].map(i=>`<rect x="${83+i*11}" y="5" width="4" height="5" fill="#c9cdd2"/><rect x="${83+i*11}" y="40" width="4" height="5" fill="#c9cdd2"/>`).join('')
-   +svTxt(101,27,'MAX485','#9aa0a8',5,'middle',1)+svTxt(101,-2,'U1','#e9f1ff',4.4)
-   +`<rect x="82" y="56" width="40" height="22" rx="2" fill="#c9a36a" stroke="#7a5a2a"/>`+svTxt(102,70,'C1','#3b2a10',5)
-   +[[140,-16,'R5'],[140,0,'R6'],[164,0,'R7'],[140,62,'C2']].map(([x,y,n])=>svSmd(x,y,13,6,n=='C2'?'':'203',n=='C2'?'#b99a6a':'')+svTxt(x+6.5,y-2.5,n,'#e9f1ff',4)).join('')
-   +`<rect x="146" y="30" width="8" height="5" rx="1" fill="${on?'#ff4a3a':'#5a2a2a'}"${on?' style="filter:drop-shadow(0 0 3px #ff4a3a)"':''}/>`+svTxt(160,34,'D1','#e9f1ff',4,'start')
-   // the green A / B screw terminal (5.08 mm), the right-hand header
-   +`<rect x="200" y="-12" width="48" height="84" rx="2" fill="#1fa152" stroke="#0d6a33"/>`+[10,50].map(y=>`<rect x="205" y="${y-14}" width="38" height="28" rx="2" fill="#000" opacity=".22"/><circle cx="224" cy="${y}" r="11" fill="#c9ced4" stroke="#6d757d"/><path d="M216 ${y}h16" stroke="#6d757d" stroke-width="2.6"/>`).join('')
-   +svTxt(256,13,'A','#e9f1ff',6,'start',1)+svTxt(256,53,'B','#e9f1ff',6,'start',1)
-   +['VCC','B','A','GND'].map((n,i)=>g6pinH(314,i*20)+svTxt(304,i*20+2.2,n,'#e9f1ff',5.4,'end',1)).join('');
-  if(sending)s+=`<path d="M190 30h-14m4 -4l-4 4l4 4" fill="none" stroke="#7fe6ff" stroke-width="1.6" opacity=".9"/>`;
+ svg:(p,pw)=>{const st=devOf(p),u=p.id,on=I2CD.max485.pw(p)>=3,sending=run&&M&&on&&st.de===1;
+  // the blue C25B board, 44 x 14 mm: RO RE DE DI on the left, R1-R4, U1 (MAX485, SO-8), C1, C2, R5-R8, D1, the green A / B terminal, VCC B A GND on the right
+  let s=a6defs(u)+a6board(u,-16,-25,mm6(44),mm6(14),'blue',4)
+   +a6trace('M0 0H40M0 20H40M0 40H40M0 60H40M62 0H80M62 20H80M62 40H86M120 4H150M120 14H150M120 24H140V48H150M181 26H188M314 20H262M314 40H262M110 30V52')
+   +a6silk(4,-13,'C25B',7.2,'start')
+   +['RO','RE','DE','DI'].map((n,i)=>a6pad(u,0,i*20,true,i==0,false)+a6silk(15,i*20+4,n,6,'middle','#f4f7fb',-90)).join('')
+   +[0,1,2,3].map(i=>a6silk(32,i*20+3,'R'+(i+1),5.4,'end')+a6box(37.5,i*20-6,21,12)+a6res(u,40,i*20-3.5,16,7,'103')).join('')
+   +a6silk(99,-15,'U1',5.4)+a6ic(u,80,-4,39,31,4,'MAX485','CPA')
+   +a6silk(99,46,'C1',5.4)+a6cap(u,86,50,26,13)
+   +[[148,-17,'C2',1],[148,0,'R5'],[148,18,'R6'],[148,44,'R7']].map(([x,y,n,c])=>a6silk(x-3,y+5.5,n,5,'end')+a6box(x-2.5,y-2.5,19,12)+(c?a6cap(u,x,y,14,7):a6res(u,x,y,14,7,'202'))).join('')
+   +a6res(u,170,-22,14,7,'472',true)+a6silk(167,-15,'R8',5,'middle','#f4f7fb',-90)
+   +a6led(u,168,22,13,7,'#ff3a2a',on)+a6silk(171,38,'D1',5,'start')
+   +`<g transform="translate(250 -12) rotate(90)">${a6term(u,0,0,2,mm6(5.08),'green','up')}</g>`
+   +a6silk(258,4,'A',6.4,'start')+a6silk(258,44,'B',6.4,'start')
+   +['VCC','B','A','GND'].map((n,i)=>a6pad(u,314,i*20,true,i==0,false)+a6silk(300,i*20+4,n,5.6,'middle','#f4f7fb',-90)).join('');
+  if(sending)s+=`<!--~--><path d="M176 32h-18m5 -5l-5 5l5 5" fill="none" stroke="#7fe6ff" stroke-width="1.8" opacity=".95"/>`;
   return s+(run&&M&&on?svState(p,150,-36,st.de===1?'DE high · sending':g6in(p.id+':RE')===0?'receiving':'idle (RE high)'):'')},
  box:[-18,-48,350,136],pins:{RO:[0,0],RE:[0,20],DE:[0,40],DI:[0,60],VCC:[314,0],B:[314,20],A:[314,40],GND:[314,60]},cat:'MAX485 RS-485 module (UART to RS-485)',wk:'board-max485'});
 
@@ -202,30 +202,47 @@ regSensor('vfd',{name:'VFD (frequency drive)',vmin:0,vmax:99,group:'Motors and a
   +numIn(p,'knob','keypad knob',0,100,1,50,'%')+numIn(p,'addr','Fd-02 Modbus address',1,247,1,1,'')
   +`<span>now: ${mo.f.toFixed(2)} Hz${st.out?(st.dir<0?' reverse':' forward'):' stopped'} · ${mo.I.toFixed(2)} A${st.fault?' · fault E0'+st.fault:''} · Modbus ${st.req} requests, ${st.ans} answers${st.crcErr?', '+st.crcErr+' bad frames':''}</span>`
   +`<span>RS-485: 485+ to the MAX485's A, 485- to its B. 9600 baud, 8 data bits, no parity, 2 stop bits, address ${Math.round(sv(p,'addr',1))}. Write 2 to 0002H (command source = communication), 9 to 0003H (frequency source = communication), the speed to 1000H (10000 = 100 % of the maximum frequency) and 1 (forward), 2 (reverse) or 6 (stop) to 2000H; read 1001H (frequency, 0.01 Hz), 1004H (current, 0.01 A), 3000H (1 forward, 2 reverse, 3 stopped). Terminals: FWD / REV / X1-X3 are on when joined to COM (through an optocoupler or a relay, never a GPIO pin straight); AI takes 0-10 V against COM. U, V, W go to the motor.</span>`},
- svg:(p,pw)=>{const st=devOf(p),id=p.id,on=vfdOn(p);vfdStep(p,st,devNow());const mo=vfdMon(p,st),fv=st.out?mo.f:sv(p,'fset',50),fz=st.fault?'E0'+String(st.fault).padStart(2,'0'):fv>=100?fv.toFixed(1):fv.toFixed(2).padStart(5,'0'),dp=fz.indexOf('.')-1;
-  const seg=(x,y,ch,c)=>svTxt(x,y,ch,c,22,'middle',1);
-  let s=`<defs><linearGradient id="vf${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3d4148"/><stop offset="1" stop-color="#23262b"/></linearGradient></defs>`
-   // the case (86 x 126 mm at half size: 339 x 496 px), the mains cable at the top, the keypad, the label, the terminal cover
-   +`<path d="M-70 -455h339v486h-339z" fill="url(#vf${id})" stroke="#111"/><rect x="-62" y="-447" width="323" height="470" rx="4" fill="none" stroke="#5a5f68"/>`
-   +[-40,-6,28].map((x,i)=>`<path d="M${x} -455V-520" stroke="${['#d33','#e8c21e','#2c9a3c'][i]}" stroke-width="7" stroke-linecap="round"/>`).join('')+svTxt(70,-500,'1 Ph. 220 V','#9aa0a8',9,'start',1)
-   +`<rect x="-46" y="-430" width="290" height="250" rx="6" fill="#2b2e34" stroke="#111"/>`
-   +`<rect x="10" y="-416" width="210" height="62" rx="3" fill="#120a08" stroke="#000"/>`;
-  if(on){const str=st.fault?fz:fz;let i=0;for(const ch of str){if(ch=='.')continue;s+=seg(60+i*36,-374,ch,'#ff3a24');i++}s+=dp>=0?`<circle cx="${60+dp*36+18}" cy="-372" r="3" fill="#ff3a24"/>`:''}
-  s+=[['RUN',st.out&&on],['FWD',on&&st.out&&st.dir>0],['REV',on&&st.out&&st.dir<0]].map(([n,l],i)=>`<circle cx="-24" cy="${-406+i*20}" r="4.4" fill="${l?'#ff3a24':'#3b1010'}"${l?' style="filter:drop-shadow(0 0 3px #ff3a24)"':''}/>`+svTxt(-14,-403+i*20,n,'#c9ced4',7,'start',1)).join('')
-   // the speed knob and the keys
-   +`<circle cx="-2" cy="-292" r="30" fill="#1a1c20" stroke="#000"/><g transform="rotate(${(-135+clamp(sv(p,'knob',50),0,100)*2.7).toFixed(1)} -2 -292)"><circle cx="-2" cy="-292" r="22" fill="#33363c"/><rect x="-4" y="-312" width="4" height="12" rx="2" fill="#d8dde3"/></g>`
-   +[['PRG',60,-330],['▲',120,-330],['<',60,-292],['>',178,-292],['ENTER',120,-254],['▼',120,-292]].map(([n,x,y])=>`<rect x="${x-24}" y="${y-14}" width="48" height="28" rx="5" fill="#3a3e45" stroke="#15171a"/>`+svTxt(x,y+4,n,'#e1e5ea',n.length>2?8:11,'middle',1)).join('')
-   +`<rect x="150" y="-336" width="58" height="34" rx="6" fill="#2f9a43" stroke="#145a22"/>`+svTxt(179,-314,'RUN','#f2fff4',11,'middle',1)
-   +`<rect x="180" y="-262" width="58" height="34" rx="6" fill="#c9302a" stroke="#6a1410"/>`+svTxt(209,-240,'STOP','#fff2f0',10,'middle',1)
-   +`<rect x="-46" y="-168" width="290" height="70" rx="3" fill="#e8e9ea" stroke="#999"/>`+svTxt(-34,-148,'⚠ WARNING:','#2b2e34',9,'start',1)+svTxt(-34,-132,'Read the user manual before operation.','#2b2e34',7.4,'start')
-   +svTxt(-34,-118,'Risk of electric shock.','#2b2e34',7.4,'start')+svTxt(-34,-104,'Wait 10 minutes after removing power.','#2b2e34',7.4,'start')
-   // the green control terminal strip: COM X1 X2 X3 REV FWD +10V, then AI, 485+, 485- (5 mm a terminal)
-   +`<rect x="-14" y="-16" width="232" height="30" rx="2" fill="#1fa152" stroke="#0d6a33"/>`
-   +['COM','X1','X2','X3','REV','FWD','+10V','AI','485+','485-'].map((n,i)=>`<circle cx="${i*20+4}" cy="0" r="7" fill="#c9ced4" stroke="#6d757d"/><path d="M${i*20-1} 0h10" stroke="#6d757d" stroke-width="1.8"/>`+svTxt(i*20+4,-22,n,'#e8e9ea',6.4,'middle',1)).join('')
-   // U V W to the motor, at the bottom
-   +['U','V','W'].map((n,i)=>`<rect x="${200+i*30-9}" y="28" width="18" height="16" rx="2" fill="#2a2d33" stroke="#000"/><circle cx="${200+i*30}" cy="40" r="5" fill="#c9ced4"/>`+svTxt(200+i*30,24,n,'#e8e9ea',7,'middle',1)).join('');
+ svg:(p,pw)=>{const st=devOf(p),u=p.id,on=vfdOn(p);vfdStep(p,st,devNow());const mo=vfdMon(p,st),fv=st.out?mo.f:sv(p,'fset',50),fz=st.fault?'E0'+String(st.fault).padStart(2,'0'):fv>=100?fv.toFixed(1):fv.toFixed(2).padStart(5,'0');
+  // drawn at half size (86 x 126 mm case = 339 x 496 px): the dark case with its mounting ears, the mains terminal and cable at the top, the light
+  // keypad panel (5-digit display, RUN FWD REV / Hz A V lamps, PRG ▲ < RUN, < ▼ ENTER STOP), the speed knob, the warning text, the green control
+  // terminals (COM X1 X2 X3 REV FWD +10V AI 485+ 485-), the bottom cover with U V W
+  const key=(x,y,t,w,col,tc)=>`<rect x="${x-w/2+1}" y="${y-13+2}" width="${w}" height="26" rx="4" fill="#000" opacity=".35"/><rect x="${x-w/2}" y="${y-13}" width="${w}" height="26" rx="4" fill="${col||'url(#a6blk'+u+')'}"/><rect x="${x-w/2+2}" y="${y-11}" width="${w-4}" height="6" rx="3" fill="#fff" opacity=".14"/>`
+   +`<text x="${x}" y="${y+4}" fill="${tc||'#f2f4f6'}" font-size="${t.length>2?8:12}" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700">${t}</text>`;
+  const lamp=(x,y,l,t,anc)=>`<circle cx="${x}" cy="${y}" r="3.6" fill="${l?'#ff3a24':'#3a1a1a'}"/>${l?`<circle cx="${x}" cy="${y}" r="7" fill="#ff3a24" opacity=".35"/>`:''}<text x="${anc=='end'?x-6:x+6}" y="${y+2.6}" fill="#2b2e33" font-size="7" text-anchor="${anc||'start'}" font-family="Arial, sans-serif" font-weight="700">${t}</text>`;
+  let s=a6defs(u)+`<defs><linearGradient id="vc${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a4e55"/><stop offset="1" stop-color="#2a2d32"/></linearGradient><linearGradient id="vp${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9dcdf"/><stop offset="1" stop-color="#aeb2b7"/></linearGradient></defs>`
+   // the mains cable (L, N, earth) into the top terminal
+   +[[40,'#d33'],[72,'#e8c21e'],[104,'#2c9a3c']].map(([x,c])=>a6wire(`M${x} -446V-522`,c,7)).join('')+a6silk(130,-500,'1 Ph. 220 V',9,'start','#8f959c')
+   // the case, its ears, the top terminal block
+   +`<rect x="-64" y="-449" width="339" height="496" rx="10" fill="#000" opacity=".2"/>`
+   +[[-84,-432],[269,-432],[-84,-30]].map(([x,y])=>`<rect x="${x}" y="${y}" width="16" height="30" rx="4" fill="#33363b"/><circle cx="${x+8}" cy="${y+15}" r="4" fill="#0d0e10"/>`).join('')
+   +`<rect x="-70" y="-455" width="339" height="501" rx="10" fill="url(#vc${u})"/><rect x="-66" y="-451" width="331" height="493" rx="8" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="2"/>`
+   +`<rect x="20" y="-462" width="104" height="22" rx="4" fill="url(#a6blk${u})"/>`+[0,1,2,3].map(i=>`<circle cx="${34+i*26}" cy="-451" r="6.5" fill="url(#a6scr${u})" stroke="#555b62"/><path d="M${30+i*26} -451h8" stroke="#565d64" stroke-width="1.6"/>`).join('')
+   +`<rect x="-52" y="-410" width="44" height="22" rx="2" fill="#f2f3f4"/>`+a6silk(-30,-394,'VFD',11,'middle','#141518')
+   // the keypad panel and the display
+   +`<rect x="14" y="-424" width="236" height="180" rx="6" fill="url(#vp${u})" stroke="#8d9297"/>`
+   +`<rect x="58" y="-414" width="150" height="48" rx="3" fill="#0b0505"/><rect x="58" y="-414" width="150" height="10" rx="3" fill="#fff" opacity=".05"/>`
+   +'<!--~-->'+(on?a6seg(66,-406,fz.replace(/^(\d)(\d)\.(\d\d)$/,'$1$2.$3'),32,'#ff3424','#2a0d0b'):a6seg(66,-406,'     ',32,'#ff3424','#1f0a09'))
+   +lamp(24,-406,on&&!!st.out,'RUN')+lamp(24,-390,on&&st.out&&st.dir>0,'FWD')+lamp(24,-374,on&&st.out&&st.dir<0,'REV')
+   +lamp(240,-406,on,'Hz','end')+lamp(240,-390,false,'A','end')+lamp(240,-374,false,'V','end')+'<!--~-->'
+   +key(70,-330,'PRG',38)+key(116,-330,'▲',38)+key(162,-330,'<',38)+key(220,-330,'RUN',42,'#2f9a43')
+   +key(70,-288,'<',38)+key(116,-288,'▼',38)+key(162,-288,'ENTER',38)+key(220,-288,'STOP',42,'#cf2e28')
+   // the speed knob on the case
+   +`<circle cx="-30" cy="-300" r="32" fill="#000" opacity=".3" transform="translate(2 4)"/><circle cx="-30" cy="-300" r="32" fill="url(#a6cylk${u})"/><circle cx="-30" cy="-300" r="26" fill="url(#a6dome${u})"/>`
+   +`<g transform="rotate(${(-135+clamp(sv(p,'knob',50),0,100)*2.7).toFixed(1)} -30 -300)"><rect x="-32" y="-324" width="4" height="12" rx="2" fill="#d8dde3"/></g>`
+   // the warning text
+   +`<path d="M26 -228l10 -18l10 18z" fill="none" stroke="#f2f3f4" stroke-width="2.2"/><text x="36" y="-231" fill="#f2f3f4" font-size="9" text-anchor="middle" font-family="Arial" font-weight="700">!</text>`
+   +a6silk(54,-230,'WARNING:',12,'start','#f2f3f4')
+   +['• Read the user manual before operation.','• Risk of electric shock.','• Wait 10 minutes after removing','  power before servicing.'].map((t,i)=>`<text x="30" y="${-210+i*13}" fill="#e3e6e9" font-size="8.6" font-family="Arial, sans-serif">${t}</text>`).join('')
+   // the control terminals and their labels
+   +`<rect x="-14" y="-144" width="216" height="62" rx="3" fill="#1b1c1f"/>`+a6term(u,-6,-133,10,20,'green','up')
+   +['COM','X1','X2','X3','REV','FWD','+10V','AI','485+','485-'].map((n,i)=>`<text x="${i*20+4}" y="${n.length>3?-92:-91}" fill="#f2f3f4" font-size="${n.length>3?5.4:6.6}" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700">${n}</text>`).join('')
+   // the bottom cover with U V W
+   +`<rect x="-52" y="-64" width="306" height="100" rx="6" fill="#26282c" stroke="#16171a"/><rect x="-50" y="-62" width="302" height="6" rx="3" fill="#fff" opacity=".06"/>`
+   +Array.from({length:9},(_,i)=>`<rect x="${-36+i*18}" y="-46" width="8" height="60" rx="4" fill="#141517"/>`).join('')
+   +`<rect x="184" y="22" width="86" height="30" rx="4" fill="#1d1f23"/>`
+   +['U','V','W'].map((n,i)=>`<rect x="${200+i*30-10}" y="29" width="20" height="22" rx="3" fill="url(#a6blk${u})"/><circle cx="${200+i*30}" cy="40" r="6.5" fill="url(#a6scr${u})" stroke="#555b62"/><path d="M${196+i*30} 40h8" stroke="#565d64" stroke-width="1.6"/>`+a6silk(200+i*30,26,n,7)).join('');
   return s+(run&&M&&on?svState(p,100,-470,st.fault?'fault E0'+st.fault:st.out?mo.f.toFixed(2)+' Hz '+(st.dir<0?'REV':'FWD')+' · '+mo.I.toFixed(2)+' A':'stopped'):'')},
- box:[-72,-524,345,572],pins:{COM:[4,0],X1:[24,0],X2:[44,0],X3:[64,0],REV:[84,0],FWD:[104,0],'+10V':[124,0],AI:[144,0],'485+':[164,0],'485-':[184,0],U:[200,40],V:[230,40],W:[260,40]},cat:'VFD frequency drive (1-phase in, 3-phase out, Modbus RTU, 0-10 V)',wk:'board-vfd'});
+ box:[-86,-524,371,572],pins:{COM:[4,-120],X1:[24,-120],X2:[44,-120],X3:[64,-120],REV:[84,-120],FWD:[104,-120],'+10V':[124,-120],AI:[144,-120],'485+':[164,-120],'485-':[184,-120],U:[200,40],V:[230,40],W:[260,40]},cat:'VFD frequency drive (1-phase in, 3-phase out, Modbus RTU, 0-10 V)',wk:'board-vfd'});
 
 // ---------- 3-phase induction motor (the photo: the blue motor under the drive, cooling fins, terminal box, shaft). Here: 4 poles (1500 rpm
 // synchronous at 50 Hz), rated 0.37 kW, 1400 rpm, 1.9 A at 220 V delta. Speed = 30 x frequency minus the slip (100 rpm at full load, in
@@ -244,16 +261,29 @@ regSensor('motor3ph',{name:'3-phase induction motor',vmin:0,vmax:99,group:'Motor
  amps:(p,st)=>null,
  moving:(p,st)=>Math.abs(st.rpm)>0.5,
  ins:p=>numIn(p,'load','mechanical load',0,150,1,60,'%')+`<span>Rated 0.37 kW, 4 poles: 1500 rpm synchronous at 50 Hz, 1400 rpm at full load (the slip grows with the load); 1.9 A at 220 V (delta). Wire U, V, W to the drive's U, V, W; swap any two to reverse it. Now ${Math.round(devOf(p).rpm)} rpm, ${(devOf(p).i||0).toFixed(2)} A.</span>`,
- svg:(p,pw)=>{const st=devOf(p),id=p.id;
-  let s=`<defs><linearGradient id="m3${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a7fd6"/><stop offset=".5" stop-color="#2d5fb8"/><stop offset="1" stop-color="#1d4288"/></linearGradient></defs>`
-   // body 190 x 125 mm at half size: fins, the fan cover (left), the front flange and shaft (right), feet, the terminal box on top with U V W
-   +`<rect x="-150" y="30" width="300" height="236" rx="40" fill="url(#m3${id})" stroke="#13306a"/>`+Array.from({length:9},(_,i)=>`<path d="M-120 ${58+i*22}h250" stroke="#163a7c" stroke-width="5" opacity=".55"/>`).join('')
-   +`<rect x="-196" y="52" width="52" height="192" rx="18" fill="#2a59ad" stroke="#13306a"/>`+Array.from({length:7},(_,i)=>`<path d="M-190 ${70+i*24}h40" stroke="#163a7c" stroke-width="3"/>`).join('')
-   +`<rect x="150" y="62" width="22" height="172" rx="6" fill="#2a59ad" stroke="#13306a"/>`+`<rect x="-110" y="262" width="60" height="18" fill="#1d4288"/><rect x="60" y="262" width="60" height="18" fill="#1d4288"/>`
-   +`<rect x="172" y="136" width="46" height="24" rx="3" fill="#c9ced4" stroke="#6d757d"/>`
-   +`<rect x="-46" y="-6" width="112" height="44" rx="6" fill="#2d5fb8" stroke="#13306a"/>`+['U','V','W'].map((n,i)=>`<circle cx="${i*30}" cy="10" r="7" fill="#c9ced4" stroke="#6d757d"/>`+svTxt(i*30,30,n,'#e8f0ff',7,'middle',1)).join('');
-  // the shaft end seen turning: a key on the coupling disc
-  s+=`<circle cx="232" cy="148" r="22" fill="#9aa1a9" stroke="#5a6068"/><g transform="rotate(${(st.ang||0).toFixed(1)} 232 148)"><rect x="228" y="126" width="8" height="12" fill="#3a3e45"/><circle cx="232" cy="148" r="6" fill="#5a6068"/></g>`;
+ svg:(p,pw)=>{const st=devOf(p),u=p.id,ang=(st.ang||0)*Math.PI/180;
+  // side view at half size (frame 71: 190 x 125 mm body), shaft to the right: the fan cover, the finned stator, the front end shield with its bolts,
+  // the shaft with its key, two feet, the terminal box on top (U V W studs, two cable glands), a nameplate
+  let s=a6defs(u)+`<defs><linearGradient id="mb${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6aa3f2"/><stop offset=".22" stop-color="#3f7de0"/><stop offset=".6" stop-color="#2459bd"/><stop offset="1" stop-color="#143879"/></linearGradient>`
+   +`<linearGradient id="mf${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a92e8"/><stop offset="1" stop-color="#1c4590"/></linearGradient></defs>`
+   +`<ellipse cx="10" cy="284" rx="210" ry="10" fill="#000" opacity=".15"/>`
+   // feet
+   +[[-124,-56],[56,124]].map(([x0,x1])=>`<path d="M${x0} 282V256H${x1}V282Z" fill="url(#mf${u})" stroke="#122f6a"/><rect x="${x0-6}" y="276" width="${x1-x0+12}" height="8" rx="2" fill="#1d4590"/><circle cx="${(x0+x1)/2}" cy="270" r="4" fill="#0b1d40"/>`).join('')
+   // the fan cover
+   +`<path d="M-150 58H-182Q-202 58 -202 80V216Q-202 238 -182 238H-150Z" fill="url(#mb${u})" stroke="#122f6a"/>`+[0,1,2,3,4,5].map(i=>`<path d="M-196 ${88+i*24}H-156" stroke="#163a7c" stroke-width="2.4" opacity=".6"/>`).join('')
+   // the stator with its fins
+   +`<rect x="-152" y="34" width="296" height="228" rx="30" fill="url(#mb${u})" stroke="#122f6a" stroke-width="1.5"/>`
+   +Array.from({length:12},(_,i)=>{const y=50+i*18;return `<rect x="-140" y="${y}" width="272" height="7" rx="3.5" fill="#000" opacity=".22"/><rect x="-140" y="${y}" width="272" height="2.4" rx="1.2" fill="#fff" opacity=".22"/>`}).join('')
+   +`<rect x="-34" y="150" width="92" height="50" rx="3" fill="url(#a6tinh${u})" stroke="#6d757d"/>`+[['3~ MOTOR  0.37 kW',161,6.6],['220/380 V  50 Hz',172,6],['1390 r/min  IP55',183,6],['cos φ 0.72  1.9/1.1 A',194,5.6]].map(([t,y,z])=>`<text x="12" y="${y}" fill="#22262c" font-size="${z}" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700">${t}</text>`).join('')
+   // the front end shield, its bolts, the bearing boss, the shaft
+   +`<rect x="138" y="50" width="34" height="196" rx="10" fill="url(#mb${u})" stroke="#122f6a"/>`+[62,234].map(y=>`<circle cx="155" cy="${y}" r="5" fill="url(#a6scr${u})" stroke="#4a5158"/>`).join('')
+   +`<rect x="170" y="116" width="18" height="64" rx="4" fill="url(#mf${u})" stroke="#122f6a"/>`
+   +`<rect x="186" y="136" width="66" height="24" rx="3" fill="url(#a6cyl${u})" stroke="#6d757d"/><!--~--><rect x="196" y="${(148+Math.sin(ang)*9-2).toFixed(1)}" width="40" height="5" rx="1" fill="#4a5058"/><!--~-->`
+   // the terminal box: lid, studs, glands
+   +`<rect x="-52" y="-4" width="124" height="44" rx="5" fill="url(#mb${u})" stroke="#122f6a"/><rect x="-56" y="-12" width="132" height="14" rx="4" fill="url(#mf${u})" stroke="#122f6a"/>`
+   +[[-48,-5],[68,-5]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3.4" fill="url(#a6scr${u})" stroke="#4a5158"/>`).join('')
+   +['U','V','W'].map((n,i)=>`<circle cx="${i*30}" cy="10" r="8" fill="url(#a6au${u})" stroke="#7a5a18"/><circle cx="${i*30}" cy="10" r="3.4" fill="#8a6a20"/>`+a6silk(i*30,32,n,8,'middle','#e8f0ff')).join('')
+   +[14,30].map(y=>`<rect x="72" y="${y-6}" width="14" height="12" rx="3" fill="#1d1f23"/><circle cx="86" cy="${y}" r="6" fill="#2a2d32" stroke="#111"/>`).join('');
   return s+(run&&M?svState(p,30,-22,Math.abs(st.rpm)<1?'stopped':Math.round(Math.abs(st.rpm))+' rpm '+(st.rpm<0?'reverse':'forward')+' · '+st.i.toFixed(2)+' A'):'')},
  box:[-200,-34,456,318],pins:{U:[0,10],V:[30,10],W:[60,10]},cat:'3-phase induction motor (0.37 kW, 4 poles)',wk:'board-motor3ph'});
 
@@ -294,29 +324,31 @@ regSensor('pwm10v',{name:'PWM to 0-10 V converter',vmin:0,vmax:99,group:'Chips a
  moving:(p,st)=>I2CD.pwm10v.pw(p)>=10,
  ins:p=>`<span>jumper (PWM level)</span>${svSel(p,'jumper',[['5V','5V: 4.5-10 V peaks'],['24V','24V: 12-24 V peaks']],'5V')}`+numIn(p,'span','trimmer: output at 100 %',5,11,0.01,10,'V')
   +`<span>VCC 12-30 V and GND (power), PWM and GND (input), VOUT and GND (0-10 V out). The PWM must be 1-3 kHz; 0-100 % gives 0-10 V. Now: ${Math.round(devOf(p).duty*100)} %${devOf(p).hz?' at '+Math.round(devOf(p).hz)+' Hz':''} → ${devOf(p).out.toFixed(2)} V.</span>`,
- svg:(p,pw)=>{const st=devOf(p),id=p.id,on=I2CD.pwm10v.pw(p)>=10,j=(p.attrs||{}).jumper||'5V',T=mm6(5);
-  // 33 x 33 mm: x -40..220, y -220..40
-  let s=`<defs><linearGradient id="pv${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a74d0"/><stop offset="1" stop-color="#1a4c97"/></linearGradient></defs>`
-   +`<rect x="-40" y="-220" width="${mm6(33)}" height="${mm6(33)}" rx="5" fill="url(#pv${id})" stroke="#0d2c63" stroke-width="1.2"/>`
-   +[[-28,-208],[208,-208],[-28,28],[208,28]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7" fill="#e3e6ea"/><circle cx="${x}" cy="${y}" r="4.2" fill="#0d1a30"/>`).join('')
-   // power terminal (bottom left, VCC GND side by side), input and output terminals (top right: PWM GND, VOUT GND)
-   +`<rect x="-24" y="${10-T*0.6}" width="${T*2+10}" height="${T*1.2}" rx="2" fill="#1fa152" stroke="#0d6a33"/>`
-   +[0,T].map(x=>`<circle cx="${x.toFixed(1)}" cy="10" r="11" fill="#c9ced4" stroke="#6d757d"/><path d="M${(x-8).toFixed(1)} 10h16" stroke="#6d757d" stroke-width="2.6"/>`).join('')
-   +`<rect x="76" y="-216" width="${T*2+10}" height="${T*1.2}" rx="2" fill="#1fa152" stroke="#0d6a33"/><rect x="${76+T*2+18}" y="-216" width="${T*2+10}" height="${T*1.2}" rx="2" fill="#1fa152" stroke="#0d6a33"/>`
-   +[0,1,2,3].map(i=>{const x=[100,100+T,100+2*T+18,100+3*T+18][i];return `<circle cx="${x.toFixed(1)}" cy="-196" r="11" fill="#c9ced4" stroke="#6d757d"/><path d="M${(x-8).toFixed(1)} -196h16" stroke="#6d757d" stroke-width="2.6"/>`}).join('')
-   +svTxt(100,-162,'PWM','#e9f1ff',6,'middle',1)+svTxt(100+T,-162,'GND','#e9f1ff',6,'middle',1)+svTxt(118+2*T,-162,'VOUT','#e9f1ff',6,'middle',1)+svTxt(118+3*T,-162,'GND','#e9f1ff',6,'middle',1)
-   +svTxt(0,-16,'VCC','#e9f1ff',6,'middle',1)+svTxt(T,-16,'GND','#e9f1ff',6,'middle',1)
-   // the trimmer, the LM358, the small parts, the regulator, the 5V / 24V jumper, the power LED
-   +`<rect x="-26" y="-176" width="36" height="34" rx="2" fill="#2a59c9" stroke="#0d2c63"/><circle cx="-8" cy="-159" r="9" fill="#e8e8e8"/><path d="M-12 -163l8 8" stroke="#888" stroke-width="2"/>`
-   +`<rect x="40" y="-118" width="48" height="30" rx="1.5" fill="#17181b"/>`+[0,1,2,3].map(i=>`<rect x="${44+i*11}" y="-123" width="4" height="5" fill="#c9cdd2"/><rect x="${44+i*11}" y="-88" width="4" height="5" fill="#c9cdd2"/>`).join('')
-   +svSmd(96,-120,14,7,'')+svSmd(96,-100,14,7,'')+svSmd(40,-72,14,7,'')+svSmd(64,-72,14,7,'')+svSmd(40,-40,14,7,'','#b99a6a')
-   +`<rect x="120" y="-118" width="30" height="26" rx="1.5" fill="#f2f2ee" stroke="#999"/><rect x="124" y="-112" width="22" height="14" fill="#1d1e21"/>`+svTxt(135,-84,'PC817','#e9f1ff',4.4)
-   +`<rect x="150" y="-60" width="52" height="46" rx="2" fill="#2d3036" stroke="#000"/><rect x="156" y="-14" width="10" height="14" fill="#c9cdd2"/><rect x="186" y="-14" width="10" height="14" fill="#c9cdd2"/><rect x="160" y="-72" width="32" height="12" fill="#9aa0a8"/>`
-   +`<rect x="176" y="-150" width="16" height="48" rx="1" fill="#141518"/>`+[0,1,2].map(i=>`<rect x="182" y="${-146+i*16}" width="4" height="4" fill="#d8c27a"/>`).join('')
-   +`<rect x="173" y="${j=='5V'?-150:-134}" width="22" height="32" rx="2" fill="#1b1b1b" stroke="#000"/>`+svTxt(198,-140,'5V','#e9f1ff',5.6,'start',1)+svTxt(198,-108,'24V','#e9f1ff',5.6,'start',1)
-   +`<rect x="100" y="-40" width="10" height="6" rx="1" fill="${on?'#ff4a3a':'#5a2a2a'}"${on?' style="filter:drop-shadow(0 0 3px #ff4a3a)"':''}/>`;
+ svg:(p,pw)=>{const st=devOf(p),u=p.id,on=I2CD.pwm10v.pw(p)>=10,j=(p.attrs||{}).jumper||'5V',T=mm6(5),X1=82-T/2,X2=82+1.5*T;
+  // the blue 33 x 33 mm board (x -40..220, y -220..40): the input (PWM GND) and output (VOUT GND) terminals at the top right, the power terminal
+  // (VCC GND) at the bottom left, the blue multi-turn trimmer, the LM358, the PC817, the 5V / 24V jumper, the regulator, the LEDs
+  let s=a6defs(u)+a6board(u,-40,-220,mm6(33),mm6(33),'blue',5)
+   +a6trace('M82 -170V-130H60M121 -170V-140H150M160 -170V-110H100M0 -10V-60H40M40 -10V-40H150M-8 -150V-110H40M150 -96H118','#fff',2)
+   +[[-28,-208],[208,-208],[-28,28],[208,28]].map(([x,y])=>a6hole(u,x,y,4.6,false,1.7)).join('')
+   +a6term(u,X1,-221.6,2,T,'green','up')+a6term(u,X2,-221.6,2,T,'green','up')
+   +a6silk(82,-150,'PWM',7)+a6silk(82+T,-150,'GND',7)+a6silk(82+2*T,-150,'VOUT',7)+a6silk(82+3*T,-150,'GND',7)
+   +a6term(u,-T/2,-15.6,2,T,'green','down')+a6silk(0,-22,'VCC',7)+a6silk(T,-22,'GND',7)
+   +a6trim(u,-30,-198,40)
+   +`<rect x="22" y="-196" width="18" height="10" rx="1" fill="#1b1c1f"/><rect x="34" y="-196" width="4" height="10" fill="#9aa0a8"/>`+a6silk(31,-200,'D1',5.4)
+   +a6ic(u,36,-124,39,31,4,'LM358','')
+   +a6ic(u,120,-124,30,26,2,'817','')+a6silk(135,-86,'PC817',5.4)
+   +a6box(90,-128,20,12)+a6res(u,92,-126,16,8,'103')+a6box(90,-112,20,12)+a6res(u,92,-110,16,8,'472')
+   +a6box(28,-80,20,12)+a6res(u,30,-78,16,8,'102')+a6box(52,-80,20,12)+a6cap(u,54,-78,16,8)+a6box(76,-80,20,12)+a6cap(u,78,-78,16,8)
+   +a6box(28,-58,20,12)+a6res(u,30,-56,16,8,'222')+a6box(52,-58,20,12)+a6cap(u,54,-56,16,8)
+   // the jumper: three pins, the cap on 5V (the two upper) or 24V (the two lower)
+   +[0,1,2].map(i=>a6hdr(u,190,-118+i*20,'#17181b')).join('')
+   +`<rect x="180" y="${j=='5V'?-129:-109}" width="20" height="42" rx="2.5" fill="#000" opacity=".35" transform="translate(1.5 2.5)"/><rect x="180" y="${j=='5V'?-129:-109}" width="20" height="42" rx="2.5" fill="url(#a6blk${u})"/><rect x="182" y="${j=='5V'?-127:-107}" width="16" height="5" rx="1.5" fill="#fff" opacity=".12"/>`
+   +a6silk(190,-134,'5V',7)+a6silk(190,-58,'24V',7)
+   +a6dpak(u,120,-56,50,42,'78L')+a6box(100,-20,20,12)+a6cap(u,102,-18,16,8)
+   +a6led(u,60,-26,14,8,'#ff3a2a',on)+a6silk(67,-32,'PWR',5.4)
+   +a6silk(-30,-60,'V490',6.6,'middle','#eaf2ff',-90);
   return s+(run&&M&&on?svState(p,90,-236,Math.round(st.duty*100)+' % → '+st.out.toFixed(2)+' V'):'')},
- box:[-42,-252,264,300],pins:{VCC:[0,10],GND:[T6(),10],PWM:[100,-196],'GND.2':[100+T6(),-196],VOUT:[118+2*T6(),-196],'GND.3':[118+3*T6(),-196]},cat:'PWM to 0-10 V converter (1-3 kHz in, 0-10 V out)',wk:'board-pwm-10v'});
+ box:[-42,-252,264,300],pins:{VCC:[0,10],GND:[T6(),10],PWM:[82,-196],'GND.2':[+(82+T6()).toFixed(1),-196],VOUT:[+(82+2*T6()).toFixed(1),-196],'GND.3':[+(82+3*T6()).toFixed(1),-196]},cat:'PWM to 0-10 V converter (1-3 kHz in, 0-10 V out)',wk:'board-pwm-10v'});
 function T6(){return mm6(5)}
 
 // ---------- MCP4725 12-bit DAC (the user's photo: the red breakout with OUT GND SCL SDA VCC GND, the ADDR jumper and two mounting holes). VOUT =
@@ -356,17 +388,20 @@ const dacSpec={name:'MCP4725 DAC',vmin:2.7,vmax:5.5,vabs:6.5,pull:4700,maxHz:3.4
  rs:(p,pin)=>pin=='OUT'?(devOf(p).pd?[0,1000,100000,500000][devOf(p).pd]:1):null,
  links:()=>[['GND','GND.2']],
  ins:p=>{const st=devOf(p),e=dacEE(p);return `<span>ADDR jumper</span>${svSel(p,'addr',[['GND','GND: address 60h'],['VCC','VCC: address 61h']],'GND')}<span>VCC 2.7-5.5 V; OUT = VCC x code / 4096. Write 40h, then the 12-bit code as two bytes (high 8 bits, then the low 4 bits in the top of the next byte); 60h also stores it in the EEPROM (used at power-up; 25-50 ms to write). Now: code ${st.code} (${hex2(st.code>>8)}${hex2(st.code)}h)${st.pd?', powered down ('+['','1 k','100 k','500 k'][st.pd]+' to GND)':''}; EEPROM ${e.code}.</span>`},
- svg:(p,pw)=>{const st=devOf(p),id=p.id,on=pw&&pw.on,v=on?I2CD.mcp4725.avolt(p,'OUT'):null;
-  // 16.8 x 17.8 mm: x -16..116, y -126..14
-  return `<defs><linearGradient id="dc${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2363a"/><stop offset="1" stop-color="#b8181d"/></linearGradient></defs>`
-   +`<rect x="-16" y="-126" width="${mm6(16.8)}" height="${mm6(17.8)}" rx="3" fill="url(#dc${id})" stroke="#6a0e10" stroke-width="1.2"/>`
-   +[[0,-108],[100,-108]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="11" fill="#f0c8c8"/><circle cx="${x}" cy="${y}" r="7" fill="#2a0808"/>`).join('')
-   +svTxt(50,-104,'MCP4725','#fff2f2',8.4,'middle',1)
-   +svSmd(-6,-84,16,8,'2.2k')+svSmd(-6,-68,16,8,'')+svSmd(-6,-52,16,8,'','#b99a6a')
-   +`<rect x="38" y="-82" width="22" height="30" rx="1.5" fill="#17181b"/>`+[0,1,2].map(i=>`<rect x="${34}" y="${-78+i*10}" width="4" height="3" fill="#c9cdd2"/><rect x="${60}" y="${-78+i*10}" width="4" height="3" fill="#c9cdd2"/>`).join('')
-   +svSmd(72,-84,16,8,'103')+`<rect x="74" y="-64" width="22" height="9" rx="1" fill="#e9c46a"/><rect x="74" y="-64" width="${(p.attrs||{}).addr=='VCC'?22:14}" height="9" rx="1" fill="#c9a03a"/>`
-   +`<g transform="translate(104 -40) rotate(-90)">${svTxt(0,0,'GND ADDR VCC','#fff2f2',4.4,'middle')}</g>`
-   +['OUT','GND','SCL','SDA','VCC','GND'].map((n,i)=>`<g transform="translate(${i*20+2} -12) rotate(-90)">${svTxt(0,0,n,'#fff2f2',5.4,'start',1)}</g><circle cx="${i*20}" cy="0" r="6" fill="#d9b45c"/><circle cx="${i*20}" cy="0" r="3" fill="#1a0606"/>`).join('')
+ svg:(p,pw)=>{const st=devOf(p),u=p.id,on=pw&&pw.on,v=on?I2CD.mcp4725.avolt(p,'OUT'):null,vcc=(p.attrs||{}).addr=='VCC';
+  // the red breakout, 16.8 x 17.8 mm (x -16..116, y -126..14): two mounting holes, MCP4725 (SOT-23-6), C1, the 2.2k pull-ups, the ADDR jumper, 6 pads
+  return a6defs(u)+a6board(u,-16,-126,mm6(16.8),mm6(17.8),'red',5)
+   +a6trace('M0 -6V-40H30V-60M20 -6V-34H38M40 -6V-48M60 -6V-50M80 -6V-30H60M100 -6V-46H86')
+   +a6hole(u,2,-106,11.5,false,1.22)+a6hole(u,98,-106,11.5,false,1.22)
+   +a6silk(50,-100,'MCP4725',11.5)
+   +a6box(-6,-88,26,14)+a6cap(u,-3,-85.5,20,9)+a6box(-6,-71,26,14)+a6res(u,-3,-68.5,20,9,'222')+a6box(-6,-54,26,14)+a6res(u,-3,-51.5,20,9,'222')
+   +a6sot(u,37.6,-70,true,'')
+   +a6box(70,-90,30,13)+a6res(u,73,-88,24,9,'103')
+   +a6box(70,-72,30,16)+[0,1,2].map(i=>`<rect x="${73+i*9}" y="-69" width="7" height="10" rx="1" fill="url(#a6tin${u})"/>`).join('')
+   +`<rect x="${vcc?84:75}" y="-67" width="${vcc?16:16}" height="6" rx="2" fill="url(#a6tin${u})"/>`
+   +a6silk(66,-64,'GND',6,'middle','#fff3f3',-90)+a6silk(108,-64,'VCC',6,'middle','#fff3f3',-90)+a6silk(85,-46,'ADDR',7.2)
+   +[[-8,-30],[24,-36],[64,-28],[92,-38]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.4" fill="#f3c9c9"/><circle cx="${x}" cy="${y}" r="1.1" fill="#6b1013"/>`).join('')
+   +['OUT','GND','SCL','SDA','VCC','GND'].map((n,i)=>a6silk(i*20+3,-13,n,8,'start','#fff3f3',-90)+a6pad(u,i*20,0,false,i==2,false)).join('')
    +(run&&M&&on?svState(p,50,-140,(st.pd?'powered down':'code '+st.code+' → '+v.toFixed(3)+' V')):'')},
  box:[-18,-152,136,168],pins:{OUT:[0,0],GND:[20,0],SCL:[40,0],SDA:[60,0],VCC:[80,0],'GND.2':[100,0]},cat:'MCP4725 12-bit DAC (I²C)',wk:'board-mcp4725'};
 regSensor('mcp4725',dacSpec);D.mcp4725.i2c=1;dacSpec.nobus=0;
@@ -434,22 +469,26 @@ regSensor('tmc2209',{name:'TMC2209 stepper driver',vmin:0,vmax:99,evt:1,group:'M
  out(p){const st=devOf(p);return{e:st.e,ev:st.ev,ev0:st.ev0,on:!st.burnt&&!!st.on&&g6in(p.id+':EN')!==1,I:tmcAmps(p,st),vm:st.vm}},
  drive:(p,st,pin)=>pin=='INDEX'&&st.on?st.idx?1:0:pin=='DIAG'&&st.on?(st.diag?1:0):null,
  ins:p=>{const st=devOf(p);return numIn(p,'ilim','ILimit trimmer (current)',0,2,0.01,1,'A')+`<span>VDD 3-5 V (logic) and GND; + and - the motor supply 4.75-29 V; 1A / 1B one coil, 2A / 2B the other. STEP rising edge = one microstep (MS1 / MS2 open = 1/8: 1600 steps a turn on a 200-step motor), DIR the direction, EN low = on. UART (optional): the board's TX to UART through 1 k, its RX to UART straight; address from MS1 / MS2 (0 when both are low); write 05 00 (reg | 80) d3 d2 d1 d0 CRC, read 05 00 reg CRC. Microsteps now 1/${tmcMs(p,st)}; current ${tmcAmps(p,st).toFixed(2)} A; IFCNT ${st.ifc}.</span>`},
- svg:(p,pw)=>{const st=devOf(p),id=p.id,on=st.on&&!st.burnt,P=mm6(3.5);
-  // 26.6 x 24.1 mm: x -14.5..195, y -176..14
-  let s=`<rect x="-14.5" y="-176" width="${mm6(26.6)}" height="${mm6(24.1)}" rx="8" fill="#17181b" stroke="#000"/>`
-   +[[-3,-158],[183,-158],[4,-42],[176,-42]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="10" fill="#c9a24a"/><circle cx="${x}" cy="${y}" r="6.4" fill="#08090a"/>`).join('')
-   // the green 6-way terminal (3.5 mm): + - 2B 2A 1A 1B
-   +`<rect x="${90-3*P}" y="-176" width="${6*P}" height="${P*1.9}" rx="2" fill="#2fb04a" stroke="#14632a"/>`
-   +[0,1,2,3,4,5].map(i=>{const x=90-2.5*P+i*P;return `<rect x="${(x-P*0.4).toFixed(1)}" y="-168" width="${(P*0.8).toFixed(1)}" height="${(P*0.9).toFixed(1)}" rx="2" fill="#000" opacity=".3"/><circle cx="${x.toFixed(1)}" cy="-156" r="${(P*0.32).toFixed(1)}" fill="#c9ced4" stroke="#6d757d"/><path d="M${(x-6).toFixed(1)} -156h12" stroke="#6d757d" stroke-width="2"/>`+svTxt(x,-114,['⊕','⊖','2B','2A','1A','1B'][i],'#f2f2f2',8,'middle',1)}).join('')
-   +svTxt(-2,-130,'TMC','#f2f2f2',7.6,'start',1)+svTxt(0,-120,'2209','#f2f2f2',7.6,'start',1)+svTxt(176,-130,'ILimit','#f2f2f2',7,'middle',1)+svTxt(176,-120,'0->2A','#f2f2f2',6.6,'middle',1)
-   +`<circle cx="12" cy="-86" r="20" fill="#d9dde2" stroke="#8a9097"/><circle cx="12" cy="-86" r="15" fill="#c2c7cd"/>`+svTxt(12,-90,'22','#2b2e34',7,'middle',1)+svTxt(12,-80,'35V','#2b2e34',6,'middle',1)
-   +`<rect x="64" y="-104" width="50" height="50" rx="2" fill="#2a2c31" stroke="#000"/>`+svTxt(89,-82,'TMC2209','#8a9097',5.6,'middle',1)+svTxt(89,-74,'GERMANY','#8a9097',4.4,'middle')
-   +`<rect x="160" y="-104" width="34" height="34" rx="3" fill="#f2f2f2" stroke="#aaa"/><circle cx="177" cy="-87" r="11" fill="#e0c46a"/><g transform="rotate(${(-130+clamp(sv(p,'ilim',1)/2,0,1)*260).toFixed(0)} 177 -87)"><path d="M177 -96v8" stroke="#6a5a2a" stroke-width="3"/></g>`
-   +['F','B','S'].map((n,i)=>`<rect x="${124+i*12}" y="-104" width="7" height="12" rx="1" fill="${n=='S'&&on&&st.step?'#ffd84a':n=='B'&&on?'#4aa8ff':'#e8e8e8'}"/>`+svTxt(127.5+i*12,-84,n,'#f2f2f2',6,'middle',1)).join('')
-   +`<rect x="20" y="-58" width="16" height="16" rx="2" fill="#c9a24a"/><path d="M24 -50l4 -4l4 4" stroke="#17181b" stroke-width="2" fill="none"/><g transform="translate(46 -40) rotate(-90)">${svTxt(0,0,'SPRD','#f2f2f2',5,'start',1)}</g>`
-   +svSmd(54,-50,14,7,'')+svSmd(74,-50,14,7,'','#b99a6a')+svSmd(120,-60,14,7,'2002')+svSmd(140,-60,14,7,'')
-   +['VDD','GND','DIR','STEP','MS1','MS2','DIAG','INDEX','UART','EN'].map((n,i)=>`<circle cx="${i*20}" cy="0" r="6.4" fill="#c9a24a"/><circle cx="${i*20}" cy="0" r="3.2" fill="#08090a"/>`+svTxt(i*20,i%2?-18:-28,n,'#f2f2f2',6.2,'middle',1)).join('');
-  return s+(run&&M&&on?svState(p,90,-190,(g6in(p.id+':EN')===1?'off (EN high)':'1/'+tmcMs(p,st)+' · '+tmcAmps(p,st).toFixed(2)+' A'+(st.r[0x22]?' · VACTUAL':''))):'')},
+ svg:(p,pw)=>{const st=devOf(p),u=p.id,on=st.on&&!st.burnt,P=mm6(3.5),ang=(-130+clamp(sv(p,'ilim',1)/2,0,1)*260).toFixed(0);
+  // Adafruit's black board, 26.6 x 24.1 mm (x -14.5..195, y -176..14): the green 6-way 3.5 mm terminal, TMC2209 (QFN-28), the 22 uF / 35 V can,
+  // the ILimit trimmer, LEDs F B S, the SPRD jumper, four gold mounting holes, 10 pads in a row
+  let s=a6defs(u)+a6board(u,-14.5,-176,mm6(26.6),mm6(24.1),'black',14)
+   +a6trace('M20 -6V-40H60M60 -6V-30H76V-62M100 -6V-40H96V-62M140 -6V-30H120M180 -6V-60H150M40 -6V-50H64','#6d7480',1.6)
+   +[[-1,-157],[181,-157],[4,-44],[176,-44]].map(([x,y])=>a6hole(u,x,y,6.6,true,1.75)).join('')
+   +a6term(u,90-3*P,-186,6,P,'green','up')
+   +['⊕','⊖','2B','2A','1A','1B'].map((n,i)=>a6silk(90-2.5*P+i*P,-128,n,i<2?11:9.5)).join('')
+   +a6silk(-8,-113,'TMC',8,'start')+a6silk(-8,-103,'2209',8,'start')+a6silk(178,-127,'ILimit',8.2)+a6silk(178,-117,'0->2A',8.2)
+   +a6smdcap(u,12,-77,40,['22','35V','RVT'])
+   +a6res(u,40,-116,15,8,'0S')+a6res(u,40,-100,15,8,'R10')+a6cap(u,40,-84,15,8)+a6res(u,38,-68,15,8,'')
+   +a6qfn(u,70,-102,39,7,'TMC2209')+a6silk(89.5,-71,'GERMANY',4,'middle','#8e939b')
+   +a6res(u,122,-120,15,8,'50')+a6cap(u,98,-52,9,15,false,'#a98a5c')+a6cap(u,110,-52,9,15,false,'#a98a5c')
+   +'<!--~-->'+['F','B','S'].map((n,i)=>{const lit=n=='S'?on&&!!st.step:n=='B'?on:false;return a6led(u,124+i*12,-102,7,13,n=='S'?'#ffd84a':n=='B'?'#4aa8ff':'#ff5a4a',lit)+a6silk(127.5+i*12,-80,n,8)}).join('')+'<!--~-->'
+   +`<rect x="161" y="-106" width="34" height="34" rx="3" fill="#000" opacity=".25" transform="translate(1.5 2.5)"/><rect x="161" y="-106" width="34" height="34" rx="3" fill="url(#a6wh${u})" stroke="#a7aaa2"/>`
+   +`<circle cx="178" cy="-89" r="12" fill="url(#a6au${u})" stroke="#8a6a20"/><circle cx="178" cy="-89" r="7" fill="#e9cd7c"/><g transform="rotate(${ang} 178 -89)"><path d="M178 -99v9" stroke="#6a4f12" stroke-width="3" stroke-linecap="round"/></g>`
+   +a6res(u,160,-66,22,10,'2002')+`<rect x="196" y="-66" width="0" height="0"/>`
+   +`<rect x="22" y="-55" width="14" height="14" rx="1.5" fill="url(#a6au${u})"/><path d="M25 -45l4 -4l4 4M25 -49l4 -4l4 4" stroke="#1a1b1e" stroke-width="1.6" fill="none"/>`+a6silk(44,-40,'SPRD',5.6,'start','#f2f2f2',-90)
+   +['VDD','GND','DIR','STEP','MS1','MS2','DIAG','INDEX','UART','EN'].map((n,i)=>a6pad(u,i*20,0,false,false,true)+a6silk(i*20,i%2?-12:-25,n,8.2)).join('');
+  return s+(run&&M&&on?svState(p,90,-196,(g6in(p.id+':EN')===1?'off (EN high)':'1/'+tmcMs(p,st)+' · '+tmcAmps(p,st).toFixed(2)+' A'+(st.r[0x22]?' · VACTUAL':''))):'')},
  box:[-16,-200,214,216],pins:{VDD:[0,0],GND:[20,0],DIR:[40,0],STEP:[60,0],MS1:[80,0],MS2:[100,0],DIAG:[120,0],INDEX:[140,0],UART:[160,0],EN:[180,0],
   '+':[+(90-2.5*mm6(3.5)).toFixed(1),-156],'-':[+(90-1.5*mm6(3.5)).toFixed(1),-156],'2B':[+(90-0.5*mm6(3.5)).toFixed(1),-156],'2A':[+(90+0.5*mm6(3.5)).toFixed(1),-156],'1A':[+(90+1.5*mm6(3.5)).toFixed(1),-156],'1B':[+(90+2.5*mm6(3.5)).toFixed(1),-156]},
  cat:'TMC2209 stepper driver (Adafruit, STEP / DIR + UART)',wk:'board-tmc2209'});
@@ -483,21 +522,35 @@ regSensor('jgb37',{name:'JGB37-520 encoder motor',vmin:3.3,vmax:5.5,vabs:6,evt:1
  dcm:1,
  ins:p=>`<span>gear ratio</span>${svSel(p,'ratio',Object.keys(JGB).map(r=>[r,'1:'+r+' ('+JGB[r]+' rpm at 12 V)']),'30')}`+numIn(p,'load','mechanical load',0,100,1,0,'%')
   +`<span>Red M+ and white M- to a motor driver (L298N, BTS7960), 12 V. Encoder: blue VCC 3.3-5 V, black GND, yellow A and green B to two timer pins (encoder mode, or one interrupt). ${11*(+(p.attrs||{}).ratio||30)} pulses a turn of the output shaft on each channel (11 a motor turn x the ratio); ${44*(+(p.attrs||{}).ratio||30)} edges with both channels counted. A leads B turning forward (M+ more positive). Now ${Math.round(devOf(p).rpm)} rpm.</span>`,
- svg:(p,pw)=>{const st=devOf(p),id=p.id;motAdvance(jgbP(p),st,devNow());
-  // side view, shaft to the right: encoder cap x -120..-28, motor -28..145, gearbox 145..318, boss and shaft; diameter 37 mm = 291 px
-  const R=mm6(37)/2,cy=-170,r2=mm6(32)/2;
-  let s=`<defs><linearGradient id="jg${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2f4f6"/><stop offset=".45" stop-color="#b8bec6"/><stop offset="1" stop-color="#7d848d"/></linearGradient></defs>`
-   +`<rect x="-120" y="${cy-r2+8}" width="${mm6(11.75)}" height="${2*r2-16}" rx="10" fill="#1d1e21" stroke="#000"/>`
-   +`<rect x="-28" y="${cy-r2}" width="${mm6(22)}" height="${2*r2}" rx="6" fill="url(#jg${id})" stroke="#5a6068"/>`
-   +`<rect x="146" y="${cy-R}" width="${mm6(22)}" height="${2*R}" rx="4" fill="url(#jg${id})" stroke="#5a6068"/>`+[0.25,0.5,0.75].map(f=>`<path d="M${146+mm6(22)*f} ${cy-R}v${2*R}" stroke="#8a9097" stroke-width="1.4"/>`).join('')
-   +`<rect x="${146+mm6(22)}" y="${cy+mm6(7)-mm6(6)}" width="${mm6(6)}" height="${mm6(12)}" rx="3" fill="#c9ced4" stroke="#6d757d"/>`
-   +`<rect x="${146+mm6(28)}" y="${cy+mm6(7)-mm6(3)}" width="${mm6(15.5)}" height="${mm6(6)}" rx="2" fill="#d0d5da" stroke="#6d757d"/><rect x="${146+mm6(31)}" y="${cy+mm6(7)-mm6(3)}" width="${mm6(12)}" height="${mm6(0.5)}" fill="#8a9097"/>`
-   +svTxt(60,cy+6,'DC12V','#3a3e45',10,'middle',1);
-  // a mark on the shaft end so the turning shows; the 6-wire cable from the encoder to its header
-  const ang=(st.ang||0)*Math.PI/180,sx=146+mm6(43.5),sy=cy+mm6(7);s+=`<circle cx="${sx}" cy="${(sy+Math.sin(ang)*mm6(2.4)).toFixed(1)}" r="3.6" fill="#ff6a3a"/>`;
+ svg:(p,pw)=>{const st=devOf(p),u=p.id;motAdvance(jgbP(p),st,devNow());
+  // side view, shaft to the right: the black encoder cap x -120..-28, the motor can -28..145 (32 mm), the gearbox 146..319 (37 mm) with its label,
+  // the boss and the 6 mm D shaft (7 mm below the centre), the 6-wire cable to its black header
+  const R=mm6(37)/2,cy=-170,r2=mm6(32)/2,G=146,GL=mm6(22),sy=cy+mm6(7),rat=+((p.attrs||{}).ratio||30),rpm=jgbRpm(p);
+  let s=a6defs(u)
+   +`<ellipse cx="120" cy="${cy+R+10}" rx="250" ry="12" fill="#000" opacity=".12"/>`
+   // encoder cap and the wires' exit
+   +`<rect x="-120" y="${cy-r2+6}" width="${mm6(11.75)+10}" height="${2*r2-12}" rx="18" fill="url(#a6cylk${u})"/>`+`<path d="M-104 ${cy-r2+8}v${2*r2-16}" stroke="#000" stroke-opacity=".35" stroke-width="2"/>`
+   +`<rect x="-98" y="${cy+r2-18}" width="34" height="14" rx="3" fill="#121316"/>`
+   // the motor can (brushed steel), its end bell
+   +`<rect x="-30" y="${cy-r2}" width="${mm6(22)+4}" height="${2*r2}" rx="8" fill="url(#a6cyl${u})"/>`
+   +[0,1,2,3,4,5,6,7].map(i=>`<path d="M-24 ${(cy-r2+18+i*29).toFixed(1)}H${mm6(22)-30}" stroke="#fff" stroke-opacity=".14" stroke-width="1"/>`).join('')
+   +`<path d="M-18 ${cy-r2+2}v${2*r2-4}" stroke="#6d747b" stroke-opacity=".6" stroke-width="2"/>`
+   // the gearbox: two rings, the label, the front plate
+   +`<rect x="${G}" y="${cy-R}" width="${GL}" height="${2*R}" rx="6" fill="url(#a6cyl${u})"/>`
+   +[0.12,0.88].map(f=>`<path d="M${(G+GL*f).toFixed(1)} ${cy-R+2}v${2*R-4}" stroke="#6b7279" stroke-width="2.2"/><path d="M${(G+GL*f+2.4).toFixed(1)} ${cy-R+2}v${2*R-4}" stroke="#fff" stroke-opacity=".5" stroke-width="1"/>`).join('')
+   +`<rect x="${G+GL*.26}" y="${cy-R*.7}" width="${GL*.48}" height="${R*1.4}" rx="3" fill="#eef0ee" opacity=".9"/>`
+   +[['DC12V',0],[rpm+'RPM',1],['1:'+rat,2],['JGB37-520',3]].map(([t,i])=>`<text x="${(G+GL*.34+i*19).toFixed(1)}" y="${cy}" fill="#3c4048" font-size="11" font-family="Arial, sans-serif" font-weight="700" text-anchor="middle" transform="rotate(-90 ${(G+GL*.34+i*19).toFixed(1)} ${cy})">${t}</text>`).join('')
+   +`<rect x="${G+GL-8}" y="${cy-R+4}" width="10" height="${2*R-8}" rx="3" fill="url(#a6cyl${u})" stroke="#7b8289"/>`
+   // the boss and the D shaft (its flat along the top), a mark so the turning shows
+   +`<rect x="${G+GL}" y="${sy-mm6(6)}" width="${mm6(6)}" height="${mm6(12)}" rx="4" fill="url(#a6cyl${u})" stroke="#6d757d"/>`
+   +`<rect x="${G+GL+mm6(6)}" y="${sy-mm6(3)}" width="${mm6(15.5)}" height="${mm6(6)}" rx="3" fill="url(#a6cyl${u})" stroke="#6d757d"/>`
+   +`<rect x="${G+GL+mm6(9)}" y="${sy-mm6(3)}" width="${mm6(12.5)}" height="${mm6(1)}" fill="#8f969d"/>`;
+  const ang=(st.ang||0)*Math.PI/180,sx=G+GL+mm6(21.5);s+=`<!--~--><circle cx="${sx}" cy="${(sy+Math.sin(ang)*mm6(2.3)).toFixed(1)}" r="3.6" fill="#ff6a3a"/><!--~-->`;
   const W=[['#d72d2d','M+'],['#1d1d1f','GND'],['#e8c21e','A'],['#2a9a3e','B'],['#2f6fd6','VCC'],['#f2f2ee','M-']];
-  s+=W.map(([c,n],i)=>`<path d="M${-86+i*4} ${cy+r2-8}C${-86+i*4} -60 ${i*20} -60 ${i*20} -12" fill="none" stroke="#3a3e45" stroke-width="4.2"/><path d="M${-86+i*4} ${cy+r2-8}C${-86+i*4} -60 ${i*20} -60 ${i*20} -12" fill="none" stroke="${c}" stroke-width="3"/>`).join('')
-   +`<rect x="-8" y="-14" width="116" height="12" rx="1.5" fill="#f2f2ee" stroke="#b5b5ad"/>`+W.map(([c,n],i)=>upright(p,i*20,10,svTag(i*20,10,n,'middle'))).join('');
+  s+=W.map(([c,n],i)=>a6wire(`M${-92+i*5} ${cy+r2-8}C${-92+i*5} -70 ${i*20} -64 ${i*20} -16`,c,3.4)).join('')
+   +`<rect x="-10" y="-19" width="120" height="18" rx="2" fill="#000" opacity=".25" transform="translate(1.5 2.5)"/><rect x="-10" y="-19" width="120" height="18" rx="2" fill="url(#a6blk${u})"/>`
+   +W.map((w,i)=>`<rect x="${i*20-3}" y="-8" width="6" height="6" fill="#050506"/>`).join('')
+   +W.map(([c,n],i)=>upright(p,i*20,10,svTag(i*20,10,n,'middle'))).join('');
   return s+(run&&M?svState(p,100,cy-R-14,Math.round(st.rpm||0)+' rpm · '+(st.i||0).toFixed(2)+' A'):'')},
  box:[-124,-330,630,350],pins:{'M+':[0,0],GND:[20,0],A:[40,0],B:[60,0],VCC:[80,0],'M-':[100,0]},cat:'JGB37-520 gear motor with Hall encoder (12 V, 1:30)',wk:'board-jgb37'});
 function jgbEnc(p,st,tok){if(st.tok!==tok)return;if(!M||!run||!devPower(p).on){st.live=false;return}
@@ -512,6 +565,11 @@ function jgbEnc(p,st,tok){if(st.tok!==tok)return;if(!M||!run||!devPower(p).on){s
 //   the tach is an open-collector output, 2 pulses a turn (the board pulls it up); 4-pin connector GND, +12 V, sense, control. Assumed: this fan
 //   3000 rpm at 100 % and 12 V, 20 % of that at 0 % (the spec lets the maker choose: it may also stop), 0.15 A at full speed, the speed following
 //   with a 1.5 s time constant, in proportion to the supply voltage; drawn 1:1 (80 mm = 630 px). The user's other photo (40 mm, 3 wires) has no PWM input.
+// one fan blade in polar form: from the hub (r 14 mm) sweeping out to the rim (37 mm), leading edge curved forward; edge = only the leading edge line
+function fanBlade(c,edge){const P=(r,a)=>{const t=a*Math.PI/180;return [(mm6(r)*Math.cos(t)).toFixed(1),(c+mm6(r)*Math.sin(t)).toFixed(1)]};
+ const L=[[14,-4],[20,-14],[27,-22],[33,-27],[37,-28]],T=[[37,10],[33,12],[26,13],[20,14],[14,16]];
+ const pt=q=>P(q[0],q[1]).join(' ');if(edge)return 'M'+L.map(pt).join('L');
+ return 'M'+pt(L[0])+'C'+pt(L[1])+' '+pt(L[2])+' '+pt(L[3])+'L'+pt(L[4])+'A'+mm6(37)+' '+mm6(37)+' 0 0 1 '+pt(T[0])+'C'+pt(T[1])+' '+pt(T[2])+' '+pt(T[3])+'L'+pt(T[4])+'Z'}
 regSensor('fan4w',{name:'4-wire PWM fan',vmin:0,vmax:99,evt:1,group:'Motors and actuators',pos:[560,200],
  attrs:{max:'3000',min:'20'},
  state:()=>({t:null,rpm:0,ang:0,lv:null,rise:null,fall:null,per:null,hi:null,last:null,duty:1,hz:0,v:1,tok:0,live:false,tph:0}),
@@ -533,18 +591,26 @@ regSensor('fan4w',{name:'4-wire PWM fan',vmin:0,vmax:99,evt:1,group:'Motors and 
  moving:(p,st)=>st.rpm>1,
  ins:p=>numIn(p,'max','speed at 100 %',500,10000,10,3000,'rpm')+numIn(p,'min','speed at 0 % (share of full)',0,100,1,20,'%')
   +`<span>Black GND, yellow +12 V (from a 12 V supply, its − joined to the board's GND), blue PWM from a timer pin at 25 kHz (0-100 %), green tach to an input with a pull-up (the fan only pulls it low): 2 pulses a turn, so rpm = 30 x the tach frequency. Now ${Math.round(devOf(p).duty*100)} % → ${Math.round(devOf(p).rpm)} rpm.</span>`,
- svg:(p,pw)=>{const st=devOf(p),id=p.id,S=mm6(80),c=-S/2-40;
-  // 80 x 80 mm frame (630 px), corner holes, the round opening, 7 blades turning, the hub with its label; the cable to the 4-pin connector
-  let s=`<defs><radialGradient id="fh${id}" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#3a3d43"/><stop offset="1" stop-color="#121316"/></radialGradient></defs>`
-   +`<rect x="${-S/2}" y="${c-S/2}" width="${S}" height="${S}" rx="30" fill="#17181b" stroke="#000"/>`
-   +[[-1,-1],[1,-1],[-1,1],[1,1]].map(([a,b])=>`<circle cx="${a*(S/2-mm6(4))}" cy="${c+b*(S/2-mm6(4))}" r="${mm6(2.2)}" fill="#f3f4f6"/>`).join('')
-   +`<circle cx="0" cy="${c}" r="${mm6(38.5)}" fill="#08090a"/>`
-   +`<g transform="rotate(${(st.ang||0).toFixed(1)} 0 ${c})">`+Array.from({length:7},(_,i)=>`<path d="M0 ${c}m${mm6(12)} 0c${mm6(10)} -${mm6(6)} ${mm6(22)} -${mm6(8)} ${mm6(26)} -${mm6(4)}c-${mm6(4)} ${mm6(10)} -${mm6(16)} ${mm6(14)} -${mm6(26)} ${mm6(10)}z" fill="url(#fh${id})" stroke="#000" transform="rotate(${i*360/7} 0 ${c})"/>`).join('')+`</g>`
-   +`<path d="M${-S/2+8} ${c}h${S-16}M0 ${c-S/2+8}v${S-16}" stroke="#17181b" stroke-width="10" opacity=".9"/>`
-   +`<circle cx="0" cy="${c}" r="${mm6(14)}" fill="#1d1e21"/><circle cx="0" cy="${c}" r="${mm6(12)}" fill="#f3f4f6"/>`+svTxt(0,c-24,'80 x 80 x 25','#1d1e21',9,'middle',1)+svTxt(0,c-2,'DC Brushless Fan','#1d1e21',7,'middle')+svTxt(0,c+12,'Rated 12V DC','#1d1e21',7,'middle')+svTxt(0,c+26,'0.15A','#1d1e21',7,'middle');
+ svg:(p,pw)=>{const st=devOf(p),u=p.id,S=mm6(80),c=-S/2-40,h=S/2,Rh=mm6(38.5),k=mm6(4);
+  // the back of an 80 x 80 x 25 mm fan (630 px): the frame with its corner flanges and holes, the round opening, 7 blades turning behind
+  // the four struts, the hub with its label, the 4-wire cable along a strut to the 4-pin connector
+  let s=a6defs(u)+`<defs><linearGradient id="fb${u}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0c0d0f"/><stop offset=".7" stop-color="#2b2e33"/><stop offset="1" stop-color="#4a4e55"/></linearGradient>`
+   +`<radialGradient id="fo${u}" cx=".5" cy=".5" r=".5"><stop offset=".86" stop-color="#050506"/><stop offset=".97" stop-color="#2a2c30"/><stop offset="1" stop-color="#111214"/></radialGradient></defs>`
+   +`<rect x="${-h+6}" y="${c-h+10}" width="${S}" height="${S}" rx="26" fill="#000" opacity=".18"/>`
+   +`<rect x="${-h}" y="${c-h}" width="${S}" height="${S}" rx="26" fill="url(#a6blk${u})"/><rect x="${-h+3}" y="${c-h+3}" width="${S-6}" height="${S-6}" rx="24" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="2"/>`
+   +[[-1,-1],[1,-1],[-1,1],[1,1]].map(([a,b])=>{const x=a*(h-k),y=c+b*(h-k);return `<path d="M${x-a*k*.2} ${y-b*k*3.2}L${x-a*k*.2} ${y+b*k*.6}L${x+a*k*.6+0} ${y+b*k*.6}" fill="none"/>`
+     +`<circle cx="${x}" cy="${y}" r="${mm6(3.6)}" fill="#1b1c1f"/><circle cx="${x}" cy="${y}" r="${mm6(2.2)}" fill="#f3f4f6"/><circle cx="${x}" cy="${y}" r="${mm6(2.2)}" fill="none" stroke="#000" stroke-opacity=".4" stroke-width="2"/>`}).join('')
+   +`<circle cx="0" cy="${c}" r="${Rh+6}" fill="#0b0c0e"/><circle cx="0" cy="${c}" r="${Rh}" fill="url(#fo${u})"/>`
+   +'<!--~-->'+`<g transform="rotate(${(st.ang||0).toFixed(1)} 0 ${c})">`+Array.from({length:7},(_,i)=>`<path d="${fanBlade(c)}" fill="url(#fb${u})" stroke="#000" stroke-width="1.5" transform="rotate(${(i*360/7).toFixed(1)} 0 ${c})"/><path d="${fanBlade(c,1)}" fill="none" stroke="#5a5e66" stroke-width="1.6" stroke-opacity=".6" transform="rotate(${(i*360/7).toFixed(1)} 0 ${c})"/>`).join('')+`</g><!--~-->`
+   +[45,135,225,315].map(a=>`<g transform="rotate(${a} 0 ${c})"><rect x="${mm6(13)}" y="${c-mm6(2)}" width="${Rh+mm6(7)-mm6(13)}" height="${mm6(4)}" fill="url(#a6blk${u})"/><rect x="${mm6(13)}" y="${c-mm6(2)}" width="${Rh+mm6(7)-mm6(13)}" height="2" fill="#fff" opacity=".1"/></g>`).join('')
+   +`<circle cx="0" cy="${c}" r="${mm6(15)}" fill="#111214"/><circle cx="0" cy="${c}" r="${mm6(15)}" fill="none" stroke="#3a3d42" stroke-width="2"/><circle cx="0" cy="${c}" r="${mm6(13)}" fill="#efefeb"/>`
+   +[['80 x 80 x 25 mm',-30,8.5],['DC brushless fan',-14,7.5],['Rated 12 V DC 0.15 A',0,7.5],['4-wire: PWM + tach',14,7.5],['Polarity protection',28,7]].map(([t,dy,z])=>`<text x="0" y="${c+dy}" fill="#2b2d31" font-size="${z}" text-anchor="middle" font-family="Arial, sans-serif"${dy==-30?' font-weight="700"':''}>${t}</text>`).join('');
   const W=[['#1d1d1f','GND'],['#e8c21e','12V'],['#2a9a3e','TACH'],['#2f6fd6','PWM']];
-  s+=W.map(([col,n],i)=>`<path d="M${-10+i*6} ${c+mm6(10)}C${-10+i*6} ${c+S/2+60} ${i*20-100} -80 ${i*20-100} -12" fill="none" stroke="#2a2b2f" stroke-width="5"/><path d="M${-10+i*6} ${c+mm6(10)}C${-10+i*6} ${c+S/2+60} ${i*20-100} -80 ${i*20-100} -12" fill="none" stroke="${col}" stroke-width="3.4"/>`).join('')
-   +`<rect x="-110" y="-16" width="80" height="14" rx="2" fill="#1d1e21" stroke="#000"/>`+W.map(([col,n],i)=>upright(p,i*20-100,10,svTag(i*20-100,10,n,'middle'))).join('');
+  // the cable leaves the hub along the lower-left strut, through a clip at the frame, then down to its connector
+  s+=W.map(([col,n],i)=>a6wire(`M${-mm6(10)+i*4.2} ${c+mm6(9)+i*4.2}L${-h+mm6(12)+i*4.2} ${c+h-mm6(8)+i*4.2}C${-h+30+i*4} ${c+h+30} ${i*20-100} -70 ${i*20-100} -14`,col,4.2)).join('')
+   +`<rect x="${-h+mm6(8)}" y="${c+h-mm6(14)}" width="22" height="16" rx="3" fill="#0d0e10" transform="rotate(45 ${-h+mm6(8)+11} ${c+h-mm6(14)+8})"/>`
+   +`<rect x="-110" y="-18" width="80" height="16" rx="2" fill="#000" opacity=".25" transform="translate(1.5 2.5)"/><rect x="-110" y="-18" width="80" height="16" rx="2" fill="url(#a6blk${u})"/>`+W.map((w,i)=>`<rect x="${i*20-103}" y="-8" width="6" height="6" fill="#050506"/>`).join('')
+   +W.map(([col,n],i)=>upright(p,i*20-100,10,svTag(i*20-100,10,n,'middle'))).join('');
   return s+(run&&M&&I2CD.fan4w.pw(p)>=5?svState(p,0,c-S/2-12,Math.round(st.duty*100)+' % · '+Math.round(st.rpm)+' rpm'):'')},
  box:[-mm6(40)-4,-mm6(80)-56,mm6(80)+8,mm6(80)+80],pins:{GND:[-100,0],'12V':[-80,0],TACH:[-60,0],PWM:[-40,0]},cat:'4-wire PWM fan 80 mm (12 V, 25 kHz PWM, tach)',wk:'board-fan4w'});
 // the tach: 2 pulses a turn, each half low and half high, from the turns counted in the tick (tph = pulses so far); looked at again at the next

@@ -12,7 +12,7 @@ const svTerm=(x,y,n,w,h)=>{let s=`<rect x="${x}" y="${y}" width="${n*w}" height=
  return s};
 // the coloured wires of a sensor cable, from the cable end at (x0, y0) to the pins on y = 0
 const svWires=(x0,y0,list)=>list.map(([x,col])=>`<path d="M${x0} ${y0}C${x0} ${(y0*0.45).toFixed(1)} ${x} ${(y0*0.5).toFixed(1)} ${x} -3" fill="none" stroke="#111" stroke-width="4.2" stroke-linecap="round"/><path d="M${x0} ${y0}C${x0} ${(y0*0.45).toFixed(1)} ${x} ${(y0*0.5).toFixed(1)} ${x} -3" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round"/>`).join('');
-const svState=(p,x,y,s)=>upright(p,x,y,pill(x,y,s));   // a readout pill that stays upright
+const svState=(p,x,y,s)=>'<!--~-->'+upright(p,x,y,pill(x,y,s));   // its own layer (draw.js): it changes more often than the part   // a readout pill that stays upright
 // the board pin (not a supply pin) on the net of a part's pin through plain wires, if any: whatever mode the pin is in
 function brdPin(node){const f=netf(true),r=f(node);let pin=null;for(const m of netMembers(f).get(r)||[])if(m.startsWith(BID+':')){const l=base(m.slice(BID.length+1));if(l=='GND'||l=='5V'||l=='3V3')return null;pin=pin||l}return pin}   // null too when the net is a supply or GND (a closed switch, a MOSFET that is on)
 
