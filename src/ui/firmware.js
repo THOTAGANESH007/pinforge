@@ -50,10 +50,10 @@ const simNow=()=>M?simT+(M.cy-tickC0)/tickClk:simT;
 let chipTemp=25;   // C: the Blue Pill's die temperature, changed with the "chip temperature" slider (works while running)
 const HOST={
  gpio(p,i,q){const s=S[pn(p,i)];if(!s)return;let m='INPUT',o=q.odr;if(q.mode){if(q.cnf&1){if(q.odr)m='INPUT';else{m='OUTPUT';o=0}}else m='OUTPUT'}else if(q.cnf==2)m=q.odr?'INPUT_PULLUP':'INPUT';
-  s.m=m;s.o=o;s.af=!!(q.mode&&q.cnf>=2);s.od=!!(q.mode&&q.cnf==3);if(s.od){s.m='OUTPUT';s.o=1}s.pd=!q.mode&&q.cnf==2&&!q.odr;if(m!='OUTPUT')s.pw=null;ver++;laSample(pn(p,i));scSample();devStep(simNow());rdraw()},
- pwm(p,i,d){const n=pn(p,i),s=S[n];if(!s)return;s.pw=d;if(d===null){delete PWMON[n];s.pl=null}ver++;rdraw()},
- pwmEdge(p,i,v){const n=pn(p,i);PWMON[n]=1;if(S[n])S[n].pl=v;laRec(n,simNow(),v);ver++;devStep(simNow())},
- uartTx(k,c,brr,fmt){if(!M||!brr)return;const n=UTX[k],bit=brr/M.sysclk(),t=Math.max(simNow(),txEnd[k]),f={...fmtOf(fmt),c},nb=fBits(f);termTx(k,c,t,bit,fmt);if(typeof partUartTx=='function')partUartTx(k,c,t,bit,fmt);if(!S[n]){txEnd[k]=t+nb*bit;return}UARTON[n]=1;laRec(n,Math.max(0,t-bit),1);for(let b=0;b<=nb-f.sb;b++)laRec(n,t+b*bit,fBit(f,b));txEnd[k]=t+nb*bit},   // fmt: the chip's frame format (8N1 if not given)
+  s.m=m;s.o=o;s.af=!!(q.mode&&q.cnf>=2);s.od=!!(q.mode&&q.cnf==3);if(s.od){s.m='OUTPUT';s.o=1}s.pd=!q.mode&&q.cnf==2&&!q.odr;if(m!='OUTPUT')s.pw=null;verLvl();laSample(pn(p,i));scSample();devStep(simNow());rdraw()},
+ pwm(p,i,d){const n=pn(p,i),s=S[n];if(!s)return;s.pw=d;if(d===null){delete PWMON[n];s.pl=null}verLvl();rdraw()},
+ pwmEdge(p,i,v){const n=pn(p,i);PWMON[n]=1;if(S[n])S[n].pl=v;laRec(n,simNow(),v);verLvl();devStepPin(simNow(),n)},
+ uartTx(k,c,brr,fmt){if(!M||!brr)return;const n=UTX[k],bit=brr/M.sysclk(),t=Math.max(simNow(),txEnd[k]||0),f={...fmtOf(fmt),c},nb=fBits(f);termTx(k,c,t,bit,fmt);if(typeof partUartTx=='function')partUartTx(k,c,t,bit,fmt);if(!S[n]){txEnd[k]=t+nb*bit;return}UARTON[n]=1;laRec(n,Math.max(0,t-bit),1);for(let b=0;b<=nb-f.sb;b++)laRec(n,t+b*bit,fBit(f,b));txEnd[k]=t+nb*bit},   // fmt: the chip's frame format (8N1 if not given)
  pinStamp(){if(DRVP&&(M.cy>>9)!==drvC){drvC=M.cy>>9;NCv=-1;lvStamp++}if(lvVer!==ver){lvVer=ver;lvStamp++}return lvStamp},   // changes whenever a pin level from outside may have changed
  readPin(p,i,cnf,odr){if(DRVP&&(M.cy>>9)!==drvC){drvC=M.cy>>9;NCv=-1;lvStamp++}const v=lvAt(p,i);return v==2?(cnf==2?odr:0):v},
  analog(ch){const n=BRD.adcPin(ch);return n?aread(n):0},
@@ -68,7 +68,7 @@ function fwTick(){if(!M||!run)return;if(DBG.on&&DBG.paused)return;const w0=perfo
  termPoll(simNow());if(sbuf){const c=$('con');c.textContent+=sbuf;sbuf='';c.scrollTop=1e9}
  if(M.halted){if(!/^✖/.test(M.halted))log('CPU halted: '+M.halted);stopSim();return}
  if(DBG.on&&DBG.paused)dbgShow()}   // a damaged board (damage.js) has already said why
-function bootFw(){initS();lvStamp++;devReset();dmgReset();btnReset();$('con').textContent='';rx='';sbuf='';termReset();LA={};SC={};SCALIAS={};SCC={};SCS={};PWMON={};UARTON={};txEnd=[0,0,0];LAalias={};I2CON={};SPION={};SPLS={};LANAME={};I2CLOG.length=0;I2CDGL.length=0;I2CLS[0]={};I2CLS[1]={};I2CLS[2]={};I2CSEL=[null,null,null];I2CC={};I2CDG={};DRVP=parts.some(p=>I2CD[p.type]&&I2CD[p.type].drive&&!I2CD[p.type].evt);i2cMonLast='';
+function bootFw(){initS();lvStamp++;devReset();dmgReset();btnReset();$('con').textContent='';rx='';sbuf='';termReset();LA={};SC={};SCALIAS={};SCC={};SCS={};PWMON={};UARTON={};txEnd=[0,0,0,0];LAalias={};I2CON={};SPION={};SPLS={};LANAME={};I2CLOG.length=0;I2CDGL.length=0;I2CLS[0]={};I2CLS[1]={};I2CLS[2]={};I2CSEL=[null,null,null];I2CC={};I2CDG={};DRVP=parts.some(p=>I2CD[p.type]&&I2CD[p.type].drive&&!I2CD[p.type].evt);i2cMonLast='';
  M=BRD.create(HOST);M.load(FW.bytes,BRD.flashBase);const sp=M.rd32(BRD.flashBase),rv=M.rd32(BRD.flashBase+4);
  if(!BRD.vecOk(sp,rv)){log('Invalid firmware: bad vector table (SP=0x'+sp.toString(16)+', reset=0x'+rv.toString(16)+')');M=null;return}
  simT=0;tickC0=0;spd=1;sel=sel&&sel.k=='p'?sel:null;run=true;log('Running '+FW.name);M.reset();tickC0=M.cy;laSample();scSample();fwTimer=setInterval(fwTick,10);setDock(dockT=='build'?'serial':dockT);chips();draw()}   // 'Running' first: a fault found at reset (damage.js) comes after it

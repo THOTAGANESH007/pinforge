@@ -19,7 +19,9 @@ function DmaF1(T,c){
  const lv={},ev={};T.dmaLevel=(n,f)=>{lv[n]=f};
  const on=()=>T.clkOn('ahb',0);
  const diag=(k,m,n)=>{if(T.diag)T.diag(k,m,n)};
- T.hook('dmareq',n=>{const ch=chOf[n];if(ch==null)return;ev[n]=(ev[n]||0)+1;kick()});
+ // a request is a line held until the DMA answers it: while its channel is off (or has nothing left to move) at most one waits; a timer burst (DCR)
+ // asks several times in a row for a channel that is serving
+ T.hook('dmareq',n=>{const ch=chOf[n];if(ch==null)return;const d=D[ch];ev[n]=(d.ccr&1)&&d.ndt?(ev[n]||0)+1:1;kick()});
  const want=i=>{const d=D[i];if(!(d.ccr&1)||!d.ndt)return null;if(d.ccr&0x4000)return 'm2m';for(const n of MAP[i]){if(ev[n])return n;if(lv[n]&&lv[n]())return n}return null};
  const valid=a=>(a>=0x08000000&&a<0x08010000)||(a>=0x20000000&&a<0x20005000)||(a>=0x40000000&&a<0x40024000)||(a<0x10000);
  const SZ=[1,2,4,4];

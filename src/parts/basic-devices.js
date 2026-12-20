@@ -19,6 +19,17 @@ function devReset(){for(const k in DV)delete DV[k]}
 function integ(st,k,v,t){const a=st.avg[k]||(st.avg[k]={v:0,t,a:0});const dt=t-a.t;if(dt>0){const d=Math.exp(-dt/TAU);a.a=a.a*d+a.v*(1-d);a.t=t}a.v=v}
 function avg(st,k,t){const a=st.avg[k];if(!a)return 0;const d=Math.exp(-Math.max(0,t-a.t)/TAU);return a.a*d+a.v*(1-d)}
 function devStep(t){for(const p of parts){const f=DEVT[p.type];if(f)f(p,devOf(p),t)}if(M)brdGuard(t)}   // brdGuard: the board's own pin limits (damage.js)
+// a PWM or timer output edge on board pin n (up to 50 000 a second for a 25 kHz fan): only the parts the signal can reach are stepped (the parts on
+// its net, and on through each of them to their other pins, but not across a supply or ground net). If one of them changes anything (ver moves on),
+// every part is stepped as before. The list is made once per netf (the nets).
+function edgeParts(f,n){const c=f._ep||(f._ep=new Map());let L=c.get(n);if(L)return L;const mem=netMembers(f),r0=f(BID+':'+n),seen=new Set(),got=new Set(),q=[r0];
+ const power=r=>(mem.get(r)||[]).some(m=>{const i=m.lastIndexOf(':'),id=m.slice(0,i),pin=m.slice(i+1);if(id===BID)return!S[base(pin)];const t=part(id),d=t&&I2CD[t.type];
+  return!!t&&((t.type=='psu5'&&pin=='5V')||(!!d&&!!d.rail&&!d.derived&&((d.rail(t,pin)||0)>0||(d.railNeg&&d.railNeg(t)===pin))))});
+ while(q.length){const r=q.pop();if(seen.has(r))continue;seen.add(r);if(r!==r0&&power(r))continue;
+  for(const m of mem.get(r)||[]){const i=m.lastIndexOf(':'),id=m.slice(0,i);if(id===BID||got.has(id))continue;got.add(id);const t=part(id);if(!t)continue;
+   for(const k of Object.keys(D[t.type].pins))q.push(f(id+':'+k))}}
+ L=parts.filter(t=>got.has(t.id)&&DEVT[t.type]);c.set(n,L);return L}
+function devStepPin(t,n){if(!M)return devStep(t);const v0=ver;for(const p of edgeParts(netf(),n))DEVT[p.type](p,devOf(p),t);if(ver!==v0)devStep(t)}
 // ----- LCD (HD44780), 4-bit and 8-bit, write-only (RW low)
 function lcdNew(){return{dd:new Uint8Array(128).fill(32),cg:new Uint8Array(64),ac:0,cgm:false,id:1,s:0,disp:0,cur:0,blink:0,shift:0,dl8:true,nib:null,e:0,n:1,pw:false,writes:0}}
 function lcdMove(L,dir){L.ac+=dir;if(L.cgm){L.ac&=63;return}

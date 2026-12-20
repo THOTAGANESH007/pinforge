@@ -434,7 +434,7 @@ regSensor('irremote',{name:'IR remote control',vmin:0,vmax:99,evt:1,group:'Senso
 //   NOT from Allegro (estimates): the 0.1 ohm sense resistors (what these red boards carry); about 1 A a coil without a heat sink and how fast the chip
 //     heats (the carrier makers' advice, Pololu's included); the time to reach the thermal shutdown.
 const A49_MS={'1':16,'1/2':8,'1/4':4,'1/8':2,'1/16':1},A49_DIP={'1':[0,0,0],'1/2':[1,0,0],'1/4':[0,1,0],'1/8':[1,1,0],'1/16':[1,1,1]};
-regSensor('a4988',{name:'A4988 stepper driver',vmin:0,vmax:99,evt:1,group:'Motors and actuators',pos:[400,260],
+regSensor('a4988',{name:'A4988 stepper driver',vmin:0,vmax:99,evt:1,group:'Motors and actuators',pos:[400,260],stepDrv:1,
  attrs:{ms:'1/16',vref:'0.60'},
  state:()=>({e:0,ev:[],ev0:0,step:0,rise:0,von:null,von0:0,lon:0,dirAt:null,hot:0,dir:0,vdd:0,vm:0}),
  amps:p=>Math.min(2,sv(p,'vref',0.6)/(8*0.1)),
@@ -507,7 +507,7 @@ regSensor('a4988',{name:'A4988 stepper driver',vmin:0,vmax:99,evt:1,group:'Motor
 // Coil A goes to one driver output pair (1A / 1B), coil B to the other (2A / 2B); a wire of each coil swapped reverses it, a coil split across the pairs only shakes.
 // How fast it can follow (no data sheet curve; typical figures for this size at 12 V, about 1 A): from standstill about 1000 full steps a second (5 turns a second);
 // ramped up, about 3000 at 12 V (more with a higher supply: the coils' back-voltage limits it). Too fast, or too little current, and it stalls (misses steps).
-function nemaWiring(p){const f=netf(),drv=parts.find(q=>q.type=='a4988'&&['1A','1B','2A','2B'].some(n=>['A+','A-','B+','B-'].some(m=>f(q.id+':'+n)===f(p.id+':'+m))));if(!drv)return null;
+function nemaWiring(p){const f=netf(),drv=parts.find(q=>I2CD[q.type]&&I2CD[q.type].stepDrv&&['1A','1B','2A','2B'].some(n=>['A+','A-','B+','B-'].some(m=>f(q.id+':'+n)===f(p.id+':'+m))));if(!drv)return null;
  const at=m=>['1A','1B','2A','2B'].find(n=>f(drv.id+':'+n)===f(p.id+':'+m))||null;const a1=at('A+'),a2=at('A-'),b1=at('B+'),b2=at('B-');
  if(!a1||!a2||!b1||!b2)return{drv,bad:'open'};const pa=a1[0],pb=b1[0];
  if(pa!==a2[0]||pb!==b2[0]||pa===pb)return{drv,bad:'split'};
@@ -517,7 +517,7 @@ function nemaSettle(st,E){st.pos=E+64*Math.round((st.pos-E)/64);st.stall=0;st.lt
 regSensor('nema17',{name:'NEMA 17 stepper motor',vmin:0,vmax:99,evt:1,group:'Motors and actuators',pos:[620,260],
  attrs:{},
  state:()=>({pos:0,k:null,lt:null,E:0,E0:0,h:[],dr:0,stall:0}),
- tick(p,st,t){if(!M)return;const w=I2CC['nw'+p.id]!==undefined?I2CC['nw'+p.id]:(I2CC['nw'+p.id]=nemaWiring(p));if(!w)return;const o=I2CD.a4988.out(w.drv);
+ tick(p,st,t){if(!M)return;const w=I2CC['nw'+p.id]!==undefined?I2CC['nw'+p.id]:(I2CC['nw'+p.id]=nemaWiring(p));if(!w)return;const o=I2CD[w.drv.type].out(w.drv);
   if(w.bad=='split')mwarn(p,st,'split','its coils are split across the driver\'s outputs (each coil, A+ / A- and B+ / B-, must go to one pair: 1A / 1B or 2A / 2B): the motor only shakes. Black and green are coil A, red and blue coil B.');
   if(w.bad=='open')mwarn(p,st,'open','not all four wires reach the driver\'s 1A / 1B / 2A / 2B: with a coil open it does not turn.');
   if(o.on&&o.I>1.7*1.1)mwarn(p,st,'cur',o.I.toFixed(2)+' A a coil is above the motor\'s 1.7 A rating (17HS4401): it runs hot (at 1.7 A it already warms by up to 80 °C). Lower Vref.');

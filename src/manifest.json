@@ -77,6 +77,8 @@
     "parts/process.js",
     "parts/airwater.js",
     "parts/motionpower.js",
+    "parts/drives.js",
+    "parts/accessio.js",
     "parts/damage.js",
     "ui/scope.js",
     "ui/board-switch.js",

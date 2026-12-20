@@ -32,7 +32,7 @@ const g5ShaftIns=p=>`<span>shaft</span>${svSel(p,'src',[['auto','the DC motor\'s
 //   drain, active low (APOL = 1: active high); I2C up to 2.94 MHz. Assumed: the board's pull-ups 10 k to VCC on SDA / SCL; the reading has no offset
 //   or gain error; the bus is read on VBS against GND; the shunt reading is the average current over the conversion (a PWM load reads its average).
 const INA_CT=[140e-6,204e-6,332e-6,588e-6,1100e-6,2116e-6,4156e-6,8244e-6],INA_AVG=[1,4,16,64,128,256,512,1024],INA_A=['GND','VS','SDA','SCL'];
-function inaMeasure(p){ACSX=p.id;let g;try{g=netf()}finally{ACSX=null}   // its shunt left out of the nets for a moment: what flows out of IN-
+function inaMeasure(p){ACSX=p.id;let g;try{g=netf1()}finally{ACSX=null}   // its shunt left out of the nets for a moment: what flows out of IN-
  const nP=g(p.id+':IN+'),nM=g(p.id+':IN-');if(nP===nM)return 0;let iM=0,iP=0,hM=false,hP=false;
  for(const t of parts){if(t.id===p.id)continue;const d=I2CD[t.type];if(!d||!d.amps)continue;const a=d.amps(t,devOf(t));if(!a)continue;const [pa,pb,i]=a,na=g(t.id+':'+pa),nb=g(t.id+':'+pb);
   if(na===nM){iM+=i;hM=true}else if(nb===nM){iM-=i;hM=true}if(na===nP){iP-=i;hP=true}else if(nb===nP){iP+=i;hP=true}}

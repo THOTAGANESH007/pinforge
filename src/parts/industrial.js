@@ -257,7 +257,7 @@ regSpi('adxl345',adxSpec);D.adxl345.i2c=1;adxSpec.nobus=0;   // an SPI part that
 //   1.2 milliohm primary path; 2.1 kV RMS isolation. Assumed: the output saturates 0.5 V from each rail (outside the ±5 A range the reading is no longer
 //   linear); noise as ±10 mV (deterministic, so readings repeat); the path drops no voltage.
 let ACSX=null;   // the ACS712 whose own path is left out of netf(): then IP+ and IP- are separate nets, and a load can be placed on one side of it
-function acsMeasure(p){ACSX=p.id;let g;try{g=netf()}finally{ACSX=null}
+function acsMeasure(p){ACSX=p.id;let g;try{g=netf1()}finally{ACSX=null}
  const nP=g(p.id+':IP+'),nM=g(p.id+':IP-');if(nP===nM)return 0;   // the two terminals are joined around it: no current flows through it
  let iM=0,iP=0,hM=false,hP=false;
  for(const t of parts){if(t.id===p.id)continue;const d=I2CD[t.type];if(!d||!d.amps)continue;const a=d.amps(t,devOf(t));if(!a)continue;const [pa,pb,i]=a,na=g(t.id+':'+pa),nb=g(t.id+':'+pb);
@@ -369,7 +369,9 @@ regSensor('pc817',{name:'PC817 4-channel optocoupler',vmin:0,vmax:99,group:'Chip
  state:()=>({on:[false,false,false,false],vin:[null,null,null,null]}),
  links:p=>{const st=devOf(p),a=p.attrs||{},L=[];for(let n=1;n<=4;n++){if(a['j'+n]!='off')L.push(['GI'+n,'GO'+n]);if(st.on[n-1]&&!st.burnt)L.push(['V'+n,'GO'+n])}return L},
  tick(p,st,t){let ch=false;
-  for(let n=1;n<=4;n++){const i=netVolt(p.id+':IN'+n),g=netVolt(p.id+':GI'+n),v=i&&g?i.v-g.v:null;st.vin[n-1]=v;
+  const f=netf(),mem=netMembers(f);
+  for(let n=1;n<=4;n++){if((mem.get(f(p.id+':IN'+n))||[]).length<2){if(st.on[n-1]){st.on[n-1]=false;ch=true}st.vin[n-1]=null;continue}
+   const i=g6vv(p.id+':IN'+n),g=g6vv(p.id+':GI'+n),v=i&&g?i.v-g.v:null;st.vin[n-1]=v;
    if(v!=null&&v>30&&!st.burnt)partFail(p,st,'channel '+n+' has '+fmtV(v)+' V between IN'+n+' and G, above what its input resistor and LED take (30 V).');
    if(v!=null&&v>24&&v<=30)mwarn(p,st,'hv'+n,'channel '+n+': '+fmtV(v)+' V on its input, above the board\'s 24 V input rating.');
    if(v!=null&&v<-6)mwarn(p,st,'rev'+n,'channel '+n+': the input is reversed ('+fmtV(v)+' V): the LED blocks it (6 V reverse at most).');

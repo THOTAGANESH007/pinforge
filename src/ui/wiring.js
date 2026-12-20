@@ -96,7 +96,11 @@ function wRouteOne(w,wi,occ){const a=pinGeo(w[0]),b=pinGeo(w[1]);if(!a||!b)retur
  return{V,pts,segs,A,B,ends,bad}}
 // all routes, cached by everything that shapes them (board, wires and their bend points, part positions)
 const WRC=new Map();
-function wireRoutes(){const k=BID+'|'+wires.map(w=>w[0]+'>'+w[1]+(w.pts?JSON.stringify(w.pts):'')).join(';')+'|'+parts.map(t=>t.id+':'+t.type+'@'+t.x+','+t.y+','+(t.rot||0)).join(';');
+// while a program runs the wires cannot change (the circuit is locked): the routes are kept for the same parts' places, without making the long key
+let WRL=null;
+function wireRoutes(){const pk=parts.map(t=>t.id+'@'+t.x+','+t.y+','+(t.rot||0)).join(';');if(run&&M&&circOk(WRL)&&WRL.pk===pk&&WRL.b===BID)return WRL.R;
+ const R=wireRoutes0();if(run&&M)WRL=circMark({pk,b:BID,R});return R}
+function wireRoutes0(){const k=BID+'|'+wires.map(w=>w[0]+'>'+w[1]+(w.pts?JSON.stringify(w.pts):'')).join(';')+'|'+parts.map(t=>t.id+':'+t.type+'@'+t.x+','+t.y+','+(t.rot||0)).join(';');
  let R=WRC.get(k);if(R)return R;const base=[];   // every pin stub and every user-placed bend chain is an obstacle from the start
  wires.forEach((w,i)=>{const a=pinGeo(w[0]),b=pinGeo(w[1]);if(!a||!b)return;const ends=[{n:w[0],p:a.p,d:a.d},{n:w[1],p:b.p,d:b.d}],A=wStubEnd(ends[0]),B=wStubEnd(ends[1]);
   base.push(...wSegs([a.p,A],i,ends),...wSegs([B,b.p],i,ends));const c=wExpand((w.pts||[]).filter(p=>!ptEq(p,A)&&!ptEq(p,B)));if(c.length>1)base.push(...wSegs(c,i,ends))});

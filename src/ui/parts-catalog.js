@@ -33,7 +33,7 @@ lights||led|LED|Single light, any colour|GPIO+PWM|
 lights||rgb|RGB LED|Mix any colour with PWM|PWM|
 lights||bar|LED bar graph|Ten LEDs in a row|GPIO|
 lights||buzz|Buzzer|Beeps and tones|GPIO+PWM|3.3–5 V
-lights|||WS2812B LED strip|Addressable colour LEDs|GPIO|5 V
+lights||ws2812|WS2812B LED strip|Addressable colour LEDs, 60 a metre|GPIO|5 V
 lights|||APA102 LED strip|Addressable LEDs on SPI|SPI|5 V
 lights|||Speaker + PAM8403 amp|Plays sound from PWM or DAC|PWM+Analog|5 V
 lights|||Traffic light module|Red, amber and green LEDs|GPIO|3.3–5 V
@@ -91,6 +91,7 @@ sensors|Position and orientation|a3144|A3144 hall switch (KY-003)|Notices a magn
 sensors|Position and orientation|slotopt|Slotted optical speed sensor|Counts the slots of a disc|GPIO|3.3–5 V
 sensors|Position and orientation|enc600|Incremental encoder 600 P/R|Shaft position, A/B pulses|Timer|5–24 V
 sensors|Gas and air|scd41|SCD41 CO₂ sensor|CO₂, temperature and humidity|I²C|2.4–5.5 V
+sensors|Gas and air|mhz19c|MH-Z19C CO₂ sensor|CO₂ by infrared, UART and PWM|UART+PWM|5 V
 sensors|Gas and air||SGP30|Air quality (TVOC)|I²C|3.3 V
 sensors|Gas and air|pms5003|PMS5003 dust sensor|Dust particles (PM1, PM2.5, PM10)|UART|5 V
 sensors|Gas and air|mq2|MQ-2 gas sensor|Smoke and flammable gas|Analog+GPIO|5 V
@@ -100,6 +101,8 @@ sensors|Current and power||INA219|Current and voltage|I²C|3.3–5 V
 sensors|Current and power|acs712|ACS712 (5 A)|Hall-effect current sensor|Analog|5 V
 sensors|Current and power|zmpt101b|ZMPT101B mains voltage|AC mains voltage, isolated|Analog|5 V
 sensors|Current and power|pzem004t|PZEM-004T v3.0|AC energy meter (V, A, W, kWh)|UART|5 V
+sensors|Current and power|dinmeter|DIN-rail energy meter (S0)|Energy pulses, 1000 a kWh|GPIO|230 V AC
+sensors|Current and power|zcd|AC zero-cross detector|Mains zero crossings, 12 V and 5 V out|GPIO+Analog|90–264 V AC
 sensors|Force and pressure|hx711|HX711 load-cell amplifier|Reads a load cell, 24-bit|GPIO|2.6–5.5 V
 sensors|Force and pressure|loadcell|Load cell (50 kg)|Strain-gauge weight sensor|||Wires to an HX711
 sensors|Force and pressure||FSR 402|Force-sensing resistor|Analog|
@@ -114,7 +117,8 @@ sensors|Liquid|turbidity|Turbidity sensor|How cloudy the water is|Analog+GPIO|5 
 sensors|Sound||MAX4466 microphone|Analog microphone|Analog|3.3–5 V
 sensors|Sound||INMP441 microphone|Digital I²S microphone|I²S|3.3 V
 sensors|Identification|rc522|RC522 RFID reader|Reads 13.56 MHz cards and tags|SPI|3.3 V
-sensors|Identification||R307 fingerprint|Fingerprint reader|UART|5 V
+sensors|Identification|r307|R307 fingerprint module|Enrols and finds fingerprints|UART|5 V
+sensors|Identification|gm65|GM65 barcode / QR reader|Reads barcodes and QR codes|UART|5 V
 motors||servo|Servo motor (SG90)|Turns to an angle|PWM|5 V
 motors||dcmotor|DC motor (TT gear)|Gear motor, 200 rpm|Power|3–6 V
 motors||l298n|L298N motor driver|Drives two DC motors|GPIO+PWM|5–35 V
@@ -123,10 +127,15 @@ motors||stepper|28BYJ-48 + ULN2003|Small stepper motor|GPIO|5 V
 motors||relay|Relay module|Switches a load on and off|GPIO|5 V
 motors||vibmotor|Vibration motor module|Buzzing motor|PWM|3.3–5 V
 motors||a4988|A4988 stepper driver|Steps a motor on STEP and DIR|GPIO|8–35 V motor
+motors||tmc2209|TMC2209 stepper driver|Silent stepper driver, STEP / DIR and UART|GPIO+UART|5–29 V motor
 motors||nema17|NEMA 17 stepper motor|1.8° a step, 1.7 A|||Wires to a stepper driver
 motors|||DRV8825|Stepper driver, 1/32 step|GPIO|8–45 V
 motors|||TB6612FNG|Dual DC motor driver|GPIO+PWM|2.7–5.5 V
 motors||bts7960|BTS7960 motor driver (IBT-2)|43 A H-bridge with current sense|PWM|6–27 V motor
+motors||jgb37|JGB37-520 encoder motor|12 V gear motor with A/B encoder|Power+Timer|12 V
+motors||vfd|VFD frequency drive|Runs a 3-phase motor, Modbus and 0–10 V|RS-485+Analog|230 V AC
+motors||motor3ph|3-phase induction motor|0.37 kW, 4 poles, for the VFD|||Wires to the VFD's U V W
+motors||fan4w|4-wire PWM fan|80 mm fan, 25 kHz PWM and tach|PWM+Timer|12 V
 motors|||PCA9685 servo driver|16 PWM channels|I²C|3.3–5 V
 motors|||4-channel relay module|Four switched loads|GPIO|5 V
 motors||ssr40da|Solid-state relay SSR-40DA|Switches an AC load, zero-cross|GPIO|3–32 V in
@@ -147,10 +156,11 @@ chips||hc595|74HC595 shift register|8 more outputs|SPI|3.3–5 V
 chips||mcp3008|MCP3008 ADC|8 more analog inputs|SPI|3.3–5 V
 chips|||74HC165 shift register|8 more inputs|SPI|3.3–5 V
 chips|||PCF8574 I/O expander|8 pins on I²C|I²C|3.3–5 V
-chips|||MCP23017 I/O expander|16 pins on I²C|I²C|3.3–5 V
+chips||mcp23017|MCP23017 I/O expander|16 more pins on I²C, with interrupts|I²C|1.8–5.5 V
 chips|||ADS1115 ADC|16-bit analog inputs|I²C|3.3–5 V
 chips||rx420|4–20 mA receiver (ADS1115)|Reads a 4–20 mA loop on I²C|I²C|5 V
-chips|||MCP4725 DAC|Analog voltage out|I²C|3.3–5 V
+chips||mcp4725|MCP4725 DAC|12-bit analog voltage out|I²C|2.7–5.5 V
+chips||pwm10v|PWM to 0–10 V converter|Turns a PWM into an industrial 0–10 V signal|PWM|12–30 V
 chips|||CD4051 analog mux|8 inputs to 1 pin|GPIO+Analog|3.3–5 V
 chips|||TCA9548A I²C mux|Eight I²C buses|I²C|3.3–5 V
 chips|||Level shifter (BSS138)|3.3 V to 5 V signals|GPIO|3.3–5 V
@@ -159,7 +169,7 @@ comms||hc05|HC-05 Bluetooth|Wireless serial to a phone|UART|3.6–6 V
 comms||neom8n|NEO-M8N GPS|Position and time|UART|3.3–5 V
 comms||irrecv|VS1838B IR receiver|Reads remote controls|GPIO|2.7–5.5 V
 comms||irremote|IR remote control|21 keys, NEC codes|||Infrared, to the IR receiver
-comms|||MAX485 RS-485|Long-cable networks|UART|5 V
+comms||max485|MAX485 RS-485 module|Long-cable networks, Modbus|UART|5 V
 comms|||SN65HVD230 CAN|Car and machine bus|CAN|3.3 V
 comms|||MAX3232 RS-232|PC serial port|UART|3.3–5 V
 comms|||CH340 USB to serial|Talk to a computer|UART|5 V

@@ -7975,6 +7975,768 @@
     }
   },
   {
+    "id": "vent_plant",
+    "title": "Ventilation plant: MH-Z19C CO2 sets a VFD-driven 3-phase fan (0-10 V speed, Modbus RTU over a MAX485), cabinet fan with tach, S0 energy meter",
+    "file": "vent_plant.c",
+    "baud": "115200",
+    "circuit": {
+      "parts": [
+        {
+          "id": "mz1",
+          "type": "mhz19c",
+          "x": 460,
+          "y": 260,
+          "attrs": {
+            "co2": "600",
+            "range": "5000"
+          }
+        },
+        {
+          "id": "mx1",
+          "type": "max485",
+          "x": 420,
+          "y": 420,
+          "attrs": {}
+        },
+        {
+          "id": "pc1",
+          "type": "pc817",
+          "x": 420,
+          "y": 640,
+          "attrs": {
+            "j1": "off",
+            "j2": "on",
+            "j3": "on",
+            "j4": "on"
+          }
+        },
+        {
+          "id": "cv1",
+          "type": "pwm10v",
+          "x": 760,
+          "y": 980,
+          "attrs": {
+            "jumper": "24V",
+            "span": "10.00"
+          }
+        },
+        {
+          "id": "vfd1",
+          "type": "vfd",
+          "x": 1080,
+          "y": 760,
+          "attrs": {
+            "mains": "on",
+            "volts": "220",
+            "cmdsrc": "0",
+            "fsrc": "0",
+            "fset": "50.00",
+            "fmax": "50.00",
+            "acc": "10.0",
+            "dec": "10.0",
+            "addr": "1",
+            "knob": "50"
+          }
+        },
+        {
+          "id": "mot1",
+          "type": "motor3ph",
+          "x": 1300,
+          "y": 980,
+          "attrs": {
+            "load": "60"
+          }
+        },
+        {
+          "id": "psu1",
+          "type": "dcsup",
+          "x": 300,
+          "y": 1060,
+          "attrs": {
+            "volts": "12"
+          }
+        },
+        {
+          "id": "fan1",
+          "type": "fan4w",
+          "x": 1900,
+          "y": 760,
+          "attrs": {
+            "max": "3000",
+            "min": "20"
+          }
+        },
+        {
+          "id": "dm1",
+          "type": "dinmeter",
+          "x": 820,
+          "y": 240,
+          "attrs": {
+            "volts": "230",
+            "watts": "1500",
+            "pf": "0.95",
+            "load": "on"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "mz1:Vin",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "mz1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "mz1:Tx",
+          "bluepill:PA3",
+          "green"
+        ],
+        [
+          "mz1:Rx",
+          "bluepill:PA2",
+          "yellow"
+        ],
+        [
+          "mx1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "mx1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "mx1:DI",
+          "bluepill:PB10",
+          "yellow"
+        ],
+        [
+          "mx1:RO",
+          "bluepill:PB11",
+          "green"
+        ],
+        [
+          "mx1:DE",
+          "bluepill:PB0",
+          "blue"
+        ],
+        [
+          "mx1:RE",
+          "mx1:DE",
+          "blue"
+        ],
+        [
+          "mx1:A",
+          "vfd1:485+",
+          "green"
+        ],
+        [
+          "mx1:B",
+          "vfd1:485-",
+          "yellow"
+        ],
+        [
+          "vfd1:COM",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "vfd1:AI",
+          "cv1:VOUT",
+          "orange"
+        ],
+        [
+          "vfd1:U",
+          "mot1:U",
+          "red"
+        ],
+        [
+          "vfd1:V",
+          "mot1:V",
+          "yellow"
+        ],
+        [
+          "vfd1:W",
+          "mot1:W",
+          "blue"
+        ],
+        [
+          "pc1:IN1",
+          "bluepill:PA8",
+          "purple"
+        ],
+        [
+          "pc1:GI1",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "pc1:V1",
+          "psu1:+",
+          "red"
+        ],
+        [
+          "pc1:GO1",
+          "cv1:PWM",
+          "purple"
+        ],
+        [
+          "cv1:VCC",
+          "psu1:+",
+          "red"
+        ],
+        [
+          "cv1:GND",
+          "psu1:-",
+          "black"
+        ],
+        [
+          "psu1:-",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "fan1:GND",
+          "psu1:-",
+          "black"
+        ],
+        [
+          "fan1:12V",
+          "psu1:+",
+          "red"
+        ],
+        [
+          "fan1:PWM",
+          "bluepill:PA6",
+          "blue"
+        ],
+        [
+          "fan1:TACH",
+          "bluepill:PB5",
+          "green"
+        ],
+        [
+          "dm1:S0+",
+          "bluepill:PB12",
+          "orange"
+        ],
+        [
+          "dm1:S0-",
+          "bluepill:GND.3",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "access_gate",
+    "title": "Access gate: R307 fingerprint and GM65 QR code open a door, MCP23017 enroll button and LEDs, WS2812B status strip (timer + DMA)",
+    "file": "access_gate.c",
+    "baud": "115200",
+    "circuit": {
+      "parts": [
+        {
+          "id": "fp1",
+          "type": "r307",
+          "x": 420,
+          "y": 800,
+          "attrs": {
+            "finger": "none",
+            "press": "good"
+          }
+        },
+        {
+          "id": "qr1",
+          "type": "gm65",
+          "x": 1060,
+          "y": 800,
+          "attrs": {
+            "code": "PF-1024",
+            "present": "no"
+          }
+        },
+        {
+          "id": "io1",
+          "type": "mcp23017",
+          "x": 420,
+          "y": 320,
+          "attrs": {
+            "addr": "0x27"
+          }
+        },
+        {
+          "id": "btn1",
+          "type": "btn",
+          "x": 800,
+          "y": 120,
+          "attrs": {
+            "color": "yellow"
+          }
+        },
+        {
+          "id": "led1",
+          "type": "led",
+          "x": 440,
+          "y": 400,
+          "attrs": {
+            "color": "green"
+          }
+        },
+        {
+          "id": "led2",
+          "type": "led",
+          "x": 520,
+          "y": 400,
+          "attrs": {
+            "color": "red"
+          }
+        },
+        {
+          "id": "res1",
+          "type": "res",
+          "x": 400,
+          "y": 520,
+          "attrs": {
+            "value": "220"
+          }
+        },
+        {
+          "id": "res2",
+          "type": "res",
+          "x": 560,
+          "y": 560,
+          "attrs": {
+            "value": "220"
+          }
+        },
+        {
+          "id": "ws1",
+          "type": "ws2812",
+          "x": 300,
+          "y": 1060,
+          "attrs": {
+            "leds": "8",
+            "density": "60"
+          }
+        },
+        {
+          "id": "psu1",
+          "type": "dcsup",
+          "x": 1500,
+          "y": 1240,
+          "attrs": {
+            "volts": "4.5"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "fp1:5V",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "fp1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "fp1:TXD",
+          "bluepill:PA3",
+          "green"
+        ],
+        [
+          "fp1:RXD",
+          "bluepill:PA2",
+          "yellow"
+        ],
+        [
+          "fp1:TOUCH",
+          "bluepill:PA1",
+          "blue"
+        ],
+        [
+          "fp1:3V3",
+          "bluepill:3V3.1",
+          "orange"
+        ],
+        [
+          "qr1:5V",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "qr1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "qr1:TX",
+          "bluepill:PB11",
+          "green"
+        ],
+        [
+          "qr1:RX",
+          "bluepill:PB10",
+          "yellow"
+        ],
+        [
+          "io1:VCC.3",
+          "bluepill:3V3.2",
+          "orange"
+        ],
+        [
+          "io1:GND.3",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "io1:SCL",
+          "bluepill:PB6",
+          "purple"
+        ],
+        [
+          "io1:SDA",
+          "bluepill:PB7",
+          "blue"
+        ],
+        [
+          "io1:INTA",
+          "bluepill:PB1",
+          "white"
+        ],
+        [
+          "btn1:1.l",
+          "io1:PA0",
+          "yellow"
+        ],
+        [
+          "btn1:2.l",
+          "io1:GND.2",
+          "black"
+        ],
+        [
+          "led1:A",
+          "io1:PB0",
+          "green"
+        ],
+        [
+          "led1:C",
+          "res1:1",
+          "green"
+        ],
+        [
+          "res1:2",
+          "io1:GND",
+          "black"
+        ],
+        [
+          "led2:A",
+          "io1:PB1",
+          "red"
+        ],
+        [
+          "led2:C",
+          "res2:1",
+          "red"
+        ],
+        [
+          "res2:2",
+          "io1:GND",
+          "black"
+        ],
+        [
+          "ws1:DIN",
+          "bluepill:PA7",
+          "purple"
+        ],
+        [
+          "ws1:5V",
+          "psu1:+",
+          "red"
+        ],
+        [
+          "ws1:GND",
+          "psu1:-",
+          "black"
+        ],
+        [
+          "psu1:-",
+          "bluepill:GND.3",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "motion_line",
+    "title": "Motion line: TMC2209 stepper indexer over UART, JGB37 conveyor with an encoder PI loop on an L298N, zero-cross mains interlock, MCP4725 speed output",
+    "file": "motion_line.c",
+    "baud": "115200",
+    "circuit": {
+      "parts": [
+        {
+          "id": "tmc1",
+          "type": "tmc2209",
+          "x": 380,
+          "y": 300,
+          "attrs": {
+            "ilim": "1.00"
+          }
+        },
+        {
+          "id": "step1",
+          "type": "nema17",
+          "x": 760,
+          "y": 220,
+          "attrs": {}
+        },
+        {
+          "id": "r1",
+          "type": "res",
+          "x": 240,
+          "y": 440,
+          "attrs": {
+            "value": "1000"
+          }
+        },
+        {
+          "id": "psu1",
+          "type": "dcsup",
+          "x": 1100,
+          "y": 240,
+          "attrs": {
+            "volts": "12"
+          }
+        },
+        {
+          "id": "drv1",
+          "type": "l298n",
+          "x": 420,
+          "y": 640,
+          "attrs": {
+            "enA": "pin",
+            "enB": "jumper",
+            "reg": "on"
+          }
+        },
+        {
+          "id": "mot1",
+          "type": "jgb37",
+          "x": 900,
+          "y": 900,
+          "attrs": {
+            "ratio": "30",
+            "load": "0"
+          }
+        },
+        {
+          "id": "zc1",
+          "type": "zcd",
+          "x": 1000,
+          "y": 1340,
+          "attrs": {
+            "mains": "on",
+            "volts": "230",
+            "hz": "50",
+            "dset": "open"
+          }
+        },
+        {
+          "id": "dac1",
+          "type": "mcp4725",
+          "x": 300,
+          "y": 1100,
+          "attrs": {
+            "addr": "GND"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "tmc1:VDD",
+          "bluepill:3V3.2",
+          "orange"
+        ],
+        [
+          "tmc1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "tmc1:DIR",
+          "bluepill:PB12",
+          "blue"
+        ],
+        [
+          "tmc1:STEP",
+          "bluepill:PA8",
+          "yellow"
+        ],
+        [
+          "tmc1:MS1",
+          "tmc1:GND",
+          "black"
+        ],
+        [
+          "tmc1:MS2",
+          "tmc1:GND",
+          "black"
+        ],
+        [
+          "tmc1:EN",
+          "bluepill:PB13",
+          "white"
+        ],
+        [
+          "tmc1:UART",
+          "bluepill:PA3",
+          "green"
+        ],
+        [
+          "r1:1",
+          "bluepill:PA2",
+          "green"
+        ],
+        [
+          "r1:2",
+          "tmc1:UART",
+          "green"
+        ],
+        [
+          "tmc1:+",
+          "psu1:+",
+          "red"
+        ],
+        [
+          "tmc1:-",
+          "psu1:-",
+          "black"
+        ],
+        [
+          "tmc1:1A",
+          "step1:A+",
+          "red"
+        ],
+        [
+          "tmc1:1B",
+          "step1:A-",
+          "blue"
+        ],
+        [
+          "tmc1:2A",
+          "step1:B+",
+          "green"
+        ],
+        [
+          "tmc1:2B",
+          "step1:B-",
+          "black"
+        ],
+        [
+          "psu1:-",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "drv1:12V",
+          "psu1:+",
+          "red"
+        ],
+        [
+          "drv1:GND",
+          "psu1:-",
+          "black"
+        ],
+        [
+          "drv1:ENA",
+          "bluepill:PA6",
+          "yellow"
+        ],
+        [
+          "drv1:IN1",
+          "bluepill:PB14",
+          "orange"
+        ],
+        [
+          "drv1:IN2",
+          "bluepill:PB15",
+          "purple"
+        ],
+        [
+          "drv1:OUT1",
+          "mot1:M+",
+          "red"
+        ],
+        [
+          "drv1:OUT2",
+          "mot1:M-",
+          "white"
+        ],
+        [
+          "mot1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "mot1:VCC",
+          "bluepill:3V3.1",
+          "blue"
+        ],
+        [
+          "mot1:A",
+          "bluepill:PB6",
+          "yellow"
+        ],
+        [
+          "mot1:B",
+          "bluepill:PB7",
+          "green"
+        ],
+        [
+          "zc1:ZC",
+          "bluepill:PB0",
+          "purple"
+        ],
+        [
+          "zc1:GND",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "zc1:DO",
+          "bluepill:PA1",
+          "orange"
+        ],
+        [
+          "dac1:VCC",
+          "bluepill:3V3.2",
+          "orange"
+        ],
+        [
+          "dac1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "dac1:SCL",
+          "bluepill:PB10",
+          "yellow"
+        ],
+        [
+          "dac1:SDA",
+          "bluepill:PB11",
+          "blue"
+        ]
+      ]
+    }
+  },
+  {
     "id": "lpc_tank_fill",
     "board": "lpc1768",
     "title": "LPC1768 tank filling: pump + solenoid valve between two float switches, 4-20 mA line pressure (ADS1115 receiver on I2C2)",
@@ -9239,6 +10001,756 @@
           "r2:2",
           "lpc1768:3V3.1",
           "red"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_vent_plant",
+    "board": "lpc1768",
+    "title": "LPC1768 ventilation plant: MH-Z19C CO2 sets a VFD-driven 3-phase fan (0-10 V from a timer-toggled pin, Modbus RTU over a MAX485), cabinet fan with tach, S0 energy meter",
+    "file": "lpc_vent_plant.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "mz1",
+          "type": "mhz19c",
+          "x": 120,
+          "y": -60,
+          "attrs": {
+            "co2": "600",
+            "range": "5000"
+          }
+        },
+        {
+          "id": "psu2",
+          "type": "psu5",
+          "x": -140,
+          "y": 120,
+          "attrs": {}
+        },
+        {
+          "id": "mx1",
+          "type": "max485",
+          "x": 540,
+          "y": -60,
+          "attrs": {}
+        },
+        {
+          "id": "dm1",
+          "type": "dinmeter",
+          "x": 1040,
+          "y": -120,
+          "attrs": {
+            "volts": "230",
+            "watts": "1500",
+            "pf": "0.95",
+            "load": "on"
+          }
+        },
+        {
+          "id": "pc1",
+          "type": "pc817",
+          "x": 560,
+          "y": 440,
+          "attrs": {
+            "j1": "off",
+            "j2": "on",
+            "j3": "on",
+            "j4": "on"
+          }
+        },
+        {
+          "id": "psu1",
+          "type": "dcsup",
+          "x": 240,
+          "y": 720,
+          "attrs": {
+            "volts": "12"
+          }
+        },
+        {
+          "id": "cv1",
+          "type": "pwm10v",
+          "x": 920,
+          "y": 720,
+          "attrs": {
+            "jumper": "24V",
+            "span": "10.00"
+          }
+        },
+        {
+          "id": "vfd1",
+          "type": "vfd",
+          "x": 1420,
+          "y": 440,
+          "attrs": {
+            "mains": "on",
+            "volts": "220",
+            "cmdsrc": "0",
+            "fsrc": "0",
+            "fset": "50.00",
+            "fmax": "50.00",
+            "acc": "10.0",
+            "dec": "10.0",
+            "addr": "1",
+            "knob": "50"
+          }
+        },
+        {
+          "id": "mot1",
+          "type": "motor3ph",
+          "x": 1520,
+          "y": 740,
+          "attrs": {
+            "load": "60"
+          }
+        },
+        {
+          "id": "fan1",
+          "type": "fan4w",
+          "x": 520,
+          "y": 1560,
+          "attrs": {
+            "max": "3000",
+            "min": "20"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "mz1:Vin",
+          "psu2:5V",
+          "red"
+        ],
+        [
+          "mz1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "mz1:Tx",
+          "lpc1768:P0.11",
+          "green"
+        ],
+        [
+          "mz1:Rx",
+          "lpc1768:P0.10",
+          "yellow"
+        ],
+        [
+          "psu2:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "mx1:VCC",
+          "psu2:5V",
+          "red"
+        ],
+        [
+          "mx1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "mx1:DI",
+          "lpc1768:P0.0",
+          "yellow"
+        ],
+        [
+          "mx1:RO",
+          "lpc1768:P0.1",
+          "green"
+        ],
+        [
+          "mx1:DE",
+          "lpc1768:P0.4",
+          "blue"
+        ],
+        [
+          "mx1:RE",
+          "mx1:DE",
+          "blue"
+        ],
+        [
+          "mx1:A",
+          "vfd1:485+",
+          "green"
+        ],
+        [
+          "mx1:B",
+          "vfd1:485-",
+          "yellow"
+        ],
+        [
+          "vfd1:COM",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "vfd1:AI",
+          "cv1:VOUT",
+          "orange"
+        ],
+        [
+          "vfd1:U",
+          "mot1:U",
+          "red"
+        ],
+        [
+          "vfd1:V",
+          "mot1:V",
+          "yellow"
+        ],
+        [
+          "vfd1:W",
+          "mot1:W",
+          "blue"
+        ],
+        [
+          "pc1:IN1",
+          "lpc1768:P0.6",
+          "purple"
+        ],
+        [
+          "pc1:GI1",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "pc1:V1",
+          "psu1:+",
+          "red"
+        ],
+        [
+          "pc1:GO1",
+          "cv1:PWM",
+          "purple"
+        ],
+        [
+          "cv1:VCC",
+          "psu1:+",
+          "red"
+        ],
+        [
+          "cv1:GND",
+          "psu1:-",
+          "black"
+        ],
+        [
+          "psu1:-",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "fan1:GND",
+          "psu1:-",
+          "black"
+        ],
+        [
+          "fan1:12V",
+          "psu1:+",
+          "red"
+        ],
+        [
+          "fan1:PWM",
+          "lpc1768:P2.1",
+          "blue"
+        ],
+        [
+          "fan1:TACH",
+          "lpc1768:P2.12",
+          "green"
+        ],
+        [
+          "dm1:S0+",
+          "lpc1768:P2.13",
+          "orange"
+        ],
+        [
+          "dm1:S0-",
+          "lpc1768:GND.3",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_access_gate",
+    "board": "lpc1768",
+    "title": "LPC1768 access gate: R307 fingerprint (UART1 at 57600) and GM65 QR code open a door, MCP23017 enroll button and LEDs on I2C1",
+    "file": "lpc_access_gate.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "fp1",
+          "type": "r307",
+          "x": 60,
+          "y": -80,
+          "attrs": {
+            "finger": "none",
+            "press": "good"
+          }
+        },
+        {
+          "id": "qr1",
+          "type": "gm65",
+          "x": 820,
+          "y": -80,
+          "attrs": {
+            "code": "PF-1024",
+            "present": "no"
+          }
+        },
+        {
+          "id": "psu2",
+          "type": "psu5",
+          "x": -140,
+          "y": 120,
+          "attrs": {}
+        },
+        {
+          "id": "io1",
+          "type": "mcp23017",
+          "x": 560,
+          "y": 560,
+          "attrs": {
+            "addr": "0x27"
+          }
+        },
+        {
+          "id": "btn1",
+          "type": "btn",
+          "x": 940,
+          "y": 360,
+          "attrs": {
+            "color": "yellow"
+          }
+        },
+        {
+          "id": "led1",
+          "type": "led",
+          "x": 580,
+          "y": 660,
+          "attrs": {
+            "color": "green"
+          }
+        },
+        {
+          "id": "led2",
+          "type": "led",
+          "x": 660,
+          "y": 660,
+          "attrs": {
+            "color": "red"
+          }
+        },
+        {
+          "id": "res1",
+          "type": "res",
+          "x": 540,
+          "y": 780,
+          "attrs": {
+            "value": "220"
+          }
+        },
+        {
+          "id": "res2",
+          "type": "res",
+          "x": 700,
+          "y": 820,
+          "attrs": {
+            "value": "220"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "fp1:5V",
+          "psu2:5V",
+          "red"
+        ],
+        [
+          "fp1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "fp1:TXD",
+          "lpc1768:P0.16",
+          "green"
+        ],
+        [
+          "fp1:RXD",
+          "lpc1768:P0.15",
+          "yellow"
+        ],
+        [
+          "fp1:TOUCH",
+          "lpc1768:P2.2",
+          "blue"
+        ],
+        [
+          "fp1:3V3",
+          "lpc1768:3V3.1",
+          "orange"
+        ],
+        [
+          "qr1:5V",
+          "psu2:5V",
+          "red"
+        ],
+        [
+          "qr1:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "qr1:TX",
+          "lpc1768:P0.11",
+          "green"
+        ],
+        [
+          "qr1:RX",
+          "lpc1768:P0.10",
+          "yellow"
+        ],
+        [
+          "psu2:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "io1:VCC.3",
+          "lpc1768:3V3.2",
+          "orange"
+        ],
+        [
+          "io1:GND.3",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "io1:SCL",
+          "lpc1768:P0.20",
+          "purple"
+        ],
+        [
+          "io1:SDA",
+          "lpc1768:P0.19",
+          "blue"
+        ],
+        [
+          "io1:INTA",
+          "lpc1768:P2.3",
+          "white"
+        ],
+        [
+          "btn1:1.l",
+          "io1:PA0",
+          "yellow"
+        ],
+        [
+          "btn1:2.l",
+          "io1:GND.2",
+          "black"
+        ],
+        [
+          "led1:A",
+          "io1:PB0",
+          "green"
+        ],
+        [
+          "led1:C",
+          "res1:1",
+          "green"
+        ],
+        [
+          "res1:2",
+          "io1:GND",
+          "black"
+        ],
+        [
+          "led2:A",
+          "io1:PB1",
+          "red"
+        ],
+        [
+          "led2:C",
+          "res2:1",
+          "red"
+        ],
+        [
+          "res2:2",
+          "io1:GND",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_motion_line",
+    "board": "lpc1768",
+    "title": "LPC1768 motion line: TMC2209 stepper indexer (UART3, timer-toggled STEP), JGB37 conveyor with an encoder PI loop on an L298N, zero-cross mains interlock, MCP4725 speed output",
+    "file": "lpc_motion_line.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "tmc1",
+          "type": "tmc2209",
+          "x": 120,
+          "y": -80,
+          "attrs": {
+            "ilim": "1.00"
+          }
+        },
+        {
+          "id": "step1",
+          "type": "nema17",
+          "x": 540,
+          "y": -120,
+          "attrs": {}
+        },
+        {
+          "id": "r1",
+          "type": "res",
+          "x": -180,
+          "y": 40,
+          "attrs": {
+            "value": "1000"
+          }
+        },
+        {
+          "id": "psu1",
+          "type": "dcsup",
+          "x": 920,
+          "y": -100,
+          "attrs": {
+            "volts": "12"
+          }
+        },
+        {
+          "id": "drv1",
+          "type": "l298n",
+          "x": 580,
+          "y": 520,
+          "attrs": {
+            "enA": "pin",
+            "enB": "jumper",
+            "reg": "on"
+          }
+        },
+        {
+          "id": "mot1",
+          "type": "jgb37",
+          "x": 1040,
+          "y": 900,
+          "attrs": {
+            "ratio": "30",
+            "load": "0"
+          }
+        },
+        {
+          "id": "zc1",
+          "type": "zcd",
+          "x": 300,
+          "y": 1320,
+          "attrs": {
+            "mains": "on",
+            "volts": "230",
+            "hz": "50",
+            "dset": "open"
+          }
+        },
+        {
+          "id": "dac1",
+          "type": "mcp4725",
+          "x": -220,
+          "y": 600,
+          "attrs": {
+            "addr": "GND"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "tmc1:VDD",
+          "lpc1768:3V3.1",
+          "orange"
+        ],
+        [
+          "tmc1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "tmc1:DIR",
+          "lpc1768:P2.6",
+          "blue"
+        ],
+        [
+          "tmc1:STEP",
+          "lpc1768:P1.28",
+          "yellow"
+        ],
+        [
+          "tmc1:MS1",
+          "tmc1:GND",
+          "black"
+        ],
+        [
+          "tmc1:MS2",
+          "tmc1:GND",
+          "black"
+        ],
+        [
+          "tmc1:EN",
+          "lpc1768:P2.7",
+          "white"
+        ],
+        [
+          "tmc1:UART",
+          "lpc1768:P0.1",
+          "green"
+        ],
+        [
+          "r1:1",
+          "lpc1768:P0.0",
+          "green"
+        ],
+        [
+          "r1:2",
+          "tmc1:UART",
+          "green"
+        ],
+        [
+          "tmc1:+",
+          "psu1:+",
+          "red"
+        ],
+        [
+          "tmc1:-",
+          "psu1:-",
+          "black"
+        ],
+        [
+          "tmc1:1A",
+          "step1:A+",
+          "red"
+        ],
+        [
+          "tmc1:1B",
+          "step1:A-",
+          "blue"
+        ],
+        [
+          "tmc1:2A",
+          "step1:B+",
+          "green"
+        ],
+        [
+          "tmc1:2B",
+          "step1:B-",
+          "black"
+        ],
+        [
+          "psu1:-",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "drv1:12V",
+          "psu1:+",
+          "red"
+        ],
+        [
+          "drv1:GND",
+          "psu1:-",
+          "black"
+        ],
+        [
+          "drv1:ENA",
+          "lpc1768:P2.0",
+          "yellow"
+        ],
+        [
+          "drv1:IN1",
+          "lpc1768:P2.4",
+          "orange"
+        ],
+        [
+          "drv1:IN2",
+          "lpc1768:P2.5",
+          "purple"
+        ],
+        [
+          "drv1:OUT1",
+          "mot1:M+",
+          "red"
+        ],
+        [
+          "drv1:OUT2",
+          "mot1:M-",
+          "white"
+        ],
+        [
+          "mot1:GND",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "mot1:VCC",
+          "lpc1768:3V3.3",
+          "blue"
+        ],
+        [
+          "mot1:A",
+          "lpc1768:P2.11",
+          "yellow"
+        ],
+        [
+          "mot1:B",
+          "lpc1768:P2.12",
+          "green"
+        ],
+        [
+          "zc1:ZC",
+          "lpc1768:P2.13",
+          "purple"
+        ],
+        [
+          "zc1:GND",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "zc1:DO",
+          "lpc1768:P0.23",
+          "orange"
+        ],
+        [
+          "dac1:VCC",
+          "lpc1768:3V3.2",
+          "orange"
+        ],
+        [
+          "dac1:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "dac1:SCL",
+          "lpc1768:P0.11",
+          "yellow"
+        ],
+        [
+          "dac1:SDA",
+          "lpc1768:P0.10",
+          "blue"
         ]
       ]
     }

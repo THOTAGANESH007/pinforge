@@ -10,7 +10,10 @@ function partSvg(t,f){const a=t.attrs||{};let h='';
  if(t.type=='la'){h=`<rect x="-6" y="-12" width="84" height="184" rx="6" fill="#2a2f3a" stroke="#4a5568"/><text x="46" y="80" fill="#7fb0ff" font-size="9" text-anchor="middle" font-family="monospace" transform="rotate(90 46 80)">LOGIC ANALYZER</text>`+Object.keys(D.la.pins).map((k,i)=>`<text x="8" y="${i*20+3}" fill="#cfd8e6" font-size="8" font-family="monospace">${k}</text>`).join('')}
  if(DEVDRAW[t.type])h=DEVDRAW[t.type](t);
  return h}
-function draw(){ver++;const f=netf();let h='<g data-board>'+boardSvg()+'</g>',cnts={};   // the group lets the circuit view measure the board (view-adjust.js)
+// The scene is one string. While a program runs most of it stays the same from one frame to the next (the board, the wires, the pins) and only the
+// parts showing live values change: then only those parts' groups are rebuilt (one circuit of 9 modules took 21 ms a frame in full, mostly parsing).
+let DRAWN=null;
+function draw(){ver++;const f=netf();let h='<g data-board>'+boardSvg()+'</g>',cnts={};const ins=[];   // the group lets the circuit view measure the board (view-adjust.js)
  wires.forEach(w=>{cnts[w[0]]=(cnts[w[0]]||0)+1;cnts[w[1]]=(cnts[w[1]]||0)+1});
  const WR=wireRoutes();let hs='';
  wires.forEach((w,i)=>{const r=WR[i];if(!r)return;const d=pathOf(r.pts),s=sel&&sel.k=='w'&&sel.i==i;if(s)h+=`<path class="wsel" d="${d}" stroke="#fff" stroke-width="8" fill="none" opacity=".3" stroke-linejoin="round"/>`;
@@ -19,7 +22,8 @@ function draw(){ver++;const f=netf();let h='<g data-board>'+boardSvg()+'</g>',cn
   if(s&&!locked())wHandles(r).forEach(q=>hs+=`<rect data-h="${i}:${q.k}" x="${q.x-5}" y="${q.y-5}" width="10" height="10" rx="2" fill="#fff" stroke="#2f6fed" stroke-width="2" style="cursor:${q.ax?'ns':'ew'}-resize"/>`)});
  parts.forEach(t=>{const d=D[t.type],s=sel&&sel.k=='p'&&sel.id==t.id,bx=d.box;
   const dv=DV[t.id],bad=dv&&dv.burnt;
-  h+=`<g data-p="${t.id}" transform="translate(${t.x},${t.y}) rotate(${(t.rot||0)*90})" style="cursor:${locked()?'default':'move'}"${bad?' opacity=".6"':''}><rect x="${bx[0]}" y="${bx[1]}" width="${bx[2]}" height="${bx[3]}" fill="transparent"${s?' stroke="#3ddc97" stroke-dasharray="4 3" rx="4"':''}/>${partSvg(t,f)}</g>`;
+  const inner=`<rect x="${bx[0]}" y="${bx[1]}" width="${bx[2]}" height="${bx[3]}" fill="transparent"${s?' stroke="#3ddc97" stroke-dasharray="4 3" rx="4"':''}/>${partSvg(t,f)}`;ins.push(inner);
+  h+=`<g data-p="${t.id}" transform="translate(${t.x},${t.y}) rotate(${(t.rot||0)*90})" style="cursor:${locked()?'default':'move'}"${bad?' opacity=".6"':''}>\u0000</g>`;
   const c=rotv([bx[0]+bx[2]/2,bx[1]+bx[3]/2],t.rot),ex=(t.rot%2?bx[3]:bx[2])/2,ey=(t.rot%2?bx[2]:bx[3])/2;
   h+=`<text x="${t.x+c[0]}" y="${d.lblb?t.y+c[1]+ey+13:t.y+c[1]-ey-5}" class="plbl" fill="#8fa0b5" font-size="9" text-anchor="middle" font-family="monospace">${t.id}${t.type=='res'?' '+(t.attrs.value||220)+'Ω':''}</text>`;
   if(bad)h+=dmgTag(t.x+c[0],t.y+c[1],dv.why)});   // a damaged part: red tag in its middle, the reason on hover
@@ -28,7 +32,12 @@ function draw(){ver++;const f=netf();let h='<g data-board>'+boardSvg()+'</g>',cn
  h+=hs;   // segment handles of the selected wire, above the parts
  if(pend){const pv=wPreview();if(pv){h+=`<path class="wprev" d="${pathOf(pv.pts)}" stroke="${pv.bad?'#ff6b6b':'#7fb0ff'}" stroke-width="2.5" stroke-dasharray="6 5" fill="none" pointer-events="none"/>`;pendPts.forEach(p=>h+=`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#7fb0ff" pointer-events="none"/>`)}}
  all.forEach(([n,x,y,l])=>{const c=cnts[n]||0;h+=`<rect class="pin" data-n="${n}" x="${x-4.5}" y="${y-4.5}" width="9" height="9" rx="1.5" fill="${pend==n?'#fff':c?'#ffd166':'#d9b56a'}" stroke="#222"/>`+(c>1?`<circle cx="${x}" cy="${y}" r="3.2" fill="#111" pointer-events="none"/>`:'')});
- $('cvd').innerHTML=h;POSTDRAW.forEach(f=>f());bar();wHint();if(fileTab=='json'&&!skipJson)setCode(JSON.stringify(toDiagram(),null,2));skipJson=false;laSample();scSample()}
+ const cv=$('cvd'),L=DRAWN;let part1=false;
+ if(L&&L.el===cv&&L.h===h&&L.ins.length===ins.length&&cv.childNodes.length===L.n&&L.g.every(g=>g&&g.isConnected)){part1=true;
+  for(let i=0;i<ins.length;i++)if(ins[i]!==L.ins[i])L.g[i].innerHTML=ins[i]}
+ if(!part1){let k=0;cv.innerHTML=h.replace(/\u0000/g,()=>ins[k++]);const gs=cv.querySelectorAll(':scope > g[data-p]');DRAWN={el:cv,h,ins,g:parts.map((t,i)=>gs[i]&&gs[i].getAttribute('data-p')===t.id?gs[i]:null),n:cv.childNodes.length}}
+ else DRAWN.ins=ins;
+ POSTDRAW.forEach(f=>f());bar();wHint();if(fileTab=='json'&&!skipJson)setCode(JSON.stringify(toDiagram(),null,2));skipJson=false;laSample();scSample()}
 const POSTDRAW=[];   // functions run right after the scene has been rebuilt (parts that paint a <canvas> do it here, synchronously, so nothing blinks)
 function rdraw(){if(!rq)rq=requestAnimationFrame(()=>{rq=0;draw()})}
 function applyCircuit(c){parts=c.parts.map(p=>({rot:0,val:2048,pos:0,kdown:[],down:false,attrs:{},...p,attrs:{...(p.attrs||{})}}));/* own copy of the attributes: edits must not leak back into the example */wires=c.wires.map(w=>{const n=w.slice(0,3);if(w.pts)n.pts=w.pts.map(p=>p.slice());return n});pendPts=[];pendN=[];sel=null;pend=null;devReset();draw()}

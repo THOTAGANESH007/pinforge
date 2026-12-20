@@ -9,15 +9,16 @@ let SUPC=null,SUPC0=null,SUPV=-1,supBusy=false;
 // the parts that can be a supply (made once per run: the circuit does not change while running)
 let RAILP=null;
 function railParts(){if(run&&M&&circOk(RAILP))return RAILP.a;const a=parts.filter(t=>I2CD[t.type]&&I2CD[t.type].rail);if(run&&M)RAILP=circMark({a});return a}
-function supplies(base){if(SUPV!==ver){SUPV=ver;SUPC=SUPC0=null}if(base?SUPC0:SUPC)return base?SUPC0:SUPC;const f=netCache().f,g=f(BID+':GND');
+function supplies(base){if(SUPV!==ver){SUPV=ver;SUPC=SUPC0=null}if(base?SUPC0:SUPC)return base?SUPC0:SUPC;const f=netf(),g=f(BID+':GND');
  const add=(L,derived)=>{for(const t of railParts()){const d=I2CD[t.type];if(!!d.derived!==derived)continue;
   for(const pin of Object.keys(D[t.type].pins)){const v=d.rail(t,pin);if(v>0)L.push({pos:f(t.id+':'+pin),neg:f(t.id+':'+d.railNeg(t,pin)),v,src:t.id})}}};
  if(!SUPC0){const L=[];if(BN.some(b=>b.l=='5V'))L.push({pos:f(BID+':5V'),neg:g,v:5,brd:1});if(BN.some(b=>b.l=='3V3'))L.push({pos:f(BID+':3V3'),neg:g,v:3.3,brd:1});add(L,false);SUPC0=L}
  if(base)return SUPC0;if(supBusy)return SUPC0;supBusy=true;try{const L=SUPC0.slice();add(L,true);SUPC=L}finally{supBusy=false}return SUPC}
 // highest supply voltage between two pins of a part (0 if none); base: plain sources only
-function supV(p,vcc,gnd,base){const f=netCache().f,a=f(p.id+':'+vcc),b=f(p.id+':'+gnd);let v=0;for(const s of supplies(base))if(s.pos===a&&s.neg===b)v=Math.max(v,s.v);return v}
+function supV(p,vcc,gnd,base){const f=netf(),a=f(p.id+':'+vcc),b=f(p.id+':'+gnd);let v=0;for(const s of supplies(base))if(s.pos===a&&s.neg===b)v=Math.max(v,s.v);return v}
 // voltage on a net as seen by a load: a supply or ground, a driver output (vout), or a GPIO output (gpio: it cannot deliver motor current). null = nothing drives it.
-function netVolt(node){const c=netCache(),f=c.f,r=f(node);let best=null;
+function netVolt(node){const f=netf(),r=f(node);   // netf: the same nets as netCache().f, without re-making every level
+let best=null;
  for(const m of netMembers(f).get(r)||[]){let o=null;
   if(m.startsWith(BID+':')){const l=base(m.slice(BID.length+1));
    if(l=='GND')o={v:0};else if(l=='5V')o={v:5,brd:1};else if(l=='3V3')o={v:3.3,brd:1};
@@ -197,7 +198,7 @@ regSensor('l298n',{name:'L298N motor driver',vmin:0,vmax:99,group:'Motors and ac
   else if(o.reg&&o.vs>12)mwarn(p,st,'hot','VS is '+fmtV(o.vs)+' V with the 5V jumper on: the on-board 78M05 turns the extra '+fmtV(o.vs-5)+' V into heat and gets very hot (module makers say: jumper on only up to 12 V). Take the jumper off and feed 5 V to the 5V pin.');
   // current of the motors on each channel, and the chip's temperature
   const ch={A:['OUT1','OUT2'],B:['OUT3','OUT4']},I={A:0,B:0},f=netCache().f;
-  for(const q of parts)if(q.type=='dcmotor'){const m1=f(q.id+':M1'),m2=f(q.id+':M2');for(const k in ch){const a=f(p.id+':'+ch[k][0]),b=f(p.id+':'+ch[k][1]);if((m1===a&&m2===b)||(m1===b&&m2===a))I[k]+=devOf(q).i||0}}
+  for(const q of parts)if(q.type=='dcmotor'||(I2CD[q.type]&&I2CD[q.type].dcm)){const dq=I2CD[q.type].dcm,m1=f(q.id+(dq?':M+':':M1')),m2=f(q.id+(dq?':M-':':M2'));for(const k in ch){const a=f(p.id+':'+ch[k][0]),b=f(p.id+':'+ch[k][1]);if((m1===a&&m2===b)||(m1===b&&m2===a))I[k]+=devOf(q).i||0}}
   for(const k in I)if(I[k]>3)mwarn(p,st,'pk'+k,'channel '+k+' draws about '+I[k].toFixed(1)+' A when the motor starts: above the L298\'s 3 A peak (2 A continuous). A real L298 can be damaged: use a lower motor voltage, or a bigger driver.');
   const P=I.A*(1.9+0.5*I.A)+I.B*(1.9+0.5*I.B);if(st.tj==null){st.tj=25;st.tt=t}const dt=t-st.tt;st.tt=t;
   if(dt>0){const tss=25+(st.pw||0)*L298.theta;st.tj=tss+(st.tj-tss)*Math.exp(-dt/L298.tauT)}st.pw=P;st.ia=I.A;st.ib=I.B;

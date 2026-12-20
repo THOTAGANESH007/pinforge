@@ -12,7 +12,15 @@ let DYNP=null;
 function netDyn(){let L=parts;if(run&&M){if(!circOk(DYNP))DYNP=circMark({a:parts.filter(t=>t.type=='btn'||t.type=='kp'||t.type=='sw'||(typeof I2CD!='undefined'&&I2CD[t.type]&&I2CD[t.type].links))});L=DYNP.a;if(!L.length)return''}
  let k='';for(const t of L){if(t.type=='btn')k+=btnClosed(t)?'1':'0';else if(t.type=='kp')k+=(t.kdown||[]).join(',')+';';else if(t.type=='sw')k+=t.pos?'1':'0';
  const L=typeof I2CD!='undefined'&&I2CD[t.type]&&I2CD[t.type].links;if(L)k+='|'+L(t).join(';')}return k}
-function netf(nr){let key=null;if(run&&M){key=netDyn();const c=nr?NETC.r:NETC.n;if(circOk(c)&&c.k===key)return c.f}const f=netf0(nr);if(key!=null){if(nr)NETC.r=circMark({k:key,f});else NETC.n=circMark({k:key,f})}return f}
+// netf is asked many times between two changes of the circuit's state (ver): the answer is kept for that ver while running (every contact change bumps ver)
+const NFV={n:null,r:null};
+function netf(nr){const c0=nr?NFV.r:NFV.n;if(run&&M&&c0&&c0.v===ver&&circOk(c0))return c0.f;const f0=netf1(nr);if(run&&M){const o=circMark({v:ver,f:f0});if(nr)NFV.r=o;else NFV.n=o}return f0}
+// a change of pin levels only (a GPIO write, a PWM edge): ver moves on (levels are read again) but the nets stay the same, so the netf answer is kept
+function verLvl(){const v=ver++,n=NFV.n,r=NFV.r;if(n&&n.v===v)n.v=ver;if(r&&r.v===v)r.v=ver}
+// the last few states of the contacts are kept (a relay or an optocoupler going on and off at 1 kHz: the two sets of nets are made once, not 2000 times a second)
+function netf1(nr){let key=null;if(run&&M){key=netDyn();let c=nr?NETC.r:NETC.n;if(!circOk(c)){c=circMark({l:[]});if(nr)NETC.r=c;else NETC.n=c}
+  const l=c.l;for(let i=0;i<l.length;i++)if(l[i].k===key){const e=l[i];if(i){l.splice(i,1);l.unshift(e)}return e.f}}
+ const f=netf0(nr);if(key!=null){const l=(nr?NETC.r:NETC.n).l;l.unshift({k:key,f});if(l.length>8)l.length=8}return f}
 // the members of every net of f, in node order (made once per f)
 function netMembers(f){if(f._mem)return f._mem;const m=new Map();for(const x of nodes()){const r=f(x);let l=m.get(r);if(!l)m.set(r,l=[]);l.push(x)}f._mem=m;return m}
 function netf0(nr){const p={};const f=x=>{p[x]=p[x]||x;while(p[x]!==x){p[x]=p[p[x]]||p[x];x=p[x]}return x},u=(a,b)=>{p[f(a)]=f(b)};

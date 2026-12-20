@@ -135,10 +135,13 @@ function srcOn(node){const{g,N}=ledNets(),o=N[g(node)],L=[];if(!o)return L;
  for(const[n,R]of o.res){const q=N[g(n)];if(q)for(const x of q.src)L.push({v:x[0],r:x[1]+R,res:R})}
  return L}
 const softOn=node=>{const{g,N}=ledNets(),o=N[g(node)];return o?o.soft:[]};
-function dmgReset(){BDMG=null;for(const k in BWARN)delete BWARN[k];BRDCV=-1;LEDNV=-1;RISK=null}
+function dmgReset(){BDMG=null;for(const k in BWARN)delete BWARN[k];BRDCV=-1;BRDT=-1;LEDNV=-1;RISK=null}
 function bwarn(k,msg){if(BWARN[k])return;BWARN[k]=1;log('⚠ '+msg)}
 function brdFail(msg){if(BDMG)return;BDMG={msg};log('✖ '+msg);if(M&&M.fault)M.fault('✖ '+msg);ver++;rdraw()}
-function brdGuard(t){if(!M||BDMG||!BRD.vlim)return;if(BRDCV===ver)return;const first=BRDCV<0;BRDCV=ver;
+// looked at again when the circuit's state changes, but at most every 0.2 ms of simulated time: a fast PWM changes the state 50 000 times a
+// second, and damage builds up over milliseconds (BRDT: when it last looked)
+let BRDT=-1;
+function brdGuard(t){if(!M||BDMG||!BRD.vlim)return;if(BRDCV===ver)return;if(BRDCV>=0&&t>=BRDT&&t-BRDT<1e-3)return;BRDT=t;const first=BRDCV<0;BRDCV=ver;
  if(first)for(const p of parts){const d=I2CD[p.type];if(d&&D[p.type].pins.VCC&&d.vmax<99)devPower(p)}   // every module's supply, drawn or not (cached for the run)
  const R=riskScan();if(!R.pins.length&&!R.rails.length)return;
  // supply pins: a source above the board's own voltage
