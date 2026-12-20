@@ -113,8 +113,8 @@ let pass = 0, fail = 0; const ck = (n, c, d) => { if (c) { pass++; console.log('
     ck(`community: each Show more adds 25: ${Math.ceil((N - 25) / 25)} clicks show all ${N}, then the button goes`, (await shown()).length === N && clicks === Math.ceil((N - 25) / 25) && !(await moreTxt()), { shown: (await shown()).length, clicks });
     await pg.click('[data-exf="lpc1768"]');
     ck(`community: the LPC1768 button starts again at 25 of its ${NL} examples, only LPC ones`, (await shown()).length === Math.min(25, NL) && (await shown()).every(id => every.find(x => x[0] === id)[1] === 'lpc1768') && await pg.getAttribute('[data-exf="lpc1768"]', 'aria-pressed') === 'true' && (NL > 25 ? await moreTxt() === `Show more (${NL - 25} more)` : !(await moreTxt())), { shown: (await shown()).length, more: await moreTxt() });
-    if (NL > 25) await pg.click('[data-exmore]');
-    ck(`community: after Show more all ${NL} LPC1768 examples show`, (await shown()).length === NL && (await shown()).includes('lpc_start'), (await shown()).length);
+    let lclicks = 0; while (await moreTxt() && lclicks < 20) { await pg.click('[data-exmore]'); lclicks++; }   // 25 more a click (52 LPC examples: two clicks)
+    ck(`community: after Show more (${Math.ceil(Math.max(0, NL - 25) / 25)} clicks) all ${NL} LPC1768 examples show`, (await shown()).length === NL && lclicks === Math.ceil(Math.max(0, NL - 25) / 25) && (await shown()).includes('lpc_start'), { shown: (await shown()).length, lclicks });
     await pg.click('[data-exf=""]'); await pg.fill('#ps', 'relay');
     ck('community: searching "relay" finds the relay examples on both boards (the relay module, and the solid-state relay of the energy monitor)', JSON.stringify((await shown()).sort()) === JSON.stringify(['energy_meter', 'lpc_energy_meter', 'lpc_relay', 'relay_module']), await shown());
     await pg.fill('#ps', 'no such part xyz');

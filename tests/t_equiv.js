@@ -10,7 +10,17 @@ const fs=require('fs'),path=require('path');
 //     emulator is set to start with zeros too (M.ramZero) for this comparison. tests/e2e_ram.js checks the random start.
 //  5. (13 Dec 2026) WFI / WFE now put the core to sleep until an interrupt (the frozen reference treated them as NOP), so the new emulator's
 //     T.sleep is switched off for this comparison; tests/t_core_exc.js checks sleep.
+//  7. (19 Dec 2026) a pending interrupt now stays in the NVIC (ISPR shows it) until it is taken; the frozen reference moves it at once into its
+//     own queue (T.pend). Both are the same interrupt waiting, so the comparison uses the set of waiting interrupts from both places. It shows
+//     when two interrupts arrive together and one has to wait for the other's handler (motor_bench: EXTI1 and EXTI9_5 on the same edge).
+//  8. (19 Dec 2026) the frozen reference has no UMLAL / SMLAL (64-bit multiply-accumulate, which gcc uses for uint64_t sums; gate_monitor's sum of
+//     squares). The new core has them, their results checked against Unicorn by tools/core-diff, at 4 cycles. They are added to the reference
+//     below (written separately, same 4 cycles), so the comparison runs through such programs.
 const REF=(()=>{let src=fs.readFileSync(path.join(__dirname,'ref/cm3_ref.js'),'utf8');
+ const mull="if((h&0xFFF0)==0xFBA0||(h&0xFFF0)==0xFB80){";   // note 8: UMLAL / SMLAL, RdHi:RdLo += Rn * Rm
+ if(!src.includes(mull))throw new Error('reference changed: UMLAL patch does not apply');
+ src=src.replace(mull,"if(((h&0xFFF0)==0xFBE0||(h&0xFFF0)==0xFBC0)&&(h2&0xF0)==0){const lo=(h2>>12)&15,s=(h&0xFFF0)==0xFBC0,m=s?BigInt(r[rn])*BigInt(r[rm]):BigInt(r[rn]>>>0)*BigInt(r[rm]>>>0),"+
+  "t=BigInt.asUintN(64,BigInt.asUintN(64,(BigInt(r[rd]>>>0)<<32n)+BigInt(r[lo]>>>0))+BigInt.asUintN(64,m));r[lo]=Number(t&0xFFFFFFFFn)|0;r[rd]=Number(t>>32n)|0;return 4}"+mull);
  const bad="if(im)T.C=sc}else if(t==1){v=shift(r[rm],1,im||32,T.C);T.C=sc}else{v=shift(r[rm],2,im||32,T.C);T.C=sc}",good="if(im&&S)T.C=sc}else if(t==1){v=shift(r[rm],1,im||32,T.C);if(S)T.C=sc}else{v=shift(r[rm],2,im||32,T.C);if(S)T.C=sc}";
  if(!src.includes(bad))throw new Error('reference changed: IT-flag patch does not apply');
  const m={exports:{}};new Function('module',src.replace(bad,good))(m);return m.exports})();
@@ -31,14 +41,16 @@ function mk(C){const log=[],B=mockBus(),h=B.host;let lvl=0;
  if(C===REF){const oi=M.irq;M.irq=function(n){if(M.act.indexOf(16+n)>=0)return;return oi.call(M,n)}}
  if(C===NEW){M.ramZero=true;M.sleep=function(){}}
  return{M,log}}
+// note 7: the interrupts waiting, whether in the NVIC's pending bits or already in the core's queue
+function waiting(M){const w=M.nvPend.slice();for(const e of M.pend||[])if(e>=16)w[(e-16)>>5]|=1<<((e-16)&31);return w.map(x=>x>>>0).join()}
 function lock(name,bin,steps){const a=mk(REF),b=mk(NEW);for(const x of[a,b]){x.M.load(bin);x.M.reset()}
  for(let s=0;s<steps;s++){
   if(s%4000==3999){a.M.setPin();b.M.setPin()}
   if(s%30000==29999){a.M.rxByte(0,0x41+(s>>15&7));b.M.rxByte(0,0x41+(s>>15&7))}
   a.M.step();b.M.step();
   const A=a.M,B=b.M;
-  const sa=[A.cy,A.halted,A.N,A.Z,A.C,A.V,A.ipsr,A.act.join(),A.nvEn.join(),A.nvPend.join(),A.st.val,A.st.flag,...A.r].join();
-  const sb=[B.cy,B.halted,B.N,B.Z,B.C,B.V,B.ipsr,B.act.join(),B.nvEn.join(),B.nvPend.join(),B.st.val,B.st.flag,...B.r].join();
+  const sa=[A.cy,A.halted,A.N,A.Z,A.C,A.V,A.ipsr,A.act.join(),A.nvEn.join(),waiting(A),A.st.val,A.st.flag,...A.r].join();
+  const sb=[B.cy,B.halted,B.N,B.Z,B.C,B.V,B.ipsr,B.act.join(),B.nvEn.join(),waiting(B),B.st.val,B.st.flag,...B.r].join();
   if(sa!==sb)return name+': CPU state diverged at step '+s+'\n ref '+sa+'\n new '+sb;
   if(a.log.length!==b.log.length||(a.log.length&&a.log[a.log.length-1]!==b.log[b.log.length-1]))return name+': host callbacks diverged at step '+s+'\n ref '+a.log.slice(-2)+'\n new '+b.log.slice(-2);
   if(A.halted)break}

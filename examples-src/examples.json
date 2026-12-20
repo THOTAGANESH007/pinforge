@@ -7301,6 +7301,680 @@
     }
   },
   {
+    "id": "air_quality",
+    "title": "Air quality and fire alarm: SCD41 CO2 (I2C2), PMS5003 dust (USART2), MQ-2 gas and an IR flame sensor (ADC + DO), alarm LED",
+    "file": "air_quality.c",
+    "baud": "115200",
+    "circuit": {
+      "parts": [
+        {
+          "id": "scd1",
+          "type": "scd41",
+          "x": 420,
+          "y": 160,
+          "attrs": {
+            "co2": "650",
+            "temp": "26",
+            "rh": "48"
+          }
+        },
+        {
+          "id": "pms1",
+          "type": "pms5003",
+          "x": 700,
+          "y": 360,
+          "attrs": {
+            "pm1": "8",
+            "pm25": "12",
+            "pm10": "18"
+          }
+        },
+        {
+          "id": "mq1",
+          "type": "mq2",
+          "x": 1080,
+          "y": 340,
+          "attrs": {
+            "gas": "lpg",
+            "ppm": "0",
+            "r0": "5",
+            "rl": "1",
+            "thr": "1.5"
+          }
+        },
+        {
+          "id": "fl1",
+          "type": "flame",
+          "x": 1320,
+          "y": 420,
+          "attrs": {
+            "flame": "none",
+            "dist": "30",
+            "angle": "0",
+            "amb": "none",
+            "range": "30"
+          }
+        },
+        {
+          "id": "r1",
+          "type": "res",
+          "x": 420,
+          "y": 560,
+          "attrs": {
+            "value": "220"
+          }
+        },
+        {
+          "id": "led1",
+          "type": "led",
+          "x": 560,
+          "y": 520,
+          "attrs": {
+            "color": "red"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "scd1:VCC",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "scd1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "scd1:SCL",
+          "bluepill:PB10",
+          "yellow"
+        ],
+        [
+          "scd1:SDA",
+          "bluepill:PB11",
+          "blue"
+        ],
+        [
+          "pms1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "pms1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "pms1:TX",
+          "bluepill:PA3",
+          "green"
+        ],
+        [
+          "pms1:RX",
+          "bluepill:PA2",
+          "white"
+        ],
+        [
+          "mq1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "mq1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "mq1:AO",
+          "bluepill:PA0",
+          "orange"
+        ],
+        [
+          "mq1:DO",
+          "bluepill:PB12",
+          "purple"
+        ],
+        [
+          "fl1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "fl1:GND",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "fl1:AO",
+          "bluepill:PA1",
+          "orange"
+        ],
+        [
+          "fl1:DO",
+          "bluepill:PB13",
+          "purple"
+        ],
+        [
+          "bluepill:PB1",
+          "r1:1",
+          "orange"
+        ],
+        [
+          "r1:2",
+          "led1:A",
+          "orange"
+        ],
+        [
+          "led1:C",
+          "bluepill:GND.1",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "water_irrigation",
+    "title": "Water quality and irrigation: pH, TDS and turbidity (ADC), capacitive soil moisture, a 12 V pump through an IRLZ44N",
+    "file": "water_irrigation.c",
+    "baud": "115200",
+    "circuit": {
+      "parts": [
+        {
+          "id": "ph1",
+          "type": "phsensor",
+          "x": 380,
+          "y": 200,
+          "attrs": {
+            "ph": "7.2",
+            "temp": "25",
+            "tsrc": "own"
+          }
+        },
+        {
+          "id": "tds1",
+          "type": "tds",
+          "x": 640,
+          "y": 200,
+          "attrs": {
+            "ppm": "180",
+            "temp": "25",
+            "tsrc": "own"
+          }
+        },
+        {
+          "id": "tb1",
+          "type": "turbidity",
+          "x": 900,
+          "y": 200,
+          "attrs": {
+            "ntu": "5",
+            "thr": "2.6"
+          }
+        },
+        {
+          "id": "soil1",
+          "type": "soilcap",
+          "x": 1220,
+          "y": 120,
+          "attrs": {
+            "moist": "45",
+            "src": "auto",
+            "pot": "2",
+            "dry": "1"
+          }
+        },
+        {
+          "id": "pump1",
+          "type": "pump12",
+          "x": 700,
+          "y": 640,
+          "attrs": {}
+        },
+        {
+          "id": "q1",
+          "type": "irlz44n",
+          "x": 560,
+          "y": 780,
+          "attrs": {}
+        },
+        {
+          "id": "r1",
+          "type": "res",
+          "x": 400,
+          "y": 860,
+          "attrs": {
+            "value": "10000"
+          }
+        },
+        {
+          "id": "sup1",
+          "type": "dcsup",
+          "x": 1000,
+          "y": 760,
+          "attrs": {
+            "volts": "12"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "ph1:VCC",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "ph1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "ph1:A",
+          "bluepill:PA0",
+          "blue"
+        ],
+        [
+          "tds1:VCC",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "tds1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "tds1:A",
+          "bluepill:PA1",
+          "blue"
+        ],
+        [
+          "tb1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "tb1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "tb1:AO",
+          "bluepill:PA4",
+          "blue"
+        ],
+        [
+          "tb1:DO",
+          "bluepill:PB12",
+          "purple"
+        ],
+        [
+          "soil1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "soil1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "soil1:AOUT",
+          "bluepill:PA5",
+          "yellow"
+        ],
+        [
+          "sup1:+",
+          "pump1:+",
+          "red"
+        ],
+        [
+          "pump1:-",
+          "q1:D",
+          "orange"
+        ],
+        [
+          "q1:S",
+          "sup1:-",
+          "black"
+        ],
+        [
+          "sup1:-",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "q1:G",
+          "bluepill:PB0",
+          "yellow"
+        ],
+        [
+          "r1:1",
+          "q1:G",
+          "yellow"
+        ],
+        [
+          "r1:2",
+          "q1:S",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "motor_bench",
+    "title": "Motor test bench: DC motor speed (slotted disc + hall switch), shaft angle (AS5600) and current / power (INA226) on I2C2",
+    "file": "motor_bench.c",
+    "baud": "115200",
+    "circuit": {
+      "parts": [
+        {
+          "id": "mot1",
+          "type": "dcmotor",
+          "x": 940,
+          "y": 220,
+          "attrs": {
+            "rated": "12",
+            "rpm": "300",
+            "vstart": "1",
+            "stall": "0.75",
+            "load": "0"
+          }
+        },
+        {
+          "id": "ina1",
+          "type": "ina226",
+          "x": 440,
+          "y": 120,
+          "attrs": {
+            "addr": "GND,GND",
+            "shunt": "0.1",
+            "extra": "0"
+          }
+        },
+        {
+          "id": "as1",
+          "type": "as5600",
+          "x": 1260,
+          "y": 60,
+          "attrs": {
+            "src": "auto",
+            "rpm": "60",
+            "gap": "2"
+          }
+        },
+        {
+          "id": "hall1",
+          "type": "a3144",
+          "x": 1300,
+          "y": 520,
+          "attrs": {
+            "src": "auto",
+            "rpm": "60",
+            "gap": "3",
+            "radius": "15",
+            "pole": "S",
+            "dist": "20"
+          }
+        },
+        {
+          "id": "so1",
+          "type": "slotopt",
+          "x": 920,
+          "y": 560,
+          "attrs": {
+            "src": "auto",
+            "rpm": "60",
+            "slots": "20"
+          }
+        },
+        {
+          "id": "q1",
+          "type": "irlz44n",
+          "x": 700,
+          "y": 780,
+          "attrs": {}
+        },
+        {
+          "id": "r1",
+          "type": "res",
+          "x": 540,
+          "y": 860,
+          "attrs": {
+            "value": "10000"
+          }
+        },
+        {
+          "id": "sup1",
+          "type": "dcsup",
+          "x": 300,
+          "y": 520,
+          "attrs": {
+            "volts": "12"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "sup1:+",
+          "ina1:IN+",
+          "red"
+        ],
+        [
+          "ina1:IN-",
+          "mot1:M1",
+          "red"
+        ],
+        [
+          "ina1:VBS",
+          "mot1:M1",
+          "orange"
+        ],
+        [
+          "mot1:M2",
+          "q1:D",
+          "orange"
+        ],
+        [
+          "q1:S",
+          "sup1:-",
+          "black"
+        ],
+        [
+          "sup1:-",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "q1:G",
+          "bluepill:PA6",
+          "yellow"
+        ],
+        [
+          "r1:1",
+          "q1:G",
+          "yellow"
+        ],
+        [
+          "r1:2",
+          "q1:S",
+          "black"
+        ],
+        [
+          "ina1:VCC",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "ina1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "ina1:SCL",
+          "bluepill:PB10",
+          "yellow"
+        ],
+        [
+          "ina1:SDA",
+          "bluepill:PB11",
+          "blue"
+        ],
+        [
+          "as1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "as1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "as1:SCL",
+          "bluepill:PB10",
+          "yellow"
+        ],
+        [
+          "as1:SDA",
+          "bluepill:PB11",
+          "blue"
+        ],
+        [
+          "as1:DIR",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "hall1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "hall1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "hall1:S",
+          "bluepill:PB6",
+          "green"
+        ],
+        [
+          "so1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "so1:GND",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "so1:D0",
+          "bluepill:PA1",
+          "purple"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "gate_monitor",
+    "title": "Gate monitor: TF-Luna LiDAR (UART, 115200 baud), reed switch on the gate, ZMPT101B mains watch (RMS from 1 kHz ADC samples)",
+    "file": "gate_monitor.c",
+    "baud": "115200",
+    "circuit": {
+      "parts": [
+        {
+          "id": "lid1",
+          "type": "tfluna",
+          "x": 480,
+          "y": 260,
+          "attrs": {
+            "dist": "400",
+            "target": "white",
+            "temp": "30"
+          }
+        },
+        {
+          "id": "reed1",
+          "type": "reedmod",
+          "x": 900,
+          "y": 120,
+          "attrs": {
+            "dist": "5",
+            "on": "12",
+            "off": "16"
+          }
+        },
+        {
+          "id": "zm1",
+          "type": "zmpt101b",
+          "x": 1500,
+          "y": 300,
+          "attrs": {
+            "volts": "230",
+            "hz": "50",
+            "gain": "0.7",
+            "mains": "on"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "lid1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "lid1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "lid1:SCL",
+          "bluepill:PA3",
+          "green"
+        ],
+        [
+          "lid1:SDA",
+          "bluepill:PA2",
+          "yellow"
+        ],
+        [
+          "reed1:VCC",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "reed1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "reed1:DO",
+          "bluepill:PB12",
+          "purple"
+        ],
+        [
+          "zm1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "zm1:GND",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "zm1:OUT",
+          "bluepill:PA0",
+          "orange"
+        ]
+      ]
+    }
+  },
+  {
     "id": "lpc_tank_fill",
     "board": "lpc1768",
     "title": "LPC1768 tank filling: pump + solenoid valve between two float switches, 4-20 mA line pressure (ADS1115 receiver on I2C2)",
@@ -7803,6 +8477,768 @@
           "ssr1:IN-",
           "lpc1768:GND.3",
           "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_air_quality",
+    "board": "lpc1768",
+    "title": "LPC1768 air quality and fire alarm: SCD41 CO2 (I2C2), PMS5003 dust (UART1 interrupt), MQ-2 gas and an IR flame sensor (ADC + DO)",
+    "file": "lpc_air_quality.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "scd1",
+          "type": "scd41",
+          "x": 160,
+          "y": -260,
+          "attrs": {
+            "co2": "650",
+            "temp": "26",
+            "rh": "48"
+          }
+        },
+        {
+          "id": "pms1",
+          "type": "pms5003",
+          "x": 420,
+          "y": -120,
+          "attrs": {
+            "pm1": "8",
+            "pm25": "12",
+            "pm10": "18"
+          }
+        },
+        {
+          "id": "mq1",
+          "type": "mq2",
+          "x": 860,
+          "y": -160,
+          "attrs": {
+            "gas": "lpg",
+            "ppm": "0",
+            "r0": "5",
+            "rl": "1",
+            "thr": "1.5"
+          }
+        },
+        {
+          "id": "fl1",
+          "type": "flame",
+          "x": 1120,
+          "y": -60,
+          "attrs": {
+            "flame": "none",
+            "dist": "30",
+            "angle": "0",
+            "amb": "none",
+            "range": "30"
+          }
+        },
+        {
+          "id": "psu1",
+          "type": "psu5",
+          "x": -140,
+          "y": 120,
+          "attrs": {}
+        },
+        {
+          "id": "r1",
+          "type": "res",
+          "x": 200,
+          "y": 700,
+          "attrs": {
+            "value": "220"
+          }
+        },
+        {
+          "id": "led1",
+          "type": "led",
+          "x": 340,
+          "y": 660,
+          "attrs": {
+            "color": "red"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "scd1:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "scd1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "scd1:SCL",
+          "lpc1768:P0.11",
+          "yellow"
+        ],
+        [
+          "scd1:SDA",
+          "lpc1768:P0.10",
+          "blue"
+        ],
+        [
+          "psu1:5V",
+          "pms1:VCC",
+          "red"
+        ],
+        [
+          "psu1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "pms1:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "pms1:TX",
+          "lpc1768:P0.16",
+          "green"
+        ],
+        [
+          "pms1:RX",
+          "lpc1768:P0.15",
+          "white"
+        ],
+        [
+          "psu1:5V",
+          "mq1:VCC",
+          "red"
+        ],
+        [
+          "mq1:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "mq1:AO",
+          "lpc1768:P0.23",
+          "orange"
+        ],
+        [
+          "mq1:DO",
+          "lpc1768:P2.2",
+          "purple"
+        ],
+        [
+          "fl1:VCC",
+          "lpc1768:3V3.3",
+          "red"
+        ],
+        [
+          "fl1:GND",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "fl1:AO",
+          "lpc1768:P0.24",
+          "orange"
+        ],
+        [
+          "fl1:DO",
+          "lpc1768:P2.3",
+          "purple"
+        ],
+        [
+          "lpc1768:P2.5",
+          "r1:1",
+          "orange"
+        ],
+        [
+          "r1:2",
+          "led1:A",
+          "orange"
+        ],
+        [
+          "led1:C",
+          "lpc1768:GND.3",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_water_irrigation",
+    "board": "lpc1768",
+    "title": "LPC1768 water quality and irrigation: pH, TDS and turbidity (ADC), capacitive soil moisture, a 12 V pump through an IRLZ44N",
+    "file": "lpc_water_irrigation.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "ph1",
+          "type": "phsensor",
+          "x": 140,
+          "y": -200,
+          "attrs": {
+            "ph": "7.2",
+            "temp": "25",
+            "tsrc": "own"
+          }
+        },
+        {
+          "id": "tds1",
+          "type": "tds",
+          "x": 420,
+          "y": -200,
+          "attrs": {
+            "ppm": "180",
+            "temp": "25",
+            "tsrc": "own"
+          }
+        },
+        {
+          "id": "tb1",
+          "type": "turbidity",
+          "x": 700,
+          "y": -160,
+          "attrs": {
+            "ntu": "5",
+            "thr": "2.6"
+          }
+        },
+        {
+          "id": "soil1",
+          "type": "soilcap",
+          "x": 1000,
+          "y": -320,
+          "attrs": {
+            "moist": "45",
+            "src": "auto",
+            "pot": "2",
+            "dry": "1"
+          }
+        },
+        {
+          "id": "pump1",
+          "type": "pump12",
+          "x": 100,
+          "y": 560,
+          "attrs": {}
+        },
+        {
+          "id": "q1",
+          "type": "irlz44n",
+          "x": 100,
+          "y": 740,
+          "attrs": {}
+        },
+        {
+          "id": "r1",
+          "type": "res",
+          "x": -20,
+          "y": 820,
+          "attrs": {
+            "value": "10000"
+          }
+        },
+        {
+          "id": "sup1",
+          "type": "dcsup",
+          "x": 520,
+          "y": 760,
+          "attrs": {
+            "volts": "12"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "ph1:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "ph1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "ph1:A",
+          "lpc1768:P0.23",
+          "blue"
+        ],
+        [
+          "tds1:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "tds1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "tds1:A",
+          "lpc1768:P0.24",
+          "blue"
+        ],
+        [
+          "tb1:VCC",
+          "lpc1768:3V3.3",
+          "red"
+        ],
+        [
+          "tb1:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "tb1:AO",
+          "lpc1768:P0.25",
+          "blue"
+        ],
+        [
+          "tb1:DO",
+          "lpc1768:P2.2",
+          "purple"
+        ],
+        [
+          "soil1:VCC",
+          "lpc1768:3V3.3",
+          "red"
+        ],
+        [
+          "soil1:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "soil1:AOUT",
+          "lpc1768:P0.26",
+          "yellow"
+        ],
+        [
+          "sup1:+",
+          "pump1:+",
+          "red"
+        ],
+        [
+          "pump1:-",
+          "q1:D",
+          "orange"
+        ],
+        [
+          "q1:S",
+          "sup1:-",
+          "black"
+        ],
+        [
+          "sup1:-",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "q1:G",
+          "lpc1768:P2.1",
+          "yellow"
+        ],
+        [
+          "r1:1",
+          "q1:G",
+          "yellow"
+        ],
+        [
+          "r1:2",
+          "q1:S",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_motor_bench",
+    "board": "lpc1768",
+    "title": "LPC1768 motor test bench: speed (slotted disc + hall switch, GPIO interrupts), shaft angle (AS5600) and current / power (INA226) on I2C2",
+    "file": "lpc_motor_bench.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "mot1",
+          "type": "dcmotor",
+          "x": 620,
+          "y": -260,
+          "attrs": {
+            "rated": "12",
+            "rpm": "300",
+            "vstart": "1",
+            "stall": "0.75",
+            "load": "0"
+          }
+        },
+        {
+          "id": "ina1",
+          "type": "ina226",
+          "x": 160,
+          "y": -260,
+          "attrs": {
+            "addr": "GND,GND",
+            "shunt": "0.1",
+            "extra": "0"
+          }
+        },
+        {
+          "id": "as1",
+          "type": "as5600",
+          "x": 1000,
+          "y": -300,
+          "attrs": {
+            "src": "auto",
+            "rpm": "60",
+            "gap": "2"
+          }
+        },
+        {
+          "id": "hall1",
+          "type": "a3144",
+          "x": 800,
+          "y": 620,
+          "attrs": {
+            "src": "auto",
+            "rpm": "60",
+            "gap": "3",
+            "radius": "15",
+            "pole": "S",
+            "dist": "20"
+          }
+        },
+        {
+          "id": "so1",
+          "type": "slotopt",
+          "x": 420,
+          "y": 600,
+          "attrs": {
+            "src": "auto",
+            "rpm": "60",
+            "slots": "20"
+          }
+        },
+        {
+          "id": "q1",
+          "type": "irlz44n",
+          "x": 100,
+          "y": 740,
+          "attrs": {}
+        },
+        {
+          "id": "r1",
+          "type": "res",
+          "x": -20,
+          "y": 820,
+          "attrs": {
+            "value": "10000"
+          }
+        },
+        {
+          "id": "sup1",
+          "type": "dcsup",
+          "x": -200,
+          "y": -200,
+          "attrs": {
+            "volts": "12"
+          }
+        },
+        {
+          "id": "psu1",
+          "type": "psu5",
+          "x": -140,
+          "y": 120,
+          "attrs": {}
+        }
+      ],
+      "wires": [
+        [
+          "sup1:+",
+          "ina1:IN+",
+          "red"
+        ],
+        [
+          "ina1:IN-",
+          "mot1:M1",
+          "red"
+        ],
+        [
+          "ina1:VBS",
+          "mot1:M1",
+          "orange"
+        ],
+        [
+          "mot1:M2",
+          "q1:D",
+          "orange"
+        ],
+        [
+          "q1:S",
+          "sup1:-",
+          "black"
+        ],
+        [
+          "sup1:-",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "q1:G",
+          "lpc1768:P2.0",
+          "yellow"
+        ],
+        [
+          "r1:1",
+          "q1:G",
+          "yellow"
+        ],
+        [
+          "r1:2",
+          "q1:S",
+          "black"
+        ],
+        [
+          "ina1:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "ina1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "ina1:SCL",
+          "lpc1768:P0.11",
+          "yellow"
+        ],
+        [
+          "ina1:SDA",
+          "lpc1768:P0.10",
+          "blue"
+        ],
+        [
+          "as1:VCC",
+          "lpc1768:3V3.3",
+          "red"
+        ],
+        [
+          "as1:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "as1:SCL",
+          "lpc1768:P0.11",
+          "yellow"
+        ],
+        [
+          "as1:SDA",
+          "lpc1768:P0.10",
+          "blue"
+        ],
+        [
+          "as1:DIR",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "psu1:5V",
+          "hall1:VCC",
+          "red"
+        ],
+        [
+          "psu1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "hall1:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "hall1:S",
+          "lpc1768:P2.12",
+          "green"
+        ],
+        [
+          "so1:VCC",
+          "lpc1768:3V3.3",
+          "red"
+        ],
+        [
+          "so1:GND",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "so1:D0",
+          "lpc1768:P2.13",
+          "purple"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_gate_monitor",
+    "board": "lpc1768",
+    "title": "LPC1768 gate monitor: TF-Luna LiDAR on I2C2 (data-ready pin), reed switch on the gate, ZMPT101B mains watch (RMS from 1 kHz ADC samples)",
+    "file": "lpc_gate_monitor.c",
+    "baud": 9600,
+    "circuit": {
+      "parts": [
+        {
+          "id": "lid1",
+          "type": "tfluna",
+          "x": 200,
+          "y": -200,
+          "attrs": {
+            "dist": "400",
+            "target": "white",
+            "temp": "30"
+          }
+        },
+        {
+          "id": "reed1",
+          "type": "reedmod",
+          "x": 700,
+          "y": -300,
+          "attrs": {
+            "dist": "5",
+            "on": "12",
+            "off": "16"
+          }
+        },
+        {
+          "id": "zm1",
+          "type": "zmpt101b",
+          "x": 1200,
+          "y": -100,
+          "attrs": {
+            "volts": "230",
+            "hz": "50",
+            "gain": "0.7",
+            "mains": "on"
+          }
+        },
+        {
+          "id": "psu1",
+          "type": "psu5",
+          "x": -140,
+          "y": 120,
+          "attrs": {}
+        },
+        {
+          "id": "r1",
+          "type": "res",
+          "x": 60,
+          "y": -360,
+          "attrs": {
+            "value": "4700"
+          }
+        },
+        {
+          "id": "r2",
+          "type": "res",
+          "x": 60,
+          "y": -420,
+          "attrs": {
+            "value": "4700"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "psu1:5V",
+          "lid1:VCC",
+          "red"
+        ],
+        [
+          "psu1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "lid1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "lid1:SDA",
+          "lpc1768:P0.10",
+          "blue"
+        ],
+        [
+          "lid1:SCL",
+          "lpc1768:P0.11",
+          "yellow"
+        ],
+        [
+          "lid1:CFG",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "lid1:MUX",
+          "lpc1768:P2.4",
+          "green"
+        ],
+        [
+          "reed1:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "reed1:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "reed1:DO",
+          "lpc1768:P2.2",
+          "purple"
+        ],
+        [
+          "psu1:5V",
+          "zm1:VCC",
+          "red"
+        ],
+        [
+          "zm1:GND",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "zm1:OUT",
+          "lpc1768:P0.23",
+          "orange"
+        ],
+        [
+          "r1:1",
+          "lpc1768:P0.10",
+          "blue"
+        ],
+        [
+          "r1:2",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "r2:1",
+          "lpc1768:P0.11",
+          "yellow"
+        ],
+        [
+          "r2:2",
+          "lpc1768:3V3.1",
+          "red"
         ]
       ]
     }

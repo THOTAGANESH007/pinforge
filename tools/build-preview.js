@@ -7,10 +7,10 @@
    Usage: node tools/build-preview.js [outDir]    (default: preview/ next to public/; not committed) */
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), PUB = path.join(ROOT, 'public'), OUT = path.resolve(process.argv[2] || path.join(ROOT, 'preview'));
-const TOP = 'courses|community|reference|simulator|debugger|solutions|assets';
+const TOP = 'courses|community|reference|simulator|debugger|practice|signin|privacy|solutions|lessons|assets';
 // "/courses/x/" -> "courses/x/index.html", "/simulator/?a=1" -> "simulator/index.html?a=1", "/assets/site.css" stays a file
-// (solutions/ and assets/ hold files, so a "/solutions/" + id prefix stays a prefix)
-const fix = u => /^\/(solutions|assets)\//.test(u) ? u.slice(1) : u.replace(/^\//, '').replace(/(^|\/)(?=[?#]|$)/, '$1index.html');
+// (solutions/, lessons/ and assets/ hold files, so a "/solutions/" + id prefix stays a prefix)
+const fix = u => /^\/(solutions|lessons|assets)\//.test(u) ? u.slice(1) : u.replace(/^\//, '').replace(/(^|\/)(?=[?#]|$)/, '$1index.html');
 function rewrite(text, page) {
   // quoted site paths, in markup and in scripts: only the site's own folders, so other strings that start with "/" stay as they are
   text = text.replace(new RegExp(`(["'])\\/((?:${TOP})(?:\\/[^"'\\s]*)?)(?=["'])`, 'g'), (m, q, u) => q + fix('/' + u));
@@ -24,6 +24,7 @@ let pages = 0, files = 0;
 (function walk(dir) {
   for (const f of fs.readdirSync(dir)) {
     const p = path.join(dir, f), r = path.relative(PUB, p), o = path.join(OUT, r);
+    if (r === 'admin') continue;   // the admin needs the server
     if (fs.statSync(p).isDirectory()) { walk(p); continue; }
     fs.mkdirSync(path.dirname(o), { recursive: true }); files++;
     if (f.endsWith('.html')) {

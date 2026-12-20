@@ -80,21 +80,25 @@ sensors|Distance and motion|lj12a3|Inductive sensor LJ12A3|Sees metal within 4 m
 sensors|Distance and motion||VL53L0X|Laser distance, up to 2 m|I²C|3.3 V
 sensors|Distance and motion||Sharp GP2Y0A21|IR distance, 10–80 cm|Analog|5 V
 sensors|Distance and motion||JSN-SR04T|Waterproof ultrasonic distance|GPIO|5 V
-sensors|Distance and motion||TF-Luna lidar|Lidar distance, up to 8 m|UART+I²C|5 V
+sensors|Distance and motion|tfluna|TF-Luna LiDAR|Laser distance, 0.2–8 m|UART+I²C|5 V
+sensors|Distance and motion|reedmod|Reed switch module|Door sensor: notices a magnet|GPIO|3.3–5 V
 sensors|Position and orientation|mpu6050|MPU-6050|Accelerometer and gyro|I²C|3.3–5 V
 sensors|Position and orientation|adxl345|ADXL345|3-axis accelerometer, vibration|I²C+SPI|3.3–5 V
 sensors|Position and orientation||BNO055|Absolute orientation|I²C|3.3 V
 sensors|Position and orientation||QMC5883L|Compass|I²C|3.3 V
-sensors|Position and orientation||AS5600|Magnetic angle sensor|I²C+Analog|3.3–5 V
-sensors|Position and orientation||A3144 Hall sensor|Notices a magnet|GPIO|3.3–5 V
+sensors|Position and orientation|as5600|AS5600 magnetic angle sensor|Shaft angle, 12 bits|I²C+Analog|3.3 V
+sensors|Position and orientation|a3144|A3144 hall switch (KY-003)|Notices a magnet: a pulse a turn|GPIO|4.5–24 V
+sensors|Position and orientation|slotopt|Slotted optical speed sensor|Counts the slots of a disc|GPIO|3.3–5 V
 sensors|Position and orientation|enc600|Incremental encoder 600 P/R|Shaft position, A/B pulses|Timer|5–24 V
-sensors|Gas and air||SCD40|CO₂ sensor|I²C|3.3 V
+sensors|Gas and air|scd41|SCD41 CO₂ sensor|CO₂, temperature and humidity|I²C|2.4–5.5 V
 sensors|Gas and air||SGP30|Air quality (TVOC)|I²C|3.3 V
-sensors|Gas and air||PMS5003|Dust particles (PM2.5)|UART|5 V
-sensors|Gas and air||MQ-2 gas sensor|Smoke and flammable gas|Analog+GPIO|5 V
+sensors|Gas and air|pms5003|PMS5003 dust sensor|Dust particles (PM1, PM2.5, PM10)|UART|5 V
+sensors|Gas and air|mq2|MQ-2 gas sensor|Smoke and flammable gas|Analog+GPIO|5 V
+sensors|Gas and air|flame|Flame sensor (IR)|Sees a flame|Analog+GPIO|3.3–5 V
+sensors|Current and power|ina226|INA226 power monitor|Current, voltage and power|I²C|2.7–5.5 V
 sensors|Current and power||INA219|Current and voltage|I²C|3.3–5 V
 sensors|Current and power|acs712|ACS712 (5 A)|Hall-effect current sensor|Analog|5 V
-sensors|Current and power||ZMPT101B|Mains voltage sensor|Analog|5 V
+sensors|Current and power|zmpt101b|ZMPT101B mains voltage|AC mains voltage, isolated|Analog|5 V
 sensors|Current and power|pzem004t|PZEM-004T v3.0|AC energy meter (V, A, W, kWh)|UART|5 V
 sensors|Force and pressure|hx711|HX711 load-cell amplifier|Reads a load cell, 24-bit|GPIO|2.6–5.5 V
 sensors|Force and pressure|loadcell|Load cell (50 kg)|Strain-gauge weight sensor|||Wires to an HX711
@@ -103,8 +107,10 @@ sensors|Force and pressure|ptx420|Pressure transmitter 0–10 bar|Industrial 4�
 sensors|Force and pressure||Pressure transducer|0–1.2 MPa, 0.5–4.5 V out|Analog|5 V
 sensors|Liquid|yfs201|YF-S201 flow sensor|Water flow pulses|GPIO|5–24 V
 sensors|Liquid|floatsw|Float level switch|Tank level switch, in a tank|GPIO|
-sensors|Liquid||Capacitive soil moisture|How wet the soil is|Analog|3.3–5 V
-sensors|Liquid||pH sensor module|Acidity of water|Analog|5 V
+sensors|Liquid|soilcap|Capacitive soil moisture v1.2|How wet the soil is|Analog|3.3–5.5 V
+sensors|Liquid|phsensor|pH sensor kit|Acidity of water|Analog|3.3–5.5 V
+sensors|Liquid|tds|TDS meter|Dissolved solids in water|Analog|3.3–5.5 V
+sensors|Liquid|turbidity|Turbidity sensor|How cloudy the water is|Analog+GPIO|5 V
 sensors|Sound||MAX4466 microphone|Analog microphone|Analog|3.3–5 V
 sensors|Sound||INMP441 microphone|Digital I²S microphone|I²S|3.3 V
 sensors|Identification|rc522|RC522 RFID reader|Reads 13.56 MHz cards and tags|SPI|3.3 V
