@@ -20,7 +20,7 @@ function verLvl(){const v=ver++,n=NFV.n,r=NFV.r;if(n&&n.v===v)n.v=ver;if(r&&r.v=
 // the last few states of the contacts are kept (a relay or an optocoupler going on and off at 1 kHz: the two sets of nets are made once, not 2000 times a second)
 function netf1(nr){let key=null;if(run&&M){key=netDyn();let c=nr?NETC.r:NETC.n;if(!circOk(c)){c=circMark({l:[]});if(nr)NETC.r=c;else NETC.n=c}
   const l=c.l;for(let i=0;i<l.length;i++)if(l[i].k===key){const e=l[i];if(i){l.splice(i,1);l.unshift(e)}return e.f}}
- const f=netf0(nr);if(key!=null){const l=(nr?NETC.r:NETC.n).l;l.unshift({k:key,f});if(l.length>8)l.length=8}return f}
+ const f=netf0(nr);if(key!=null){const l=(nr?NETC.r:NETC.n).l;l.unshift({k:key,f});if(l.length>24)l.length=24}return f}
 // the members of every net of f, in node order (made once per f)
 function netMembers(f){if(f._mem)return f._mem;const m=new Map();for(const x of nodes()){const r=f(x);let l=m.get(r);if(!l)m.set(r,l=[]);l.push(x)}f._mem=m;return m}
 function netf0(nr){const p={};const f=x=>{p[x]=p[x]||x;while(p[x]!==x){p[x]=p[p[x]]||p[x];x=p[x]}return x},u=(a,b)=>{p[f(a)]=f(b)};

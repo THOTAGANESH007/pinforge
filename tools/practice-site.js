@@ -15,7 +15,7 @@ function loadProblems() {
 }
 
 // the topics in the order a course teaches them
-const TOPICS = ['GPIO', 'Timers', 'Interrupts', 'UART', 'PWM', 'ADC and DAC', 'I2C', 'SPI', 'Watchdog and power'];
+const TOPICS = ['GPIO', 'Timers', 'Interrupts', 'UART', 'PWM', 'ADC and DAC', 'I2C', 'SPI', 'Watchdog and power', 'Bits and bytes', 'Strings and parsing', 'Data structures', 'Checksums and framing', 'Algorithms and control'];
 
 module.exports = function practicePages({ page, siteHeader, wrap, esc, FOOTER }) {
   const { list, boards } = loadProblems();

@@ -27,7 +27,7 @@ function partFail(p,st,msg){if(st.burnt)return;st.burnt=true;st.why=msg;I2CC['pw
 function stress(st,k,rate,t){const H=st.th||(st.th={}),o=H[k]||(H[k]={h:0,r:0,t});const dt=t-o.t;if(dt>0){o.h=Math.max(0,o.h+(o.r>0?o.r:-1)*dt);o.t=t}o.r=rate;return o.h}
 // above the operating range of a module (below its absolute maximum): it keeps working, with a note
 function ovWarn(p,st,v,vmin,vmax,vabs){const d=I2CD[p.type];
- swarn(st,'ov',p.id+' ('+d.name+'): '+fmtV(v)+' V on VCC is above its '+vmin+'-'+vmax+' V operating range (absolute maximum '+vabs+' V'+(d.vabs==null&&!d.vabsOf?', assumed':'')+'). It works here, but a real one is not guaranteed to work and runs hot. Power it from '+(vmax<4?'3.3 V':'5 V')+'.')}
+ swarn(st,'ov',p.id+' ('+d.name+'): '+fmtV(v)+' V on '+(d.vccPin||'VCC')+' is above its '+vmin+'-'+vmax+' V operating range (absolute maximum '+vabs+' V'+(d.vabs==null&&!d.vabsOf?', assumed':'')+'). It works here, but a real one is not guaranteed to work and runs hot. Power it from '+(vmax<4?'3.3 V':'5 V')+'.')}
 
 // ---------- LEDs: current from the supply, the series resistor and the LED's own voltage
 // LED forward voltage by colour (typical 5 mm LEDs at 20 mA); about 15 ohm of the LED itself above that. A 5 mm LED takes 20 mA, 30 mA at most:

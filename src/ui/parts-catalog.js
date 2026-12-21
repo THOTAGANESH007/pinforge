@@ -94,6 +94,9 @@ sensors|Gas and air|scd41|SCD41 CO₂ sensor|CO₂, temperature and humidity|I²
 sensors|Gas and air|mhz19c|MH-Z19C CO₂ sensor|CO₂ by infrared, UART and PWM|UART+PWM|5 V
 sensors|Gas and air||SGP30|Air quality (TVOC)|I²C|3.3 V
 sensors|Gas and air|pms5003|PMS5003 dust sensor|Dust particles (PM1, PM2.5, PM10)|UART|5 V
+sensors|Gas and air|sps30|SPS30 dust sensor|PM1 to PM10 with self-cleaning, SHDLC frames|UART|5 V
+sensors|Gas and air|ze07co|ZE07-CO carbon monoxide module|CO 0-500 ppm, UART and 0.4-2 V|UART+Analog|5–12 V
+sensors|Gas and air|anemo|Cup anemometer|Wind speed, pulses (0.667 m/s a hertz)|GPIO|5–24 V
 sensors|Gas and air|mq2|MQ-2 gas sensor|Smoke and flammable gas|Analog+GPIO|5 V
 sensors|Gas and air|flame|Flame sensor (IR)|Sees a flame|Analog+GPIO|3.3–5 V
 sensors|Current and power|ina226|INA226 power monitor|Current, voltage and power|I²C|2.7–5.5 V
@@ -136,14 +139,17 @@ motors||jgb37|JGB37-520 encoder motor|12 V gear motor with A/B encoder|Power+Tim
 motors||vfd|VFD frequency drive|Runs a 3-phase motor, Modbus and 0–10 V|RS-485+Analog|230 V AC
 motors||motor3ph|3-phase induction motor|0.37 kW, 4 poles, for the VFD|||Wires to the VFD's U V W
 motors||fan4w|4-wire PWM fan|80 mm fan, 25 kHz PWM and tach|PWM+Timer|12 V
-motors|||PCA9685 servo driver|16 PWM channels|I²C|3.3–5 V
+motors||pca9685|PCA9685 servo driver|16 PWM channels, 12-bit|I²C|3.3–5 V
 motors|||4-channel relay module|Four switched loads|GPIO|5 V
 motors||ssr40da|Solid-state relay SSR-40DA|Switches an AC load, zero-cross|GPIO|3–32 V in
 motors||valve12|Solenoid valve 12 V (NC)|Opens and closes water flow|GPIO|12 V
-motors|||BLDC motor + ESC|Brushless motor|PWM|7–12 V
+motors||esc30a|HW 30A brushless ESC|Drives a brushless motor from servo pulses|PWM|7–12 V
+motors||a2212|A2212 1000KV brushless motor|Outrunner with a 10-inch propeller|ESC|7–12 V
 motors||pump12|Diaphragm pump 12 V|Pumps water, up to 2.5 bar|PWM|12 V
 motors|||Submersible pump|Small DC water pump|PWM|5 V
-motors|||Linear actuator|Pushes and pulls|GPIO|12 V
+motors||lact12|Linear actuator 12 V|Pushes and pulls 100 mm, 1500 N|H-bridge|12 V
+motors||g928|G928 peristaltic pump|Doses liquid, 500 ml/min|PWM|12 V
+motors||acdim|AC dimmer (Sunrom 1289)|Dims a mains lamp, 256 steps|UART+GPIO|5 V
 memory||at24|AT24Cxx EEPROM|Keeps data without power|I²C|1.8–5.5 V
 memory||w25q|W25Q SPI flash|Megabytes of storage|SPI|3.3 V
 memory||sdcard|SD card|Files on a memory card|SPI|3.3 V
@@ -154,14 +160,16 @@ memory|||23LC1024 SRAM|128 KB of extra RAM|SPI|3.3–5 V
 memory|||PCF8563 RTC|Low-power clock|I²C|3.3 V
 chips||hc595|74HC595 shift register|8 more outputs|SPI|3.3–5 V
 chips||mcp3008|MCP3008 ADC|8 more analog inputs|SPI|3.3–5 V
-chips|||74HC165 shift register|8 more inputs|SPI|3.3–5 V
+chips||hc165|74HC165 shift register|8 more inputs|SPI|2–6 V
 chips|||PCF8574 I/O expander|8 pins on I²C|I²C|3.3–5 V
 chips||mcp23017|MCP23017 I/O expander|16 more pins on I²C, with interrupts|I²C|1.8–5.5 V
-chips|||ADS1115 ADC|16-bit analog inputs|I²C|3.3–5 V
+chips||ads1115|ADS1115 ADC|16-bit analog inputs|I²C|2–5.5 V
 chips||rx420|4–20 mA receiver (ADS1115)|Reads a 4–20 mA loop on I²C|I²C|5 V
+chips||tx420|4–20 mA transmitter (I²C)|Sends a value on a 4–20 mA loop|I²C|5 V
 chips||mcp4725|MCP4725 DAC|12-bit analog voltage out|I²C|2.7–5.5 V
 chips||pwm10v|PWM to 0–10 V converter|Turns a PWM into an industrial 0–10 V signal|PWM|12–30 V
 chips|||CD4051 analog mux|8 inputs to 1 pin|GPIO+Analog|3.3–5 V
+chips||cd4067|CD74HC4067 analog mux|16 inputs to 1 pin|GPIO+Analog|2–6 V
 chips|||TCA9548A I²C mux|Eight I²C buses|I²C|3.3–5 V
 chips|||Level shifter (BSS138)|3.3 V to 5 V signals|GPIO|3.3–5 V
 chips||pc817|PC817 4-channel optocoupler|Isolated inputs, 24 V to 3.3 V|GPIO|
@@ -174,8 +182,9 @@ comms|||SN65HVD230 CAN|Car and machine bus|CAN|3.3 V
 comms|||MAX3232 RS-232|PC serial port|UART|3.3–5 V
 comms|||CH340 USB to serial|Talk to a computer|UART|5 V
 comms|||nRF24L01 radio|2.4 GHz radio link|SPI|3.3 V
-comms|||LoRa SX1278 (Ra-02)|Long-range radio|SPI|3.3 V
+comms||ra02|LoRa SX1278 (Ra-02)|Long-range radio, 433 MHz|SPI|3.3 V
 comms|||SIM800L GSM|SMS and calls|UART|4 V
+comms||a7670c|A7670C 4G modem|SMS and data over LTE|UART|5–12 V
 comms|||W5500 Ethernet|Wired network|SPI|3.3 V
 power||psu5|5 V supply|For 5 V parts|Power|5 V
 power||dcsup|DC supply / battery|1–30 V source|Power|1–30 V

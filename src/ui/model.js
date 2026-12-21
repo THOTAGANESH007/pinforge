@@ -24,9 +24,10 @@ const locked=()=>run;
 function rotv(v,r){r=((r||0)%4+4)%4;return[[v[0],v[1]],[-v[1],v[0]],[-v[0],-v[1]],[v[1],-v[0]]][r]}
 function pinGeo(n){const i=n.indexOf(':'),id=n.slice(0,i),pin=n.slice(i+1);
  if(id==BID){const b=BN.find(q=>q.id==pin);return b?{p:[b.x,b.y],d:b.d}:null}
- const t=part(id);if(!t)return null;const d=D[t.type],q=d.pins[pin];if(!q)return null;const r=rotv(q,t.rot);return{p:[t.x+r[0],t.y+r[1]],d:rotv(pinDir(d,q),t.rot)}}
+ const t=part(id);if(!t)return null;const d=D[t.type],q=d.pins[pin];if(!q)return null;const r=rotv(q,t.rot);return{p:[t.x+r[0],t.y+r[1]],d:rotv(pinDir(d,q,pin),t.rot)}}
 // which way a part pin leaves the part: a pin in a header row (a neighbour 20 to the side) points out of the nearer long side, a pin in a header column out of the nearer short side; a lone pin out of the nearest edge
-function pinDir(d,q){const P=Object.values(d.pins),bx=d.box;
+// (a part with a block of pins in rows and columns, like the PCA9685's servo outputs, names the way of each pin itself: d.pdir(name))
+function pinDir(d,q,name){if(d.pdir&&name){const r=d.pdir(name);if(r)return r}const P=Object.values(d.pins),bx=d.box;
  if(P.some(o=>o[1]===q[1]&&Math.abs(o[0]-q[0])===20))return q[1]-bx[1]<=bx[1]+bx[3]-q[1]?[0,-1]:[0,1];
  if(P.some(o=>o[0]===q[0]&&Math.abs(o[1]-q[1])===20))return q[0]-bx[0]<=bx[0]+bx[2]-q[0]?[-1,0]:[1,0];
  return[[q[0]-bx[0],[-1,0]],[bx[0]+bx[2]-q[0],[1,0]],[q[1]-bx[1],[0,-1]],[bx[1]+bx[3]-q[1],[0,1]]].sort((a,b)=>a[0]-b[0])[0][1]}

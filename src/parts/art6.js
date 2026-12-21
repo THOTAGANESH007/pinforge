@@ -3,7 +3,7 @@
 // shadow, metal and plastic gradients, tinned leads, screw heads, solder pads and silkscreen. Every helper draws in the part's own coordinates;
 // u is the part's id (gradient ids must be unique on the page): a part's drawing starts with a6defs(u).
 const A6B={blue:['#2f78dc','#1b4f9f','#0c2c5c'],green:['#2f9e4c','#1b7232','#0c4119'],red:['#dc3a40','#a9171e','#5a0a0e'],black:['#2c2e33','#121316','#040405'],
- wblue:['#3d7fd0','#2459a8','#123264'],dkgreen:['#1f7a3a','#125526','#082e13']};
+ wblue:['#3d7fd0','#2459a8','#123264'],dkgreen:['#1f7a3a','#125526','#082e13'],sfred:['#f0532c','#d93b17','#7c1d08']};
 function a6defs(u){
  const lg=(id,x2,y2,st)=>`<linearGradient id="${id}${u}" x1="0" y1="0" x2="${x2}" y2="${y2}">${st.map(([o,c,a])=>`<stop offset="${o}" stop-color="${c}"${a!=null?` stop-opacity="${a}"`:''}/>`).join('')}</linearGradient>`;
  const rg=(id,st,cx,cy)=>`<radialGradient id="${id}${u}" cx="${cx||.38}" cy="${cy||.35}" r=".7">${st.map(([o,c])=>`<stop offset="${o}" stop-color="${c}"/>`).join('')}</radialGradient>`;

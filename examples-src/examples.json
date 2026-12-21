@@ -10754,5 +10754,1872 @@
         ]
       ]
     }
+  },
+  {
+    "id": "weather_station",
+    "title": "Weather and air station: cup anemometer (timer capture), SPS30 dust and ZE07-CO over UART, ADS1115, LoRa (Ra-02) to a gateway",
+    "file": "weather_station.c",
+    "baud": "115200",
+    "circuit": {
+      "parts": [
+        {
+          "id": "an1",
+          "type": "anemo",
+          "x": 420,
+          "y": 1060,
+          "attrs": {
+            "wind": "5",
+            "gust": "off"
+          }
+        },
+        {
+          "id": "sp1",
+          "type": "sps30",
+          "x": 1000,
+          "y": 440,
+          "attrs": {
+            "pm25": "12",
+            "pm10": "20"
+          }
+        },
+        {
+          "id": "ze1",
+          "type": "ze07co",
+          "x": 1100,
+          "y": 920,
+          "attrs": {
+            "co": "5"
+          }
+        },
+        {
+          "id": "ad1",
+          "type": "ads1115",
+          "x": 800,
+          "y": 660,
+          "attrs": {}
+        },
+        {
+          "id": "pot1",
+          "type": "pot",
+          "x": 780,
+          "y": 1000,
+          "attrs": {}
+        },
+        {
+          "id": "ra1",
+          "type": "ra02",
+          "x": 560,
+          "y": 260,
+          "attrs": {
+            "peer": "gateway",
+            "rssi": "-70",
+            "snr": "9"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "an1:V+",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "an1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "an1:PULSE",
+          "bluepill:PA0",
+          "green"
+        ],
+        [
+          "sp1:VDD",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "sp1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "sp1:TX",
+          "bluepill:PA3",
+          "green"
+        ],
+        [
+          "sp1:RX",
+          "bluepill:PA2",
+          "yellow"
+        ],
+        [
+          "ze1:Vin",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "ze1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "ze1:TXD",
+          "bluepill:PB11",
+          "green"
+        ],
+        [
+          "ze1:DAC",
+          "ad1:A0",
+          "orange"
+        ],
+        [
+          "ad1:VDD",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "ad1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "ad1:SCL",
+          "bluepill:PB6",
+          "blue"
+        ],
+        [
+          "ad1:SDA",
+          "bluepill:PB7",
+          "purple"
+        ],
+        [
+          "pot1:VCC",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "pot1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "pot1:SIG",
+          "ad1:A1",
+          "orange"
+        ],
+        [
+          "ra1:3V3",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "ra1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "ra1:SCK",
+          "bluepill:PA5",
+          "blue"
+        ],
+        [
+          "ra1:MISO",
+          "bluepill:PA6",
+          "green"
+        ],
+        [
+          "ra1:MOSI",
+          "bluepill:PA7",
+          "yellow"
+        ],
+        [
+          "ra1:NSS",
+          "bluepill:PA4",
+          "purple"
+        ],
+        [
+          "ra1:RST",
+          "bluepill:PB0",
+          "orange"
+        ],
+        [
+          "ra1:DIO0",
+          "bluepill:PB1",
+          "white"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "dosing_cell",
+    "title": "Dosing and motion cell: PCA9685 drives a brushless mixer (ESC + A2212) and a valve servo, G928 peristaltic pump, linear actuator lid, AC dimmer",
+    "file": "dosing_cell.c",
+    "baud": "115200",
+    "circuit": {
+      "parts": [
+        {
+          "id": "pca1",
+          "type": "pca9685",
+          "x": 470,
+          "y": 720,
+          "attrs": {
+            "addr": "0x40"
+          }
+        },
+        {
+          "id": "esc1",
+          "type": "esc30a",
+          "x": 900,
+          "y": 430,
+          "attrs": {}
+        },
+        {
+          "id": "mot1",
+          "type": "a2212",
+          "x": 1660,
+          "y": 500,
+          "attrs": {
+            "prop": "1045"
+          }
+        },
+        {
+          "id": "sv1",
+          "type": "servo",
+          "x": 760,
+          "y": 600,
+          "attrs": {
+            "min": "1000",
+            "max": "2000"
+          }
+        },
+        {
+          "id": "bat1",
+          "type": "dcsup",
+          "x": 1260,
+          "y": 640,
+          "attrs": {
+            "volts": "11.1"
+          }
+        },
+        {
+          "id": "ps5",
+          "type": "psu5",
+          "x": 300,
+          "y": 860,
+          "attrs": {}
+        },
+        {
+          "id": "pp1",
+          "type": "g928",
+          "x": 520,
+          "y": 1320,
+          "attrs": {
+            "bottle": "500"
+          }
+        },
+        {
+          "id": "q1",
+          "type": "irlz44n",
+          "x": 560,
+          "y": 1440,
+          "attrs": {}
+        },
+        {
+          "id": "ps12",
+          "type": "dcsup",
+          "x": 1040,
+          "y": 1540,
+          "attrs": {
+            "volts": "12"
+          }
+        },
+        {
+          "id": "bt1",
+          "type": "bts7960",
+          "x": 1100,
+          "y": 1180,
+          "attrs": {}
+        },
+        {
+          "id": "la1",
+          "type": "lact12",
+          "x": 1400,
+          "y": 1020,
+          "attrs": {
+            "stroke": "100",
+            "force": "200"
+          }
+        },
+        {
+          "id": "dm1",
+          "type": "acdim",
+          "x": 420,
+          "y": 1900,
+          "attrs": {
+            "volts": "230",
+            "hz": "50",
+            "load": "lamp100"
+          }
+        },
+        {
+          "id": "r1",
+          "type": "res",
+          "x": 660,
+          "y": 1500,
+          "attrs": {
+            "value": "10000"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "pca1:VCC",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "pca1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "pca1:SCL",
+          "bluepill:PB6",
+          "blue"
+        ],
+        [
+          "pca1:SDA",
+          "bluepill:PB7",
+          "purple"
+        ],
+        [
+          "pca1:V+.3",
+          "ps5:5V",
+          "red"
+        ],
+        [
+          "pca1:GND.3",
+          "ps5:GND",
+          "black"
+        ],
+        [
+          "ps5:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "esc1:SIG",
+          "pca1:PWM0",
+          "white"
+        ],
+        [
+          "esc1:GND",
+          "pca1:G0",
+          "black"
+        ],
+        [
+          "esc1:BAT+",
+          "bat1:+",
+          "red"
+        ],
+        [
+          "esc1:BAT-",
+          "bat1:-",
+          "black"
+        ],
+        [
+          "bat1:-",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "esc1:A",
+          "mot1:A",
+          "yellow"
+        ],
+        [
+          "esc1:B",
+          "mot1:B",
+          "red"
+        ],
+        [
+          "esc1:C",
+          "mot1:C",
+          "black"
+        ],
+        [
+          "sv1:GND",
+          "pca1:G1",
+          "black"
+        ],
+        [
+          "sv1:V+",
+          "pca1:V0",
+          "red"
+        ],
+        [
+          "sv1:PWM",
+          "pca1:PWM1",
+          "orange"
+        ],
+        [
+          "pp1:+",
+          "ps12:+",
+          "red"
+        ],
+        [
+          "pp1:-",
+          "q1:D",
+          "black"
+        ],
+        [
+          "q1:S",
+          "ps12:-",
+          "black"
+        ],
+        [
+          "q1:G",
+          "bluepill:PA8",
+          "green"
+        ],
+        [
+          "ps12:-",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "bt1:B+",
+          "ps12:+",
+          "red"
+        ],
+        [
+          "bt1:B-",
+          "ps12:-",
+          "black"
+        ],
+        [
+          "bt1:M+",
+          "la1:+",
+          "red"
+        ],
+        [
+          "bt1:M-",
+          "la1:-",
+          "black"
+        ],
+        [
+          "bt1:VCC",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "bt1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "bt1:R_EN",
+          "bluepill:PB12",
+          "orange"
+        ],
+        [
+          "bt1:L_EN",
+          "bt1:R_EN",
+          "orange"
+        ],
+        [
+          "bt1:RPWM",
+          "bluepill:PB13",
+          "green"
+        ],
+        [
+          "bt1:LPWM",
+          "bluepill:PB14",
+          "yellow"
+        ],
+        [
+          "dm1:5V",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "dm1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "dm1:RXI",
+          "bluepill:PA2",
+          "yellow"
+        ],
+        [
+          "r1:1",
+          "q1:G",
+          "green"
+        ],
+        [
+          "r1:2",
+          "q1:S",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "plant_alarm",
+    "title": "Plant I/O and remote alarms: 74HC165 inputs, CD74HC4067 analog mux, 4-20 mA out and read back, SMS alarms and STATUS replies (A7670C 4G)",
+    "file": "plant_alarm.c",
+    "baud": "115200",
+    "circuit": {
+      "parts": [
+        {
+          "id": "sr1",
+          "type": "hc165",
+          "x": 420,
+          "y": 330,
+          "attrs": {}
+        },
+        {
+          "id": "sw1",
+          "type": "sw",
+          "x": 430,
+          "y": 640,
+          "attrs": {}
+        },
+        {
+          "id": "sw2",
+          "type": "sw",
+          "x": 510,
+          "y": 640,
+          "attrs": {}
+        },
+        {
+          "id": "sw3",
+          "type": "sw",
+          "x": 590,
+          "y": 640,
+          "attrs": {}
+        },
+        {
+          "id": "mux1",
+          "type": "cd4067",
+          "x": 1000,
+          "y": 200,
+          "attrs": {}
+        },
+        {
+          "id": "pot1",
+          "type": "pot",
+          "x": 760,
+          "y": 160,
+          "attrs": {}
+        },
+        {
+          "id": "pot2",
+          "type": "pot",
+          "x": 760,
+          "y": 300,
+          "attrs": {}
+        },
+        {
+          "id": "pot3",
+          "type": "pot",
+          "x": 760,
+          "y": 440,
+          "attrs": {}
+        },
+        {
+          "id": "pot4",
+          "type": "pot",
+          "x": 760,
+          "y": 580,
+          "attrs": {}
+        },
+        {
+          "id": "tx1",
+          "type": "tx420",
+          "x": 560,
+          "y": 960,
+          "attrs": {
+            "addr": "GND"
+          }
+        },
+        {
+          "id": "rx1",
+          "type": "rx420",
+          "x": 1000,
+          "y": 880,
+          "attrs": {
+            "addr": "0x48",
+            "src": "loop",
+            "ma": "12",
+            "pullups": "on"
+          }
+        },
+        {
+          "id": "ps24",
+          "type": "dcsup",
+          "x": 1260,
+          "y": 1080,
+          "attrs": {
+            "volts": "24"
+          }
+        },
+        {
+          "id": "gsm1",
+          "type": "a7670c",
+          "x": 1400,
+          "y": 420,
+          "attrs": {
+            "sim": "inserted",
+            "net": "home",
+            "csq": "20",
+            "smsIn": "none",
+            "from": "+919876543210"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "sr1:VCC",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "sr1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "sr1:SER_OUT",
+          "bluepill:PB14",
+          "green"
+        ],
+        [
+          "sr1:CLK",
+          "bluepill:PB13",
+          "blue"
+        ],
+        [
+          "sr1:SH_LD",
+          "bluepill:PB12",
+          "orange"
+        ],
+        [
+          "sr1:CE",
+          "sr1:GND",
+          "black"
+        ],
+        [
+          "sr1:SER_IN",
+          "sr1:GND",
+          "black"
+        ],
+        [
+          "sr1:D",
+          "sr1:GND",
+          "black"
+        ],
+        [
+          "sr1:E",
+          "sr1:GND",
+          "black"
+        ],
+        [
+          "sr1:F",
+          "sr1:GND",
+          "black"
+        ],
+        [
+          "sr1:G",
+          "sr1:GND",
+          "black"
+        ],
+        [
+          "sr1:H",
+          "sr1:GND",
+          "black"
+        ],
+        [
+          "sw1:2",
+          "sr1:A",
+          "yellow"
+        ],
+        [
+          "sw1:1",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "sw1:3",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "sw2:2",
+          "sr1:B",
+          "yellow"
+        ],
+        [
+          "sw2:1",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "sw2:3",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "sw3:2",
+          "sr1:C",
+          "yellow"
+        ],
+        [
+          "sw3:1",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "sw3:3",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "mux1:VCC",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "mux1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "mux1:EN",
+          "mux1:GND",
+          "black"
+        ],
+        [
+          "mux1:SIG",
+          "bluepill:PA0",
+          "orange"
+        ],
+        [
+          "mux1:S0",
+          "bluepill:PA4",
+          "blue"
+        ],
+        [
+          "mux1:S1",
+          "bluepill:PA5",
+          "blue"
+        ],
+        [
+          "mux1:S2",
+          "bluepill:PA6",
+          "blue"
+        ],
+        [
+          "mux1:S3",
+          "bluepill:PA7",
+          "blue"
+        ],
+        [
+          "pot1:SIG",
+          "mux1:C0",
+          "orange"
+        ],
+        [
+          "pot2:SIG",
+          "mux1:C1",
+          "orange"
+        ],
+        [
+          "pot3:SIG",
+          "mux1:C2",
+          "orange"
+        ],
+        [
+          "pot4:SIG",
+          "mux1:C3",
+          "orange"
+        ],
+        [
+          "pot1:VCC",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "pot1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "pot2:VCC",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "pot2:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "pot3:VCC",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "pot3:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "pot4:VCC",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "pot4:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "tx1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "tx1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "tx1:SCL",
+          "bluepill:PB6",
+          "blue"
+        ],
+        [
+          "tx1:SDA",
+          "bluepill:PB7",
+          "purple"
+        ],
+        [
+          "rx1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "rx1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "rx1:SCL",
+          "tx1:SCL.2",
+          "blue"
+        ],
+        [
+          "rx1:SDA",
+          "tx1:SDA.2",
+          "purple"
+        ],
+        [
+          "ps24:+",
+          "tx1:LOOP+",
+          "red"
+        ],
+        [
+          "tx1:LOOP-",
+          "rx1:IN",
+          "yellow"
+        ],
+        [
+          "rx1:LG",
+          "ps24:-",
+          "black"
+        ],
+        [
+          "ps24:-",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "gsm1:VIN",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "gsm1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "gsm1:TXD",
+          "bluepill:PA3",
+          "green"
+        ],
+        [
+          "gsm1:RXD",
+          "bluepill:PA2",
+          "yellow"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_weather_station",
+    "title": "LPC1768 weather and air station: anemometer (timer capture), SPS30 and ZE07-CO (UART), ADS1115 (I2C), Ra-02 LoRa (SSP1)",
+    "file": "lpc_weather_station.c",
+    "board": "lpc1768",
+    "baud": "115200",
+    "circuit": {
+      "parts": [
+        {
+          "id": "an1",
+          "type": "anemo",
+          "x": 620,
+          "y": 1220,
+          "attrs": {
+            "wind": "5",
+            "gust": "off"
+          }
+        },
+        {
+          "id": "sp1",
+          "type": "sps30",
+          "x": 1200,
+          "y": 600,
+          "attrs": {
+            "pm25": "12",
+            "pm10": "20"
+          }
+        },
+        {
+          "id": "ze1",
+          "type": "ze07co",
+          "x": 1300,
+          "y": 1080,
+          "attrs": {
+            "co": "5"
+          }
+        },
+        {
+          "id": "ad1",
+          "type": "ads1115",
+          "x": 1000,
+          "y": 820,
+          "attrs": {}
+        },
+        {
+          "id": "pot1",
+          "type": "pot",
+          "x": 980,
+          "y": 1160,
+          "attrs": {}
+        },
+        {
+          "id": "ra1",
+          "type": "ra02",
+          "x": 760,
+          "y": 420,
+          "attrs": {
+            "peer": "gateway",
+            "rssi": "-70",
+            "snr": "9"
+          }
+        },
+        {
+          "id": "psu2",
+          "type": "psu5",
+          "x": 500,
+          "y": 1460,
+          "attrs": {}
+        }
+      ],
+      "wires": [
+        [
+          "an1:V+",
+          "psu2:5V",
+          "red"
+        ],
+        [
+          "an1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "an1:PULSE",
+          "lpc1768:P0.4",
+          "green"
+        ],
+        [
+          "sp1:VDD",
+          "psu2:5V",
+          "red"
+        ],
+        [
+          "sp1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "sp1:TX",
+          "lpc1768:P0.11",
+          "green"
+        ],
+        [
+          "sp1:RX",
+          "lpc1768:P0.10",
+          "yellow"
+        ],
+        [
+          "ze1:Vin",
+          "psu2:5V",
+          "red"
+        ],
+        [
+          "ze1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "ze1:TXD",
+          "lpc1768:P0.1",
+          "green"
+        ],
+        [
+          "ze1:DAC",
+          "ad1:A0",
+          "orange"
+        ],
+        [
+          "ad1:VDD",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "ad1:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "ad1:SCL",
+          "lpc1768:P0.20",
+          "blue"
+        ],
+        [
+          "ad1:SDA",
+          "lpc1768:P0.19",
+          "purple"
+        ],
+        [
+          "pot1:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "pot1:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "pot1:SIG",
+          "ad1:A1",
+          "orange"
+        ],
+        [
+          "ra1:3V3",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "ra1:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "ra1:SCK",
+          "lpc1768:P0.7",
+          "blue"
+        ],
+        [
+          "ra1:MISO",
+          "lpc1768:P0.8",
+          "green"
+        ],
+        [
+          "ra1:MOSI",
+          "lpc1768:P0.9",
+          "yellow"
+        ],
+        [
+          "ra1:NSS",
+          "lpc1768:P0.6",
+          "purple"
+        ],
+        [
+          "ra1:RST",
+          "lpc1768:P2.0",
+          "orange"
+        ],
+        [
+          "ra1:DIO0",
+          "lpc1768:P2.1",
+          "white"
+        ],
+        [
+          "psu2:GND",
+          "lpc1768:GND.3",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_dosing_cell",
+    "title": "LPC1768 dosing and motion cell: PCA9685 (ESC + A2212 mixer, valve servo), G928 pump on PWM1, linear actuator, AC dimmer",
+    "file": "lpc_dosing_cell.c",
+    "board": "lpc1768",
+    "baud": "115200",
+    "circuit": {
+      "parts": [
+        {
+          "id": "pca1",
+          "type": "pca9685",
+          "x": 670,
+          "y": 880,
+          "attrs": {
+            "addr": "0x40"
+          }
+        },
+        {
+          "id": "esc1",
+          "type": "esc30a",
+          "x": 1100,
+          "y": 590,
+          "attrs": {}
+        },
+        {
+          "id": "mot1",
+          "type": "a2212",
+          "x": 1860,
+          "y": 660,
+          "attrs": {
+            "prop": "1045"
+          }
+        },
+        {
+          "id": "sv1",
+          "type": "servo",
+          "x": 960,
+          "y": 760,
+          "attrs": {
+            "min": "1000",
+            "max": "2000"
+          }
+        },
+        {
+          "id": "bat1",
+          "type": "dcsup",
+          "x": 1460,
+          "y": 800,
+          "attrs": {
+            "volts": "11.1"
+          }
+        },
+        {
+          "id": "ps5",
+          "type": "psu5",
+          "x": 500,
+          "y": 1020,
+          "attrs": {}
+        },
+        {
+          "id": "pp1",
+          "type": "g928",
+          "x": 720,
+          "y": 1480,
+          "attrs": {
+            "bottle": "500"
+          }
+        },
+        {
+          "id": "q1",
+          "type": "irlz44n",
+          "x": 760,
+          "y": 1600,
+          "attrs": {}
+        },
+        {
+          "id": "ps12",
+          "type": "dcsup",
+          "x": 1240,
+          "y": 1700,
+          "attrs": {
+            "volts": "12"
+          }
+        },
+        {
+          "id": "bt1",
+          "type": "bts7960",
+          "x": 1300,
+          "y": 1340,
+          "attrs": {}
+        },
+        {
+          "id": "la1",
+          "type": "lact12",
+          "x": 1600,
+          "y": 1180,
+          "attrs": {
+            "stroke": "100",
+            "force": "200"
+          }
+        },
+        {
+          "id": "dm1",
+          "type": "acdim",
+          "x": 620,
+          "y": 2060,
+          "attrs": {
+            "volts": "230",
+            "hz": "50",
+            "load": "lamp100"
+          }
+        },
+        {
+          "id": "r1",
+          "type": "res",
+          "x": 860,
+          "y": 1660,
+          "attrs": {
+            "value": "10000"
+          }
+        },
+        {
+          "id": "psu2",
+          "type": "psu5",
+          "x": 320,
+          "y": 1780,
+          "attrs": {}
+        }
+      ],
+      "wires": [
+        [
+          "pca1:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "pca1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "pca1:SCL",
+          "lpc1768:P0.20",
+          "blue"
+        ],
+        [
+          "pca1:SDA",
+          "lpc1768:P0.19",
+          "purple"
+        ],
+        [
+          "pca1:V+.3",
+          "ps5:5V",
+          "red"
+        ],
+        [
+          "pca1:GND.3",
+          "ps5:GND",
+          "black"
+        ],
+        [
+          "ps5:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "esc1:SIG",
+          "pca1:PWM0",
+          "white"
+        ],
+        [
+          "esc1:GND",
+          "pca1:G0",
+          "black"
+        ],
+        [
+          "esc1:BAT+",
+          "bat1:+",
+          "red"
+        ],
+        [
+          "esc1:BAT-",
+          "bat1:-",
+          "black"
+        ],
+        [
+          "bat1:-",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "esc1:A",
+          "mot1:A",
+          "yellow"
+        ],
+        [
+          "esc1:B",
+          "mot1:B",
+          "red"
+        ],
+        [
+          "esc1:C",
+          "mot1:C",
+          "black"
+        ],
+        [
+          "sv1:GND",
+          "pca1:G1",
+          "black"
+        ],
+        [
+          "sv1:V+",
+          "pca1:V0",
+          "red"
+        ],
+        [
+          "sv1:PWM",
+          "pca1:PWM1",
+          "orange"
+        ],
+        [
+          "pp1:+",
+          "ps12:+",
+          "red"
+        ],
+        [
+          "pp1:-",
+          "q1:D",
+          "black"
+        ],
+        [
+          "q1:S",
+          "ps12:-",
+          "black"
+        ],
+        [
+          "q1:G",
+          "lpc1768:P2.0",
+          "green"
+        ],
+        [
+          "ps12:-",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "bt1:B+",
+          "ps12:+",
+          "red"
+        ],
+        [
+          "bt1:B-",
+          "ps12:-",
+          "black"
+        ],
+        [
+          "bt1:M+",
+          "la1:+",
+          "red"
+        ],
+        [
+          "bt1:M-",
+          "la1:-",
+          "black"
+        ],
+        [
+          "bt1:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "bt1:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "bt1:R_EN",
+          "lpc1768:P2.2",
+          "orange"
+        ],
+        [
+          "bt1:L_EN",
+          "bt1:R_EN",
+          "orange"
+        ],
+        [
+          "bt1:RPWM",
+          "lpc1768:P2.3",
+          "green"
+        ],
+        [
+          "bt1:LPWM",
+          "lpc1768:P2.4",
+          "yellow"
+        ],
+        [
+          "dm1:5V",
+          "psu2:5V",
+          "red"
+        ],
+        [
+          "dm1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "dm1:RXI",
+          "lpc1768:P0.10",
+          "yellow"
+        ],
+        [
+          "r1:1",
+          "q1:G",
+          "green"
+        ],
+        [
+          "r1:2",
+          "q1:S",
+          "black"
+        ],
+        [
+          "psu2:GND",
+          "lpc1768:GND.3",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_plant_alarm",
+    "title": "LPC1768 plant I/O and remote alarms: 74HC165 (SSP1), CD74HC4067 + ADC, 4-20 mA out and back, SMS alarms (A7670C)",
+    "file": "lpc_plant_alarm.c",
+    "board": "lpc1768",
+    "baud": "115200",
+    "circuit": {
+      "parts": [
+        {
+          "id": "sr1",
+          "type": "hc165",
+          "x": 620,
+          "y": 490,
+          "attrs": {}
+        },
+        {
+          "id": "sw1",
+          "type": "sw",
+          "x": 630,
+          "y": 800,
+          "attrs": {}
+        },
+        {
+          "id": "sw2",
+          "type": "sw",
+          "x": 710,
+          "y": 800,
+          "attrs": {}
+        },
+        {
+          "id": "sw3",
+          "type": "sw",
+          "x": 790,
+          "y": 800,
+          "attrs": {}
+        },
+        {
+          "id": "mux1",
+          "type": "cd4067",
+          "x": 1200,
+          "y": 360,
+          "attrs": {}
+        },
+        {
+          "id": "pot1",
+          "type": "pot",
+          "x": 960,
+          "y": 320,
+          "attrs": {}
+        },
+        {
+          "id": "pot2",
+          "type": "pot",
+          "x": 960,
+          "y": 460,
+          "attrs": {}
+        },
+        {
+          "id": "pot3",
+          "type": "pot",
+          "x": 960,
+          "y": 600,
+          "attrs": {}
+        },
+        {
+          "id": "pot4",
+          "type": "pot",
+          "x": 960,
+          "y": 740,
+          "attrs": {}
+        },
+        {
+          "id": "tx1",
+          "type": "tx420",
+          "x": 760,
+          "y": 1120,
+          "attrs": {
+            "addr": "GND"
+          }
+        },
+        {
+          "id": "rx1",
+          "type": "rx420",
+          "x": 1200,
+          "y": 1040,
+          "attrs": {
+            "addr": "0x48",
+            "src": "loop",
+            "ma": "12",
+            "pullups": "on"
+          }
+        },
+        {
+          "id": "ps24",
+          "type": "dcsup",
+          "x": 1460,
+          "y": 1240,
+          "attrs": {
+            "volts": "24"
+          }
+        },
+        {
+          "id": "gsm1",
+          "type": "a7670c",
+          "x": 1600,
+          "y": 580,
+          "attrs": {
+            "sim": "inserted",
+            "net": "home",
+            "csq": "20",
+            "smsIn": "none",
+            "from": "+919876543210"
+          }
+        },
+        {
+          "id": "psu2",
+          "type": "psu5",
+          "x": 1400,
+          "y": 1360,
+          "attrs": {}
+        }
+      ],
+      "wires": [
+        [
+          "sr1:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "sr1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "sr1:SER_OUT",
+          "lpc1768:P0.8",
+          "green"
+        ],
+        [
+          "sr1:CLK",
+          "lpc1768:P0.7",
+          "blue"
+        ],
+        [
+          "sr1:SH_LD",
+          "lpc1768:P0.6",
+          "orange"
+        ],
+        [
+          "sr1:CE",
+          "sr1:GND",
+          "black"
+        ],
+        [
+          "sr1:SER_IN",
+          "sr1:GND",
+          "black"
+        ],
+        [
+          "sr1:D",
+          "sr1:GND",
+          "black"
+        ],
+        [
+          "sr1:E",
+          "sr1:GND",
+          "black"
+        ],
+        [
+          "sr1:F",
+          "sr1:GND",
+          "black"
+        ],
+        [
+          "sr1:G",
+          "sr1:GND",
+          "black"
+        ],
+        [
+          "sr1:H",
+          "sr1:GND",
+          "black"
+        ],
+        [
+          "sw1:2",
+          "sr1:A",
+          "yellow"
+        ],
+        [
+          "sw1:1",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "sw1:3",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "sw2:2",
+          "sr1:B",
+          "yellow"
+        ],
+        [
+          "sw2:1",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "sw2:3",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "sw3:2",
+          "sr1:C",
+          "yellow"
+        ],
+        [
+          "sw3:1",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "sw3:3",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "mux1:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "mux1:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "mux1:EN",
+          "mux1:GND",
+          "black"
+        ],
+        [
+          "mux1:SIG",
+          "lpc1768:P0.23",
+          "orange"
+        ],
+        [
+          "mux1:S0",
+          "lpc1768:P2.2",
+          "blue"
+        ],
+        [
+          "mux1:S1",
+          "lpc1768:P2.3",
+          "blue"
+        ],
+        [
+          "mux1:S2",
+          "lpc1768:P2.4",
+          "blue"
+        ],
+        [
+          "mux1:S3",
+          "lpc1768:P2.5",
+          "blue"
+        ],
+        [
+          "pot1:SIG",
+          "mux1:C0",
+          "orange"
+        ],
+        [
+          "pot2:SIG",
+          "mux1:C1",
+          "orange"
+        ],
+        [
+          "pot3:SIG",
+          "mux1:C2",
+          "orange"
+        ],
+        [
+          "pot4:SIG",
+          "mux1:C3",
+          "orange"
+        ],
+        [
+          "pot1:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "pot1:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "pot2:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "pot2:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "pot3:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "pot3:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "pot4:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "pot4:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "tx1:VCC",
+          "psu2:5V",
+          "red"
+        ],
+        [
+          "tx1:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "tx1:SCL",
+          "lpc1768:P0.20",
+          "blue"
+        ],
+        [
+          "tx1:SDA",
+          "lpc1768:P0.19",
+          "purple"
+        ],
+        [
+          "rx1:VCC",
+          "psu2:5V",
+          "red"
+        ],
+        [
+          "rx1:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "rx1:SCL",
+          "tx1:SCL.2",
+          "blue"
+        ],
+        [
+          "rx1:SDA",
+          "tx1:SDA.2",
+          "purple"
+        ],
+        [
+          "ps24:+",
+          "tx1:LOOP+",
+          "red"
+        ],
+        [
+          "tx1:LOOP-",
+          "rx1:IN",
+          "yellow"
+        ],
+        [
+          "rx1:LG",
+          "ps24:-",
+          "black"
+        ],
+        [
+          "ps24:-",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "gsm1:VIN",
+          "psu2:5V",
+          "red"
+        ],
+        [
+          "gsm1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "gsm1:TXD",
+          "lpc1768:P0.11",
+          "green"
+        ],
+        [
+          "gsm1:RXD",
+          "lpc1768:P0.10",
+          "yellow"
+        ],
+        [
+          "psu2:GND",
+          "lpc1768:GND.3",
+          "black"
+        ]
+      ]
+    }
   }
 ]

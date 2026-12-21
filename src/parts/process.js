@@ -165,7 +165,7 @@ regSensor('ptx420',{name:'Pressure transmitter 0-10 bar (4-20 mA)',vmin:0,vmax:9
 //   jumpers as the ADDR pin; on-board pull-ups 4.7 k to +5 V; the comparator's ALERT pin is not brought out; no noise.
 const ADS_FS=[6.144,4.096,2.048,1.024,0.512,0.256,0.256,0.256],ADS_DR=[8,16,32,64,128,250,475,860],RX_VMA=0.1005;
 const rxAddr=p=>({'0x48':0x48,'0x49':0x49,'0x4A':0x4A,'0x4B':0x4B})[(p.attrs||{}).addr]||0x48;
-function rxMa(p){const f=netCache().f,tx=parts.find(q=>q.type=='ptx420'&&f(q.id+':-')===f(p.id+':IN'));
+function rxMa(p){const f=netCache().f,tx=parts.find(q=>(q.type=='ptx420'&&f(q.id+':-')===f(p.id+':IN'))||(q.type=='tx420'&&f(q.id+':LOOP-')===f(p.id+':IN')));
  if(tx)return devOf(tx).ma||0;return (p.attrs||{}).src=='test'?Math.max(0,sv(p,'ma',12)):0}
 function adsCode(p,st){const cfg=st.cfg,mux=(cfg>>12)&7,fs=ADS_FS[(cfg>>9)&7],ain0=rxMa(p)*RX_VMA;
  const v=mux==0||mux==1||mux==2||mux==4?ain0:mux==3||mux==5||mux==6||mux==7?0:0;   // AIN0 against AIN1 / AIN3 / GND, or the other inputs (0 V)
@@ -193,7 +193,7 @@ const rxSpec={name:'4-20 mA receiver (ADS1115)',vmin:4.5,vmax:5.5,vabs:7,pull:47
   const b=(st.rd++&1)?v&255:(v>>8)&255;return b},
  stop(p,st,t){adsSync(p,st,t)},
  tick(p,st,t){const pw=devPower(p);if(!pw.on)return;adsSync(p,st,t);const ma=rxMa(p);
-  if(ma>0&&ma<3.8&&(p.attrs||{}).src!='test')mwarn(p,st,'low','the loop current is '+ma.toFixed(2)+' mA, below 4 mA: a broken wire or an unpowered transmitter.')},
+  if(ma>0&&ma<3.8&&(p.attrs||{}).src!='test'){if(st.lowT==null)st.lowT=t}else st.lowT=null;if(st.lowT!=null&&t-st.lowT>1)mwarn(p,st,'low','the loop current is '+ma.toFixed(2)+' mA, below 4 mA: a broken wire or an unpowered transmitter.')},
  moving:(p,st)=>false,
  ins:p=>`<span>I²C address (jumpers)</span>${svSel(p,'addr',[['0x48','48h (as delivered)'],['0x49','49h'],['0x4A','4Ah'],['0x4B','4Bh']],'0x48')}<span>current from</span>${svSel(p,'src',[['loop','the transmitter on IN'],['test','the test value below']],'loop')}`
   +numIn(p,'ma','test current',0,25,0.01,12,'mA')

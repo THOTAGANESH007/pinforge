@@ -33,7 +33,57 @@ const PRACTICE_META=[
  {id:'pr-process',n:20,title:'Watchdog-protected tank controller',topic:'Watchdog and power',diff:'Hard'},
  {id:'pr-eeprom',n:21,title:'Save a message in an I2C EEPROM',topic:'I2C',diff:'Hard'},
  {id:'pr-flash-log',n:22,title:'Rewrite a record in SPI flash',topic:'SPI',diff:'Hard'},
- {id:'pr-encoder',n:23,title:'A volume knob from a bouncing rotary encoder',topic:'Interrupts',diff:'Medium'}];
+ {id:'pr-encoder',n:23,title:'A volume knob from a bouncing rotary encoder',topic:'Interrupts',diff:'Medium'},
+ {id:'pr-c-popcount',n:24,title:'Count the set bits',topic:'Bits and bytes',diff:'Easy'},
+ {id:'pr-c-pow2',n:25,title:'Is it a power of two?',topic:'Bits and bytes',diff:'Easy'},
+ {id:'pr-c-bitops',n:26,title:'Set, clear, toggle and test a bit',topic:'Bits and bytes',diff:'Easy'},
+ {id:'pr-c-swap32',n:27,title:'Swap the byte order (endianness)',topic:'Bits and bytes',diff:'Easy'},
+ {id:'pr-c-revbits',n:28,title:'Reverse the bits of a word',topic:'Bits and bytes',diff:'Easy'},
+ {id:'pr-c-nibbles',n:29,title:'Swap the nibbles of a byte',topic:'Bits and bytes',diff:'Easy'},
+ {id:'pr-c-atoi',n:30,title:'Text to a number (atoi)',topic:'Strings and parsing',diff:'Easy'},
+ {id:'pr-c-itoa',n:31,title:'A number to text (itoa)',topic:'Strings and parsing',diff:'Easy'},
+ {id:'pr-c-strrev',n:32,title:'Reverse a string in place',topic:'Strings and parsing',diff:'Easy'},
+ {id:'pr-c-palindrome',n:33,title:'Is it a palindrome?',topic:'Strings and parsing',diff:'Easy'},
+ {id:'pr-c-bitfield',n:34,title:'Read and write a register bit field',topic:'Bits and bytes',diff:'Medium'},
+ {id:'pr-c-bcd',n:35,title:'Binary to BCD and back',topic:'Bits and bytes',diff:'Medium'},
+ {id:'pr-c-ringbuf',n:36,title:'A ring buffer (circular FIFO)',topic:'Data structures',diff:'Medium'},
+ {id:'pr-c-crc8',n:37,title:'CRC-8 of a message',topic:'Checksums and framing',diff:'Medium'},
+ {id:'pr-c-crc16',n:38,title:'CRC-16 of a Modbus frame',topic:'Checksums and framing',diff:'Medium'},
+ {id:'pr-c-debounce',n:39,title:'Debounce a switch in software',topic:'Algorithms and control',diff:'Medium'},
+ {id:'pr-c-movavg',n:40,title:'A moving average of 4 samples',topic:'Algorithms and control',diff:'Medium'},
+ {id:'pr-c-isqrt',n:41,title:'Integer square root',topic:'Algorithms and control',diff:'Medium'},
+ {id:'pr-c-cmdparse',n:42,title:'Parse commands from a terminal',topic:'Strings and parsing',diff:'Medium'},
+ {id:'pr-c-q15',n:43,title:'Fixed-point multiply (Q15)',topic:'Algorithms and control',diff:'Medium'},
+ {id:'pr-c-fsm',n:44,title:'A traffic-light state machine',topic:'Algorithms and control',diff:'Medium'},
+ {id:'pr-c-slip',n:45,title:'Frame a packet with SLIP',topic:'Checksums and framing',diff:'Hard'},
+ {id:'pr-c-printf',n:46,title:'A small sprintf',topic:'Strings and parsing',diff:'Hard'},
+ {id:'pr-c-pid',n:47,title:'One step of a PID controller in integers',topic:'Algorithms and control',diff:'Hard'},
+ {id:'pr-c-pool',n:48,title:'A fixed-block memory pool',topic:'Data structures',diff:'Hard'},
+ {id:'pr-running-light',n:49,title:'A running light on four LEDs',topic:'GPIO',diff:'Easy'},
+ {id:'pr-sos',n:50,title:'SOS in Morse code',topic:'GPIO',diff:'Easy'},
+ {id:'pr-rgb',n:51,title:'Mix a colour on an RGB LED',topic:'PWM',diff:'Easy'},
+ {id:'pr-tone',n:52,title:'A 300 ms beep',topic:'PWM',diff:'Easy'},
+ {id:'pr-heartbeat',n:53,title:'A heartbeat LED',topic:'Timers',diff:'Easy'},
+ {id:'pr-adc-avg',n:54,title:'Average a noisy ADC input',topic:'ADC and DAC',diff:'Easy'},
+ {id:'pr-pot-led',n:55,title:'A knob sets the LED brightness',topic:'ADC and DAC',diff:'Easy'},
+ {id:'pr-isr-count',n:56,title:'Count presses in an interrupt (volatile)',topic:'Interrupts',diff:'Easy'},
+ {id:'pr-hexdump',n:57,title:'A hex dump of the flash',topic:'UART',diff:'Easy'},
+ {id:'pr-lux',n:58,title:'Read a light sensor on I2C',topic:'I2C',diff:'Easy'},
+ {id:'pr-long-press',n:59,title:'Short press and long press',topic:'GPIO',diff:'Medium'},
+ {id:'pr-stopwatch',n:60,title:'A stopwatch on a button',topic:'Timers',diff:'Medium'},
+ {id:'pr-freq-meter',n:61,title:'Measure a frequency with input capture',topic:'Timers',diff:'Medium'},
+ {id:'pr-oneshot',n:62,title:'An exact 2 ms pulse from a timer',topic:'Timers',diff:'Medium'},
+ {id:'pr-breathe',n:63,title:'A breathing LED',topic:'PWM',diff:'Medium'},
+ {id:'pr-hysteresis',n:64,title:'A thermostat with hysteresis',topic:'ADC and DAC',diff:'Medium'},
+ {id:'pr-i2c-scan',n:65,title:'Scan the I2C bus',topic:'I2C',diff:'Medium'},
+ {id:'pr-rtc',n:66,title:'Set and read a real-time clock (BCD)',topic:'I2C',diff:'Medium'},
+ {id:'pr-595',n:67,title:'A binary counter on a 74HC595',topic:'SPI',diff:'Medium'},
+ {id:'pr-uart-rx-irq',n:68,title:'Receive by interrupt into a ring buffer',topic:'UART',diff:'Medium'},
+ {id:'pr-adc-scan',n:69,title:'Read three ADC channels',topic:'ADC and DAC',diff:'Medium'},
+ {id:'pr-modbus',n:70,title:'A Modbus RTU slave',topic:'UART',diff:'Hard'},
+ {id:'pr-irq-priority',n:71,title:'Interrupt priorities',topic:'Interrupts',diff:'Hard'},
+ {id:'pr-uart-dma',n:72,title:'Send over the UART by DMA',topic:'UART',diff:'Hard'},
+ {id:'pr-scheduler',n:73,title:'A cooperative task scheduler',topic:'Timers',diff:'Hard'}];
 
 // --- small helpers shared by the checks
 const prBtn=(b,presses)=>{const f=t=>pbButton(t,presses);f.next=t=>pbButtonNext(t,presses);return{[PRB[b].btn]:f}};
@@ -1016,6 +1066,598 @@ function prCourseLab(id,from,lesson,module,title,kind){const S=PROBLEMS[from],P=
  ['bp-9-8','pr-cli','9.8','usart','A command line','Module test'],['bp-10-8','pr-weather','10.8','i2c','Weather station','Module test'],['bp-11-7','pr-tft','11.7','spi','TFT colour bars','Module test'],
  ['bp-13-7','pr-hang','13.7','rtc-power','Recover from a hang','Module test'],['bp-15-5','pr-process','15.5','projects','Final test: watchdog-protected tank controller','Final test']]
  .forEach(([id,base,n,mod,t,k])=>prCourseLab(id,base+'--bluepill',n,mod,t,k));
+
+// ================= Embedded C interview problems (21 Dec 2026) =================
+// The judge sends one test per line over the serial port; the program reads it, calls the student's function and sends the answer back on
+// a line of its own. The same function is written on either board: only the serial port code around it differs (prCStarter). The answers
+// are checked line by line (prCChecks); the reference solutions (src/problems/<id>.c) are made by tools/gen-practice-c.js from the same
+// template with the solution's function bodies.
+const prCIo=b=>b==='lpc1768'?{head:'#include "lpc17xx.h"',port:'UART0 (P0.2 TX, P0.3 RX), 9600 baud',
+ init:`static void uart_init(void) {
+    LPC_PINCON->PINSEL0 = (LPC_PINCON->PINSEL0 & ~(0xFu << 4)) | (1u << 4) | (1u << 6);   /* P0.2 TXD0, P0.3 RXD0 */
+    LPC_UART0->LCR = 0x83; LPC_UART0->DLL = 6; LPC_UART0->DLM = 0; LPC_UART0->FDR = (12u << 4) | 1u; LPC_UART0->LCR = 0x03; LPC_UART0->FCR = 7;
+}
+static void uart_putc(char c) { while (!(LPC_UART0->LSR & 0x20)); LPC_UART0->THR = c; }
+static char uart_getc(void) { while (!(LPC_UART0->LSR & 0x01)); return (char)LPC_UART0->RBR; }`}
+ :{head:'#include "stm32f1.h"',port:'USART1 (PA9 TX, PA10 RX), 115200 baud',
+ init:`static void uart_init(void) {
+    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_USART1EN;
+    gpio_cfg(GPIOA, 9, GPIO_AF_PP_2MHZ);
+    USART1->BRR = 69; USART1->CR1 = (1u << 13) | (1u << 3) | (1u << 2);
+}
+static void uart_putc(char c) { while (!(USART1->SR & 0x80)); USART1->DR = c; }
+static char uart_getc(void) { while (!(USART1->SR & 0x20)); return (char)USART1->DR; }`};
+// the template: the serial helpers, the student's part between the marks, the test loop
+function prCStarter(b,c,body){const io=prCIo(b);return `#include <stdint.h>
+${io.head}
+
+/* ${c.title}: ${c.brief}
+   The judge sends one test per line on ${io.port}; main() reads it, calls your code and sends the answer back.
+   Write only the part between the two marks. */
+${io.init}
+static inline void put_s(const char *s) { while (*s) uart_putc(*s++); }
+static inline void put_u(uint32_t v) { char b[11]; int i = 0; do { b[i++] = (char)('0' + v % 10); v /= 10; } while (v); while (i) uart_putc(b[--i]); }
+static inline void put_i(int32_t v) { if (v < 0) { uart_putc('-'); put_u(0u - (uint32_t)v); } else put_u((uint32_t)v); }
+static inline void put_x(uint32_t v, int digits) { put_s("0x"); for (int i = digits - 1; i >= 0; i--) uart_putc("0123456789ABCDEF"[(v >> (4 * i)) & 15]); }
+static inline void read_line(char *s, int max) {         /* one line, without its \\r / \\n; empty lines are skipped */
+    int n = 0;
+    for (;;) { char c = uart_getc(); if (c == '\\r' || c == '\\n') { if (n) break; continue; } if (n < max - 1) s[n++] = c; }
+    s[n] = 0;
+}
+static inline uint32_t num(const char **p) {             /* the next number on the line: decimal, -decimal or 0x hex */
+    const char *s = *p; while (*s == ' ') s++;
+    int neg = 0; if (*s == '-') { neg = 1; s++; }
+    uint32_t v = 0;
+    if (s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) { s += 2; for (;;) { char c = *s; int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; if (d < 0) break; v = v * 16 + (uint32_t)d; s++; } }
+    else while (*s >= '0' && *s <= '9') v = v * 10 + (uint32_t)(*s++ - '0');
+    *p = s; return neg ? 0u - v : v;
+}
+${c.top?c.top+'\n':''}
+/* ======================= your code ======================= */
+${body}
+/* ========================================================== */
+
+int main(void) {
+    uart_init();
+    char ln[96];
+    for (;;) {
+        read_line(ln, sizeof ln);
+        const char *p = ln; (void)p;
+${c.main}
+        put_s("\\r\\n");
+    }
+}
+`}
+// the checks: the i-th answer line belongs to the i-th test; one check for each group of tests
+function prCChecks(c){const T=c.tests;return c.groups.map(([t,from,to])=>({t,f:H=>{const L=H.ser.split('\n');
+ for(let i=from;i<to;i++){const got=L[i]==null?null:L[i].replace(/\r/g,''),[inp,want]=T[i];
+  if(got==null)return i===0&&!H.ser?'Nothing came back on the serial port.':`No answer came back for "${inp}" (test ${i+1}).`;
+  if(got!==want)return `For "${inp}" your code gave "${got}"; the answer is "${want}".`}return true}}))}
+const PR_C={};   // the problems' definitions (tools/gen-practice-c.js makes the solutions from them)
+function prCDefine(base,c){PR_C[base]=c;prDefine(base,BOTH,b=>{const B=PRB[b],n=c.tests.length,typed=[];let t=0.05;
+ for(const [inp] of c.tests){typed.push([t,inp+'\r']);t+=(inp.length+1)*0.0011+(b==='lpc1768'?0.05:0.012)+(c.slow||0)}
+ return{pins:[['Serial',B.tx+' / '+B.rx+', '+B.baud+' baud']],text:c.text,steps:c.steps,hints:c.hints,expect:c.tests.slice(0,3).map(x=>x[1]).join('\n'),
+  circuit:{parts:[],wires:[]},run:{tmax:t+0.1,type:typed},starter:prCStarter(b,c,c.starter),checks:prCChecks(c)}})}
+
+// ---------- 24. Count the set bits
+prCDefine('pr-c-popcount',{title:'Count the set bits',brief:'how many bits of x are 1.',
+ text:'Write <code>int popcount(uint32_t x)</code>: how many of the 32 bits of x are 1. Interviewers like the trick that clears the lowest set bit: <code>x &amp;= x - 1</code>.',
+ steps:['Loop while x is not 0.','Each pass, clear the lowest 1 bit with x &amp;= x - 1 and count the pass.'],hints:['x - 1 turns the lowest 1 into 0 and the 0s below it into 1s, so x &amp; (x - 1) drops exactly one bit.','Shifting right 32 times also works, but takes 32 passes every time.'],
+ starter:'int popcount(uint32_t x) {\n    /* TODO: count the 1 bits of x */\n    return 0;\n}',main:'        put_i(popcount(num(&p)));',
+ tests:[['0','0'],['1','1'],['0xFF','8'],['0x80000000','1'],['0xFFFFFFFF','32'],['0x12345678','13'],['0xF0F0F0F0','16']],groups:[['0, 1 and 0xFF',0,3],['The top bit and all 32 bits',3,5],['Any pattern',5,7]]});
+// ---------- 25. Is it a power of two?
+prCDefine('pr-c-pow2',{title:'Is it a power of two?',brief:'1 if x is a power of two, else 0.',
+ text:'Write <code>int is_pow2(uint32_t x)</code>: 1 when x is a power of two (1, 2, 4, … 2<sup>31</sup>), 0 otherwise. Zero is not a power of two. One line of C is enough.',
+ steps:['A power of two has exactly one 1 bit.','x &amp; (x - 1) clears the lowest 1 bit: the result is 0 only when there was one bit.','Treat 0 on its own.'],hints:['0 &amp; (0 - 1) is 0 too, so 0 needs its own test.'],
+ starter:'int is_pow2(uint32_t x) {\n    /* TODO */\n    return 0;\n}',main:'        put_i(is_pow2(num(&p)));',
+ tests:[['1','1'],['2','1'],['1024','1'],['0x80000000','1'],['0','0'],['3','0'],['6','0'],['0x80000001','0']],groups:[['Powers of two give 1',0,4],['Zero gives 0',4,5],['Other numbers give 0',5,8]]});
+// ---------- 26. Set, clear, toggle and test a bit
+prCDefine('pr-c-bitops',{title:'Set, clear, toggle and test a bit',brief:'the register tricks: OR, AND NOT, XOR and AND with 1u << n.',
+ text:'Write <code>uint32_t bit_op(uint32_t v, char op, int n)</code> for bit n (0-31) of v: <code>S</code> sets it, <code>C</code> clears it, <code>T</code> toggles it, <code>G</code> returns the bit itself (0 or 1). The judge sends <code>S 0x0F 4</code> and expects <code>0x0000001F</code>.',
+ steps:['Make the mask 1u &lt;&lt; n (unsigned: 1 &lt;&lt; 31 on a signed int is undefined).','Set: v | mask. Clear: v &amp; ~mask. Toggle: v ^ mask. Get: (v &gt;&gt; n) &amp; 1.'],hints:['Use 1u, not 1: shifting a signed 1 into the sign bit is undefined behaviour in C.'],
+ starter:'uint32_t bit_op(uint32_t v, char op, int n) {\n    /* TODO: S set, C clear, T toggle, G get bit n of v */\n    return v;\n}',
+ main:'        char op = ln[0]; p = ln + 1; uint32_t v = num(&p); int n = (int)num(&p); put_x(bit_op(v, op, n), 8);',
+ tests:[['S 0x0F 4','0x0000001F'],['S 0 31','0x80000000'],['C 0xFF 0','0x000000FE'],['C 0xFFFFFFFF 31','0x7FFFFFFF'],['T 0xAA 1','0x000000A8'],['T 0 7','0x00000080'],['G 0x10 4','0x00000001'],['G 0x10 3','0x00000000']],
+ groups:[['S sets the bit (also bit 31)',0,2],['C clears the bit',2,4],['T toggles the bit',4,6],['G reads the bit',6,8]]});
+// ---------- 27. Swap the byte order
+prCDefine('pr-c-swap32',{title:'Swap the byte order (endianness)',brief:'0x12345678 becomes 0x78563412.',
+ text:'Write <code>uint32_t swap32(uint32_t x)</code> that reverses the order of the four bytes: big-endian to little-endian and back. Network protocols and many sensors send the most significant byte first; the Cortex-M3 stores the least significant byte first.',
+ steps:['Take each byte with a shift and a mask (x &gt;&gt; 24, (x &gt;&gt; 8) &amp; 0xFF00, ...).','Put each one in its new place and OR them together.'],hints:['The Cortex-M3 has an instruction for it (REV), and GCC has __builtin_bswap32: here write it yourself.'],
+ starter:'uint32_t swap32(uint32_t x) {\n    /* TODO */\n    return x;\n}',main:'        put_x(swap32(num(&p)), 8);',
+ tests:[['0x12345678','0x78563412'],['0x000000FF','0xFF000000'],['0xAABBCCDD','0xDDCCBBAA'],['0','0x00000000'],['0x01020304','0x04030201']],groups:[['0x12345678 becomes 0x78563412',0,1],['Every byte moves',1,5]]});
+// ---------- 28. Reverse the bits
+prCDefine('pr-c-revbits',{title:'Reverse the bits of a word',brief:'bit 0 becomes bit 31, bit 1 becomes bit 30, ...',
+ text:'Write <code>uint32_t reverse_bits(uint32_t x)</code>: bit 0 goes to bit 31, bit 1 to bit 30 and so on (a CRC reflected in or out, or a bus wired the other way round, needs it).',
+ steps:['Start with r = 0.','32 times: shift r left by one, add the lowest bit of x, shift x right by one.'],hints:['The Cortex-M3 has RBIT for this; the loop is what interviewers want first, then maybe the swap-halves trick (16, 8, 4, 2, 1).'],
+ starter:'uint32_t reverse_bits(uint32_t x) {\n    /* TODO */\n    return x;\n}',main:'        put_x(reverse_bits(num(&p)), 8);',
+ tests:[['1','0x80000000'],['0x80000000','0x00000001'],['0x12345678','0x1E6A2C48'],['0xFFFF0000','0x0000FFFF'],['0','0x00000000']],groups:[['The end bits swap',0,2],['Any pattern',2,5]]});
+// ---------- 29. Swap the nibbles of a byte
+prCDefine('pr-c-nibbles',{title:'Swap the nibbles of a byte',brief:'0xAB becomes 0xBA.',
+ text:'Write <code>uint8_t swap_nibbles(uint8_t x)</code>: the high four bits and the low four bits change places (0xAB becomes 0xBA).',
+ steps:['The low nibble moves up: x &lt;&lt; 4. The high one moves down: x &gt;&gt; 4.','OR them and keep 8 bits.'],hints:['A uint8_t is promoted to int before the shift: cast the result back to uint8_t.'],
+ starter:'uint8_t swap_nibbles(uint8_t x) {\n    /* TODO */\n    return x;\n}',main:'        put_x(swap_nibbles((uint8_t)num(&p)), 2);',
+ tests:[['0xAB','0xBA'],['0x0F','0xF0'],['0x10','0x01'],['0x00','0x00'],['0x96','0x69']],groups:[['0xAB becomes 0xBA',0,1],['Any byte',1,5]]});
+// ---------- 30. Text to a number (atoi)
+prCDefine('pr-c-atoi',{title:'Text to a number (atoi)',brief:'"-42" becomes -42.',
+ text:'Write <code>int32_t my_atoi(const char *s)</code> as the C library\'s atoi: skip leading spaces, take one optional + or -, then digits until the first character that is not a digit. No digits at all gives 0. The judge sends the text itself.',
+ steps:['Skip spaces.','Note a sign.','Add up the digits: v = v * 10 + (c - \'0\').','Apply the sign at the end.'],hints:['"-2147483648" is the smallest int32_t: build the value in a uint32_t and negate it at the end, so nothing overflows.'],
+ starter:'int32_t my_atoi(const char *s) {\n    /* TODO */\n    return 0;\n}',main:'        put_i(my_atoi(ln));',
+ tests:[['42','42'],['-17','-17'],['  +7','7'],['123abc','123'],['abc','0'],['0','0'],['-2147483648','-2147483648'],['2147483647','2147483647']],
+ groups:[['Plain numbers and a minus sign',0,2],['Spaces, a plus sign, text after the digits',2,4],['No digits gives 0',4,6],['The int32_t limits',6,8]]});
+// ---------- 31. A number to text (itoa)
+prCDefine('pr-c-itoa',{title:'A number to text (itoa)',brief:'-1234 becomes "-1234".',
+ text:'Write <code>void my_itoa(int32_t v, char *out)</code>: the decimal text of v in out, ending with a 0 byte, a minus sign first when v is negative. No printf: an embedded program often cannot afford it.',
+ steps:['If v is negative, write \'-\' and work with its size (as a uint32_t).','Take digits from the right with % 10 and / 10 into a small buffer.','Copy them to out in the reverse order and end with 0.'],hints:['-(-2147483648) does not fit in an int32_t: 0u - (uint32_t)v does.','Do not forget the single digit 0.'],
+ starter:'void my_itoa(int32_t v, char *out) {\n    /* TODO */\n    out[0] = 0;\n}',main:'        char s[16]; my_itoa((int32_t)num(&p), s); put_s(s);',
+ tests:[['0','0'],['7','7'],['1234567','1234567'],['-1','-1'],['-2147483648','-2147483648'],['2147483647','2147483647']],groups:[['0 and one digit',0,2],['Many digits',2,3],['Negative numbers',3,5],['The largest int32_t',5,6]]});
+// ---------- 32. Reverse a string in place
+prCDefine('pr-c-strrev',{title:'Reverse a string in place',brief:'"hello" becomes "olleh", without a second buffer.',
+ text:'Write <code>void str_reverse(char *s)</code>: reverse the characters of s in place (no second array). The judge sends the text.',
+ steps:['Find the end (the 0 byte).','Swap the first and the last character, then move both ends one step in, until they meet.'],hints:['Two indexes, i from the start and j from the end, while i &lt; j.'],
+ starter:'void str_reverse(char *s) {\n    /* TODO */\n    (void)s;\n}',main:'        str_reverse(ln); put_s(ln);',
+ tests:[['hello','olleh'],['ab','ba'],['a','a'],['PinForge','egroFniP'],['racecar','racecar'],['1 2 3','3 2 1']],groups:[['Short strings',0,3],['Longer ones, spaces kept',3,6]]});
+// ---------- 33. Is it a palindrome?
+prCDefine('pr-c-palindrome',{title:'Is it a palindrome?',brief:'YES or NO, ignoring case, spaces and punctuation.',
+ text:'Write <code>int is_palindrome(const char *s)</code>: 1 when s reads the same forwards and backwards, counting only letters and digits and ignoring upper / lower case ("A man, a plan, a canal: Panama" is one). The program prints YES or NO.',
+ steps:['Two indexes from the two ends.','Skip what is not a letter or a digit on each side.','Compare the two characters in lower case; stop at the first difference.'],hints:['A letter c in A-Z becomes lower case with c + 32.'],
+ starter:'int is_palindrome(const char *s) {\n    /* TODO */\n    (void)s;\n    return 0;\n}',main:'        put_s(is_palindrome(ln) ? "YES" : "NO");',
+ tests:[['racecar','YES'],['abba','YES'],['hello','NO'],['A man, a plan, a canal: Panama','YES'],['No lemon, no melon','YES'],['ab','NO'],['12321','YES']],groups:[['Simple words',0,3],['Case, spaces and punctuation ignored',3,5],['Short and numeric',5,7]]});
+// ---------- 34. Read and write a bit field
+prCDefine('pr-c-bitfield',{title:'Read and write a register bit field',brief:'the width-bit field at bit pos of a register.',
+ text:'Registers pack several settings into fields. Write <code>uint32_t field_get(uint32_t reg, int pos, int width)</code> (the field of width bits starting at bit pos) and <code>uint32_t field_set(uint32_t reg, int pos, int width, uint32_t val)</code> (reg with that field replaced by val, the other bits kept). width can be 1 to 32. The judge sends <code>G reg pos width</code> or <code>S reg pos width val</code>.',
+ steps:['The field\'s mask: width ones, shifted to pos.','Get: (reg &gt;&gt; pos) &amp; ones.','Set: clear the field with &amp; ~mask, then OR in (val &lt;&lt; pos) &amp; mask.'],hints:['(1u &lt;&lt; 32) is undefined in C: make the ones for width 32 separately (0xFFFFFFFF).','Mask val too: a value too large must not spill into the next field.'],
+ starter:'uint32_t field_get(uint32_t reg, int pos, int width) {\n    /* TODO */\n    return reg;\n}\nuint32_t field_set(uint32_t reg, int pos, int width, uint32_t val) {\n    /* TODO */\n    return reg;\n}',
+ main:'        char op = ln[0]; p = ln + 1; uint32_t r = num(&p); int pos = (int)num(&p), w = (int)num(&p);\n        if (op == \'G\') put_x(field_get(r, pos, w), 8); else { uint32_t v = num(&p); put_x(field_set(r, pos, w, v), 8); }',
+ tests:[['G 0x12345678 4 8','0x00000067'],['G 0x12345678 28 4','0x00000001'],['G 0xDEADBEEF 0 32','0xDEADBEEF'],['S 0x12345678 4 8 0xAB','0x12345AB8'],['S 0 30 2 3','0xC0000000'],['S 0xFFFFFFFF 8 4 0','0xFFFFF0FF'],['S 0 0 4 0x1F','0x0000000F'],['S 0 0 32 0x1234','0x00001234']],
+ groups:[['field_get reads the field',0,2],['A 32-bit field',2,3],['field_set writes it, the other bits stay',3,6],['A value too big is cut to the field; width 32 works',6,8]]});
+// ---------- 35. Binary to BCD and back
+prCDefine('pr-c-bcd',{title:'Binary to BCD and back',brief:'59 is 0x59 in BCD, as in a real-time clock\'s registers.',
+ text:'Real-time clocks (DS3231, the STM32 RTC in calendar mode) keep each decimal digit in a nibble: BCD. Write <code>uint8_t to_bcd(uint8_t v)</code> (0-99 to BCD) and <code>uint8_t from_bcd(uint8_t b)</code>. The judge sends <code>B 59</code> (expects 0x59) or <code>D 0x23</code> (expects 23).',
+ steps:['To BCD: tens in the high nibble ((v / 10) &lt;&lt; 4), units in the low one (v % 10).','From BCD: (b &gt;&gt; 4) * 10 + (b &amp; 0x0F).'],hints:['A seconds register of 0x59 is 59 s, not 89.'],
+ starter:'uint8_t to_bcd(uint8_t v) {\n    /* TODO */\n    return v;\n}\nuint8_t from_bcd(uint8_t b) {\n    /* TODO */\n    return b;\n}',
+ main:'        p = ln + 1; uint32_t v = num(&p);\n        if (ln[0] == \'B\') put_x(to_bcd((uint8_t)v), 2); else put_u(from_bcd((uint8_t)v));',
+ tests:[['B 59','0x59'],['B 7','0x07'],['B 0','0x00'],['B 99','0x99'],['D 0x23','23'],['D 0x59','59'],['D 0x00','0'],['D 0x10','10']],groups:[['Binary to BCD',0,4],['BCD to binary',4,8]]});
+// ---------- 36. A ring buffer
+prCDefine('pr-c-ringbuf',{title:'A ring buffer (circular FIFO)',brief:'put and get bytes in a fixed array that wraps round.',
+ top:'#define RB_SIZE 4                                  /* the buffer holds up to 4 bytes */\nstatic uint8_t rb[RB_SIZE];\nstatic int rb_head, rb_tail, rb_count;          /* head: where the next byte goes; tail: the oldest byte */',
+ text:'Every UART driver has one. With the array <code>rb[4]</code> and the indexes given, write <code>int rb_put(uint8_t v)</code> (1 = stored, 0 = full) and <code>int rb_get(uint8_t *v)</code> (1 = a byte taken, the oldest first; 0 = empty). The judge sends <code>P 5</code> (answer OK or FULL) and <code>G</code> (the byte, or EMPTY); the indexes must wrap round the end of the array.',
+ steps:['put: if count == RB_SIZE it is full; else store at head, move head on (wrap to 0 at RB_SIZE), count + 1.','get: if count == 0 it is empty; else take from tail, move tail on (wrap), count - 1.'],hints:['head = (head + 1) % RB_SIZE wraps round; with a size that is a power of two, &amp; (RB_SIZE - 1) does the same.','The count tells full from empty (or keep one slot always free).'],
+ starter:'int rb_put(uint8_t v) {\n    /* TODO */\n    (void)v;\n    return 0;\n}\nint rb_get(uint8_t *v) {\n    /* TODO */\n    (void)v;\n    return 0;\n}',
+ main:'        if (ln[0] == \'P\') { p = ln + 1; put_s(rb_put((uint8_t)num(&p)) ? "OK" : "FULL"); }\n        else { uint8_t v; if (rb_get(&v)) put_u(v); else put_s("EMPTY"); }',
+ tests:[['G','EMPTY'],['P 1','OK'],['P 2','OK'],['G','1'],['P 3','OK'],['P 4','OK'],['P 5','OK'],['P 6','FULL'],['G','2'],['G','3'],['P 7','OK'],['G','4'],['G','5'],['G','7'],['G','EMPTY']],
+ groups:[['Empty at the start',0,1],['Bytes come out first in, first out',1,4],['Full after 4 bytes',4,8],['The indexes wrap round the end of the array',8,15]]});
+// ---------- 37. CRC-8
+prCDefine('pr-c-crc8',{title:'CRC-8 of a message',brief:'polynomial 0x07, start 0x00 (CRC-8/SMBUS).',
+ text:'Write <code>uint8_t crc8(const uint8_t *d, int n)</code>: the CRC-8 with polynomial x<sup>8</sup>+x<sup>2</sup>+x+1 (0x07), starting from 0x00, most significant bit first (SMBus PEC, many sensors). The judge sends the bytes in hex: <code>31 32 33</code>. "123456789" must give 0xF4 (the standard check value).',
+ steps:['crc = 0. For each byte: crc ^= byte.','8 times: if the top bit (0x80) is set, crc = (crc &lt;&lt; 1) ^ 0x07, else crc &lt;&lt;= 1; keep 8 bits.'],hints:['Keep crc in a uint8_t, or mask with 0xFF after each shift.'],
+ starter:'uint8_t crc8(const uint8_t *d, int n) {\n    /* TODO */\n    (void)d; (void)n;\n    return 0;\n}',
+ main:'        uint8_t b[32]; int n = 0; while (*p && n < 32) { b[n++] = (uint8_t)num(&p); while (*p == \' \') p++; }\n        put_x(crc8(b, n), 2);',
+ tests:[['0x31 0x32 0x33 0x34 0x35 0x36 0x37 0x38 0x39','0xF4'],['0x00','0x00'],['0x01','0x07'],['0xFF','0xF3'],['0xBE 0xEF','0x1A']],groups:[['"123456789" gives the check value 0xF4',0,1],['Single bytes',1,4],['Two bytes',4,5]]});
+// ---------- 38. CRC-16 (Modbus)
+prCDefine('pr-c-crc16',{title:'CRC-16 of a Modbus frame',brief:'polynomial 0xA001 (reflected 0x8005), start 0xFFFF.',
+ text:'Write <code>uint16_t crc16_modbus(const uint8_t *d, int n)</code>: start with 0xFFFF; for each byte XOR it into the low byte, then 8 times shift right and XOR 0xA001 when the bit shifted out was 1. A Modbus RTU frame ends with this CRC, low byte first. "123456789" gives 0x4B37; the request 01 03 00 00 00 0A gives 0xCDC5 (sent as C5 CD).',
+ steps:['crc = 0xFFFF.','For each byte: crc ^= byte; then 8 times: if (crc &amp; 1) crc = (crc &gt;&gt; 1) ^ 0xA001; else crc &gt;&gt;= 1.'],hints:['This is the bit-reversed form of polynomial 0x8005: that is why it shifts right.'],
+ starter:'uint16_t crc16_modbus(const uint8_t *d, int n) {\n    /* TODO */\n    (void)d; (void)n;\n    return 0;\n}',
+ main:'        uint8_t b[32]; int n = 0; while (*p && n < 32) { b[n++] = (uint8_t)num(&p); while (*p == \' \') p++; }\n        put_x(crc16_modbus(b, n), 4);',
+ tests:[['0x31 0x32 0x33 0x34 0x35 0x36 0x37 0x38 0x39','0x4B37'],['0x01 0x03 0x00 0x00 0x00 0x0A','0xCDC5'],['0x01 0x06 0x20 0x00 0x00 0x01','0xCA43'],['0x00','0x40BF']],groups:[['"123456789" gives the check value 0x4B37',0,1],['Modbus requests',1,3],['A single byte',3,4]]});
+// ---------- 39. Debounce in software
+prCDefine('pr-c-debounce',{title:'Debounce a switch in software',brief:'the level changes only after 5 equal samples in a row.',
+ top:'struct deb { int stable; int count; };            /* the debounced level, and how many samples in a row differed from it */',
+ text:'A switch chatters for a few milliseconds. Write <code>int debounce(struct deb *d, int raw)</code>, called once a millisecond with the raw level (0 or 1): it returns the debounced level, which changes only when the raw level has been different from it for 5 calls in a row (a sample equal to it starts the count again). The judge sends a line of samples like <code>1110000011</code> (it starts each line with stable = 1, count = 0) and expects the returned levels.',
+ steps:['If raw equals stable: count = 0.','Else count + 1; when count reaches 5, stable = raw and count = 0.','Return stable.'],hints:['A single 0 in a run of 1s (a glitch) must not change anything.'],
+ starter:'int debounce(struct deb *d, int raw) {\n    /* TODO */\n    (void)raw;\n    return d->stable;\n}',
+ main:'        struct deb d = { 1, 0 };\n        for (const char *s = ln; *s; s++) uart_putc((char)(\'0\' + debounce(&d, *s == \'1\')));',
+ tests:[['1111111111','1111111111'],['1100000000','1111110000'],['1101011111','1111111111'],['0000011111','1111000001'],['1000010000011111','1111111111000001']],groups:[['A steady level stays',0,1],['Five low samples make it 0',1,2],['A glitch changes nothing',2,3],['Back to 1 after five high samples',3,5]]});
+// ---------- 40. A moving average
+prCDefine('pr-c-movavg',{title:'A moving average of 4 samples',brief:'smooth a noisy reading.',
+ top:'struct avg { int32_t buf[4]; int n; int i; int32_t sum; };   /* the last samples, how many so far, where the next goes, their sum */',
+ text:'Write <code>int32_t avg4(struct avg *a, int32_t x)</code>: add sample x and return the mean of the last 4 samples (of the samples so far while there are fewer than 4), rounded towards zero (C\'s /). Keep a running sum: no loop over the buffer. The judge sends a line of samples and starts each line with a cleared struct.',
+ steps:['Take the oldest sample out of the sum when the buffer is full, then put x in its place and add it.','Move the index on (wrap at 4); count up to 4.','Return sum / n.'],hints:['With the running sum the cost is the same for 4 or 400 samples.'],
+ starter:'int32_t avg4(struct avg *a, int32_t x) {\n    /* TODO */\n    return x;\n}',
+ main:'        struct avg a; for (int k = 0; k < 4; k++) a.buf[k] = 0;\n        a.n = 0; a.i = 0; a.sum = 0; int first = 1;\n        while (*p) { int32_t x = (int32_t)num(&p); if (!first) uart_putc(\' \'); first = 0; put_i(avg4(&a, x)); while (*p == \' \') p++; }',
+ tests:[['4 8 12 16','4 6 8 10'],['100 100 100 100 0 0 0 0','100 100 100 100 75 50 25 0'],['-4 -8 3 5 7','-4 -6 -3 -1 1'],['10','10']],groups:[['While it fills up',0,1],['A step goes through in 4 samples',1,2],['Negative numbers round towards zero',2,4]]});
+// ---------- 41. Integer square root
+prCDefine('pr-c-isqrt',{title:'Integer square root',brief:'the largest r with r x r <= x, no floating point.',
+ text:'Write <code>uint32_t isqrt(uint32_t x)</code>: the largest r with r × r ≤ x, using integers only (the Cortex-M3 has no FPU). It must be right up to 0xFFFFFFFF.',
+ steps:['Binary search between 0 and 65535, or the bit-by-bit method: try each bit of the result from bit 15 down, keep it if (r | bit)² ≤ x.'],hints:['r × r overflows 32 bits above 65535: keep r ≤ 65535, or compare x / r with r.'],
+ starter:'uint32_t isqrt(uint32_t x) {\n    /* TODO */\n    return x;\n}',main:'        put_u(isqrt(num(&p)));',
+ tests:[['0','0'],['1','1'],['15','3'],['16','4'],['17','4'],['1000000','1000'],['2147395600','46340'],['0xFFFFFFFF','65535']],groups:[['Small numbers',0,5],['Large numbers',5,7],['The largest 32-bit number',7,8]]});
+// ---------- 42. A command parser
+prCDefine('pr-c-cmdparse',{title:'Parse commands from a terminal',brief:'LED ON, LED OFF, LED?, SET n, GET.',
+ text:'Write <code>void handle(const char *cmd, char *reply)</code>: <code>LED ON</code> / <code>LED OFF</code> switch a (pretend) LED and reply <code>OK</code>; <code>LED?</code> replies <code>ON</code> or <code>OFF</code>; <code>SET n</code> stores n (0-100) and replies <code>OK</code>, a value above 100 replies <code>ERR</code>; <code>GET</code> replies the stored value; anything else replies <code>ERR</code>. The LED starts OFF and the value at 0; keep them in static variables.',
+ steps:['Compare the start of cmd with each command (write a small starts-with function, or compare character by character).','For SET, read the digits after the space.','Write the reply into reply (end it with 0).'],hints:['"LED ONX" is not "LED ON": compare the whole command.'],
+ starter:'void handle(const char *cmd, char *reply) {\n    /* TODO */\n    (void)cmd;\n    reply[0] = 0;\n}',main:'        char r[32]; handle(ln, r); put_s(r);',
+ tests:[['LED?','OFF'],['LED ON','OK'],['LED?','ON'],['LED OFF','OK'],['LED?','OFF'],['GET','0'],['SET 42','OK'],['GET','42'],['SET 101','ERR'],['GET','42'],['HELLO','ERR'],['LED ONX','ERR']],
+ groups:[['LED ON / OFF / LED?',0,5],['SET and GET',5,8],['A value above 100 is refused',8,10],['Unknown commands give ERR',10,12]]});
+// ---------- 43. Fixed-point multiply (Q15)
+prCDefine('pr-c-q15',{title:'Fixed-point multiply (Q15)',brief:'fractions in 16-bit integers, rounded and saturated.',
+ text:'In Q15 a 16-bit integer x means x / 32768 (-1 ≤ value &lt; 1). Write <code>int16_t q15_mul(int16_t a, int16_t b)</code>: the product in Q15, rounded to the nearest (add 0x4000 before the shift), and saturated: -1 × -1 = +1 does not fit, so it gives 32767. The judge sends <code>a b</code>.',
+ steps:['Multiply in 32 bits: int32_t p = (int32_t)a * b.','Round and scale: (p + 0x4000) &gt;&gt; 15.','If the result is above 32767, return 32767.'],hints:['Only -32768 × -32768 overflows.','&gt;&gt; on a negative int is an arithmetic shift on GCC for ARM.'],
+ starter:'int16_t q15_mul(int16_t a, int16_t b) {\n    /* TODO */\n    (void)b;\n    return a;\n}',main:'        int16_t a = (int16_t)num(&p), b = (int16_t)num(&p); put_i(q15_mul(a, b));',
+ tests:[['16384 16384','8192'],['32767 32767','32766'],['-16384 16384','-8192'],['1 16384','1'],['3 16384','2'],['-32768 -32768','32767'],['-32768 32767','-32767'],['0 -32768','0']],
+ groups:[['0.5 x 0.5 = 0.25 and others',0,3],['Rounded to the nearest',3,5],['-1 x -1 saturates to 32767',5,6],['The other extremes',6,8]]});
+// ---------- 44. A state machine
+prCDefine('pr-c-fsm',{title:'A traffic-light state machine',brief:'a transition function from (state, event) to the next state.',
+ top:'enum light { RED, GREEN, YELLOW };',
+ text:'Write <code>enum light next_state(enum light s, char ev)</code>. Events: <code>T</code> (the timer ran out) moves RED → GREEN → YELLOW → RED; <code>P</code> (a pedestrian pressed the button) turns GREEN into YELLOW at once and is ignored in the other states; <code>E</code> (emergency) goes to RED from any state. Any other event changes nothing. The judge sends a line of events (each line starts in RED) and expects the state after each, as R, G or Y.',
+ steps:['A switch on the state, and in each case a switch (or ifs) on the event.','Handle E first: it wins in every state.'],hints:['A table next[3][event] is the other classic way: interviewers like both.'],
+ starter:'enum light next_state(enum light s, char ev) {\n    /* TODO */\n    (void)ev;\n    return s;\n}',
+ main:'        enum light s = RED;\n        for (const char *e = ln; *e; e++) { s = next_state(s, *e); uart_putc("RGY"[s]); }',
+ tests:[['TTT','GYR'],['TP','GY'],['PPT','RRG'],['TTE','GYR'],['TPPT','GYYR'],['TXT','GGY'],['TETT','GRGY']],groups:[['The timer cycles R, G, Y',0,1],['The button only acts in GREEN',1,3],['E goes to RED',3,4],['Other events change nothing',4,7]]});
+// ---------- 45. SLIP framing
+prCDefine('pr-c-slip',{title:'Frame a packet with SLIP',brief:'escape the special bytes and mark the ends (RFC 1055).',
+ text:'SLIP sends a packet between two END bytes (0xC0). Inside, an END byte becomes ESC ESC_END (0xDB 0xDC) and an ESC byte (0xDB) becomes ESC ESC_ESC (0xDB 0xDD). Write <code>int slip_encode(const uint8_t *in, int n, uint8_t *out)</code>: the frame (C0, the escaped data, C0) in out, returning its length. The judge sends the bytes in hex and expects the frame in hex.',
+ steps:['out[0] = END.','For each byte: END → ESC, ESC_END; ESC → ESC, ESC_ESC; anything else as it is.','End with END and return the length.'],hints:['The output can be twice as long as the input, plus 2.'],
+ starter:'#define END 0xC0\n#define ESC 0xDB\n#define ESC_END 0xDC\n#define ESC_ESC 0xDD\nint slip_encode(const uint8_t *in, int n, uint8_t *out) {\n    /* TODO */\n    (void)in; (void)n; (void)out;\n    return 0;\n}',
+ main:'        uint8_t b[24], o[52]; int n = 0; while (*p && n < 24) { b[n++] = (uint8_t)num(&p); while (*p == \' \') p++; }\n        int m = slip_encode(b, n, o); for (int i = 0; i < m; i++) { if (i) uart_putc(\' \'); put_x(o[i], 2); }',
+ tests:[['0x01 0x02','0xC0 0x01 0x02 0xC0'],['0xC0','0xC0 0xDB 0xDC 0xC0'],['0xDB','0xC0 0xDB 0xDD 0xC0'],['0x7E 0xC0 0xDB 0x00','0xC0 0x7E 0xDB 0xDC 0xDB 0xDD 0x00 0xC0'],['0xDC 0xDD','0xC0 0xDC 0xDD 0xC0']],
+ groups:[['Plain bytes between two END bytes',0,1],['END and ESC are escaped',1,4],['ESC_END and ESC_ESC on their own are not',4,5]]});
+// ---------- 46. A small printf
+prCDefine('pr-c-printf',{title:'A small sprintf',brief:'%d %u %x %X %c %% and a zero-padded width, without the C library.',slow:0.004,
+ text:'Write <code>int mini_sprintf(char *out, const char *fmt, int32_t a, int32_t b)</code>: copy fmt to out, replacing each conversion with the next argument (a, then b): <code>%d</code> signed decimal, <code>%u</code> unsigned decimal, <code>%x</code> / <code>%X</code> hexadecimal in small / capital letters, <code>%c</code> one character, <code>%%</code> a percent sign; a width like <code>%04X</code> or <code>%5d</code> pads on the left (with 0s when it starts with 0, else spaces). End out with 0; return its length. The judge sends <code>format|a|b</code>.',
+ steps:['Walk through fmt; copy normal characters.','At %: read an optional 0, then digits for the width, then the conversion letter.','Turn the argument into digits in a small buffer (right to left), add the sign, pad to the width, copy.'],hints:['For %d of a negative number with zero padding, the minus sign comes before the zeros (%05d of -42 is -0042).','%u and %x take the argument as a uint32_t.'],
+ starter:'int mini_sprintf(char *out, const char *fmt, int32_t a, int32_t b) {\n    /* TODO */\n    (void)a; (void)b;\n    int n = 0; while (fmt[n]) { out[n] = fmt[n]; n++; }\n    out[n] = 0; return n;\n}',
+ main:'        char f[48]; int k = 0; while (*p && *p != \'|\' && k < 47) f[k++] = *p++; f[k] = 0;\n        if (*p == \'|\') p++;\n        int32_t a = (int32_t)num(&p);\n        if (*p == \'|\') p++;\n        int32_t b = (int32_t)num(&p);\n        char o[80]; mini_sprintf(o, f, a, b); put_s(o);',
+ tests:[['T=%d C|25|0','T=25 C'],['%d,%d|-7|123','-7,123'],['%u|-1|0','4294967295'],['0x%x / 0x%X|255|48879','0xff / 0xBEEF'],['%c%c|72|105','Hi'],['100%%|0|0','100%'],['[%5d]|42|0','[   42]'],['%04X|10|0','000A'],['%05d|-42|0','-0042']],
+ groups:[['%d with one and two arguments',0,2],['%u, %x and %X',2,4],['%c and %%',4,6],['Width and zero padding',6,9]]});
+// ---------- 47. A PI(D) controller step
+prCDefine('pr-c-pid',{title:'One step of a PID controller in integers',brief:'gains in 1/256, the output limited to 0-1000, the integral limited (anti-windup).',
+ top:'struct pid { int32_t kp, ki, kd;                  /* gains x 256 */\n             int32_t imax;                         /* the integral stays within -imax ... +imax */\n             int32_t integ, prev_e; };',
+ text:'Write <code>int32_t pid_step(struct pid *c, int32_t sp, int32_t pv)</code> exactly as follows: e = sp − pv; integ += e, then limited to −imax … +imax; d = e − prev_e, then prev_e = e; u = (kp·e + ki·integ + kd·d) / 256 (C\'s division); u limited to 0 … 1000; return u. The judge sends <code>kp ki kd imax sp pv1 pv2 …</code> (integ and prev_e start at 0) and expects u for each pv.',
+ steps:['Follow the steps in order: the limits on the integral and on u are what keeps a real loop stable.','Use int32_t everywhere.'],hints:['Limiting the integral is "anti-windup": without it, a long error charges the integral so much that the output overshoots for a long time.'],
+ starter:'int32_t pid_step(struct pid *c, int32_t sp, int32_t pv) {\n    /* TODO */\n    (void)c; (void)sp; (void)pv;\n    return 0;\n}',
+ main:'        struct pid c; c.kp = (int32_t)num(&p); c.ki = (int32_t)num(&p); c.kd = (int32_t)num(&p); c.imax = (int32_t)num(&p); c.integ = 0; c.prev_e = 0;\n        int32_t sp = (int32_t)num(&p); int first = 1;\n        while (*p) { while (*p == \' \') p++; if (!*p) break; int32_t pv = (int32_t)num(&p); if (!first) uart_putc(\' \'); first = 0; put_i(pid_step(&c, sp, pv)); }',
+ tests:[['512 0 0 1000 100 0 50 90 100','200 100 20 0'],['256 64 0 1000 100 0 0 0 0','125 150 175 200'],['256 64 0 150 100 0 0 0 0','125 137 137 137'],['256 0 512 1000 100 0 50 50','300 0 50'],['2560 0 0 1000 1000 0 500','1000 1000'],['256 0 0 1000 0 100','0']],
+ groups:[['P only',0,1],['The integral adds up',1,2],['Anti-windup: the integral stops at imax',2,3],['The D term reacts to the change of the error',3,4],['The output is limited to 0 ... 1000',4,6]]});
+// ---------- 48. A fixed-block allocator
+prCDefine('pr-c-pool',{title:'A fixed-block memory pool',brief:'malloc without the heap: 8 blocks of 16 bytes, O(1) alloc and free.',
+ top:'#define NBLK 8\n#define BLKSZ 16\nstatic uint8_t pool[NBLK][BLKSZ];                /* the memory handed out, 16 bytes at a time */',
+ text:'Embedded code avoids malloc (fragmentation, no bound on its time). Write <code>void pool_init(void)</code>, <code>void *blk_alloc(void)</code> (NULL when all 8 blocks are in use) and <code>void blk_free(void *p)</code> (NULL is ignored) with a free list: the free blocks are chained through their own first bytes, alloc takes the block at the head, free puts the block back at the head. So after pool_init the blocks come out in order 0, 1, 2…, and a freed block is the next one handed out. The judge calls pool_init once, then sends <code>A</code> (expects the block\'s number or NULL) or <code>F n</code> (frees block n, expects OK).',
+ steps:['pool_init: link block 0 → 1 → … → 7 → NULL by storing the next pointer in each block\'s first bytes; head = block 0.','alloc: take head, head = the pointer stored in it.','free: store head in the block, head = the block.'],hints:['A void * fits in 16 bytes; copy it with memcpy-like code or a cast to void **.'],
+ starter:'void pool_init(void) {\n    /* TODO: chain the blocks */\n}\nvoid *blk_alloc(void) {\n    /* TODO */\n    return 0;\n}\nvoid blk_free(void *p) {\n    /* TODO */\n    (void)p;\n}',
+ main:'        static int ready = 0; if (!ready) { pool_init(); ready = 1; }\n        if (ln[0] == \'A\') { void *b = blk_alloc(); if (!b) put_s("NULL"); else put_i((int32_t)(((uint8_t *)b - &pool[0][0]) / BLKSZ)); }\n        else { p = ln + 1; blk_free(pool[num(&p) & 7]); put_s("OK"); }',
+ tests:[['A','0'],['A','1'],['A','2'],['F 1','OK'],['A','1'],['A','3'],['A','4'],['A','5'],['A','6'],['A','7'],['A','NULL'],['F 4','OK'],['F 2','OK'],['A','2'],['A','4'],['A','NULL']],
+ groups:[['Blocks come out in order after pool_init',0,3],['A freed block is handed out next',3,5],['NULL when all 8 are in use',5,11],['Last freed, first out',11,16]]});
+// ================= Peripheral interview problems (21 Dec 2026): GPIO, timers, PWM, ADC, interrupts, UART, I2C, SPI on both boards =================
+const PRX={lpc1768:{leds:['P1.18','P1.20','P1.21','P1.23'],rgb:['P2.0','P2.1','P2.2'],cap:'P1.26',capHow:'P1.26 (CAP0.0)',adc3:[['P1.31',5],['P0.23',0],['P0.24',1]],
+  i2cBus:2,i2cHow:'I2C2: SDA P0.10, SCL P0.11',sda:'P0.10',scl:'P0.11',spiBus:1,sck:'P0.7',mosi:'P0.9',latch:'P0.6',spiHow:'SSP1: SCK P0.7, MOSI P0.9; RCLK on P0.6'},
+ bluepill:{leds:['PB12','PB13','PB14','PB15'],rgb:['PA6','PA7','PB0'],cap:'PA0',capHow:'PA0 (TIM2_CH1)',adc3:[['PA1',1],['PA2',2],['PA3',3]],
+  i2cBus:0,i2cHow:'I2C1: SCL PB6, SDA PB7',sda:'PB7',scl:'PB6',spiBus:0,sck:'PA5',mosi:'PA7',latch:'PA4',spiHow:'SPI1: SCK PA5, MOSI PA7; RCLK on PA4'}};
+// a clean button (no bounce): low during each [start, length]
+function prClean(presses){const f=t=>{for(const [t0,d] of presses)if(t>=t0&&t<t0+d)return 0;return 1};f.next=t=>{for(const [t0,d] of presses)for(const x of [t0,t0+d])if(x>t)return x;return null};return f}
+// the duty of a PWM pin in the period around time t (from its exact edges); null when it does not switch there
+function prDutyAt(H,pin,t){const e=H.pwmEdges(pin);let r=null;for(let i=0;i+2<e.length;i++)if(e[i][1]===1&&e[i+1][1]===0&&e[i+2][1]===1&&e[i][0]<=t+0.0015&&e[i+2][0]>=t-0.0015){r={d:(e[i+1][0]-e[i][0])/(e[i+2][0]-e[i][0]),p:e[i+2][0]-e[i][0]};if(e[i][0]>=t-0.0015)break}return r}
+const prLines=(H,re)=>{const o=[];let m;const g=new RegExp(re.source,'g');while((m=g.exec(H.ser)))o.push({m,t:H.serTime(m.index+m[0].length-1)});return o};
+const prLed4=(b)=>prCircuit(b,PRX[b].leds.map((p,i)=>prLedPart(b,p,['red','yellow','green','blue'][i])));
+
+// ---------- 49. A running light
+prDefine('pr-running-light',BOTH,b=>{const B=PRB[b],X=PRX[b],lpc=b==='lpc1768';return{
+ pins:[['LEDs',X.leds.join(', ')]],
+ text:`Four LEDs on <code>${X.leds.join('</code>, <code>')}</code>: light one at a time, moving on every 200 ms (${X.leds[0]} first, after ${X.leds[3]} back to ${X.leds[0]}), for ever.`,
+ steps:['Make the four pins outputs.','Keep the index of the lit LED; every 200 ms turn it off, add 1 (back to 0 after 3) and turn the next one on.'],
+ hints:['index = (index + 1) &amp; 3 wraps 3 back to 0.',lpc?'On the LPC1768 the four are the mbed LEDs; FIOSET / FIOCLR of LPC_GPIO1.':'PB12-PB15 are in GPIOB->CRH (gpio_cfg does it).'],
+ circuit:prLed4(b),run:{tmax:1.0},
+ starter:prUartStarter(b,{what:`LEDs on ${X.leds.join(', ')}.`,setup:'    /* TODO 1: the four LED pins as outputs */\n    int i = 0;',loop:'        /* TODO 2: only LED i on, wait 200 ms, i to the next LED */\n        (void)i;'}),
+ checks:[
+  {t:'The four pins are outputs',f:H=>{const n=X.leds.filter(p=>!H.isOut(p));return !n.length||`${n.join(', ')} ${n.length>1?'are':'is'} not an output.`}},
+  {t:'One LED at a time, in order, 200 ms each',f:H=>{const lit=t=>X.leds.map((p,i)=>H.levelAt(p,t)===1?i:-1).filter(i=>i>=0).join(',');
+    for(const [t,w] of [[0.1,'0'],[0.3,'1'],[0.5,'2'],[0.7,'3'],[0.9,'0']]){const g=lit(t);if(g!==w)return `At ${t*1000} ms ${g?'LED '+g.split(',').map(i=>X.leds[i]).join(' and ')+(g.includes(',')?' are':' is'):'no LED is'} lit; it should be ${X.leds[+w]} alone.`}return true}},
+  {t:'Each step is 200 ms',f:H=>{const r=H.edges(X.leds[0]).filter(t=>H.levelAt(X.leds[0],t+1e-6)===1);if(r.length<2)return `${X.leds[0]} came on only ${r.length} time(s) in 1 s.`;const p=r[1]-r[0];return Math.abs(p-0.8)<0.008||`The light goes round in ${pbMs(p)}; four steps of 200 ms make 800 ms.`}}]}});
+
+// ---------- 50. SOS in Morse code
+prDefine('pr-sos',BOTH,b=>{const B=PRB[b],U=0.15;return{
+ pins:[['LED',B.led]],
+ text:`Blink SOS in Morse code on <code>${B.led}</code>, starting at once: a dot is 150 ms on, a dash 450 ms on; the gap inside a letter is 150 ms, between letters 450 ms, and after SOS 1050 ms before it starts again.`,
+ steps:['Write dot() and dash(): LED on, wait, LED off, wait 150 ms.','S = three dots, O = three dashes; after each letter wait 300 ms more (450 in all).','After SOS wait 900 ms more (1050 in all) and repeat.'],
+ hints:['Write the pattern as a string ("...---...") and walk through it: one loop instead of nine calls.'],
+ circuit:prCircuit(b,[prLedPart(b,B.led)]),run:{tmax:5.4},
+ starter:prUartStarter(b,{what:`LED on ${B.led}.`,setup:'    /* TODO 1: the LED pin as an output */',loop:'        /* TODO 2: S O S, then the long gap */'}),
+ checks:[
+  {t:'Dots 150 ms and dashes 450 ms on',f:H=>{const e=H.edges(B.led),on=[];for(let i=0;i+1<e.length;i++)if(H.levelAt(B.led,e[i]+1e-6)===1)on.push(e[i+1]-e[i]);if(e.length&&H.levelAt(B.led,e[0]+1e-6)===0)on.unshift(e[0]);
+    if(on.length<9)return `Only ${on.length} flashes; SOS has 9.`;const w=[1,1,1,3,3,3,1,1,1];for(let i=0;i<9;i++)if(Math.abs(on[i]-w[i]*U)>0.006)return `Flash ${i+1} is ${pbMs(on[i])} on; it should be ${w[i]*150} ms (${w[i]>1?'a dash':'a dot'}).`;return true}},
+  {t:'Gaps of 150 ms inside a letter, 450 ms between letters',f:H=>{const e=H.edges(B.led),off=[];for(let i=0;i+1<e.length;i++)if(H.levelAt(B.led,e[i]+1e-6)===0)off.push(e[i+1]-e[i]);const w=[1,1,3,1,1,3,1,1];if(off.length<8)return 'Not enough gaps were seen.';
+    for(let i=0;i<8;i++)if(Math.abs(off[i]-w[i]*U)>0.006)return `Gap ${i+1} is ${pbMs(off[i])}; it should be ${w[i]*150} ms.`;return true}},
+  {t:'1050 ms after SOS, then it starts again',f:H=>{const e=H.edges(B.led),off=[];for(let i=0;i+1<e.length;i++)if(H.levelAt(B.led,e[i]+1e-6)===0)off.push(e[i+1]-e[i]);return off.length>8&&Math.abs(off[8]-7*U)<0.01||`After SOS the LED stays off ${off.length>8?pbMs(off[8]):'too long (no second SOS)'}; it should be 1050 ms.`}}]}});
+
+// ---------- 51. Mix a colour on an RGB LED
+prDefine('pr-rgb',BOTH,b=>{const X=PRX[b],lpc=b==='lpc1768';return{
+ pins:[['Red, green, blue',X.rgb.join(', ')+(lpc?' (PWM1.1-1.3)':' (TIM3 CH1-CH3)')]],
+ text:`An RGB LED (common cathode) on <code>${X.rgb.join('</code>, <code>')}</code>. With hardware PWM at 1 kHz, make red 80 %, green 40 % and blue 10 % (an orange-pink). The loop stays empty.`,
+ steps:lpc?['Give P2.0-P2.2 to PWM1.1-PWM1.3 (PINSEL4).','MR0 = 999 (1 ms at PCLK 1 MHz), MR1 = 800, MR2 = 400, MR3 = 100; latch them all (LER).','Enable outputs 1-3 (PCR bits 9-11), reset on MR0 (MCR), start in PWM mode (TCR).']:['PA6, PA7, PB0 are TIM3 CH1, CH2, CH3: alternate-function push-pull.','PSC = 7, ARR = 999: 1 kHz. CCR1 = 800, CCR2 = 400, CCR3 = 100.','PWM mode 1 on the three channels (CCMR1, CCMR2), CC1E / CC2E / CC3E (CCER), CEN.'],
+ hints:['One timer, three compare channels: the three outputs share the period.'],
+ circuit:prCircuit(b,[{type:'rgb',attrs:{common:'cathode'},wires:[['R',X.rgb[0],'red'],['G',X.rgb[1],'green'],['B',X.rgb[2],'blue'],['COM',PRB[b].gnd,'black']]}]),run:{tmax:0.03},
+ starter:prUartStarter(b,{what:`RGB LED: R ${X.rgb[0]}, G ${X.rgb[1]}, B ${X.rgb[2]}.`,systick:false,setup:'    /* TODO: three PWM channels at 1 kHz: 80 %, 40 %, 10 % */',loop:'        /* nothing: the timer does it */'}),
+ checks:[0,1,2].map(i=>({t:`${['Red','Green','Blue'][i]} (${X.rgb[i]}): 1 kHz, ${[80,40,10][i]} %`,f:H=>{const d=prDutyAt(H,X.rgb[i],0.02);if(!d)return `${X.rgb[i]} has no PWM signal.`;
+   if(Math.abs(d.p-0.001)>0.00002)return `The period on ${X.rgb[i]} is ${(d.p*1e6).toFixed(0)} µs; it should be 1000 µs.`;return Math.abs(d.d-[0.8,0.4,0.1][i])<0.015||`${X.rgb[i]} is high ${(d.d*100).toFixed(1)} % of the time; it should be ${[80,40,10][i]} %.`}}))}});
+
+// ---------- 52. A 300 ms beep
+prDefine('pr-tone',BOTH,b=>{const B=PRB[b];return{
+ pins:[['Buzzer (PWM)',B.pwmHow]],
+ text:`A buzzer on <code>${B.pwm}</code>: play a 1 kHz tone (a square wave, 50 %) for 300 ms from the start, then silence: the pin stays low.`,
+ steps:['Start the timer\'s PWM at 1 kHz, 50 %.','Wait 300 ms (SysTick).','Make the output low for good (compare value 0).'],hints:['Stopping the counter can leave the pin high: set the duty to 0 instead.'],
+ circuit:prCircuit(b,[{type:'buzz',wires:[['1',B.pwm,'orange'],['2',B.gnd,'black']]}]),run:{tmax:0.5},
+ starter:prUartStarter(b,{what:`Buzzer on ${B.pwmHow}.`,setup:'    /* TODO 1: 1 kHz, 50 % PWM on the buzzer pin */\n    /* TODO 2: after 300 ms, silence (the pin low) */',loop:'        /* nothing */'}),
+ checks:[
+  {t:'A 1 kHz square wave',f:H=>{const d=prDutyAt(H,B.pwm,0.1);if(!d)return `There is no tone on ${B.pwm} at 100 ms.`;if(Math.abs(d.p-0.001)>0.00002)return `The period is ${(d.p*1e6).toFixed(0)} µs; 1 kHz is 1000 µs.`;return Math.abs(d.d-0.5)<0.02||`It is high ${(d.d*100).toFixed(1)} % of the time; a square wave is 50 %.`}},
+  {t:'For 300 ms, then the pin stays low',f:H=>{const e=H.pwmEdges(B.pwm).filter(x=>x[1]===1).map(x=>x[0]);if(!e.length)return 'There is no tone on the pin at all.';const last=e[e.length-1];
+    if(last<0.29)return `The tone stops after ${pbMs(last)}; it should last 300 ms.`;if(last>0.302)return `The tone goes on until ${pbMs(last)}; it should stop at 300 ms.`;const lv=H.pwmEdges(B.pwm).filter(x=>x[0]<0.45).pop();return !lv||lv[1]===0||'After the tone the pin stays high: make it low (duty 0).'}}]}});
+
+// ---------- 53. A heartbeat
+prDefine('pr-heartbeat',BOTH,b=>{const B=PRB[b];return{
+ pins:[['LED',B.led]],
+ text:`Make the LED on <code>${B.led}</code> beat like a heart: on 100 ms, off 100 ms, on 100 ms, then off until the next second, starting at once.`,
+ steps:['Count milliseconds with SysTick.','Within each second (ms % 1000) the LED is on from 0 to 100 and from 200 to 300.'],hints:['Working from ms % 1000 keeps the beat in step even if something takes a while.'],
+ circuit:prCircuit(b,[prLedPart(b,B.led)]),run:{tmax:2.5},
+ starter:prUartStarter(b,{what:`LED on ${B.led}.`,setup:'    /* TODO 1: the LED pin as an output */',loop:'        /* TODO 2: on in 0-100 ms and 200-300 ms of each second */'}),
+ checks:[{t:'Two 100 ms flashes at the start of every second',f:H=>{for(const [t,w] of [[0.05,1],[0.15,0],[0.25,1],[0.5,0],[0.95,0],[1.05,1],[1.15,0],[1.25,1],[1.6,0],[2.05,1],[2.25,1]])if(H.levelAt(B.led,t)!==w)return `At ${t*1000} ms the LED is ${w?'off':'on'}; it should be ${w?'on':'off'}.`;return true}},
+  {t:'Exactly on time',f:H=>{const e=H.edges(B.led),want=[0.1,0.2,0.3,1.0,1.1,1.2,1.3];for(const w of want)if(!e.some(t=>Math.abs(t-w)<0.003))return `There is no change of the LED at ${w*1000} ms (within 3 ms).`;return true}}]}});
+
+// ---------- 54. Average the ADC
+prDefine('pr-adc-avg',BOTH,b=>{const B=PRB[b],lpc=b==='lpc1768';let k=0;const base=t=>t<0.5?2000:1000,f=t=>base(t)+((k++)&1?300:-300);return{
+ pins:[['Potentiometer',B.adcHow],['Serial out',B.tx+', '+B.baud+' baud']],
+ text:`The signal on <code>${B.adc}</code> is noisy: each sample is 300 counts above or below the true value. Every 200 ms, take 16 samples in a row, print their mean as <code>avg = 2000</code>.`,
+ steps:['Set up the ADC as in "Read a potentiometer".','Every 200 ms: 16 conversions, add them up in a uint32_t, divide by 16 (or shift by 4).'],hints:['A sum of 16 12-bit values needs 16 bits: a uint32_t is safe.'],
+ circuit:prCircuit(b,[prPotPart(b)]),run:{tmax:1.1,analog:{[B.adcCh]:t=>f(t)}},
+ starter:prUartStarter(b,{what:`Potentiometer on ${B.adcHow}.`,setup:'    /* TODO 1: the ADC on the potentiometer\'s pin */',loop:'        /* TODO 2: every 200 ms: 16 samples, print "avg = <mean>" */'}),
+ checks:[{t:'A value every 200 ms',f:H=>{const L=prLines(H,/avg = (\d+)\n/);if(L.length<4)return H.ser?`${L.length} values in 1 s; print one every 200 ms.`:'Nothing arrived on the Serial Monitor.';const p=pbMed(L.slice(1).map((x,i)=>x.t-L[i].t));return Math.abs(p-0.2)<0.01||`The values come every ${pbMs(p)}; it should be 200 ms.`}},
+  {t:'The mean of 16 samples (the noise cancels out)',f:H=>{const L=prLines(H,/avg = (\d+)\n/);if(!L.length)return 'No "avg = " lines.';for(const x of L){const v=+x.m[1],want=base(x.t-0.01);if(Math.abs(v-want)>5&&!(x.t>0.45&&x.t<0.56))return `At ${pbMs(x.t)} you printed ${v}; the true value is ${want}${Math.abs(Math.abs(v-want)-300)<5?' (one sample, not a mean of 16)':''}.`}return true}}]}});
+
+// ---------- 55. The potentiometer sets the LED's brightness
+prDefine('pr-pot-led',BOTH,b=>{const B=PRB[b],f=t=>Math.min(4095,Math.max(0,t*4095));return{
+ pins:[['Potentiometer',B.adcHow],['LED (PWM)',B.pwmHow]],
+ text:`Make the brightness of the LED on <code>${B.pwm}</code> follow the potentiometer on <code>${B.adc}</code>: PWM at 1 kHz with duty = ADC value / 4095, updated at least every 10 ms.`,
+ steps:['Start the PWM at 1 kHz (period 1000 counts).','In the loop: read the ADC, set the compare value to value x 1000 / 4095.'],hints:['Multiply before dividing: value * 1000 / 4095 (a uint32_t holds it).'],
+ circuit:prCircuit(b,[prPotPart(b),prLedPart(b,B.pwm)]),run:{tmax:1.0,analog:{[B.adcCh]:f}},
+ starter:prUartStarter(b,{what:`Potentiometer on ${B.adcHow}, LED on ${B.pwmHow}.`,setup:'    /* TODO 1: the ADC and a 1 kHz PWM on the LED */',loop:'        /* TODO 2: duty = ADC / 4095 */'}),
+ checks:[{t:'1 kHz PWM on the LED',f:H=>{const d=prDutyAt(H,B.pwm,0.5);if(!d)return `${B.pwm} has no PWM at 500 ms.`;return Math.abs(d.p-0.001)<0.00002||`The period is ${(d.p*1e6).toFixed(0)} µs; it should be 1000 µs.`}},
+  {t:'The duty follows the knob',f:H=>{for(const t of [0.25,0.5,0.75]){const d=prDutyAt(H,B.pwm,t),w=f(t-0.006)/4095;if(!d)return `No PWM at ${t*1000} ms.`;if(Math.abs(d.d-w)>0.03)return `At ${t*1000} ms the knob is at ${(w*100).toFixed(0)} % but the LED is at ${(d.d*100).toFixed(0)} %.`}return true}}]}});
+
+// ---------- 56. Count edges in an interrupt
+prDefine('pr-isr-count',BOTH,b=>{const B=PRB[b],lpc=b==='lpc1768',P=[[0.1,0.05],[0.3,0.05],[0.65,0.05],[0.8,0.05]],F=prClean(P);return{
+ pins:[['Button',B.btnHow],['Serial out',B.tx+', '+B.baud+' baud']],
+ text:`Count the presses of the button on <code>${B.btn}</code> in its interrupt (falling edge; this button does not bounce), and print <code>presses = N</code> from the main loop every 500 ms. The counter is shared between the interrupt and the loop: declare it <code>volatile</code>.`,
+ steps:[lpc?'P2.11 is EINT1: PINSEL4, edge mode (EXTMODE), falling (EXTPOLAR), clear EXTINT, enable EINT1_IRQn.':'PA0 with its pull-up; EXTI line 0 on port A (AFIO), falling edge (FTSR), unmasked (IMR), enable EXTI0_IRQn.','In the handler: clear the flag, add 1.','In the loop: every 500 ms print the count.'],hints:['Without volatile the compiler may keep the count in a register in the loop and never see it change.'],
+ circuit:prCircuit(b,[prBtnPart(b)]),run:{tmax:1.1,inputs:{[B.btn]:F}},
+ starter:prUartStarter(b,{what:`Button on ${B.btnHow}.`,top:'static volatile uint32_t presses;\n/* TODO 2: the button\'s interrupt handler: clear its flag, presses++ */\n',setup:'    /* TODO 1: the button pin with its pull-up, its interrupt on the falling edge */\n    uint32_t next = 500;',loop:'        /* TODO 3: every 500 ms print "presses = <n>" */\n        (void)next;'}),
+ checks:[{t:'The button\'s interrupt is enabled',f:H=>{const ise=H.reg(0xE000E100);return lpc?(((ise>>19)&1||(ise>>21)&1)?true:'Neither EINT1 nor the GPIO interrupt (EINT3) is enabled in the NVIC.'):((ise>>6)&1?true:'EXTI0_IRQn is not enabled in the NVIC.')}},
+  prPullCheck(b),
+  {t:'presses = 2 at 0.5 s and 4 at 1 s',f:H=>{const L=prLines(H,/presses = (\d+)\n/);if(L.length<2)return H.ser?`Expected two lines; got "${prSer(H.ser)}".`:'Nothing arrived on the Serial Monitor.';const a=L.find(x=>Math.abs(x.t-0.5)<0.02),c=L.find(x=>Math.abs(x.t-1.0)<0.02);
+    if(!a||!c)return 'Print every 500 ms (at 0.5 s and 1.0 s).';return (+a.m[1]===2&&+c.m[1]===4)||`You printed ${a.m[1]} and ${c.m[1]}; there were 2 presses by 0.5 s and 4 by 1 s.`}}]}});
+
+// ---------- 57. A hex dump of the flash
+prDefine('pr-hexdump',BOTH,b=>{const B=PRB[b],lpc=b==='lpc1768',base=lpc?0:0x08000000;return{
+ pins:[['Serial out',B.tx+', '+B.baud+' baud']],
+ text:`Print the first 16 bytes of the flash (the start of the vector table, address <code>0x${base.toString(16).padStart(8,'0').toUpperCase()}</code>) once, as a hex dump line: the address, a colon, then the 16 bytes in two-digit capital hex separated by spaces: <code>${base.toString(16).padStart(8,'0').toUpperCase()}: 00 50 00 20 ...</code>`,
+ steps:['Read the bytes through a const uint8_t * pointer set to the address.','Print each byte as two hex digits: "0123456789ABCDEF"[b >> 4], then [b &amp; 15].'],hints:['The first word is the initial stack pointer, the second the reset handler\'s address (odd: Thumb).'],
+ circuit:{parts:[],wires:[]},run:{tmax:0.25},
+ starter:prUartStarter(b,{what:'A hex dump.',systick:false,setup:'    /* TODO: print the address, ":", and the 16 bytes from it */',loop:'        /* nothing */'}),
+ checks:[{t:'The address and 16 bytes in hex',f:H=>{const by=[];for(let i=0;i<16;i+=4){const w=H.reg(base+i);for(let k=0;k<4;k++)by.push(((w>>(8*k))&255).toString(16).toUpperCase().padStart(2,'0'))}
+   const want=base.toString(16).toUpperCase().padStart(8,'0')+': '+by.join(' ');const got=(H.ser.split('\n')[0]||'').trim();return got===want||(H.ser?`You printed "${got}"; it should be "${want}".`:'Nothing arrived on the Serial Monitor.')}}]}});
+
+// ---------- 58. Read a light sensor on I2C
+prDefine('pr-lux',BOTH,b=>{const B=PRB[b],X=PRX[b],lpc=b==='lpc1768',lux=t=>t<0.6?345:1200;return{
+ pins:[['I2C',X.i2cHow],['BH1750','0x23'],['Serial out',B.tx+', '+B.baud+' baud']],
+ text:`A BH1750 light sensor at address 0x23 on ${X.i2cHow}. Every 500 ms: power it on (0x01), start one high-resolution measurement (0x20), wait 180 ms, read the two result bytes (high first) and print <code>lux = N</code> with N = raw / 1.2 (integers: raw x 10 / 12).`,
+ steps:[lpc?'Power I2C2 (it is on after reset), give P0.10 / P0.11 to SDA2 / SCL2 (PINSEL0), 100 kHz at PCLK 1 MHz: I2SCLH = I2SCLL = 5.':'Clock GPIOB and I2C1; PB6 / PB7 alternate-function open-drain; CR2 = 8 (MHz), CCR = 40, TRISE = 9, PE.','Write 0x01, then 0x20 (a one-byte write each).','Wait 180 ms, read 2 bytes, lux = (b0 &lt;&lt; 8 | b1) x 10 / 12.'],hints:['The sensor drops back to power-down after a one-time measurement: power it on again each time.'],
+ circuit:{parts:[{id:'lux1',type:'bh1750',x:PRB[b].x,y:PRB[b].y,attrs:{}}],wires:[['lux1:VCC',B.v33,'red'],['lux1:GND',B.gnd,'black'],['lux1:SCL',b+':'+X.scl,'yellow'],['lux1:SDA',b+':'+X.sda,'blue']]},
+ run:{tmax:1.6,i2c:()=>[pbBH1750(X.i2cBus,lux)]},
+ starter:prUartStarter(b,{what:`BH1750 at 0x23 on ${X.i2cHow}.`,setup:'    /* TODO 1: the I2C master at 100 kHz */',loop:'        /* TODO 2: every 500 ms: 0x01, 0x20, wait 180 ms, read 2 bytes, print "lux = <raw x 10 / 12>" */'}),
+ checks:[{t:'The sensor is asked for one-time measurements',f:H=>H.i2c.some(x=>x[1]===0x46&&x[2])||(H.i2c.length?'The address phases did not reach 0x23 (0x46 to write).':'Nothing happened on the I2C bus.')},
+  {t:'lux = 345, then 1200 after the light changes',f:H=>{const L=prLines(H,/lux = (\d+)\n/);if(!L.length)return H.ser?`Expected "lux = ..." lines; got "${prSer(H.ser)}".`:'Nothing arrived on the Serial Monitor.';
+    if(+L[0].m[1]!==345)return `The first value is ${L[0].m[1]}; the sensor reads 345 lux (raw 414).`;const last=L[L.length-1];return +last.m[1]===1200||`The last value is ${last.m[1]}; after 0.6 s the light is 1200 lux.`}}]}});
+
+// ---------- 59. Short and long press
+prDefine('pr-long-press',BOTH,b=>{const B=PRB[b],P=[[0.2,0.15],[0.6,1.4],[2.3,0.1]];return{
+ pins:[['Button',B.btnHow],['LED',B.led],['Serial out',B.tx+', '+B.baud+' baud']],
+ text:`A short press of the button on <code>${B.btn}</code> (let go within 1 s) toggles the LED on <code>${B.led}</code>. Holding the button for 1 s sends <code>long press</code> as soon as the second is up (not at the release), and the LED does not change. The contacts bounce for about 1 ms: a bounce is not a press.`,
+ steps:['Every 1 ms (SysTick) read the button; take its new level only once it has stayed the same for 20 ms.','On a press, note the time. If it is still held 1000 ms later, send "long press" once and mark the press as long.','On the release, toggle the LED unless the press was long.'],
+ hints:['Toggle on the release, not the press: at the press you cannot know yet whether it will be a long one.','Three states are enough: UP, DOWN (counting) and LONG (already reported).'],
+ circuit:prCircuit(b,[prBtnPart(b),prLedPart(b,B.led)]),run:{tmax:2.7,inputs:prBtn(b,P)},
+ starter:prUartStarter(b,{what:`Button on ${B.btnHow}, LED on ${B.led}.`,setup:'    /* TODO 1: the LED pin as an output, the button pin as an input with its pull-up */',loop:'        /* TODO 2: debounce the button every 1 ms; a short press toggles the LED at the release,\n                   a press held for 1000 ms sends "long press" at once */'}),
+ checks:[prPullCheck(b),
+  {t:'A short press toggles the LED',f:H=>{if(H.levelAt(B.led,0.5)!==1)return 'After the first short press (0.2 s to 0.35 s) the LED is not on.';return H.levelAt(B.led,2.6)===0||'After the second short press (2.3 s) the LED is not off again.'}},
+  {t:'A long press leaves the LED alone',f:H=>{const e=H.edges(B.led).filter(t=>t>0.5&&t<2.25);return !e.length||`The LED changed at ${pbMs(e[0])}, during the long press (0.6 s to 2.0 s).`}},
+  {t:'"long press" once, 1 s after the press, while the button is still held',f:H=>{const n=H.ser.split('long press').length-1;
+   if(n!==1)return n?`"long press" was sent ${n} times; send it once for each long press.`:(H.ser?`"long press" was never sent (got "${prSer(H.ser)}").`:'Nothing arrived on the Serial Monitor.');
+   const t=H.serAt('long press');return (t>1.59&&t<1.66)||`"long press" arrived at ${pbMs(t)}; the button went down at 600 ms, so it should come at about 1600 ms${t>1.99?' (not at the release)':''}.`}}]}});
+
+// ---------- 60. A stopwatch
+prDefine('pr-stopwatch',BOTH,b=>{const B=PRB[b],P=[[0.3,0.08],[1.534,0.08],[1.9,0.08],[2.4,0.08]];return{
+ pins:[['Button',B.btnHow],['Serial out',B.tx+', '+B.baud+' baud']],
+ text:`A stopwatch on the button (<code>${B.btn}</code>): the first press starts it, the next press stops it and sends the time between the two presses in milliseconds, as <code>time = 1234 ms</code>. The press after that starts it again, and so on. The contacts bounce: time from the first edge of each press.`,
+ steps:['Count milliseconds with SysTick.','Catch each press on its falling edge (interrupt or polling), but ignore edges until the button has been up again for 20 ms.','Start: keep the time. Stop: send the difference.'],
+ hints:['If both presses are seen the same way, the delays cancel out: only the difference matters.'],
+ circuit:prCircuit(b,[prBtnPart(b)]),run:{tmax:2.6,inputs:prBtn(b,P)},
+ starter:prUartStarter(b,{what:`Button on ${B.btnHow}.`,setup:'    /* TODO 1: the button pin as an input with its pull-up */',loop:'        /* TODO 2: start / stop on each press (not on the bounces), send "time = <ms> ms" at each stop */'}),
+ checks:[prPullCheck(b),{t:'time = 1234 ms, then time = 500 ms',f:H=>{const L=prLines(H,/time = (\d+) ms\n/);if(L.length<2)return H.ser?`Expected two times; got "${prSer(H.ser)}".`:'Nothing arrived on the Serial Monitor.';
+  if(L.length>2)return `${L.length} times were sent; there were 2 start / stop pairs (a bounce counted as a press?).`;
+  if(Math.abs(+L[0].m[1]-1234)>2)return `The first time is ${L[0].m[1]} ms; the presses were 1234 ms apart.`;return Math.abs(+L[1].m[1]-500)<=2||`The second time is ${L[1].m[1]} ms; the presses were 500 ms apart.`}},
+  {t:'Each time is sent at the stop press',f:H=>{const L=prLines(H,/time = (\d+) ms\n/);if(L.length<2)return 'Not two times.';return (L[0].t>1.534&&L[0].t<1.6&&L[1].t>2.4&&L[1].t<2.47)||'Send the time right after the press that stops the watch.'}}]}});
+
+// ---------- 61. A frequency meter
+// a square wave from [[start time, Hz], ...]: f(t) is its level, f.next(t) its next edge
+function prWave(segs,tmax){const e=[];let t=0;
+ for(let i=0;i<segs.length;i++){const [t0,hz]=segs[i],t1=i+1<segs.length?segs[i+1][0]:tmax,h=0.5/hz;for(let x=Math.max(t,t0);x<t1;x+=h){e.push(x);t=x+h}}
+ const at=t=>{let lo=0,hi=e.length;while(lo<hi){const m=(lo+hi)>>1;if(e[m]<=t)lo=m+1;else hi=m}return lo};
+ const f=t=>at(t)&1?0:1;f.next=t=>{const i=at(t);return i<e.length?e[i]:null};return f}
+prDefine('pr-freq-meter',BOTH,b=>{const B=PRB[b],X=PRX[b],lpc=b==='lpc1768';return{
+ pins:[['Signal in',X.capHow],['Serial out',B.tx+', '+B.baud+' baud']],
+ text:`A 3.3 V square wave is on <code>${X.cap}</code>. Measure its frequency with the timer's <b>input capture</b> (the time between two rising edges) and send it every 250 ms as <code>f = 1000 Hz</code>, in whole hertz and within 0.5 %. The frequency changes while the program runs.`,
+ steps:lpc?['Power Timer 0 is on after reset; give P1.26 to CAP0.0 (PINSEL3 bits 21:20 = 11).','Let TC count at 1 MHz (PCLK) and capture on rising edges into CR0 with an interrupt (CCR = 5).','In TIMER0_IRQHandler: clear IR bit 4, period = CR0 - the last CR0 (unsigned subtraction handles the wrap).','Every 250 ms send 1 000 000 / period, rounded.']:['Clock TIM2; PA0 stays an input (TIM2_CH1).','PSC = 7: 1 MHz. ARR = 0xFFFF. CC1S = 01 (CCMR1): CH1 captures TI1, rising edge (CCER CC1P = 0), CC1E, CC1IE, start.','In TIM2_IRQHandler: period = CCR1 - the last CCR1, in 16 bits (unsigned subtraction handles the wrap).','Every 250 ms send 1 000 000 / period, rounded.'],
+ hints:['Round with (1000000 + period / 2) / period.','Counting edges for 250 ms gives only 4 Hz resolution at 1 kHz. Timing one period with a 1 MHz count is good to one count: 0.1 % at 1 kHz, 0.25 % at 2.5 kHz.','For even more precision, time many periods at once: (edges - 1) x 1 000 000 / (last capture - first capture).'],
+ circuit:{parts:[],wires:[]},run:{tmax:1.05,inputs:{[X.cap]:prWave([[0,1000],[0.5,2500]],1.1)}},
+ starter:prUartStarter(b,{what:`A square wave on ${X.capHow}.`,top:'static volatile uint32_t period;      /* in timer ticks, set by the capture interrupt */\n/* TODO 2: the capture interrupt handler */\n',setup:'    /* TODO 1: the timer at 1 MHz, capturing the rising edges of the signal with an interrupt */\n    uint32_t next = 250;',loop:'        /* TODO 3: every 250 ms send "f = <Hz> Hz" */\n        (void)next;'}),
+ checks:[{t:'f = 1000 Hz at the start',f:H=>{const L=prLines(H,/f = (\d+) Hz\n/);if(!L.length)return H.ser?`Expected "f = ... Hz" lines; got "${prSer(H.ser)}".`:'Nothing arrived on the Serial Monitor.';return Math.abs(+L[0].m[1]-1000)<=5||`The first value is ${L[0].m[1]} Hz; the signal is 1000 Hz (within 0.5 %).`}},
+  {t:'f = 2500 Hz after it changes',f:H=>{const L=prLines(H,/f = (\d+) Hz\n/).filter(x=>x.t>0.6);if(!L.length)return 'Nothing was sent after 0.6 s: send a value every 250 ms.';const w=L.find(x=>Math.abs(+x.m[1]-2500)>12);return !w||`At ${pbMs(w.t)} you sent ${w.m[1]} Hz; the signal is 2500 Hz (within 0.5 %).`}},
+  {t:'A value every 250 ms',f:H=>{const L=prLines(H,/f = (\d+) Hz\n/);return L.length>=4&&L.length<=5||`${L.length} values in 1.05 s; send one every 250 ms.`}}]}});
+
+// ---------- 62. A one-shot pulse
+prDefine('pr-oneshot',BOTH,b=>{const B=PRB[b],lpc=b==='lpc1768',P=[[0.1,0.05],[0.4,0.05],[0.7,0.05]];return{
+ pins:[['Button',B.btnHow],['Pulse out',B.led]],
+ text:`Each press of the button on <code>${B.btn}</code> must give one pulse on <code>${B.led}</code>: high for 2.000 ms (within 20 µs), starting within 100 µs of the press. This button does not bounce. SysTick's 1 ms steps are too coarse: use a timer.`,
+ steps:[lpc?'The button\'s interrupt: EINT1 on the falling edge.':'The button\'s interrupt: EXTI0 on the falling edge.','In it: the pin high, the timer from 0 counting at 1 MHz, with a match / update at 2000.',lpc?'Timer 0: MR0 = 2000, MCR = 7 (interrupt, reset and stop on MR0). In TIMER0_IRQHandler: clear IR, pin low.':'TIM2: PSC = 7, ARR = 1999, one-pulse mode (CR1 OPM) and the update interrupt. In TIM2_IRQHandler: clear SR, pin low.'],
+ hints:['Both ends of the pulse come from interrupts with the same delay, so the width stays exact.'],
+ circuit:prCircuit(b,[prBtnPart(b),prLedPart(b,B.led)]),run:{tmax:0.8,inputs:{[B.btn]:prClean(P)}},
+ starter:prUartStarter(b,{what:`Button on ${B.btnHow}, pulse out on ${B.led}.`,systick:false,top:'/* TODO 2: the button\'s interrupt handler: pin high, start the timer\n   TODO 3: the timer\'s interrupt handler: pin low */\n',setup:'    /* TODO 1: the pulse pin as an output, the button\'s interrupt on the falling edge, a timer at 1 MHz */',loop:'        /* nothing */'}),
+ checks:[prPullCheck(b),{t:'One pulse for each press',f:H=>{const r=H.edges(B.led).filter(t=>H.levelAt(B.led,t+1e-7)===1);return r.length===3||`There ${r.length===1?'was 1 pulse':'were '+r.length+' pulses'} for 3 presses.`}},
+  {t:'Each pulse starts within 100 µs of its press',f:H=>{const r=H.edges(B.led).filter(t=>H.levelAt(B.led,t+1e-7)===1);for(const [t0] of P){const x=r.find(t=>t>=t0&&t<t0+0.01);if(x==null)return `No pulse after the press at ${t0*1000} ms.`;if(x-t0>100e-6)return `The pulse came ${((x-t0)*1e6).toFixed(0)} µs after the press at ${t0*1000} ms; start it in the button's interrupt.`}return true}},
+  {t:'Each pulse is 2.000 ms long',f:H=>{const e=H.edges(B.led);for(let i=0;i+1<e.length;i++)if(H.levelAt(B.led,e[i]+1e-7)===1){const w=e[i+1]-e[i];if(Math.abs(w-0.002)>20e-6)return `A pulse is ${(w*1e3).toFixed(3)} ms long; it should be 2.000 ms (within 20 µs).`}return e.length>1||'No pulse was seen on the pin at all.'}}]}});
+
+// ---------- 63. A breathing LED
+prDefine('pr-breathe',BOTH,b=>{const B=PRB[b],tri=t=>{const p=t%2;return p<1?p:2-p};return{
+ pins:[['LED (PWM)',B.pwmHow]],
+ text:`Make the LED on <code>${B.pwm}</code> "breathe": hardware PWM at 1 kHz whose duty rises from 0 to 100 % in 1 s, falls back to 0 in the next second, and so on. Change the duty every 10 ms.`,
+ steps:['Start the PWM at 1 kHz (1000 counts a period).','Every 10 ms add or take away 10 counts; turn round at 0 and at 1000.'],hints:['A step and a direction (+1 / -1) make the triangle.','Real products use a curve (the eye is not linear), but a straight ramp is what is asked here.'],
+ circuit:prCircuit(b,[prLedPart(b,B.pwm)]),run:{tmax:2.0},
+ starter:prUartStarter(b,{what:`LED on ${B.pwmHow}.`,setup:'    /* TODO 1: 1 kHz PWM on the LED pin */',loop:'        /* TODO 2: every 10 ms move the duty one step up or down (0 to 100 % in 1 s, then back) */'}),
+ checks:[{t:'1 kHz hardware PWM',f:H=>{const d=prDutyAt(H,B.pwm,0.5);if(!d)return `${B.pwm} has no PWM signal at 500 ms.`;return Math.abs(d.p-0.001)<0.00002||`The period is ${(d.p*1e6).toFixed(0)} µs; it should be 1000 µs.`}},
+  {t:'Up in the first second, down in the next',f:H=>{for(const t of [0.25,0.5,0.75,1.25,1.5,1.75]){const d=prDutyAt(H,B.pwm,t),w=tri(t);if(!d)return `No PWM at ${t*1000} ms.`;if(Math.abs(d.d-w)>0.04)return `At ${t*1000} ms the duty is ${(d.d*100).toFixed(0)} %; it should be about ${(w*100).toFixed(0)} %.`}return true}}]}});
+
+// ---------- 64. A thermostat with hysteresis
+prDefine('pr-hysteresis',BOTH,b=>{const B=PRB[b];let k=0;const v=t=>(t<1?3000-2000*t:1000+2000*(t-1))+((k++)&1?40:-40);return{
+ pins:[['Temperature sensor',B.adcHow],['Heater (LED)',B.led]],
+ text:`A temperature sensor is on <code>${B.adc}</code> (the ADC value goes down as it gets colder) and a heater (an LED here) on <code>${B.led}</code>. Read it every 10 ms. Turn the heater <b>on</b> when the value is below 1500 and <b>off</b> when it is above 2500; in between, leave it as it is. The readings are noisy (±40).`,
+ steps:['Set up the ADC and the heater pin (off at the start).','Every 10 ms: below 1500 turn it on, above 2500 turn it off, else change nothing.'],
+ hints:['With one threshold, the noise switches the heater on and off many times near it. Two thresholds (hysteresis) stop that chatter.'],
+ circuit:prCircuit(b,[prPotPart(b),prLedPart(b,B.led)]),run:{tmax:2.0,analog:{[B.adcCh]:v}},
+ starter:prUartStarter(b,{what:`Sensor on ${B.adcHow}, heater on ${B.led}.`,setup:'    /* TODO 1: the ADC and the heater pin */',loop:'        /* TODO 2: every 10 ms: on below 1500, off above 2500 */'}),
+ checks:[{t:'On when it gets cold, off when it is warm',f:H=>{for(const [t,w] of [[0.6,0],[0.85,1],[1.2,1],[1.85,0]])if(H.levelAt(B.led,t)!==w)return `At ${t*1000} ms (value ${Math.round(t<1?3000-2000*t:1000+2000*(t-1))}) the heater is ${w?'off':'on'}; it should be ${w?'on':'off'}.`;return true}},
+  {t:'Between 1500 and 2500 it keeps its state',f:H=>{if(H.levelAt(B.led,0.4)!==0)return 'At 400 ms (value 2200, cooling down) the heater is on: it may only come on below 1500.';return H.levelAt(B.led,1.5)===1||'At 1500 ms (value 2000, warming up) the heater is off: it may only go off above 2500.'}},
+  {t:'No chatter: it switches once each way',f:H=>{const e=H.edges(B.led);if(e.length!==2)return `The heater switched ${e.length} times; it should come on once and go off once.`;return (Math.abs(e[0]-0.75)<0.03&&Math.abs(e[1]-1.75)<0.03)||`It switched at ${pbMs(e[0])} and ${pbMs(e[1])}; the value crosses 1500 at 750 ms and 2500 at 1750 ms.`}}]}});
+
+// ---------- 65. Scan the I2C bus
+function prI2cDummy(bus,addr){return{bus,addr,start:()=>true,write:()=>true,read:()=>0xFF}}
+const prI2cParts=(b,list)=>{const B=PRB[b],X=PRX[b],ps=[],ws=[];list.forEach(([id,type,dx,pins],i)=>{ps.push({id,type,x:B.x+dx,y:B.y,attrs:{}});
+  ws.push([id+':'+pins[0],B.v33,'red'],[id+':'+pins[1],B.gnd,'black'],[id+':'+pins[2],b+':'+X.scl,'yellow'],[id+':'+pins[3],b+':'+X.sda,'blue'])});return{parts:ps,wires:ws}};
+prDefine('pr-i2c-scan',BOTH,b=>{const B=PRB[b],X=PRX[b],lpc=b==='lpc1768';return{
+ pins:[['I2C',X.i2cHow],['Serial out',B.tx+', '+B.baud+' baud']],
+ text:`Some modules are on ${X.i2cHow}, and you do not know their addresses. Scan the bus: try every 7-bit address from 0x08 to 0x77 (START, the address with W, STOP); for each one that answers (ACK) send <code>found 0x23</code> (two hex digits, capitals), and at the end <code>3 devices</code> (the number found).`,
+ steps:['Set up the I2C master at 100 kHz.','For each address: START, send address << 1, wait for the address to be acknowledged or not, STOP.',lpc?'I2STAT after the address: 0x18 = ACK, 0x20 = NACK.':'After the address: ADDR set = ACK (read SR1 then SR2 to clear it); AF set = NACK (clear it).'],
+ hints:['After a NACK the bus must be released with a STOP, or the next START fails.','Addresses 0x00-0x07 and 0x78-0x7F are reserved: skip them.'],
+ circuit:prI2cParts(b,[['lux1','bh1750',0,['VCC','GND','SCL','SDA']],['ee1','at24',180,['VCC','GND','SCL','SDA']],['rtc1','ds3231',420,['VCC','GND','SCL','SDA']]]),
+ run:{tmax:0.25,i2c:()=>[prI2cDummy(X.i2cBus,0x23),prI2cDummy(X.i2cBus,0x50),prI2cDummy(X.i2cBus,0x68)]},
+ starter:prUartStarter(b,{what:`I2C modules on ${X.i2cHow}.`,setup:'    /* TODO 1: the I2C master at 100 kHz\n       TODO 2: try every address from 0x08 to 0x77, send "found 0x.." for each ACK, then "<n> devices" */',loop:'        /* nothing */'}),
+ checks:[{t:'Every address from 0x08 to 0x77 is tried',f:H=>{const s=new Set(H.i2c.map(x=>x[1]>>1)),m=[];for(let a=8;a<=0x77;a++)if(!s.has(a))m.push(a);
+   return !m.length||(H.i2c.length?`${m.length} addresses were not tried (the first: 0x${m[0].toString(16).toUpperCase().padStart(2,'0')})${m[0]>0x23?'; maybe the bus got stuck after a NACK (STOP after each one)':''}.`:'Nothing happened on the I2C bus.')}},
+  {t:'found 0x23, found 0x50, found 0x68, 3 devices',f:H=>{const want='found 0x23\nfound 0x50\nfound 0x68\n3 devices\n',got=H.ser;return got===want||(got?`You sent "${prSer(got)}"; expected "${prSer(want)}".`:'Nothing arrived on the Serial Monitor.')}}]}});
+
+// ---------- 66. Set and read a real-time clock
+function prRtc(bus){const d={bus,addr:0x68,ptr:0,fresh:false,bad:[],base:{t:0,s:12*3600}};
+ const bcd=v=>(v>>4)*10+(v&15),tob=v=>((v/10|0)<<4)|(v%10),now=t=>{const s=Math.floor(d.base.s+(t-d.base.t)+1e-9)%86400;return [tob(s%60),tob((s/60|0)%60),tob(s/3600|0)]};
+ d.start=rw=>{d.fresh=!rw;return true};
+ d.write=(b,t)=>{if(d.fresh){d.fresh=false;d.ptr=b&31;return true}if(d.ptr<=2){if((b&15)>9||(b>>4)>(d.ptr<2?5:2))d.bad.push([d.ptr,b]);const c=now(t).map(bcd);c[d.ptr]=bcd(b&(d.ptr===2?0x3F:0x7F));d.base={t,s:c[2]*3600+c[1]*60+c[0]}}d.ptr=(d.ptr+1)&31;return true};
+ d.read=t=>{const v=d.ptr<=2?now(t)[d.ptr]:0;d.ptr=(d.ptr+1)&31;return v};return d}
+prDefine('pr-rtc',BOTH,b=>{const B=PRB[b],X=PRX[b];return{
+ pins:[['I2C',X.i2cHow],['DS3231','0x68'],['Serial out',B.tx+', '+B.baud+' baud']],
+ text:`A DS3231 clock (address 0x68) is on ${X.i2cHow}. Its registers 0x00, 0x01 and 0x02 hold the seconds, minutes and hours in <b>BCD</b> (0x59 means 59; hours in 24-hour mode). Set the time to 23:59:58 at the start, then 500 ms later and every second after that read it back and send it as <code>23:59:58</code>. Watch it roll over midnight.`,
+ steps:['Write 3 bytes from register 0: 0x58, 0x59, 0x23 (one write: the register number, then the data).','Every second: write the register number 0, then read 3 bytes.','Turn each BCD byte into two digits: the high nibble, then the low nibble.'],
+ hints:['BCD is what a clock chip uses so that each nibble is one decimal digit: 59 is 0x59, not 0x3B.','Reading straight after a full second could catch the old or the new value: that is why the reads are half a second off.'],
+ circuit:prI2cParts(b,[['rtc1','ds3231',0,['VCC','GND','SCL','SDA']]]),run:{tmax:2.7,i2c:()=>[prRtc(X.i2cBus)]},
+ starter:prUartStarter(b,{what:`DS3231 at 0x68 on ${X.i2cHow}.`,setup:'    /* TODO 1: the I2C master at 100 kHz\n       TODO 2: set the clock to 23:59:58 (BCD) */\n    uint32_t next = 500;',loop:'        /* TODO 3: at 500 ms and every second after: read registers 0-2 and send "hh:mm:ss" */\n        (void)next;'}),
+ checks:[{t:'The time is written in BCD',f:H=>{const d=H.i2cDev[0];if(d.bad.length)return `Register ${d.bad[0][0]} got 0x${d.bad[0][1].toString(16).toUpperCase().padStart(2,'0')}, which is not BCD: 58 is written 0x58.`;return H.i2c.some(x=>x[1]===0xD0)||'Nothing was written to the DS3231 (0x68).'}},
+  {t:'23:59:58, 23:59:59, 00:00:00, one each second',f:H=>{const L=prLines(H,/(\d\d:\d\d:\d\d)\n/),want=['23:59:58','23:59:59','00:00:00'];if(!L.length)return H.ser?`Expected times like "23:59:58"; got "${prSer(H.ser)}".`:'Nothing arrived on the Serial Monitor.';
+   for(let i=0;i<3;i++){if(!L[i])return `Only ${i} times were sent; there should be 3 (at 0.5 s, 1.5 s and 2.5 s).`;if(L[i].m[1]!==want[i])return `Time ${i+1} is ${L[i].m[1]}; it should be ${want[i]}.`;if(Math.abs(L[i].t-0.5-i)>0.06)return `Time ${i+1} came at ${pbMs(L[i].t)}; it should come at ${500+1000*i} ms.`}return L.length===3||`${L.length} times were sent; expected 3.`}}]}});
+
+// ---------- 67. A binary counter on a 74HC595
+// a 74HC595 on the SPI bus: a byte is in its shift register once its last bit is in (end); a rising RCLK copies the shift register out
+function pr595(bus,latch){const d={bus,sr:0,pend:null,lat:[],ll:1,bytes:0,early:0};const done=t=>{if(d.pend&&t>=d.pend.end){d.sr=d.pend.b;d.pend=null}};
+ d.pin=(n,l,t)=>{if(n!==latch)return;done(t);if(l&&!d.ll){if(d.pend)d.early++;d.lat.push([t,d.sr])}d.ll=l};d.xfer=(b,t,end)=>{done(t);d.pend={b,end:end||t};d.bytes++;return 0};return d}
+const prRev8=v=>{let r=0;for(let i=0;i<8;i++)if(v&(1<<i))r|=0x80>>i;return r};
+prDefine('pr-595',BOTH,b=>{const B=PRB[b],X=PRX[b],lpc=b==='lpc1768';return{
+ pins:[['SPI',X.spiHow]],
+ text:`A 74HC595 shift register drives 8 LEDs. Its SER is on MOSI, SRCLK on SCK and RCLK on <code>${X.latch}</code> (${X.spiHow}). Show a binary counter: 0 at the start, then 1, 2, 3 ... every 100 ms. Send each value as one SPI byte (mode 0, MSB first), then pulse RCLK high to copy it to the outputs.`,
+ steps:[lpc?'Power SSP1 (on after reset), give P0.7 to SCK1 and P0.9 to MOSI1 (PINSEL0), CPSR = 2 (500 kHz), CR0 = 7 (8 bits, mode 0), CR1 SSE.':'Clock SPI1; PA5 and PA7 alternate-function push-pull; CR1: master, SSM and SSI, baud rate PCLK / 8, SPE.','RCLK is a plain output, low.','Every 100 ms: send the byte, wait until the SPI is not busy, then RCLK high and low again.'],
+ hints:['Pulse RCLK only after the last bit is out (BSY clear), or the old value is copied.'],
+ circuit:prCircuit(b,[{type:'hc595',y:PRB[b].y+40,wires:[['VCC',B.v33,'red'],['GND',B.gnd,'black'],['SER',X.mosi,'green'],['SRCLK',X.sck,'yellow'],['RCLK',X.latch,'blue'],['OE',B.gnd,'black'],['SRCLR',B.v33,'red']]}]),
+ run:{tmax:1.05,spi:()=>[pr595(X.spiBus,X.latch)]},
+ starter:prUartStarter(b,{what:`74HC595 on ${X.spiHow}.`,setup:'    /* TODO 1: the SPI master (mode 0, MSB first) and RCLK as an output */\n    uint8_t n = 0;',loop:'        /* TODO 2: send n, pulse RCLK, n++, wait 100 ms */\n        (void)n;'}),
+ checks:[{t:'Bytes go out on the SPI bus',f:H=>H.spiDev[0].bytes>0||'Nothing was sent on the SPI bus (are SCK and MOSI given to the SPI?).'},
+  {t:'0, 1, 2 ... 10 latched every 100 ms',f:H=>{const L=H.spiDev[0].lat;if(!L.length)return 'RCLK never went high: the outputs never change.';
+   for(let i=0;i<=10;i++){const x=L[i];if(!x)return `Only ${L.length} values were latched in 1 s; there should be 11 (0 to 10).`;if(x[1]!==i)return H.spiDev[0].early?'RCLK went high while the byte was still being shifted in: wait until the SPI is no longer busy (BSY), then pulse RCLK.':x[1]===prRev8(i)?`Value ${i} arrived bit-reversed (0x${x[1].toString(16)}): send MSB first.`:`Latch ${i+1} copied 0x${x[1].toString(16).toUpperCase()}; it should be ${i}.`;
+    if(Math.abs(x[0]-0.1*i)>0.006)return `Value ${i} was latched at ${pbMs(x[0])}; it should be at ${i*100} ms.`}return true}}]}});
+
+// ---------- 68. Receive by interrupt into a ring buffer
+prDefine('pr-uart-rx-irq',BOTH,b=>{const B=PRB[b],lpc=b==='lpc1768',L=['hello world','the quick brown fox','ring buffers'];return{
+ pins:[['Serial',B.tx+' / '+B.rx+', '+B.baud+' baud']],
+ text:`Lines arrive quickly, one after the other, while your main loop is busy: after answering a line it calls <code>work()</code>, which takes 20 ms. Answer every line with its length, as <code>len 11</code>. Polling the receiver loses characters while work() runs, so receive in the ${lpc?'UART0':'USART1'} interrupt into a 64-byte ring buffer, and let the main loop take whole lines out of it.`,
+ steps:[lpc?'Enable the receive interrupt (U0IER bit 0) and UART0_IRQn.':'Enable the receive interrupt (CR1 RXNEIE) and USART1_IRQn.','In the handler: read the character, store it at head, head = (head + 1) % 64 (drop it if the buffer is full).','In the main loop: take characters from tail until a \\r; then send "len n" and call work().'],
+ hints:['head is written only by the interrupt and tail only by the main loop: make both volatile, and the ring buffer needs no lock.',lpc?'The LPC1768 has a 16-byte receive FIFO: 20 ms at 1.1 ms a character is more than that.':'The STM32 has only one receive register: the second character overwrites it (overrun).'],
+ circuit:{parts:[],wires:[]},run:{tmax:0.3,type:[[0.05,L.join('\r')+'\r']]},
+ starter:prUartStarter(b,{what:'Lines in, their lengths out.',top:'static void work(void) { delay_ms(20); }    /* the other work of the main loop: do not change it */\n/* TODO 1: a 64-byte ring buffer (volatile head and tail) and the receive interrupt handler that fills it */\n',setup:'    /* TODO 2: the receive interrupt on */',loop:'        /* TODO 3: take a line from the ring buffer, send "len <n>", then call work() */'}),
+ checks:[{t:'The receive interrupt is on',f:H=>{if(lpc){if(!(H.reg(0xE000E100)&(1<<5)))return 'UART0_IRQn is not enabled in the NVIC.';return (H.reg(0x4000C004)&1)?true:'U0IER bit 0 (receive data available) is not set.'}
+   if(!(H.reg(0xE000E104)&(1<<5)))return 'USART1_IRQn is not enabled in the NVIC.';return (H.reg(0x4001380C)&(1<<5))?true:'USART1 CR1 RXNEIE (bit 5) is not set.'}},
+  {t:'len 11, len 19, len 12',f:H=>{const want=L.map(s=>'len '+s.length+'\n').join('');return H.ser===want||(H.ser?`You sent "${prSer(H.ser)}"; expected "${prSer(want)}"${/len/.test(H.ser)?' (characters were lost?)':''}.`:'Nothing arrived on the Serial Monitor.')}}]}});
+
+// ---------- 69. Scan three ADC channels
+prDefine('pr-adc-scan',BOTH,b=>{const B=PRB[b],X=PRX[b],lpc=b==='lpc1768',v=[[1000,2000,3000],[3000,2000,500]],an={};X.adc3.forEach(([p,ch],i)=>an[ch]=t=>v[t<0.5?0:1][i]);return{
+ pins:X.adc3.map(([p,ch],i)=>['Input '+'abc'[i],p+' (AD'+(lpc?'0.':'C1_IN')+ch+')']),
+ text:`Three potentiometers are on <code>${X.adc3.map(x=>x[0]).join('</code>, <code>')}</code>. Every 250 ms read all three and send <code>a = 1000, b = 2000, c = 3000</code> (a is ${X.adc3[0][0]}, b ${X.adc3[1][0]}, c ${X.adc3[2][0]}).`,
+ steps:lpc?['Give the three pins to the ADC (PINSEL1 for P0.23 / P0.24, PINSEL3 for P1.31).','For each channel: ADCR with that one channel bit and START, wait for DONE in ADGDR (or read ADDRn).']:['Set the three pins to analog mode.','For each channel: SQR3 = the channel, start, wait for EOC, read DR.'],
+ hints:['One converter, many channels: convert them one after the other (or let scan mode / burst mode do it).'],
+ circuit:prCircuit(b,X.adc3.map(([p])=>({type:'pot',wires:[['SIG',p,'orange'],['VCC',B.v33,'red'],['GND',B.gnd,'black']]}))),run:{tmax:1.05,analog:an},
+ starter:prUartStarter(b,{what:`Pots on ${X.adc3.map(x=>x[0]).join(', ')}.`,setup:'    /* TODO 1: the ADC on the three pins */',loop:'        /* TODO 2: every 250 ms send "a = .., b = .., c = .." */'}),
+ checks:[{t:'All three, every 250 ms',f:H=>{const L=prLines(H,/a = (\d+), b = (\d+), c = (\d+)\n/);return L.length>=4||(H.ser?`${L.length} lines like "a = 1000, b = 2000, c = 3000" in 1 s; send one every 250 ms.`:'Nothing arrived on the Serial Monitor.')}},
+  {t:'The right value from each input',f:H=>{const L=prLines(H,/a = (\d+), b = (\d+), c = (\d+)\n/);if(!L.length)return 'No lines like "a = 1000, b = 2000, c = 3000" arrived.';for(const x of L){if(x.t>0.48&&x.t<0.53)continue;const w=v[x.t<0.5?0:1];for(let i=0;i<3;i++)if(Math.abs(+x.m[i+1]-w[i])>2)return `At ${pbMs(x.t)} ${'abc'[i]} = ${x.m[i+1]}; ${X.adc3[i][0]} is at ${w[i]}.`}return true}}]}});
+
+// ---------- 70. A Modbus RTU slave
+const prCrc16=a=>{let c=0xFFFF;for(const x of a){c^=x;for(let i=0;i<8;i++)c=c&1?(c>>1)^0xA001:c>>1}return[c&255,c>>8]};
+const prMb=a=>a.concat(prCrc16(a)),prHex=a=>a.map(x=>x.toString(16).toUpperCase().padStart(2,'0')).join(' ');
+const PR_MB_REGS=[1234,2018,560,7];
+const PR_MB=[[prMb([0x11,3,0,0,0,2]),prMb([0x11,3,4,0x04,0xD2,0x07,0xE2])],[prMb([0x11,3,0,1,0,3]),prMb([0x11,3,6,0x07,0xE2,0x02,0x30,0x00,0x07])],
+ [prMb([0x12,3,0,0,0,1]),null],[prMb([0x11,3,0,0,0,2]).map((x,i)=>i===7?x^0x55:x),null],[prMb([0x11,3,0,5,0,1]),prMb([0x11,0x83,2])]];
+prDefine('pr-modbus',BOTH,b=>{const B=PRB[b],lpc=b==='lpc1768';return{
+ pins:[['Serial (RS-485 side)',B.tx+' / '+B.rx+', '+B.baud+' baud']],
+ text:`Make the board a Modbus RTU slave at address <b>0x11</b> with four holding registers 0-3 = ${PR_MB_REGS.join(', ')}. A request is a binary frame: address, function, data, then a CRC-16 (low byte first). A frame ends when the line is quiet for 5 ms. Answer function 03 (read holding registers: start register and count, 2 bytes each, high byte first) with <code>11 03 [byte count] [values, high byte first] [CRC]</code>. Stay silent when the frame is for another address or its CRC is wrong. A register outside 0-3 gets the exception reply <code>11 83 02 [CRC]</code>.`,
+ steps:['Collect the bytes as they arrive and note the time of the last one.','5 ms after the last byte: check the CRC (computed over all bytes but the last two), then the address.','Build the answer in a buffer, add its CRC and send it.'],
+ hints:['CRC-16/MODBUS: start at 0xFFFF; for each byte XOR it in, then 8 times: if bit 0 is 1, shift right and XOR 0xA001, else just shift right.','The CRC of a whole frame including its own CRC bytes is 0: an easy way to check it.'],
+ circuit:{parts:[],wires:[]},run:{tmax:0.6,type:PR_MB.map(([q],i)=>[0.05+0.1*i,String.fromCharCode(...q)])},
+ starter:prUartStarter(b,{what:'A Modbus RTU slave, address 0x11.',top:`static const uint16_t regs[4] = {${PR_MB_REGS.join(', ')}};\n/* TODO 1: uint16_t crc16(const uint8_t *p, int n) */\n`,setup:'    /* TODO 2: the receiver on */',loop:'        /* TODO 3: collect a frame (it ends after 5 ms of silence), check it, answer function 03 */'}),
+ checks:[{t:'Two read requests answered correctly',f:H=>{const fr=prFrames(H);for(const k of [0,1]){const want=prHex(PR_MB[k][1]),got=fr.find(f=>f.t>0.05+0.1*k&&f.t<0.05+0.1*k+0.09);if(!got)return `No answer to request ${k+1} (${prHex(PR_MB[k][0])}).`;if(got.h!==want)return `Request ${k+1} (${prHex(PR_MB[k][0])}) got "${got.h}"; expected "${want}".`}return true}},
+  {t:'Silent for another address and for a bad CRC',f:H=>{const fr=prFrames(H);for(const k of [2,3]){const got=fr.find(f=>f.t>0.05+0.1*k&&f.t<0.05+0.1*k+0.09);if(got)return `Request ${k+1} (${prHex(PR_MB[k][0])}${k===2?', for address 0x12':', with a wrong CRC'}) got an answer ("${got.h}"); stay silent.`}return true}},
+  {t:'Exception 02 for a register outside 0-3',f:H=>{const fr=prFrames(H),got=fr.find(f=>f.t>0.45&&f.t<0.54),want=prHex(PR_MB[4][1]);return got&&got.h===want||(got?`Got "${got.h}"; expected "${want}".`:`No answer to ${prHex(PR_MB[4][0])} (register 5).`)}}]}});
+// the bytes the board sent, cut into frames at gaps of 3 ms or more
+function prFrames(H){const s=H.ser,out=[];let cur=null;for(let i=0;i<s.length;i++){const t=H.serTime(i);if(!cur||t-cur.last>0.003){cur={t,last:t,b:[]};out.push(cur)}cur.b.push(s.charCodeAt(i));cur.last=t}return out.map(f=>({t:f.t,h:prHex(f.b)}))}
+
+// ---------- 71. Interrupt priorities
+prDefine('pr-irq-priority',BOTH,b=>{const B=PRB[b],lpc=b==='lpc1768',P=[[0.17,0.05],[0.47,0.05],[0.68,0.05]],N=lpc?22000:40000;return{
+ pins:[['Button',B.btnHow],['LED',B.led],['Serial out',B.tx+', '+B.baud+' baud']],
+ text:`The SysTick interrupt counts milliseconds and toggles the LED on <code>${B.led}</code> every 100 ms (done in the starter). Each press of the button on <code>${B.btn}</code> must run <code>work_50ms()</code> (given: about 50 ms of CPU time) in the button's interrupt and count it in <code>jobs</code>; at 1000 ms send <code>jobs = 3</code>. The LED must keep its 100 ms rhythm even while work_50ms() runs: set the interrupt priorities so that SysTick can interrupt the button's handler.`,
+ steps:[lpc?'The button\'s interrupt: EINT1, falling edge.':'The button\'s interrupt: EXTI0 from PA0, falling edge.','In its handler: clear the flag, work_50ms(), jobs++.','Priorities: SysTick 0 (most urgent), the button 2: NVIC_SetPriority(SysTick_IRQn, 0) and NVIC_SetPriority(the button\'s IRQ, 2).'],
+ hints:['Both start at priority 0, and an interrupt cannot interrupt one of the same priority: the millisecond ticks wait (and get lost) while work_50ms() runs.','A smaller number is more urgent.'],
+ circuit:prCircuit(b,[prBtnPart(b),prLedPart(b,B.led)]),run:{tmax:1.1,inputs:{[B.btn]:prClean(P)}},
+ starter:prUartStarter(b,{what:`Button on ${B.btnHow}, LED on ${B.led}.`,systick:false,top:`static volatile uint32_t ms, jobs;\nvoid SysTick_Handler(void) { ms++; if (ms % 100 == 0) ${lpc?'LPC_GPIO1->FIOPIN ^= 1u << 18':'GPIOA->ODR ^= 1u << 5'}; }\nstatic void work_50ms(void) { for (volatile uint32_t i = 0; i < ${N}; i++) { } }   /* about 50 ms; it does not use ms */\n/* TODO 2: the button's interrupt handler: clear its flag, work_50ms(), jobs++ */\n`,setup:`    SysTick->LOAD = ${PRB[b].hz/1000} - 1; SysTick->VAL = 0; SysTick->CTRL = 7;   /* 1 ms */\n    ${lpc?'LPC_GPIO1->FIODIR |= 1u << 18;':'RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_AFIOEN;\n    gpio_cfg(GPIOA, 5, GPIO_OUT_PP_2MHZ);'}\n    /* TODO 1: the button's interrupt on the falling edge\n       TODO 3: the priorities */\n    int sent = 0;`,loop:'        if (!sent && ms >= 1000) { sent = 1; uart_puts("jobs = "); uart_num(jobs); uart_puts("\\r\\n"); }'}),
+ checks:[{t:'The button\'s interrupt is less urgent than SysTick',f:H=>{const st=(H.reg(0xE000ED20)>>>24)>>(lpc?3:4),irq=lpc?19:6,ip=((H.reg(0xE000E400+(irq&~3))>>>(8*(irq&3)))&255)>>(lpc?3:4);
+   return ip>st||`SysTick has priority ${st} and the button's interrupt ${ip}: give the button a larger number (less urgent) than SysTick.`}},
+  {t:'All three jobs ran: jobs = 3',f:H=>/jobs = 3\n/.test(H.ser)||(H.ser?`You sent "${prSer(H.ser)}"; expected "jobs = 3".`:'Nothing arrived on the Serial Monitor (is ms still counting?).')},
+  {t:'The LED keeps its 100 ms rhythm during the jobs',f:H=>{const e=H.edges(B.led).filter(t=>t<0.95);if(e.length<8)return `The LED changed only ${e.length} times in 950 ms; it should change every 100 ms (ticks were lost while work_50ms() ran).`;
+   for(let i=0;i<e.length;i++){const w=0.1*(i+1);if(Math.abs(e[i]-w)>0.002)return `Change ${i+1} of the LED came at ${pbMs(e[i])}; it should be at ${w*1000} ms (ticks were lost while work_50ms() ran).`}return true}}]}});
+
+// ---------- 72. Send by DMA
+const PR_DMA_MSG='DMA moves these bytes to the UART while the CPU blinks the LED.';
+prDefine('pr-uart-dma',BOTH,b=>{const B=PRB[b],lpc=b==='lpc1768';return{
+ pins:[['Serial out',B.tx+', '+B.baud+' baud'],['LED',B.led]],
+ text:`Send the line <code>MSG</code> (given, ${PR_DMA_MSG.length} characters and \\r\\n) over the serial port by <b>DMA</b>, and while it goes out toggle the LED on <code>${B.led}</code> every 1 ms from the main loop, for 100 ms. When the DMA says the transfer is complete, send <code>done</code> and a new line (without DMA is fine).`,
+ steps:lpc?['Power the GPDMA (PCONP bit 29), DMACConfig = 1. UART0: FCR with DMA mode (bit 3) and the FIFOs on.','A channel: source = MSG, destination = &amp;LPC_UART0->THR, control = the length, source increment, byte widths and the terminal count bit (I, bit 31); config = destination peripheral 8 (UART0 TX), memory to peripheral (type 1), enable.','Toggle the LED every 1 ms for 100 ms; then wait for the channel\'s terminal count (DMACRawIntTCStat), and send "done".']:['Clock DMA1. USART1 CR3 DMAT (bit 7).','DMA1 channel 4 (USART1_TX): CPAR = &amp;USART1->DR, CMAR = MSG, CNDTR = the length, CCR = memory increment, read from memory (DIR), enable.','Toggle the LED every 1 ms for 100 ms; then wait for the channel\'s TCIF4 in DMA1->ISR, and send "done".'],
+ hints:['The CPU only starts the transfer; the UART asks the DMA for each byte when it has room.','Do not touch the UART data register while the DMA is using it.'],
+ circuit:prCircuit(b,[prLedPart(b,B.led)]),run:{tmax:0.18},
+ starter:prUartStarter(b,{what:`LED on ${B.led}.`,top:`static const char MSG[] = "${PR_DMA_MSG}\\r\\n";\n`,setup:'    /* TODO 1: the LED pin as an output\n       TODO 2: start sending MSG by DMA */\n    uint32_t until = ms + 100;',loop:'        /* TODO 3: toggle the LED every 1 ms until "until"; then wait for the DMA to finish and send "done" */\n        (void)until;'}),
+ checks:[{t:'The DMA sends the line',f:H=>{if(lpc){let ok=false;for(let c=0;c<8;c++){const cfg=H.reg(0x50004110+0x20*c);if(((cfg>>6)&31)===8&&((cfg>>11)&7)===1)ok=true}if(!ok)return 'No DMA channel is set up for UART0 TX (destination peripheral 8, memory to peripheral).'}
+   else{if(!(H.reg(0x40013814)&0x80))return 'USART1 CR3 DMAT is not set: the UART does not ask the DMA for bytes.';if(H.reg(0x4002004C)!==0x40013804)return 'DMA1 channel 4 does not write to USART1->DR (CPAR).'}
+   return H.ser.startsWith(PR_DMA_MSG+'\n')||(H.ser?`The line arrived as "${prSer(H.ser)}".`:'Nothing arrived on the Serial Monitor.')}},
+  {t:'The LED toggles every 1 ms while the bytes go out',f:H=>{const t1=H.serTime(PR_DMA_MSG.length-1);if(t1==null)return 'The line did not arrive.';const e=H.edges(B.led).filter(t=>t<Math.min(t1,0.1));if(e.length<5)return `The LED changed ${e.length} times while the line was going out: the CPU was busy sending it (not the DMA).`;
+   const g=e.slice(1).map((t,i)=>t-e[i]),bad=g.find(x=>Math.abs(x-0.001)>0.0003);return !bad||`The LED waited ${(bad*1000).toFixed(2)} ms between two changes; it should toggle every 1 ms.`}},
+  {t:'"done" after the transfer',f:H=>H.ser===PR_DMA_MSG+'\ndone\n'||(H.ser.startsWith(PR_DMA_MSG)?`After the line you sent "${prSer(H.ser.slice(PR_DMA_MSG.length+1))}"; expected "done".`:'The line did not arrive first.')}]}});
+
+// ---------- 73. A cooperative scheduler
+prDefine('pr-scheduler',BOTH,b=>{const B=PRB[b],X=PRX[b],per=[0.05,0.12,0.3];return{
+ pins:[['LEDs',X.leds.slice(0,3).join(', ')],['Serial out',B.tx+', '+B.baud+' baud']],
+ text:`Write a small time-triggered scheduler: a table of tasks, each with its period, the time it last ran and a function, and a main loop that runs every task whose period is up (SysTick counts milliseconds). Four tasks: toggle <code>${X.leds[0]}</code> every 50 ms, <code>${X.leds[1]}</code> every 120 ms, <code>${X.leds[2]}</code> every 300 ms, and send <code>uptime 1 s</code> (2 s, ...) every 1000 ms.`,
+ steps:['struct task { uint32_t period, last; void (*run)(void); } and an array of four.','In the loop: take now = ms once, then for each task, if now - last >= period, then last += period and call run().'],
+ hints:['last += period (not last = ms) keeps each task on its own grid even when a task starts a little late.','Read ms once per pass: if a tick comes while the loop is at the last task, a slow task (sending text) could otherwise run before a quick one that is due at the same moment.','now - last works across the wrap of the 32-bit counter (after 49 days).'],
+ circuit:prCircuit(b,X.leds.slice(0,3).map((p,i)=>prLedPart(b,p,['red','yellow','green'][i]))),run:{tmax:1.25},
+ starter:prUartStarter(b,{what:`LEDs on ${X.leds.slice(0,3).join(', ')}.`,top:'/* TODO 1: the four task functions, struct task, and the table */\n',setup:'    /* TODO 2: the three LED pins as outputs */',loop:'        /* TODO 3: run every task whose period is up */'}),
+ checks:[...[0,1,2].map(i=>({t:`${X.leds[i]} toggles every ${per[i]*1000} ms`,f:H=>{const e=H.edges(X.leds[i]);if(e.length<2)return `${X.leds[i]} changed ${e.length} times.`;for(let k=0;k<e.length;k++){const w=per[i]*(k+1);if(Math.abs(e[k]-w)>0.0015)return `Change ${k+1} of ${X.leds[i]} came at ${pbMs(e[k])}; it should be at ${Math.round(w*1000)} ms.`}return true}})),
+  {t:'uptime 1 s at 1000 ms',f:H=>{const t=H.serAt('uptime 1 s\n');return t!=null&&t>1&&t<1.03||(H.ser?`Expected "uptime 1 s" at 1000 ms; got "${prSer(H.ser)}".`:'Nothing arrived on the Serial Monitor.')}}]}});
 
 // the boards each problem can be solved on (keep this at the very end of the file: every prDefine must come before it)
 for(const m of PRACTICE_META){m.boards=Object.keys(PRB).filter(b=>PROBLEMS[m.id+'--'+b]);for(const b of m.boards)PROBLEMS[m.id+'--'+b].practice.boards=m.boards}
