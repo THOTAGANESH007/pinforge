@@ -3,7 +3,7 @@
 // shadow, metal and plastic gradients, tinned leads, screw heads, solder pads and silkscreen. Every helper draws in the part's own coordinates;
 // u is the part's id (gradient ids must be unique on the page): a part's drawing starts with a6defs(u).
 const A6B={blue:['#2f78dc','#1b4f9f','#0c2c5c'],green:['#2f9e4c','#1b7232','#0c4119'],red:['#dc3a40','#a9171e','#5a0a0e'],black:['#2c2e33','#121316','#040405'],
- wblue:['#3d7fd0','#2459a8','#123264'],dkgreen:['#1f7a3a','#125526','#082e13'],sfred:['#f0532c','#d93b17','#7c1d08']};
+ wblue:['#3d7fd0','#2459a8','#123264'],dkgreen:['#1f7a3a','#125526','#082e13'],sfred:['#f0532c','#d93b17','#7c1d08'],lgreen:['#4fbf45','#2f9330','#155214'],olive:['#7fa86a','#5b8a4f','#2f4a28']};
 function a6defs(u){
  const lg=(id,x2,y2,st)=>`<linearGradient id="${id}${u}" x1="0" y1="0" x2="${x2}" y2="${y2}">${st.map(([o,c,a])=>`<stop offset="${o}" stop-color="${c}"${a!=null?` stop-opacity="${a}"`:''}/>`).join('')}</linearGradient>`;
  const rg=(id,st,cx,cy)=>`<radialGradient id="${id}${u}" cx="${cx||.38}" cy="${cy||.35}" r=".7">${st.map(([o,c])=>`<stop offset="${o}" stop-color="${c}"/>`).join('')}</radialGradient>`;
@@ -16,6 +16,7 @@ function a6defs(u){
   +lg('a6blk',0,1,[[0,'#3b3d42'],[1,'#111214']])+lg('a6cyl',0,1,[[0,'#6f757c'],[.18,'#dfe4e8'],[.36,'#f8fafb'],[.62,'#aeb5bc'],[.86,'#d7dce0'],[1,'#7a8188']])
   +lg('a6cylk',0,1,[[0,'#0c0d0f'],[.25,'#3a3d43'],[.45,'#55595f'],[.75,'#1f2125'],[1,'#08090a']])
   +lg('a6glass',1,1,[[0,'#3c4a5a'],[.35,'#141b24'],[.6,'#0b0f15'],[.62,'#2b3644'],[1,'#0a0d12']])
+  +lg('a7metal',1,0,[[0,'#7a8188'],[.2,'#d7dce0'],[.45,'#fafbfc'],[.7,'#b4bac0'],[1,'#6f767d']])+lg('a7rod',1,0,[[0,'#060708'],[.22,'#2b2e33'],[.42,'#55595f'],[.6,'#2a2d32'],[1,'#050607']])+lg('a7auh',1,0,[[0,'#8a6418'],[.35,'#f3d27a'],[.55,'#fbe9b0'],[1,'#8a6418']])
   +rg('a6scr',[[0,'#ffffff'],[.45,'#d3d8dd'],[1,'#7f878f']])+rg('a6alu',[[0,'#fbfcfd'],[.6,'#c9ced3'],[1,'#8c939a']],.45,.4)
   +rg('a6dome',[[0,'#5c5f66'],[.5,'#2a2c31'],[1,'#0d0e10']],.4,.35)
   +'</defs>'}
@@ -28,6 +29,20 @@ const a6board=(u,x,y,w,h,col,r)=>{r=r??6;const c=A6B[col];
 const a6trace=(d,col,w)=>`<path d="${d}" fill="none" stroke="${col||'#fff'}" stroke-opacity=".13" stroke-width="${w||2.2}" stroke-linecap="round" stroke-linejoin="round"/>`;
 // silkscreen text and outlines
 const a6silk=(x,y,t,sz,anc,col,rot)=>`<text x="${x}" y="${y}" fill="${col||'#f4f7fb'}" font-size="${sz||6}" text-anchor="${anc||'middle'}" font-family="Arial, Helvetica, sans-serif" font-weight="700"${rot?` transform="rotate(${rot} ${x} ${y})"`:''}>${t}</text>`;
+// group 7 (21 Dec, after "I didn't like the artwork"): silkscreen in the boards' own thin, even-width printing, traces that show through the mask, larger tinned pads
+const a7silk=(x,y,t,sz,anc,col,rot)=>`<text x="${x}" y="${y}" fill="${col||'#f4f7fb'}" font-size="${sz||6}" text-anchor="${anc||'middle'}" font-family="Consolas, 'DejaVu Sans Mono', Menlo, 'Courier New', monospace" font-weight="700"${rot?` transform="rotate(${rot} ${x} ${y})"`:''}>${t}</text>`;
+const a7trace=(d,col,op,w)=>`<path d="${d}" fill="none" stroke="${col}" stroke-opacity="${op||.5}" stroke-width="${w||2.4}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const a7pad=(u,x,y,r,sq)=>(sq?`<rect x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" rx="1.2" fill="url(#a6tin${u})"/>`:`<circle cx="${x}" cy="${y}" r="${r}" fill="url(#a6tin${u})"/>`)
+ +`<circle cx="${x}" cy="${y}" r="${(r*.94).toFixed(1)}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".8"/><circle cx="${x}" cy="${y}" r="${(r*.5).toFixed(1)}" fill="#1a1b1e"/><circle cx="${x-r*.12}" cy="${y-r*.12}" r="${(r*.3).toFixed(1)}" fill="#33363c"/>`;
+// a rubber "duck" antenna on its SMA connector, seen from the side: the gold hex nut and thread at (x, y), the knurled base, the hinge, the rubber body
+// (len long, th thick) leaning rot degrees from straight up
+const a7ant=(u,x,y,rot,len,th)=>{const h=th/2,b=th*.36;let s=`<g transform="translate(${x} ${y}) rotate(${rot})">`
+ +`<rect x="${-b*1.1}" y="${-th*.5}" width="${b*2.2}" height="${th*.5}" rx="1" fill="url(#a7auh${u})"/><path d="M${-b*1.3} 0h${b*2.6}l-${b*.25} ${-th*.2}h-${b*2.1}z" fill="url(#a7auh${u})" opacity=".9"/>`
+ +`<rect x="${-b}" y="${-th*1.35}" width="${b*2}" height="${th*.9}" rx="1.5" fill="url(#a7rod${u})"/>`+[...Array(5)].map((_,i)=>`<path d="M${-b} ${(-th*1.25+i*th*.17).toFixed(1)}h${b*2}" stroke="#000" stroke-opacity=".5" stroke-width="1"/>`).join('')
+ +`<circle cx="0" cy="${-th*1.55}" r="${b*1.15}" fill="url(#a7rod${u})"/><circle cx="0" cy="${-th*1.55}" r="${b*.45}" fill="#111" stroke="#55595f" stroke-width=".8"/>`
+ +`<path d="M${-h*.86} ${-th*1.8}L${-h} ${-len+h}A${h} ${h} 0 0 1 ${h} ${-len+h}L${h*.86} ${-th*1.8}Q0 ${-th*1.62} ${-h*.86} ${-th*1.8}z" fill="url(#a7rod${u})"/>`
+ +[...Array(4)].map((_,i)=>`<path d="M${(-h*.88).toFixed(1)} ${(-th*2.1-i*th*.22).toFixed(1)}h${(h*1.76).toFixed(1)}" stroke="#000" stroke-opacity=".55" stroke-width="1.4"/>`).join('')
+ +`<path d="M${(-h*.35).toFixed(1)} ${-th*2.6}V${-len+h*1.4}" stroke="#fff" stroke-opacity=".1" stroke-width="${(h*.25).toFixed(1)}" stroke-linecap="round"/>`;return s+'</g>'};
 const a6box=(x,y,w,h,col)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${col||'#f4f7fb'}" stroke-opacity=".85" stroke-width=".9"/>`;
 // a plated mounting hole
 const a6hole=(u,x,y,r,gold,k)=>{r=r||mm6(1.5);k=k||1.55;return `<circle cx="${x}" cy="${y}" r="${(r*k).toFixed(1)}" fill="url(#${gold===false?'a6tin':'a6au'}${u})"/><circle cx="${x}" cy="${y}" r="${(r*k).toFixed(1)}" fill="none" stroke="#000" stroke-opacity=".25"/>`

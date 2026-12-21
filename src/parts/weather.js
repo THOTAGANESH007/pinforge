@@ -29,23 +29,38 @@ regSensor('anemo',{name:'Cup anemometer (pulse)',vmin:0,vmax:99,evt:1,group:'Sen
  moving:(p,st)=>anV(p)>=4.5&&anWind(p,devNow())>=0.3,
  ins:p=>{const st=devOf(p);return numIn(p,'wind','wind',0,60,0.1,5,'m/s')+`<span>gusts</span>${svSel(p,'gust',[['off','steady'],['on','gusty']],'off')}<span>V+ 5-24 V (brown), GND (black), PULSE (green, open collector: pull it up to 3.3 V). Wind speed = 0.667 x the pulse frequency (m/s): count the pulses for a second, or time one period with a timer's input capture. Now: ${(st.w||0).toFixed(1)} m/s = ${((st.w||0)/0.667).toFixed(2)} Hz.</span>`},
  svg:(p,pw)=>{const st=devOf(p),u=p.id,G=ANG,R=G*85,cx=0,cy=-G*165,tt=devNow();
-  // 1/4 size (x -230..230, y -380..0): the flange, the tube, the label band, the head, the three arms and cups turning, the cable to the pins
+  // 1/4 size, as in the photo: the round flange with its screws, the black tube (shaded round, left to right) with the metal label band, the hub on top,
+  // three thin arms with hemispherical cups (each drawn from where its opening faces now, so the rotor really turns), the coiled cable
+  const yh=-G*150,K=0.24,r0=G*24;
   let s=a6defs(u)
-   +`<ellipse cx="0" cy="${-G*8}" rx="${G*44}" ry="${G*12}" fill="#000" opacity=".2"/><ellipse cx="0" cy="${-G*14}" rx="${G*42}" ry="${G*11}" fill="#1c1d20"/><ellipse cx="0" cy="${-G*17}" rx="${G*42}" ry="${G*11}" fill="url(#a6cylk${u})"/>`
-   +[[-30,-17],[30,-17]].map(([x,y])=>`<ellipse cx="${G*x}" cy="${G*y}" rx="${G*4}" ry="${G*1.6}" fill="#4a4d52"/>`).join('')
-   +`<rect x="${-G*16}" y="${-G*150}" width="${G*32}" height="${G*133}" fill="url(#a6cylk${u})"/>`
-   +`<rect x="${-G*16.5}" y="${-G*92}" width="${G*33}" height="${G*34}" fill="url(#a6cyl${u})"/>`+`<text x="0" y="${-G*80}" fill="#2a2c30" font-size="7.5" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700">MYKO</text><text x="0" y="${-G*73}" fill="#3a3d42" font-size="4.2" text-anchor="middle" font-family="Arial, sans-serif">ELECTRONICS</text><text x="0" y="${-G*66}" fill="#3a3d42" font-size="3.6" text-anchor="middle" font-family="Arial, sans-serif">ANEMOMETER 0-30 m/s</text>`
-   +`<path d="M${-G*16} ${-G*130}C${-G*30} ${-G*126} ${-G*50} ${-G*110} ${-G*48} ${-G*60}C${-G*46} ${-G*10} ${-G*110} ${-G*30} ${-G*120} ${-G*6}C${-G*126} ${G*6} ${-G*104} ${G*14} ${-G*90} ${G*4}" fill="none" stroke="#141517" stroke-width="5" stroke-linecap="round"/>`
-   +`<rect x="${-G*18}" y="${-G*162}" width="${G*36}" height="${G*14}" rx="3" fill="url(#a6cylk${u})"/>`;
-  // the rotor: the cups behind the hub first, then the hub, then the cups in front
-  s+='<!--~-->';const cups=[0,1,2].map(i=>{const a=st.rot+i*2*Math.PI/3;return {a,x:cx+R*Math.cos(a),y:cy+R*0.32*Math.sin(a),z:Math.sin(a)}}).sort((a,b)=>a.z-b.z);
-  const cup=c=>{const k=0.82+0.18*(c.z+1)/2,r=G*26*k,face=Math.cos(c.a+Math.PI/2);   // the open side of the cup turns towards you and away
-   return a6wire(`M${cx} ${cy}L${c.x.toFixed(1)} ${c.y.toFixed(1)}`,'#2a2c30',3.2)+`<circle cx="${c.x.toFixed(1)}" cy="${(c.y+2).toFixed(1)}" r="${r.toFixed(1)}" fill="#000" opacity=".18"/><circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${r.toFixed(1)}" fill="url(#a6dome${u})"/>`
-    +(face>0?`<ellipse cx="${(c.x+face*r*0.12).toFixed(1)}" cy="${c.y.toFixed(1)}" rx="${(r*0.86*face).toFixed(1)}" ry="${(r*0.86).toFixed(1)}" fill="#050506" opacity=".9"/>`:`<ellipse cx="${(c.x-r*0.3).toFixed(1)}" cy="${(c.y-r*0.35).toFixed(1)}" rx="${(r*0.3).toFixed(1)}" ry="${(r*0.2).toFixed(1)}" fill="#fff" opacity=".22"/>`)};
-  s+=cups.filter(c=>c.z<0).map(cup).join('')+`<rect x="${-G*8}" y="${cy-G*28}" width="${G*16}" height="${G*30}" rx="4" fill="url(#a6cylk${u})"/><ellipse cx="0" cy="${cy-G*28}" rx="${G*8}" ry="${G*3}" fill="#3a3d42"/>`+cups.filter(c=>c.z>=0).map(cup).join('');
-  // the cable's three wires to the pins
+   +`<ellipse cx="4" cy="${-G*6}" rx="${G*46}" ry="${G*11}" fill="#000" opacity=".16"/>`
+   // the cable: out of the tube's foot, two coils on the left, the three leads to the pins
+   +[0,1,2].map(i=>`<ellipse cx="${-G*(96+i*5)}" cy="${-G*(16-i*2.5)}" rx="${G*(46-i*3)}" ry="${G*(12-i)}" fill="none" stroke="#0d0e10" stroke-width="5"/><ellipse cx="${-G*(96+i*5)}" cy="${-G*(16-i*2.5)}" rx="${G*(46-i*3)}" ry="${G*(12-i)}" fill="none" stroke="#3a3d42" stroke-width="1.4" opacity=".7" transform="translate(-1 -1.5)"/>`).join('')
+   +`<path d="M${-G*12} ${-G*34}C${-G*30} ${-G*34} ${-G*40} ${-G*20} ${-G*52} ${-G*18}" fill="none" stroke="#0d0e10" stroke-width="5" stroke-linecap="round"/>`
+   +`<path d="M${-G*50} ${-G*6}C${-G*30} ${G*2} ${-G*12} ${-G*2} ${-G*6} ${G*1}" fill="none" stroke="#0d0e10" stroke-width="5" stroke-linecap="round"/>`
+   // the flange
+   +`<ellipse cx="0" cy="${-G*12}" rx="${G*40}" ry="${G*10}" fill="#111214"/><rect x="${-G*40}" y="${-G*18}" width="${G*80}" height="${G*6}" fill="url(#a7rod${u})"/><ellipse cx="0" cy="${-G*18}" rx="${G*40}" ry="${G*10}" fill="#2a2c31"/><ellipse cx="0" cy="${-G*18}" rx="${G*38}" ry="${G*9}" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="2"/>`
+   +[[-28,-17],[28,-17],[0,-25]].map(([x,y])=>`<ellipse cx="${G*x}" cy="${G*y}" rx="${G*3.4}" ry="${G*1.4}" fill="#0a0a0b"/><ellipse cx="${G*x}" cy="${G*y-0.6}" rx="${G*2.4}" ry="${G*0.9}" fill="#55595f"/>`).join('')
+   // the tube and its label band
+   +`<rect x="${-G*15}" y="${-G*142}" width="${G*30}" height="${G*124}" fill="url(#a7rod${u})"/><ellipse cx="0" cy="${-G*18}" rx="${G*15}" ry="${G*3.6}" fill="#1a1b1e"/>`
+   +`<rect x="${-G*15.4}" y="${-G*98}" width="${G*30.8}" height="${G*30}" fill="url(#a7metal${u})"/><path d="M${-G*15.4} ${-G*98}h${G*30.8}M${-G*15.4} ${-G*68}h${G*30.8}" stroke="#4a4f55" stroke-width="1"/>`
+   +`<text x="0" y="${-G*87}" fill="#222" font-size="8" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-style="italic">MYKO</text><text x="0" y="${-G*80}" fill="#333" font-size="4.2" text-anchor="middle" font-family="Arial, sans-serif">ELECTRONICS</text><text x="0" y="${-G*73}" fill="#444" font-size="3.4" text-anchor="middle" font-family="Arial, sans-serif">ANEMOMETER 0-30 m/s</text>`
+   +`<path d="M${-G*12} ${-G*34}l${-G*3} 0" stroke="#0d0e10" stroke-width="6"/>`;
+  // the rotor: arms and cups sorted back to front around the hub
+  s+='<!--~-->';const cups=[0,1,2].map(i=>{const a=st.rot+i*2*Math.PI/3;return {a,x:R*Math.cos(a),y:yh+R*K*Math.sin(a),d:Math.sin(a)}}).sort((p,q)=>p.d-q.d);
+  const cup=c=>{const k=0.9+0.1*c.d,r=r0*k,nx=-Math.sin(c.a),nz=Math.cos(c.a),rr=Math.max(.6,r*Math.abs(nz)),dr=Math.max(.6,r*Math.abs(nx)),sd=nx>0?-1:1,X=c.x.toFixed(1),Y=c.y.toFixed(1);
+   // the silhouette: the dome's half-ellipse on its side and the rim ellipse; inside (dark) when the opening faces you
+   const dome=`M${X} ${(c.y-r).toFixed(1)}A${dr.toFixed(1)} ${r.toFixed(1)} 0 0 ${sd>0?1:0} ${X} ${(c.y+r).toFixed(1)}A${rr.toFixed(1)} ${r.toFixed(1)} 0 0 ${sd>0?1:0} ${X} ${(c.y-r).toFixed(1)}z`;
+   return a6wire(`M0 ${yh}L${X} ${Y}`,'#1b1c1f',3.6)+`<path d="${dome}" fill="url(#a6dome${u})" stroke="#050506" stroke-width=".8"/>`
+    +(nz>0?`<ellipse cx="${X}" cy="${Y}" rx="${rr.toFixed(1)}" ry="${r.toFixed(1)}" fill="#050506" stroke="#3a3d42" stroke-width="1.6"/><ellipse cx="${(c.x-sd*rr*0.15).toFixed(1)}" cy="${(c.y+r*0.2).toFixed(1)}" rx="${(rr*0.6).toFixed(1)}" ry="${(r*0.62).toFixed(1)}" fill="#1c1e22" opacity=".8"/>`
+           :`<ellipse cx="${(c.x+sd*dr*0.35).toFixed(1)}" cy="${(c.y-r*0.4).toFixed(1)}" rx="${(Math.max(dr,rr)*0.32).toFixed(1)}" ry="${(r*0.18).toFixed(1)}" fill="#fff" opacity=".2"/>`)};
+  s+=cups.filter(c=>c.d<0).map(cup).join('')
+   +`<rect x="${-G*11}" y="${yh-G*10}" width="${G*22}" height="${G*20}" fill="url(#a7rod${u})"/><ellipse cx="0" cy="${yh-G*10}" rx="${G*11}" ry="${G*2.6}" fill="#3a3d42"/><ellipse cx="0" cy="${yh+G*10}" rx="${G*11}" ry="${G*2.6}" fill="#111"/>`
+   +`<rect x="${-G*14}" y="${-G*146}" width="${G*28}" height="${G*6}" fill="url(#a7rod${u})"/>`
+   +cups.filter(c=>c.d>=0).map(cup).join('');
+  // the three leads to the pins
   const W=[['#7a4a22','V+'],['#1d1d1f','GND'],['#2a9a3e','PULSE']];
-  s+=W.map(([c,n],i)=>a6wire(`M${-G*90} ${G*4}C${-G*90} ${G*14} ${i*20} ${G*4} ${i*20} -8`,c,2.8)).join('')+W.map(([c,n],i)=>`<rect x="${i*20-3}" y="-10" width="6" height="8" fill="url(#a6tin${u})"/>`+upright(p,i*20,10,svTag(i*20,10,n,'middle'))).join('');
+  s+=W.map(([c,n],i)=>a6wire(`M${-G*6} ${G*1}C${-G*2} ${G*1} ${i*20} -16 ${i*20} -8`,c,2.8)).join('')+W.map(([c,n],i)=>`<rect x="${i*20-3}" y="-10" width="6" height="8" fill="url(#a6tin${u})"/>`+upright(p,i*20,10,svTag(i*20,10,n,'middle'))).join('');
   if(run&&M&&anV(p)>=4.5)s+=svState(p,140,-G*190,(st.w||0).toFixed(1)+' m/s · '+((st.w||0)/0.667).toFixed(1)+' Hz');
   return s},
  box:[-240,-400,480,420],pins:{'V+':[0,0],GND:[20,0],PULSE:[40,0]},cat:'Cup anemometer, pulse output (wind speed)',wk:'board-anemometer'});
@@ -107,32 +122,39 @@ regSensor('sps30',{name:'SPS30 particulate matter sensor',vmin:0,vmax:99,evt:1,g
  moving:(p,st)=>st.meas,
  ins:p=>{const st=devOf(p),v=run&&M&&st.meas?spsVals(p,st,simNow()):null;return numIn(p,'pm25','PM2.5 in the air',0,1000,1,12,'µg/m³')+numIn(p,'pm10','PM10 in the air',0,1000,1,20,'µg/m³')
   +`<span>VDD 5 V, GND; TX to the board's RX, RX to its TX (115200 8N1); SEL open = UART. Frames: 7E 00 cmd len data checksum 7E (checksum = the low byte of the sum, inverted; 7E 7D 11 13 inside are sent as 7D, byte XOR 20h). Start: 7E 00 00 02 01 03 F9 7E (floats); then once a second read: 7E 00 03 00 FC 7E. The answer's data: 10 big-endian floats (PM1.0, PM2.5, PM4.0, PM10 µg/m³, then number concentrations, then the typical size).${v?' Now PM2.5 '+v[1].toFixed(1)+', PM10 '+v[3].toFixed(1)+' µg/m³.':''}</span>`},
- svg:(p,pw)=>{const st=devOf(p),u=p.id,L=mm6(40.6),Hh=mm6(12.2),dx=L*0.5*0.866,dy=L*0.5*0.5,x0=-40,y0=-150,tt=devNow();
-  // the box: the top (a parallelogram), the front and the right side (brushed steel with their slots), the black corner of the top, the logo
-  const top=`M${x0} ${y0}L${x0+L} ${y0}L${x0+L+dx} ${y0-dy}L${x0+dx} ${y0-dy}Z`;
-  let s=a6defs(u)+`<defs><linearGradient id="spg${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fd24a"/><stop offset="1" stop-color="#4fae22"/></linearGradient>`
-   +`<pattern id="spb${u}" width="3" height="40" patternUnits="userSpaceOnUse"><rect width="3" height="40" fill="#b9bdc1"/><path d="M1 0V40" stroke="#d9dde0" stroke-width=".8"/></pattern></defs>`
-   +`<path d="M${x0+4} ${y0+Hh+6}L${x0+L+dx+6} ${y0-dy+Hh+6}L${x0+L+dx+6} ${y0+Hh+8}L${x0+L+4} ${y0+Hh+10}Z" fill="#000" opacity=".18"/>`
-   +`<path d="M${x0} ${y0}L${x0+L} ${y0}L${x0+L} ${y0+Hh}L${x0} ${y0+Hh}Z" fill="url(#spb${u})" stroke="#80868c"/>`
-   +`<path d="M${x0+L} ${y0}L${x0+L+dx} ${y0-dy}L${x0+L+dx} ${y0-dy+Hh}L${x0+L} ${y0+Hh}Z" fill="#9aa0a6" stroke="#80868c"/>`
-   +`<path d="${top}" fill="url(#spg${u})" stroke="#3a8a1a"/>`
-   +`<path d="M${x0+L*0.62+dx*0.35} ${y0-dy*0.35}L${x0+L+dx*0.35} ${y0-dy*0.35}L${x0+L+dx} ${y0-dy}L${x0+L*0.62+dx} ${y0-dy}Z" fill="#202224"/>`
-   +`<path d="M${x0+L} ${y0}L${x0+L+dx*0.35} ${y0-dy*0.35}L${x0+L+dx*0.35} ${y0-dy*0.35+Hh}L${x0+L} ${y0+Hh}Z" fill="#202224"/>`
-   +[0.2,0.38,0.56,0.74].map(k=>`<rect x="${x0+L*k}" y="${y0+Hh*0.55}" width="7" height="5" fill="#2a7a12"/>`).join('')
-   +[0,1,2,3].map(i=>`<path d="M${x0+L+dx*(0.45+i*0.12)} ${y0-dy*(0.45+i*0.12)+Hh*0.3}l0 ${Hh*0.45}" stroke="#1d1f21" stroke-width="3"/>`).join('')
-   +`<rect x="${x0+12}" y="${y0+Hh*0.25}" width="26" height="9" fill="#e9ecee" stroke="#9aa0a6"/>`
-   +`<text x="${x0+L*0.36+dx*0.45}" y="${y0-dy*0.45+4}" fill="#14320a" font-size="15" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" transform="rotate(-30 ${x0+L*0.36+dx*0.45} ${y0-dy*0.45+4})">SENSIRION</text><text x="${x0+L*0.36+dx*0.45+8}" y="${y0-dy*0.45+14}" fill="#14320a" font-size="5.5" text-anchor="middle" font-family="Arial, sans-serif" transform="rotate(-30 ${x0+L*0.36+dx*0.45+8} ${y0-dy*0.45+14})">THE SENSOR COMPANY</text>`
-   +`<circle cx="${x0+L*0.58+dx*0.55}" cy="${y0-dy*0.55}" r="4" fill="#2c6a14"/>`
-   // the ZHR-5 cable from the box's front corner to the five pins
-   +['#d72d2d','#f2f2ee','#2a9a3e','#e6c11c','#1d1d1f'].map((c,i)=>a6wire(`M${x0+18+i*2} ${y0+Hh}C${x0+18} ${y0+Hh+40} ${i*20} -50 ${i*20} -8`,c,2.6)).join('')
+ svg:(p,pw)=>{const st=devOf(p),u=p.id,Hh=mm6(12.2),tt=devNow(),A=[-280,-154],B=[172,-90],F=[130,-70];
+  // seen from the front corner as in the photo (40.6 mm sides, 12.2 mm high, the left side longer in the view): the green top with the logo and the
+  // black outlet corner, the brushed steel left side with its four green windows and the label, the right side with the inlet slots and the dark end
+  const P=(sa,tb,h)=>[F[0]+sa*A[0]+tb*B[0],F[1]+sa*A[1]+tb*B[1]-(h||0)],pt=q=>q.map(v=>v.toFixed(1)).join(' '),poly=(q,f,x)=>`<path d="M${q.map(pt).join('L')}Z" fill="${f}"${x||''}/>`;
+  let s=a6defs(u)+`<defs><linearGradient id="spg${u}" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#58b62c"/><stop offset=".55" stop-color="#7dd246"/><stop offset="1" stop-color="#5cba30"/></linearGradient>`
+   +`<linearGradient id="spl${u}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9ea4aa"/><stop offset=".5" stop-color="#c9cdd1"/><stop offset="1" stop-color="#aab0b5"/></linearGradient>`
+   +`<linearGradient id="spr${u}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8b9197"/><stop offset="1" stop-color="#6f757b"/></linearGradient></defs>`
+   +poly([P(0,0),P(1,0),[P(1,0)[0]-30,P(1,0)[1]+14],[F[0]-10,F[1]+22],[P(0,1)[0]+10,P(0,1)[1]+20],P(0,1)],'#000',' opacity=".15"')
+   // the left side: brushed steel, its windows and label
+   +poly([P(0,0),P(1,0),P(1,0,Hh),P(0,0,Hh)],`url(#spl${u})`,' stroke="#6f757b" stroke-width="1"')
+   +[...Array(16)].map((_,i)=>{const h=4+i*(Hh-8)/15;return `<path d="M${pt(P(0.01,0,h))}L${pt(P(0.99,0,h))}" stroke="#fff" stroke-opacity="${i%2?.35:.18}" stroke-width=".7"/>`}).join('')
+   +[0.2,0.38,0.56,0.74].map(k=>poly([P(k,0,Hh*.42),P(k+.035,0,Hh*.42),P(k+.035,0,Hh*.58),P(k,0,Hh*.58)],'#3c9a18',' stroke="#235c0c" stroke-width=".6"')).join('')
+   +poly([P(0.86,0,Hh*.55),P(0.95,0,Hh*.55),P(0.95,0,Hh*.8),P(0.86,0,Hh*.8)],'#eef0f1',' stroke="#9aa0a6" stroke-width=".6"')
+   // the right side: steel, the inlet slots, the dark end
+   +poly([P(0,0),P(0,1),P(0,1,Hh),P(0,0,Hh)],`url(#spr${u})`,' stroke="#5f656b" stroke-width="1"')
+   +poly([P(0,0.62),P(0,1),P(0,1,Hh),P(0,0.62,Hh)],'#1b1d20')
+   +[0.14,0.24,0.34,0.44].map(k=>poly([P(0,k,Hh*.2),P(0,k+.045,Hh*.2),P(0,k+.045,Hh*.85),P(0,k,Hh*.85)],'#0d0e10')).join('')
+   +poly([P(0,0.5,Hh*.3),P(0,0.58,Hh*.3),P(0,0.58,Hh*.7),P(0,0.5,Hh*.7)],'#f2f3f4')
+   // the top: green, the black outlet corner, the logo along the right-going edge
+   +poly([P(0,0,Hh),P(1,0,Hh),P(1,1,Hh),P(0,1,Hh)],`url(#spg${u})`,' stroke="#3d8a17" stroke-width="1"')
+   +poly([P(0,0.3,Hh),P(0.4,0.3,Hh),P(0.4,1,Hh),P(0,1,Hh)],'#1d1f22')+poly([P(0.4,0.3,Hh),P(0.42,0.3,Hh),P(0.42,1,Hh),P(0.4,1,Hh)],'#2f6e14')
+   +(()=>{const c=P(0.7,0.5,Hh),lb=Math.hypot(...B),la=Math.hypot(...A),m=[B[0]/lb,B[1]/lb,-A[0]/la,-A[1]/la].map(v=>v.toFixed(4)).join(' ');return `<g transform="matrix(${m} ${pt(c)})"><text x="0" y="0" fill="#103a06" font-size="24" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" letter-spacing="1">SENSIRION</text><text x="0" y="12" fill="#103a06" font-size="8" text-anchor="middle" font-family="Arial, sans-serif" letter-spacing="1.5">THE SENSOR COMPANY</text></g>`})()
+   +`<circle cx="${P(0.48,0.6,Hh)[0].toFixed(1)}" cy="${P(0.48,0.6,Hh)[1].toFixed(1)}" r="4.5" fill="#2c6a14"/>`
+   // the ZHR-5 cable from under the left side to the five pins
+   +['#d72d2d','#f2f2ee','#2a9a3e','#e6c11c','#1d1d1f'].map((c,i)=>{const q=P(0.12+i*0.012,0,0);return a6wire(`M${pt(q)}C${q[0]} ${q[1]+40} ${i*20} -40 ${i*20} -8`,c,2.6)}).join('')
    +['VDD','RX','TX','SEL','GND'].map((n,i)=>`<rect x="${i*20-3}" y="-10" width="6" height="8" fill="url(#a6tin${u})"/>`+upright(p,i*20,10,svTag(i*20,10,n,'middle'))).join('');
-  // the fan drawing air in at the slots and out at the black side; faster while it cleans
-  s+='<!--~-->';if(st.meas&&run&&M){const n=8;for(let i=0;i<n;i++){const ph=(st.fan*0.05+i/n)%1,x=x0+L+dx*(0.5+0.4*g5r(i,3))+30*(1-ph),y=y0-dy*(0.5+0.3*g5r(i,4))+Hh*0.5;
+  // the fan drawing air in at the slots; faster while it cleans
+  s+='<!--~-->';if(st.meas&&run&&M){const n=8;for(let i=0;i<n;i++){const ph=(st.fan*0.05+i/n)%1,q=P(0,0.14+0.32*g5r(i,3),Hh*(0.3+0.5*g5r(i,4))),x=q[0]+40*(1-ph)*0.87,y=q[1]+40*(1-ph)*0.5;
     s+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1.4+g5r(i,5)*1.6).toFixed(1)}" fill="#6a6f75" opacity="${(0.2+0.8*ph).toFixed(2)}"/>`}
-   s+=`<path d="M${x0+L+dx*0.2+10} ${y0-dy*0.2+Hh*0.6}l22 -10" stroke="#9fd6ff" stroke-width="2" opacity="${(0.5+0.5*Math.sin(st.fan)).toFixed(2)}" />`;
-   s+=svState(p,x0+L*0.5+dx*0.5,y0-dy-14,st.clean&&simNow()<st.clean?'fan cleaning':'measuring · PM2.5 '+spsVals(p,st,simNow())[1].toFixed(1))}
+   const o=P(0.2,0.8,Hh);s+=`<path d="M${pt(o)}l14 -26" stroke="#9fd6ff" stroke-width="2" opacity="${(0.5+0.5*Math.sin(st.fan)).toFixed(2)}"/>`;
+   s+=svState(p,60,-430,st.clean&&simNow()<st.clean?'fan cleaning':'measuring · PM2.5 '+spsVals(p,st,simNow())[1].toFixed(1))}
   return s},
- box:[-60,-330,520,350],pins:{VDD:[0,0],RX:[20,0],TX:[40,0],SEL:[60,0],GND:[80,0]},cat:'SPS30 particulate matter sensor (PM1-PM10, UART)',wk:'board-sps30'});
+ box:[-170,-440,500,460],pins:{VDD:[0,0],RX:[20,0],TX:[40,0],SEL:[60,0],GND:[80,0]},cat:'SPS30 particulate matter sensor (PM1-PM10, UART)',wk:'board-sps30'});
 
 // ================= ZE07-CO =================
 // ---------- Winsen ZE07-CO carbon monoxide module (the user's photos: the green board with the blue-capped ME2-CO electrochemical cell, pins on two
@@ -176,14 +198,16 @@ regSensor('ze07co',{name:'ZE07-CO carbon monoxide module',vmin:0,vmax:99,evt:1,g
   // seen from the front and a little above (depth at 0.3): the pins hanging down (pins 1-8 in front, 9-15 behind), the board's edge and top, the cell
   // standing on it: the silver body with its label and bar code, the blue cap with the pinhole
   let s=a6defs(u)+`<defs><linearGradient id="zec${u}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1a4f9a"/><stop offset=".3" stop-color="#4a9ae8"/><stop offset=".55" stop-color="#2c7ad6"/><stop offset="1" stop-color="#173f80"/></linearGradient>`
+   +`<linearGradient id="zew${u}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b7bbc0"/><stop offset=".22" stop-color="#f4f5f6"/><stop offset=".45" stop-color="#ffffff"/><stop offset=".75" stop-color="#dfe1e3"/><stop offset="1" stop-color="#a9adb2"/></linearGradient>`
    +`<radialGradient id="zet${u}" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#7fbcf2"/><stop offset="1" stop-color="#2468c4"/></radialGradient></defs>`
    +[...Array(7)].map((_,i)=>`<rect x="${10+i*20-1.6}" y="-92" width="3.2" height="78" fill="url(#a6tinh${u})"/>`).join('')+`<rect x="-2" y="-58" width="144" height="14" fill="#16171a"/>`
    +[...Array(8)].map((_,i)=>`<rect x="${i*20-1.8}" y="-40" width="3.6" height="40" fill="url(#a6tinh${u})"/>`).join('')+`<rect x="-10" y="-44" width="160" height="12" fill="#16171a"/>`
    +`<path d="M-20 -52L161 -52L181 -102L0 -102Z" fill="url(#a6bgreen${u})" stroke="#0c4119"/><rect x="-20" y="-52" width="181" height="10" fill="#0c4119"/><rect x="-20" y="-52" width="181" height="2" fill="#2f9e4c"/>`
    +[...Array(8)].map((_,i)=>`<circle cx="${i*20+4}" cy="-58" r="3.2" fill="url(#a6au${u})"/>`).join('')
+   +`<g transform="translate(0 -96) scale(1 .5)">${a6res(u,4,0,14,7,'103')+a6cap(u,22,2,12,6)+a6res(u,150,4,14,7,'472')+a6cap(u,154,-14,12,6)}</g>`+a7silk(8,-58,'ZE07',6,'start','#eaf5ec')
    // the cell
    +`<ellipse cx="${cx+10}" cy="${yt}" rx="${R}" ry="${R*0.3}" fill="#000" opacity=".25"/>`
-   +`<path d="M${cx+10-R} ${yt}V${yt-Hc+mm6(4)}H${cx+10+R}V${yt}A${R} ${R*0.3} 0 0 1 ${cx+10-R} ${yt}Z" fill="url(#a6cyl${u})"/>`
+   +`<path d="M${cx+10-R} ${yt}V${yt-Hc+mm6(4)}H${cx+10+R}V${yt}A${R} ${R*0.3} 0 0 1 ${cx+10-R} ${yt}Z" fill="url(#zew${u})"/>`
    +`<path d="M${cx+10-R} ${yt-mm6(1.2)}A${R} ${R*0.3} 0 0 0 ${cx+10+R} ${yt-mm6(1.2)}" fill="none" stroke="#2c7ad6" stroke-width="4"/>`
    +`<text x="${cx+10}" y="${yt-58}" fill="#15171a" font-size="17" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700">ME2-CO</text>`
    +[...Array(26)].map((_,k)=>`<rect x="${cx+10-R+22+k*4.4}" y="${yt-52}" width="${g5r(k,7)>.5?2.4:1.2}" height="16" fill="#15171a"/>`).join('')

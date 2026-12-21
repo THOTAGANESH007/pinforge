@@ -98,7 +98,7 @@ regSensor('a7670c',{name:'A7670C 4G modem',vmin:0,vmax:99,evt:1,group:'Communica
   // the blue board (x -26..415, y -60..318): the header on the left, the regulator, the SIM holder, the module, the antenna connectors, the lamps
   let s=a6defs(u)+a6board(u,-26,-60,W,H,'wblue',8)
    +a6trace('M0 0H40V-20H120M0 20H60V40H150M0 40H70V60H150M0 60H80V140H150M0 80H44V200M0 100H50V210M0 120H56V220M200 -30V40M300 -30V40M380 -20V60')
-   +['VIN','GND','TXD','RXD','PWRKEY','DTR','RI','GND'].map((n,i)=>a6hdr(u,0,i*20)+a6silk(14,i*20+3,n,6.6,'start','#eaf2ff')).join('')
+   +['VIN','GND','TXD','RXD','PWRKEY','DTR','RI','GND'].map((n,i)=>a6hdr(u,0,i*20)+a7silk(14,i*20+3,n,7.4,'start','#eaf2ff')).join('')
    +a6ind(u,90,190,44,'4R7')+a6dpak(u,46,236,44,30,'MP2307',3)+a6ecap(u,28,288,mm6(2.5),'#1d1f24','#c8cbd0')+a6smdcap(u,142,252,26,['220','10V'])
    // the nano SIM holder (metal, hinged)
    +`<rect x="96" y="-44" width="${mm6(14)}" height="${mm6(16)}" rx="3" fill="url(#a6tin${u})" stroke="#7b838b"/><rect x="104" y="-36" width="${mm6(14)-16}" height="${mm6(16)-26}" rx="2" fill="none" stroke="#8d959c" stroke-dasharray="3 2"/>`
@@ -111,24 +111,22 @@ regSensor('a7670c',{name:'A7670C 4G modem',vmin:0,vmax:99,evt:1,group:'Communica
    +[0,1,2,3,4].map(i=>`<rect x="18" y="${74+i*11}" width="${[110,96,118,88,100][i]}" height="3.4" fill="#5a5d62" opacity=".75"/>`).join('')
    +`<rect x="126" y="112" width="40" height="40" fill="#fff" stroke="#333" stroke-width=".8"/>`+[...Array(36)].map((_,k)=>g5r(k,3)>.5?`<rect x="${128+(k%6)*6}" y="${114+Math.floor(k/6)*6}" width="6" height="6" fill="#222"/>`:'').join('')
    +`<text x="18" y="170" fill="#555" font-size="7" font-family="Arial, sans-serif">CE</text></g>`
-   // MAIN antenna SMA (gold hex nut, rubber antenna pointing up and back), the GPS and BT U.FL connectors, labels
-   +`<polygon points="372,-22 386,-30 400,-22 400,-6 386,2 372,-6" fill="url(#a6au${u})" stroke="#8a6a20"/><circle cx="386" cy="-14" r="6" fill="#d8b85a" stroke="#8a6a20"/>`
-   +`<path d="M386 -20L420 -230" stroke="#101113" stroke-width="22" stroke-linecap="round"/><path d="M386 -20L420 -230" stroke="#3a3d42" stroke-width="10" stroke-linecap="round" opacity=".6" transform="translate(-4 0)"/>`
-   +[0,1,2,3].map(i=>`<path d="M${389+i*1.4} ${-60-i*8}l12 -2" stroke="#2b2e33" stroke-width="2"/>`).join('')
-   +[[300,26,'GPS_ANT'],[300,58,'BT_ANT']].map(([x,y,n])=>`<circle cx="${x}" cy="${y}" r="7" fill="url(#a6au${u})" stroke="#7a5a18"/><circle cx="${x}" cy="${y}" r="2.4" fill="#e9d38a"/>`+a6silk(x+12,y+3,n,6,'start','#eaf2ff')).join('')
-   +a6silk(380,12,'MAIN_ANT',6,'middle','#eaf2ff')
-   +a6silk(402,150,'SIMCOM A767X',10,'middle','#eaf2ff',90)
+   // MAIN antenna: the gold SMA on the board's top edge and the rubber antenna on it, as in the photo (8.5 mm thick, 46 mm long, leaning right)
+   +a7ant(u,386,-56,16,mm6(46),mm6(8.5))
+   +[[300,26,'GPS_ANT'],[300,58,'BT_ANT']].map(([x,y,n])=>`<circle cx="${x}" cy="${y}" r="7" fill="url(#a6au${u})" stroke="#7a5a18"/><circle cx="${x}" cy="${y}" r="2.4" fill="#e9d38a"/>`+a7silk(x+12,y+3,n,6.4,'start','#eaf2ff')).join('')
+   +a7silk(372,14,'MAIN_ANT',6.4,'middle','#eaf2ff')
+   +a7silk(402,150,'SIMCOM A767X',10,'middle','#eaf2ff',90)
    +[0,1,2,3,4,5].map(i=>(i%2?a6cap(u,158,104+i*26,18,9):a6res(u,158,104+i*26,18,9,['102','472','103'][i>>1]))).join('')+[0,1,2,3].map(i=>a6res(u,92+i*24,52,18,9,['000','222','103','10K'][i])).join('')
    +[0,1,2].map(i=>a6cap(u,236+i*26,52,18,9)).join('')+a6sot(u,250,20,false,'')+a6sot(u,206,22,true,'')+a6res(u,100,148,9,18,'',false)+a6cap(u,116,148,9,18,false)
-   +a6led(u,40,170,13,7,'#ff3a2a',st.on||a76V(p)>=4.5)+a6silk(58,176,'POWER',6,'start','#eaf2ff');
+   +a6led(u,40,170,13,7,'#ff3a2a',st.on||a76V(p)>=4.5)+a7silk(58,176,'POWER',6.6,'start','#eaf2ff');
   // the NET lamp blinks as the data sheet says (searching / registered); radio waves while an SMS goes out; the last SMS
   const per=r==1||r==5?3.064:0.864,netOn=on&&((tt-(st.t0||0))%per)<0.064;
-  s+='<!--~-->'+a6led(u,40,148,13,7,'#3aa0ff',netOn)+a6silk(58,154,'NET',6,'start','#eaf2ff');
-  if(st.sending){const k=(tt*2)%1;for(let i=0;i<3;i++){const a=(k+i/3)%1;s+=`<path d="M${420-30*a} ${-246-40*a}a${36+60*a} ${36+60*a} 0 0 1 ${60+120*a} 0" fill="none" stroke="#7fe6ff" stroke-width="2.4" opacity="${(1-a).toFixed(2)}"/>`}}
+  s+='<!--~-->'+a6led(u,40,148,13,7,'#3aa0ff',netOn)+a7silk(58,154,'NET',6.6,'start','#eaf2ff');
+  if(st.sending){const k=(tt*2)%1;for(let i=0;i<3;i++){const a=(k+i/3)%1;s+=`<path d="M${468-30*a} ${-430-40*a}a${36+60*a} ${36+60*a} 0 0 1 ${60+120*a} 0" fill="none" stroke="#7fe6ff" stroke-width="2.4" opacity="${(1-a).toFixed(2)}"/>`}}
   const last=st.out[st.out.length-1];if(last&&tt-last.t<4)s+=`<g><rect x="150" y="-128" width="200" height="40" rx="10" fill="#e9fbe9" stroke="#3a9a4a"/><text x="160" y="-112" fill="#1d5a28" font-size="8" font-family="Arial, sans-serif" font-weight="700">SMS to ${last.to}</text><text x="160" y="-98" fill="#20262c" font-size="8" font-family="Arial, sans-serif">${last.text.slice(0,38).replace(/[<&]/g,'')}</text></g>`;
   if(run&&M&&st.on)s+=svState(p,200,-74,st.ready?(r==1?'registered':r==5?'roaming':'searching')+' · CSQ '+(r==1||r==5?sv(p,'csq',20):99):'starting');
   return s},
- box:[-28,-260,470,580],pins:{VIN:[0,0],GND:[0,20],TXD:[0,40],RXD:[0,60],PWRKEY:[0,80],DTR:[0,100],RI:[0,120],'GND.2':[0,140]},
+ box:[-28,-480,560,800],pins:{VIN:[0,0],GND:[0,20],TXD:[0,40],RXD:[0,60],PWRKEY:[0,80],DTR:[0,100],RI:[0,120],'GND.2':[0,140]},
  links:()=>[['GND','GND.2']],
  cat:'A7670C 4G LTE modem (UART, AT commands, SMS)',wk:'board-a7670c'});
 
@@ -210,20 +208,20 @@ regSpi('ra02',{drives:1,name:'Ra-02 LoRa module (SX1278)',vmin:1.8,vmax:3.7,vabs
   // socket, the pigtail to the antenna
   let s=a6defs(u)+a6board(u,-12,-16,mm6(28),mm6(23),'blue',6)
    +a6trace('M0 20H30M0 40H30M0 60H30M0 80H30M0 100H30M0 120H30M200 20H170M200 40H170M200 60H170M200 80H170M200 100H170M200 120H170')
-   +['GND','3.3V','RST','DIO0','DIO1','DIO2','DIO3','GND'].map((n,i)=>a6pad(u,0,i*20,true,i==0,false)+a6silk(9,i*20+2.5,n,5.6,'start','#eaf2ff')).join('')
-   +['GND','NSS','MOSI','MISO','SCK','DIO4','DIO5','GND'].map((n,i)=>a6pad(u,200,i*20,true,i==0,false)+a6silk(191,i*20+2.5,n,5.6,'end','#eaf2ff')).join('')
+   +['GND','3.3V','RST','DIO0','DIO1','DIO2','DIO3','GND'].map((n,i)=>a7pad(u,0,i*20,7,i==0)+a7silk(10,i*20+2.8,n,7.2,'start','#eaf2ff')).join('')
+   +['GND','NSS','MOSI','MISO','SCK','DIO4','DIO5','GND'].map((n,i)=>a7pad(u,200,i*20,7,i==0)+a7silk(190,i*20+2.8,n,7.2,'end','#eaf2ff')).join('')
    +`<rect x="${X+2}" y="${Y+3}" width="${mm6(17)}" height="${mm6(16)}" rx="3" fill="#000" opacity=".25"/><rect x="${X}" y="${Y}" width="${mm6(17)}" height="${mm6(16)}" rx="3" fill="url(#a6tin${u})" stroke="#6f777f"/>`
    +`<rect x="${X+6}" y="${Y+6}" width="${mm6(17)-12}" height="${mm6(16)-12}" rx="2" fill="none" stroke="#fff" stroke-opacity=".45"/>`
    +[...Array(8)].map((_,i)=>`<rect x="${X-4}" y="${Y+6+i*15.5}" width="8" height="7" fill="url(#a6au${u})"/><rect x="${X+mm6(17)-4}" y="${Y+6+i*15.5}" width="8" height="7" fill="url(#a6au${u})"/>`).join('')
    +`<text x="104" y="58" fill="#7d858d" font-size="9" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700">Ai-Thinker</text><text x="104" y="76" fill="#6f777f" font-size="13" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700">Ra-02</text><text x="104" y="90" fill="#7d858d" font-size="7" text-anchor="middle" font-family="Arial, sans-serif">LoRa SX1278</text>`
    +`<circle cx="140" cy="24" r="14" fill="#9aa2aa" opacity=".35"/>`
    +`<rect x="42" y="11" width="14" height="14" rx="2" fill="url(#a6au${u})" stroke="#7a5a18"/><circle cx="49" cy="18" r="3.4" fill="#e9d38a" stroke="#7a5a18"/>`
-   +a6wire('M49 18C49 -18 -4 -30 -30 -52',"#1b1c1e",3.4)+`<g transform="translate(-36 -56) rotate(-35)"><rect x="-10" y="-8" width="20" height="16" rx="2" fill="url(#a6au${u})" stroke="#7a5a18"/><rect x="-7" y="-80" width="14" height="74" rx="7" fill="url(#a6cylk${u})"/></g>`
+   +a6wire('M49 18C49 -18 -4 -30 -30 -44',"#1b1c1e",3.4)+a7ant(u,-36,-40,-28,mm6(36),mm6(7.5))
    +[[40,152],[156,152]].map(([x,y])=>`<rect x="${x}" y="${y-4}" width="${14}" height="8" fill="url(#a6tin${u})"/>`).join('')+a6res(u,70,148,16,8,'103')+a6cap(u,98,148,16,8)+a6res(u,126,148,16,8,'103');
   s+='<!--~-->';
-  if(run&&M&&on){if(st.air){const k=(tt*3)%1;for(let i=0;i<3;i++){const a=(k+i/3)%1;s+=`<path d="M${-70-20*a} ${-110-14*a}a${22+40*a} ${22+40*a} 0 0 1 ${44+80*a} 0" fill="none" stroke="#ffb547" stroke-width="2.2" opacity="${(1-a).toFixed(2)}" transform="rotate(-35 -40 -100)"/>`}}
+  if(run&&M&&on){if(st.air){const k=(tt*3)%1;for(let i=0;i<3;i++){const a=(k+i/3)%1;s+=`<path d="M${-58-20*a} ${-330-14*a}a${22+40*a} ${22+40*a} 0 0 1 ${44+80*a} 0" fill="none" stroke="#ffb547" stroke-width="2.2" opacity="${(1-a).toFixed(2)}" transform="rotate(-28 -36 -40)" />`}}
    if(st.last&&tt-st.last.t<1.5)s+=`<g><rect x="10" y="-60" width="170" height="20" rx="8" fill="${st.last.dir=='out'?'#fff4e0':'#e6f6ff'}" stroke="${st.last.dir=='out'?'#d08a1a':'#2a8ad0'}"/><text x="18" y="-47" fill="#222" font-size="7.5" font-family="Arial, sans-serif">${st.last.dir=='out'?'sent':'got'}: ${st.last.txt.slice(0,28).replace(/[<&]/g,'')}</text></g>`;
    s+=svState(p,96,-24,['sleep','standby','FS TX','TX','FS RX','listening','RX single','CAD'][st.mode]+' · SF'+c.sf+' '+(c.f/1e6).toFixed(1)+' MHz')}
   return s},
- box:[-80,-180,302,350],pins:{GND:[0,0],'3V3':[0,20],RST:[0,40],DIO0:[0,60],DIO1:[0,80],DIO2:[0,100],DIO3:[0,120],'GND.3':[0,140],'GND.2':[200,0],NSS:[200,20],MOSI:[200,40],MISO:[200,60],SCK:[200,80],DIO4:[200,100],DIO5:[200,120],'GND.4':[200,140]},
+ box:[-200,-330,422,500],pins:{GND:[0,0],'3V3':[0,20],RST:[0,40],DIO0:[0,60],DIO1:[0,80],DIO2:[0,100],DIO3:[0,120],'GND.3':[0,140],'GND.2':[200,0],NSS:[200,20],MOSI:[200,40],MISO:[200,60],SCK:[200,80],DIO4:[200,100],DIO5:[200,120],'GND.4':[200,140]},
  cat:'Ra-02 LoRa module 433 MHz (SX1278, SPI)',wk:'board-ra02'});

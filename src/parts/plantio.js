@@ -56,16 +56,21 @@ regSpi('hc165',{drives:1,name:'74HC165 shift register (PISO)',vmin:2,vmax:6,vabs
  links:()=>[['SH_LD','SH_LD.2'],['CLK','CLK.2'],['CE','CE.2'],['GND','GND.2'],['VCC','VCC.2']],
  ins:p=>{const st=devOf(p);return `<span>VCC 2-6 V and GND. A-H: the eight inputs (switches with pull-ups or pull-downs). SH/LD low loads them all at once; SH/LD high and a rising edge on CLK shifts one bit out: H first on SER_OUT, then G ... A. CE (clock inhibit) low lets the clock through. SPI: CLK = SCK, SER_OUT = MISO (mode 0), SH/LD a GPIO pulsed low before each read. Chain: the next board's SER_OUT to this SER_IN, the right-hand pins go on to it. Register now: ${st.sr.toString(2).padStart(8,'0')} (H..A).</span>`},
  svg:(p,pw)=>{const st=devOf(p),u=p.id,on=pw&&pw.on;
-  // the red 30.5 x 20.3 mm board (x -20..220, y -20..140): the two 6-pin columns, the 8 inputs at the bottom, the SO-16 chip, C1, the logo
+  // the red 30.5 x 20.3 mm SparkFun board (x -20..220, y -20..140), as in the photo: big tinned pads on three edges, traces showing through the mask,
+  // the SO-16 chip with the flame logo above it, 74HC165 under it, the letters A-H turned up, C1 in its box
+  const W='#fff4ef',T='#ff9a72';
   let s=a6defs(u)+a6board(u,-20,-20,mm6(30.5),mm6(20.3),'sfred',4)
-   +a6trace('M0 0H52M0 20H58V30M0 40H64M0 60H70V30M200 0H150M200 20H142M200 40H136M30 120V92H62V70M50 120V96H74V70M70 120V100M90 120V96H98V70M110 120V96M130 120V92H122V70M150 120V88H134V70M170 120V84H146V70')
-   +['SER_IN','SH/LD','CLK','CE','GND','VCC'].map((n,i)=>a6pad(u,0,i*20,false,false,false)+a6silk(11,i*20+3,n,7.2,'start','#fff3f3')).join('')
-   +['SER_OUT','SH/LD','CLK','CE','GND','VCC'].map((n,i)=>a6pad(u,200,i*20,false,false,false)+a6silk(189,i*20+3,n,7.2,'end','#fff3f3')).join('')
-   +`<path d="M24 16.5h10M11 56.5h10M179.5 16.5h10M178.5 56.5h10" stroke="#fff3f3" stroke-width=".9"/>`
-   +HC165IN.map((n,i)=>a6pad(u,30+i*20,120,false,i==0,false)+a6silk(32+i*20,104,n,8,'middle','#fff3f3',-70)).join('')
-   +a6ic(u,52,22,92,30,8,'HC165','13DTESK',4.4)+a6silk(100,84,'74HC165',10.5)
-   +`<path d="M98 -10c-6 0 -9 5 -6 10c2 3 6 4 6 9c4 -4 7 -8 6 -13c-1 -4 -3 -6 -6 -6z" fill="#fff3f3" opacity=".9"/>`
-   +a6cap(u,154,32,14,8)+a6box(151,29,20,14);
+   +a7trace('M0 0H22Q30 0 34 8L44 26H58M0 20H30L40 30H66M0 40H40L46 34H74M0 60H44L50 54H82V48M200 0H178Q170 0 166 8L156 26H142M200 20H170L160 30H134M200 40H160L154 34H126M200 60H156L150 54H118V48',T,.55,2.2)
+   +a7trace('M30 120V104L50 84H58V52M50 120V102L66 86V52M70 120V100L74 96V52M90 120V96L90 52M110 120V96L106 52M130 120V100L114 52M150 120V102L134 88V52M170 120V104L150 84H142V52',T,.45,2)
+   +a7trace('M0 80H24M0 100H18M200 80H176M200 100H182',T,.45,3.4)
+   +['SER_IN','SH/LD','CLK','CE','GND','VCC'].map((n,i)=>a7pad(u,0,i*20,8.2)+a7silk(12,i*20+3.4,n,8.4,'start',W)).join('')
+   +['SER_OUT','SH/LD','CLK','CE','GND','VCC'].map((n,i)=>a7pad(u,200,i*20,8.2)+a7silk(188,i*20+3.4,n,8.4,'end',W)).join('')
+   +`<path d="M27.2 16.6h10.2M12 56.6h10.2M177.8 16.6h10.2M177.8 56.6h10.2" stroke="${W}" stroke-width="1"/>`
+   +HC165IN.map((n,i)=>a7pad(u,30+i*20,120,8.2,i==0)+a7silk(33.5+i*20,104,n,9.4,'middle',W,-90)).join('')
+   +a6ic(u,58,18,84,32,8,'HC165','13DTESK G4',4)
+   +a7silk(100,80,'74HC165',12.5,'middle',W)
+   +`<g transform="translate(100 -12)" fill="${W}"><path d="M-2 0c-5 1 -8 6 -6 11c1 3 4 5 4 9c0 2 -1 3 -2 4c5 -1 9 -5 10 -10c1 -4 -1 -7 -3 -9c0 2 -1 3 -3 3c1 -3 1 -6 0 -8z"/><circle cx="-7" cy="3" r="2.2"/></g>`
+   +`<g transform="translate(152 58)">${a6cap(u,0,0,13,7,true)}</g>`+a6box(148,55,15,19,W)+`<circle cx="170" cy="92" r="2.6" fill="url(#a6tin${u})"/><circle cx="52" cy="72" r="2.6" fill="url(#a6tin${u})"/>`;
   // the register's eight bits, H to A, while running
   if(run&&M&&on)s+='<!--~-->'+[...Array(8)].map((_,i)=>{const b=(st.sr>>(7-i))&1;return `<rect x="${60+i*10}" y="-14" width="8" height="8" rx="1.5" fill="${b?'#ffd54a':'#5a1215'}" stroke="#2a0608" stroke-width=".6"/>`}).join('');
   return s},
@@ -93,16 +98,20 @@ regSensor('cd4067',{name:'CD74HC4067 16-channel analog mux',vmin:2,vmax:6,vabs:7
   else if(b.some(x=>x===null))mwarn(p,st,'sel','select line '+['S0','S1','S2','S3'].filter((n,i)=>b[i]===null).join(', ')+' is not connected: the channel number is undefined. Drive S0-S3 from four GPIO pins.')},
  ins:p=>{const st=devOf(p);return `<span>VCC 2-6 V (use the board's 3.3 V so the switched voltages stay inside the ADC's range), GND, EN to GND. S3 S2 S1 S0 choose the channel (binary: 0101 = C5); C0-C15 are joined to SIG one at a time, so SIG goes to one ADC pin and reads 16 sensors. After changing S0-S3 wait a few microseconds before starting the conversion. Now: ${st.sel>=0?'C'+st.sel+' joined to SIG':'all channels off'}.</span>`},
  svg:(p,pw)=>{const st=devOf(p),u=p.id,on=pw&&pw.on;
-  // the red 17.5 x 40.4 mm board (x -10..128, y -8..310): C15-C0 on the left, SIG S3 S2 S1 S0 EN VCC GND on the right, the SSOP-24 chip, two caps
-  let tr='';for(let i=0;i<16;i++){const y=i*20,cy=120+((i*6.3)|0)*0.6;tr+=`M0 ${y}H${44-Math.abs(i-8)*1.5}L${58} ${(110+i*4.2).toFixed(1)}`}
+  // the red 17.5 x 40.4 mm SparkFun board (x -10..128, y -8..310), as in the photo: C15-C0 down the left edge, SIG S3 S2 S1 S0 EN VCC GND on the right,
+  // the SSOP-24 chip across the middle with the traces fanning into its leads, two caps, the name in the bottom corner
+  const W='#fff4ef',T='#ff9a72';let tr='';
+  for(let i=0;i<16;i++){const y=i*20,top=i<8,lx=(top?36:36)+(top?i:15-i)*4.3,ly=top?106:142;tr+=`M8 ${y}H${(16+(top?i:15-i)*1.6).toFixed(1)}L${lx.toFixed(1)} ${top?Math.min(y+18,ly-10):Math.max(y-18,ly+10)}V${ly}`}
   let s=a6defs(u)+a6board(u,-10,-8,mm6(17.5),mm6(40.4),'sfred',3)
-   +`<path d="${tr}" fill="none" stroke="#f07a3a" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/>`
-   +a6trace('M120 80H96V112M120 100H100V116M120 120H104V122M120 140H100V150M120 160H96V160M120 180H94V170M120 200H92V184')
-   +[...Array(16)].map((_,i)=>{const n=15-i;return a6pad(u,0,i*20,false,false,false)+a6silk(10,i*20+3.5,'C'+n,8,'start','#fff3f3')}).join('')
-   +['SIG','S3','S2','S1','S0','EN','VCC','GND'].map((n,i)=>a6pad(u,120,80+i*20,false,n=='GND',false)+a6silk(110,80+i*20+3.5,n,7.6,'end','#fff3f3')).join('')
-   +`<g transform="translate(30 106)">${a6ic(u,0,0,58,36,12,'HP4067','98K G4',2.3)}</g>`
-   +a6cap(u,96,52,14,8,true)+a6cap(u,96,226,14,8,true)+`<circle cx="117" cy="4" r="4" fill="#fff3f3" opacity=".85"/><circle cx="34" cy="263" r="4" fill="#fff3f3" opacity=".85"/>`
-   +a6silk(68,262,'16-Channel',9.5)+a6silk(68,277,'Analog',9.5)+a6silk(68,292,'Multiplexer',9.5);
+   +a7trace(tr,T,.5,2)
+   +a7trace('M112 80H98V106M112 100H94V106M112 120H90V106M112 140H96V142M112 160H92V142M112 180H88V160M112 200H100V230M112 220H104V236',T,.45,2)
+   +[...Array(16)].map((_,i)=>{const n=15-i;return a7pad(u,0,i*20,7.6)+a7silk(10,i*20+3.3,'C'+n,8.6,'start',W)}).join('')
+   +['SIG','S3','S2','S1','S0','EN','VCC','GND'].map((n,i)=>a7pad(u,120,80+i*20,7.6,n=='GND')+a7silk(110,80+i*20+3.3,n,8.6,'end',W)).join('')
+   +`<g transform="translate(28 108)">${a6ic(u,0,0,64,34,12,'HP4067','98K G4',2.4)}</g>`
+   +`<g transform="translate(92 54)">${a6cap(u,0,0,13,7,true)}</g>`+`<g transform="translate(92 236)">${a6cap(u,0,0,13,7,true)}</g>`
+   +`<circle cx="116" cy="5" r="4.2" fill="url(#a6tin${u})"/><circle cx="35" cy="262" r="3.8" fill="${W}"/>`
+   +[[80,96],[24,150],[84,190],[60,170]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.4" fill="url(#a6tin${u})"/>`).join('')
+   +a7silk(40,265,'16-Channel',9.6,'start',W)+a7silk(48,280,'Analog',9.6,'start',W)+a7silk(40,295,'Multiplexer',9.6,'start',W);
   // the channel switched through: a line from SIG to it while running
   if(run&&M&&on&&st.sel>=0){const y=(15-st.sel)*20;s+=`<!--~--><path d="M120 80H104V120H40L18 ${y}H4" fill="none" stroke="#ffe26a" stroke-width="2.6" stroke-linejoin="round" opacity=".9"/><circle cx="0" cy="${y}" r="7.5" fill="none" stroke="#ffe26a" stroke-width="2"/>`}
   return s},
@@ -170,14 +179,15 @@ const adsSpec={name:'ADS1115 16-bit ADC',vmin:2,vmax:5.5,vabs:7,pull:10000,maxHz
  svg:(p,pw)=>{const st=devOf(p),u=p.id,on=pw&&pw.on,P=['VDD','GND','SCL','SDA','ADDR','ALRT','A0','A1','A2','A3'];
   // the blue 17.2 x 26.8 mm board (x -12..123, y -14..197): the 10 pads with their labels, five 10 k resistors and a capacitor in their boxes, the
   // VSSOP-10 chip, a capacitor, two mounting holes on the right, the vertical title
+  const W='#f2f6ff',T='#5fa2ff';
   let s=a6defs(u)+a6board(u,-12,-14,mm6(17.2),mm6(26.8),'wblue',9)
-   +a6trace('M0 0H60M0 20H60M0 40H58M0 60H58M0 80H58M0 100H58M0 120H40V136H56M0 140H44V146H56M0 160H48V152M0 180H52V156')
-   +P.map((n,i)=>a6pad(u,0,i*20,false,false,false)+a6silk(9,i*20+4,n,9.2,'start','#f2f6ff')).join('')
-   +[0,20,40,60,80,100].map((y,i)=>a6box(57,y-7,30,15)+(i==0?a6cap(u,60,y-4,24,9,false,'#c9b48a'):a6res(u,60,y-4,24,9,'103'))).join('')
-   +`<g transform="translate(66 132)">${a6ic(u,0,0,26,24,5,'','',2.4)}</g><text x="79" y="146" fill="#9ea2a9" font-size="4.6" text-anchor="middle" font-family="Arial, sans-serif">BOGI</text>`
-   +a6box(92,132,18,26)+a6cap(u,95,137,12,16,false,'#c9b48a')
-   +a6hole(u,104,0,mm6(1.5),false,1.35)+a6hole(u,104,176,mm6(1.5),false,1.35)
-   +a6silk(108,22,'16Bit I2C ADC+PGA',7.6,'start','#f2f6ff',90)+a6silk(96,22,'ADS1115',8.4,'start','#f2f6ff',90);
+   +a7trace('M8 0H56M8 20H56M8 40H54M8 60H54M8 80H54M8 100H54M8 120H40V138H64M8 140H44V146H64M8 160H48V160H70V158M8 180H52V170H78V158M88 13V124M88 140H98',T,.45,2.2)
+   +P.map((n,i)=>a7pad(u,0,i*20,8)+a7silk(10,i*20+3.6,n,9.6,'start',W)).join('')
+   +[0,20,40,60,80,100].map((y,i)=>a6box(55,y-8,32,16,W)+(i<2?a6cap(u,58,y-4.5,26,9,false,i?'#c9b48a':'#b98f57'):a6res(u,58,y-4.5,26,9,'103'))).join('')
+   +`<g transform="translate(64 132)">${a6ic(u,0,0,28,24,5,'','',2.4)}</g><text x="78" y="146.5" fill="#9ea2a9" font-size="4.6" text-anchor="middle" font-family="Arial, sans-serif">BOGI</text>`
+   +a6box(94,130,18,30,W)+a6cap(u,97,136,12,18,false,'#c9b48a')
+   +a6hole(u,103,0,mm6(1.5),false,1.45)+a6hole(u,103,177,mm6(1.5),false,1.45)
+   +a7silk(110,24,'16Bit I2C ADC+PGA',8.4,'start',W,90)+a7silk(98,24,'ADS1115',9.4,'start',W,90)+`<circle cx="22" cy="190" r="2.4" fill="url(#a6tin${u})"/>`;
   if(run&&M&&on)s+='<!--~-->'+(st.ss!=null||!(st.cfg&0x100)?`<circle cx="79" cy="125" r="3" fill="#7fe6ff" opacity=".9"/>`:'')+svState(p,56,-28,(st.res<<16>>16)+' = '+(st.vin||0).toFixed(3)+' V');
   return s},
  box:[-14,-40,140,240],pins:{VDD:[0,0],GND:[0,20],SCL:[0,40],SDA:[0,60],ADDR:[0,80],ALRT:[0,100],A0:[0,120],A1:[0,140],A2:[0,160],A3:[0,180]},cat:'ADS1115 16-bit ADC, 4 inputs (I²C)',wk:'board-ads1115'};
@@ -256,19 +266,27 @@ const pcaSpec={name:'PCA9685 16-channel PWM driver',vmin:2.3,vmax:5.5,vabs:6,pul
    +[...Array(16)].map((_,n)=>a6trace(`M72 -236L96 ${Y(n)}H110`)).join('');
   // the headers: logic at the bottom and the top, the 16 outputs (yellow PWM, red V+, black GND)
   const LG=['GND','OE','SCL','SDA','VCC','V+'];
-  s+=LG.map((n,i)=>a6hdr(u,i*20,0)+a6silk(i*20+3,-14,n,6.4,'start','#eaf2ff',-90)).join('')
-   +LG.map((n,i)=>a6hdr(u,i*20,-464)+a6silk(i*20+3,-450,n,6.4,'end','#eaf2ff',-90)).join('')
-   +[...Array(16)].map((_,n)=>a6hdr(u,110,Y(n),'#e6c11c')+a6hdr(u,130,Y(n),'#c4262a')+a6hdr(u,150,Y(n),'#17181b')+a6silk(97,Y(n)+2.5,String(n),6.4,'middle','#eaf2ff')).join('')
-   +a6silk(110,-438,'PWM',5.6)+a6silk(130,-438,'V+',5.6)+a6silk(150,-438,'GND',5.6)
+  s+=LG.map((n,i)=>`<rect x="${i*20-1.6}" y="0" width="3.2" height="22" fill="url(#a6tinh${u})"/><rect x="${i*20-1.6}" y="-486" width="3.2" height="22" fill="url(#a6tinh${u})"/>`).join('')
+   +`<rect x="-10" y="-10" width="120" height="20" rx="1.5" fill="url(#a6blk${u})"/><rect x="-10" y="-474" width="120" height="20" rx="1.5" fill="url(#a6blk${u})"/>`
+   +LG.map((n,i)=>[0,-464].map(y=>(i?`<path d="M${i*20-10} ${y-9}v18" stroke="#000" stroke-width="1"/>`:'')+`<rect x="${i*20-3.4}" y="${y-3.4}" width="6.8" height="6.8" rx=".5" fill="#6e5112"/><rect x="${i*20-2.8}" y="${y-3.2}" width="5.6" height="5.6" rx=".4" fill="url(#a6au${u})"/>`).join('')
+     +a7silk(i*20+3,-14,n,7,'start','#eaf2ff',-90)+a7silk(i*20+3,-450,n,7,'end','#eaf2ff',-90)).join('')
+   // the output block: per group of four, one plastic strip per colour (yellow PWM, red V+, black GND) standing 2.5 mm high, the gold pins in it
+   +[0,1,2,3].map(g=>{const y1=Y(4*g)+10,y0=Y(4*g+3)-10;return [[110,'#f2cf2a','#c79a0c','#8a6a06'],[130,'#e0393b','#a91d22','#6d0f13'],[150,'#3a3c41','#17181b','#050506']].map(([x,c0,c1,c2])=>
+     `<rect x="${x-10+3}" y="${y0+4}" width="20" height="${y1-y0}" rx="1.5" fill="#000" opacity=".28"/><rect x="${x-10}" y="${y0}" width="20" height="${y1-y0}" rx="1.5" fill="${c2}"/>`
+     +`<rect x="${x-10}" y="${y0}" width="18.4" height="${y1-y0-2.2}" rx="1.4" fill="${c1}"/><rect x="${x-10}" y="${y0}" width="17" height="${y1-y0-3.4}" rx="1.4" fill="${c0}" opacity=".55"/>`
+     +[0,1,2,3].map(k=>{const y=Y(4*g+k);return (k?`<path d="M${x-10} ${y+10}h18.4" stroke="${c2}" stroke-width="1.1" opacity=".8"/>`:'')
+       +`<rect x="${x-3.6}" y="${y-3.6}" width="7.2" height="7.2" rx=".6" fill="#6e5112"/><rect x="${x-3}" y="${y-3.4}" width="6" height="6" rx=".5" fill="url(#a6au${u})"/>`}).join('')).join('')}).join('')
+   +[...Array(16)].map((_,n)=>a7silk(96,Y(n)+3,String(n),7.2,'middle','#eaf2ff')).join('')
+   +a7silk(110,-438,'PWM',5.6)+a7silk(130,-438,'V+',5.6)+a7silk(150,-438,'GND',5.6)
    // the 220 ohm arrays, the chip, the terminal, the capacitor, the address pads, the LED, the labels
    +[...Array(16)].map((_,n)=>a6res(u,70,Y(n)-4,16,8,'221')).join('')
    +a6ic(u,-8,-258,74,28,14,'PCA9685','PW',2.2)
-   +`<g transform="translate(-26 -342)">${a6term(u,0,0,2,mm6(3.5),'green','up')}</g>`+a6silk(-12,-352,'V+',6.4)+a6silk(16,-352,'GND',6.4)
-   +a6ecap(u,6,-120,mm6(5),'#1d1f24','#c8cbd0')+a6silk(6,-70,'1000µF',6,'middle','#eaf2ff')
-   +[0,1,2,3,4,5].map(i=>{const cl=(A>>i)&1,y=-438+i*12;return `<rect x="-8" y="${y}" width="7" height="8" rx="1" fill="url(#a6au${u})"/><rect x="2" y="${y}" width="7" height="8" rx="1" fill="url(#a6au${u})"/>`+(cl?`<rect x="-6" y="${y+2}" width="13" height="4" fill="#c9ced4"/>`:'')+a6silk(16,y+7,'A'+i,6.2,'start','#eaf2ff')}).join('')
-   +a6silk(-20,-400,'I2C Address',6.2,'middle','#eaf2ff',-90)
-   +a6led(u,0,-196,12,7,'#ff3a2a',on)+a6silk(16,-190,'PWR',5.6,'start')
-   +a6silk(-20,-160,'PCA9685',7,'start','#eaf2ff',-90)+a6silk(-10,-160,'16 x 12-bit PWM',6,'start','#eaf2ff',-90);
+   +`<g transform="translate(-26 -342)">${a6term(u,0,0,2,mm6(3.5),'green','up')}</g>`+a7silk(-12,-352,'V+',6.4)+a7silk(16,-352,'GND',6.4)
+   +a6ecap(u,6,-120,mm6(5),'#1d1f24','#c8cbd0')+a7silk(6,-70,'1000µF',6,'middle','#eaf2ff')
+   +[0,1,2,3,4,5].map(i=>{const cl=(A>>i)&1,y=-438+i*12;return `<rect x="-8" y="${y}" width="7" height="8" rx="1" fill="url(#a6au${u})"/><rect x="2" y="${y}" width="7" height="8" rx="1" fill="url(#a6au${u})"/>`+(cl?`<rect x="-6" y="${y+2}" width="13" height="4" fill="#c9ced4"/>`:'')+a7silk(16,y+7,'A'+i,6.2,'start','#eaf2ff')}).join('')
+   +a7silk(-20,-400,'I2C Address',6.2,'middle','#eaf2ff',-90)
+   +a6led(u,0,-196,12,7,'#ff3a2a',on)+a7silk(16,-190,'PWR',5.6,'start')
+   +a7silk(-20,-160,'PCA9685',7,'start','#eaf2ff',-90)+a7silk(-10,-160,'16 x 12-bit PWM',6,'start','#eaf2ff',-90);
   // the outputs while running: a bar per channel that shows its duty (and its pulse length)
   if(run&&M&&on&&!(st.a[0]&0x10)){s+='<!--~-->';const hz=pcaHz(st);for(let n=0;n<16;n++){const c=pcaCh(st,n),d=c.full!=null?c.full:((c.off-c.on)&4095)/4096;if(!d)continue;
     s+=`<rect x="160" y="${Y(n)-3}" width="${(6+d*20).toFixed(1)}" height="6" rx="2" fill="#7fe6ff" opacity=".85"/>`}
@@ -309,23 +327,23 @@ const txSpec=Object.assign({},dacSpec,{name:'4-20 mA transmitter (I²C)',vmin:4.
  ins:p=>{const st=devOf(p);return `<span>address jumper</span>${svSel(p,'addr',[['GND','A0 to GND: 60h'],['VCC','A0 to VCC: 61h']],'GND')}<span>+5V, GND, SCL, SDA to the board (the other end goes on to the next I²C board). The loop: LOOP+ to the + of a 12-24 V supply, LOOP- to a 4-20 mA receiver's IN, the receiver's GND to the supply's -. Write the 12-bit DAC code like an MCP4725 (40h, then the code as two bytes): about 670 gives 4 mA and 3460 gives 20 mA. Now: code ${st.code} → ${st.ma.toFixed(2)} mA${st.lv?' (loop '+fmtV(st.lv)+' V)':''}.</span>`},
  svg:(p,pw)=>{const st=devOf(p),u=p.id,on=pw&&pw.on,W=mm6(45),H=mm6(22),vcc=(p.attrs||{}).addr=='VCC';
   // the green board (x -26..328, y -150..23): SCL SDA GND +5V on the left and on the right, the 2 x 5 pad block, the terminal, the jumper, the chips
-  let s=a6defs(u)+a6board(u,-26,-150,W,H,'green',6)
-   +a6trace('M0 -120H40M0 -100H36M0 -80H30V-20M0 -60H24V-10M300 -120H250M300 -100H254M300 -80H262M300 -60H268M160 -84H190M206 -70H230')
+  let s=a6defs(u)+a6board(u,-26,-150,W,H,'lgreen',6)
+   +a7trace('M0 -120H40M0 -100H36M0 -80H30V-20M0 -60H24V-10M300 -120H250M300 -100H254M300 -80H262M300 -60H268M160 -84H190M206 -70H230','#8fe07f',.45)
    +[[-12,-136],[314,-136],[-12,8],[314,8]].map(([x,y])=>a6hole(u,x,y,mm6(1.1),false,1.45)).join('')
-   +['SCL','SDA','GND','+5V'].map((n,i)=>a6pad(u,0,-120+i*20,false,false,false)+a6silk(10,-116+i*20,n,6.6,'start')).join('')
-   +['SCL','SDA','GND','+5V'].map((n,i)=>a6pad(u,300,-120+i*20,false,false,false)+a6silk(290,-116+i*20,n,6.6,'end')).join('')
+   +['SCL','SDA','GND','+5V'].map((n,i)=>a7pad(u,0,-120+i*20,7.6)+a7silk(10,-116+i*20,n,6.6,'start')).join('')
+   +['SCL','SDA','GND','+5V'].map((n,i)=>a7pad(u,300,-120+i*20,7.6)+a7silk(290,-116+i*20,n,6.6,'end')).join('')
    +[...Array(10)].map((_,i)=>a6pad(u,48+(i%2)*18,-126+(i>>1)*16,false,false)).join('')+a6box(38,-136,38,84)
-   +`<g transform="translate(110 -144)">${a6term(u,0,0,2,mm6(5.08),'green','up')}</g>`+a6silk(130,-70,'LOOP+',6.4)+a6silk(170,-70,'LOOP-',6.4)
-   +a6sot(u,96,-58,true,'')+a6silk(108,-66,'U1',5.4)
-   +[0,1,2].map(i=>a6hdr(u,150+i*20,-30)).join('')+`<rect x="${vcc?160:140}" y="-41" width="40" height="22" rx="2" fill="url(#a6blk${u})"/><rect x="${vcc?163:143}" y="-39" width="34" height="4" rx="1" fill="#fff" opacity=".12"/>`+a6silk(150,-6,'GND',5.4)+a6silk(190,-6,'VCC',5.4)+a6silk(170,-46,'A0',6)
+   +`<g transform="translate(110 -144)">${a6term(u,0,0,2,mm6(5.08),'green','up')}</g>`+a7silk(130,-70,'LOOP+',6.4)+a7silk(170,-70,'LOOP-',6.4)
+   +a6sot(u,96,-58,true,'')+a7silk(108,-66,'U1',5.4)
+   +[0,1,2].map(i=>a6hdr(u,150+i*20,-30)).join('')+`<rect x="${vcc?160:140}" y="-41" width="40" height="22" rx="2" fill="url(#a6blk${u})"/><rect x="${vcc?163:143}" y="-39" width="34" height="4" rx="1" fill="#fff" opacity=".12"/>`+a7silk(150,-6,'GND',5.4)+a7silk(190,-6,'VCC',5.4)+a7silk(170,-46,'A0',6)
    +a6ic(u,228,-30,34,26,4,'XTR115','U',3.2)+a6dpak(u,226,-96,42,30,'1117')
    +a6res(u,196,-58,16,8,'203')+a6cap(u,196,-44,16,8)+a6res(u,90,-34,16,8,'472')+a6res(u,90,-20,16,8,'472')
    +`<circle cx="210" cy="-84" r="6" fill="#2f63c9" stroke="#163a80"/><rect x="200" y="-86" width="20" height="4" fill="#cfd6dd"/>`
    +a6led(u,264,-128,12,7,'#ff3a2a',on);
   // the loop current going out of LOOP+ into the board and back out of LOOP- (dots that move faster with more current)
-  if(run&&M&&st.ma>0.3){const tt=devNow(),k=(tt*st.ma*0.25)%1;s+='<!--~-->';for(let i=0;i<3;i++){const a=(k+i/3)%1;s+=`<circle cx="130" cy="${(-150-30+a*28).toFixed(1)}" r="2.6" fill="#ffd54a"/><circle cx="170" cy="${(-150-2-a*28).toFixed(1)}" r="2.6" fill="#ffd54a"/>`}
-   s+=svState(p,150,-196,st.code+' → '+st.ma.toFixed(2)+' mA')}
+  if(run&&M&&st.ma>0.3){const tt=devNow(),k=(tt*st.ma*0.25)%1;s+='<!--~-->';for(let i=0;i<3;i++){const a=(k+i/3)%1;s+=`<circle cx="130" cy="${(-158+a*22).toFixed(1)}" r="2.6" fill="#ffd54a"/><circle cx="170" cy="${(-136-a*22).toFixed(1)}" r="2.6" fill="#ffd54a"/>`}
+   s+=svState(p,150,-176,st.code+' → '+st.ma.toFixed(2)+' mA')}
   return s},
- box:[-28,-206,358,232],pins:{SCL:[0,-120],SDA:[0,-100],GND:[0,-80],VCC:[0,-60],'SCL.2':[300,-120],'SDA.2':[300,-100],'GND.2':[300,-80],'VCC.2':[300,-60],'LOOP+':[130,-180],'LOOP-':[170,-180]},
+ box:[-28,-186,358,212],pins:{SCL:[0,-120],SDA:[0,-100],GND:[0,-80],VCC:[0,-60],'SCL.2':[300,-120],'SDA.2':[300,-100],'GND.2':[300,-80],'VCC.2':[300,-60],'LOOP+':[130,-150],'LOOP-':[170,-150]},
  cat:'4-20 mA current loop transmitter (MCP4725 + XTR115, I²C)',wk:'board-4-20ma-transmitter'});
 regSensor('tx420',txSpec);D.tx420.i2c=1;txSpec.nobus=0;
