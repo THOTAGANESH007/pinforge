@@ -93,6 +93,22 @@ Settings on the server (Render: Environment):
 
 Without Google and without email codes nobody can create an account, so set at least one of the two.
 
+## Protected videos
+Lesson videos are streamed so they cannot simply be saved (`admin/video.js`, player `site/video-player.js`, demo page `/videos/demo/`).
+* **Packing:** `PF_VIDEO_SECRET=… node tools/pack-video.js <file.mp4> <id> "<title>"` (needs ffmpeg) cuts the video into 4-second pieces (720p) and locks each one with its own AES-128 key, into `media/<id>/`. The video's key is stored wrapped with `PF_VIDEO_SECRET`, so the same secret must be set on the server.
+* **Watching:** only signed-in students (`/api/account/me`). The player asks for a pass (`POST /api/video/<id>/pass`, header `X-PF: 1`); the pass is tied to the sign-in session, ends after 10 minutes idle or 4 hours, and a new pass ends the account's older ones (one screen at a time; the player pings every 8 s so the first screen stops at once). Keys come scrambled with the pass's secret and only as fast as the video plays (a start of 28 s, then 2 s of video per second, up to 40 s ahead); a script that grabs keys faster is cut off, logged (`[video] download-blocked`) and after 3 times in an hour the account gets no passes for an hour.
+* **In a lesson:** in the admin's lesson editor, *Video to show* takes the name of a packed video (the editor lists them) or a YouTube link; the video plays under the lesson's title, above the article. Lesson files can say `video: <name>` in their front matter (lesson 0.8 *Using PinForge* shows `demo`).
+* **On screen:** the student's email and a short code move across the picture every few seconds (if the mark is removed or hidden the video stops); no download button, right-click menu or picture-in-picture; the video address is a `blob:`.
+* **Limits:** without Widevine (Google's licence, free but needs their approval) the browser does the decrypting, so a determined person with developer tools could still rebuild a video slowly; filming the screen is always possible, which is what the email mark is for.
+
+| Setting | What it does |
+|---|---|
+| `PF_VIDEO_SECRET` | required for videos (at least 32 characters); without it `/api/video/` answers 503 |
+| `PF_VIDEO_DIR` | where packed videos are (default `media/`) |
+| `PF_VIDEO_START`, `PF_VIDEO_BUCKET`, `PF_VIDEO_RATE`, `PF_VIDEO_IDLE_MS` | key pacing (28 s, 40 s, 2 s per second) and the idle time of a pass (600000) |
+
+The demo video in `media/demo/` is a recording of the simulator (the workspace could not download from the internet). Tests: `tests/t_video.js`, `tests/browser/b_video.js` (needs the secret the demo was packed with).
+
 ## Website
 `tools/build-site.js` turns `site/` into the pages in `public/`. Every page loads `/assets/site.css` (theme colours as CSS variables, light and dark) and `/assets/site.js`.
 * **Any screen:** the pages are written without rules for particular screen sizes. Rows wrap when there is no room, grids fit as many columns as there is room for, big type, padding and gaps scale with the window (`fluid()` in `tools/build-site.js` turns them into `clamp()`), tables and code scroll sideways in their own box, and when a sidebar stacks the main content comes first. Every page shares one header (`siteHeader()`); a small script under it measures whether the links fit on one line and otherwise shows a menu button. On big monitors page containers of 1200 px or more grow to 86% of the window (up to about 1.34x) and big headings grow a little, so a 1920 or 2560 screen isn't a narrow strip. The new-project dialog also follows the window height (margins and board pictures shrink on short laptop windows, and its Cancel / Create row stays in view if it ever has to scroll). `tests/browser/b_site.js` checks every page from 320 to 1600 px, plus big screens and short laptop windows.

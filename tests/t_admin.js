@@ -104,7 +104,12 @@ int main(void) { LPC_GPIO1->FIODIR |= 1u << 18; for (;;) { LPC_GPIO1->FIOPIN ^= 
     r = await A('GET', '/articles/' + L1 + '', { cookie: owner }); base = r.j.article.updated;
     r = await A('PUT', '/articles/' + L1 + '', { body: { sections: secs, ranOk: true, baseUpdated: base, video: 'javascript:alert(1)' }, cookie: owner });
     ok(TAG + 'a video link that is not http(s) is refused', r.s === 400, r.s);
-    r = await A('PUT', '/articles/' + L1 + '', { body: { sections: secs, ranOk: true, baseUpdated: base }, cookie: owner });
+    r = await A('PUT', '/articles/' + L1 + '', { body: { sections: secs, ranOk: true, baseUpdated: base, video: 'no-such-video' }, cookie: owner });
+    ok(TAG + 'a protected video name that does not exist is refused', r.s === 400 && /no protected video/.test(r.j.error), r.d);
+    r = await A('GET', '/articles/' + L1 + '', { cookie: owner });
+    ok(TAG + 'the editor lists the protected videos (media/)', r.j.videos.some(v => v.id === 'demo' && v.secs > 40 && /PinForge demo/.test(v.title)), r.j.videos);
+    // a protected video by name: the lesson page shows the protected player
+    r = await A('PUT', '/articles/' + L1 + '', { body: { sections: secs, ranOk: true, baseUpdated: base, video: 'demo' }, cookie: owner });
     ok(TAG + 'the build result is kept while the code does not change', r.j && r.j.article.codeOk && r.j.article.codeOk.ok && r.j.problems.length === 0, r.d);
     r = await A('POST', '/articles/' + L1 + '/status', { body: { status: 'published' }, cookie: owner });
     ok(TAG + 'a lesson with all sections and built code is published', r.s === 200 && r.j.article.status === 'published', r.d);
@@ -112,6 +117,7 @@ int main(void) { LPC_GPIO1->FIODIR |= 1u << 18; for (;;) { LPC_GPIO1->FIOPIN ^= 
     for (let i = 0; i < 60; i++) { await sleep(150); page = (await req('GET', P1)).d; if (page.includes('article class="md"')) break; }
     ok(TAG + 'the website shows the published lesson within seconds', page.includes('article class="md"') && page.includes('id="registers"') && page.includes('class="c-kw"') && page.includes('class="bit on"'), page.length);
     ok(TAG + 'the lesson page links its Try it button to the simulator', /href="\/simulator\/\?example=lpc_blink" class="btn md-sim"/.test(page));
+    ok(TAG + 'the lesson page plays its protected video in the article (player, its scripts and styles)', page.includes('data-pfv="demo"') && page.includes('/assets/video-player.js') && page.includes('.pfv-stage'));
     const before = page;
     r = await A('GET', '/articles/' + L1 + '', { cookie: owner }); base = r.j.article.updated;
     const evil = SAMPLE('\n<script>alert(1)</script> <img src=x onerror=alert(2)> [link](javascript:alert(3))');

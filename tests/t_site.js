@@ -21,9 +21,9 @@ const lpc = C.find(c => c.slug === 'lpc1768');
 const nLessons = C.reduce((a, c) => a + (c.parts ? c.parts.reduce((b, p) => b + p.modules.reduce((x, m) => x + m.lessons.length, 0), 0) : 0), 0);
 const nModules = C.reduce((a, c) => a + (c.parts ? c.parts.reduce((b, p) => b + p.modules.length, 0) : 0), 0);
 // home, community, reference, simulator/new, debugger, courses list, one page per course, module and lesson (+ the stand-in simulator),
-// the two Practice pages, the sign-in page and the privacy policy
-const want = 5 + 1 + 1 + 1 + C.length + nModules + nLessons + 1 + 2;   // + the sign-in page + the privacy policy
-ck(`page count: ${pages.length} pages (5 site pages, sign-in, privacy policy, courses list, ${C.length} courses, ${nModules} modules, ${nLessons} lessons, simulator, 2 practice)`, pages.length === want, { got: pages.length, want });
+// the two Practice pages, the sign-in page, the privacy policy and the protected video demo
+const want = 5 + 1 + 1 + 1 + C.length + nModules + nLessons + 1 + 2 + 1;   // + the sign-in page + the privacy policy + /videos/demo/
+ck(`page count: ${pages.length} pages (5 site pages, sign-in, privacy policy, courses list, ${C.length} courses, ${nModules} modules, ${nLessons} lessons, simulator, 2 practice, video demo)`, pages.length === want, { got: pages.length, want });
 
 // every page: a full HTML shell with the theme script before the stylesheet, a title, the site script
 const bad = [];

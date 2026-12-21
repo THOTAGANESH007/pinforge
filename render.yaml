@@ -19,3 +19,5 @@ services:
         sync: false
       - key: MAIL_FROM           # the sender address you verified in Brevo
         sync: false
+      - key: PF_VIDEO_SECRET     # unlocks the protected course videos in media/ (the same secret tools/pack-video.js packed them with)
+        sync: false

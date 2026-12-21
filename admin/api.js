@@ -5,6 +5,14 @@
      editor  also publishes and hides lessons, edits courses and reviews Community projects
      admin   also deletes, manages the team and sees the activity log */
 const AUTH = require('./auth.js'), SEC = require('./sections.js'), MD = require('./md.js'), CIRCUIT = require('./circuit.js');
+const fs = require('fs'), path = require('path');
+// protected videos packed by tools/pack-video.js (media/<name>/meta.json): a lesson's video can be one of them, by name
+const VIDEO_NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
+function protectedVideos() {
+  const dir = process.env.PF_VIDEO_DIR || path.join(__dirname, '..', 'media');
+  let names = []; try { names = fs.readdirSync(dir).filter(n => VIDEO_NAME.test(n)).sort(); } catch (e) { return []; }
+  return names.map(id => { try { const m = JSON.parse(fs.readFileSync(path.join(dir, id, 'meta.json'), 'utf8')); return { id, title: m.title || id, secs: Math.round(m.segs.reduce((a, x) => a + x.d, 0)) }; } catch (e) { return null; } }).filter(Boolean);
+}
 const COOKIE = 'pf_admin', SHORT = 12 * 3600 * 1000, LONG = 30 * 24 * 3600 * 1000, INVITE_DAYS = 7;
 const STATUSES = ['draft', 'review', 'published', 'hidden'];
 const BATCHES = {   // the writing plan of the LPC1768 course (curriculum doc): module numbers, and single lessons
@@ -183,7 +191,7 @@ function createAdmin({ store, site, compile, examples, log = console.log }) {
     const a = await store.get('article', m[1]);
     const versions = (await store.list('version')).filter(r => r.data.article === m[1]).length;
     send(res, 200, { ok: true, lesson: { id: m[1], n: f.L.n, title: f.L.title, type: f.L.type, minutes: f.L.minutes, course: f.c.slug, courseTitle: f.c.title, module: f.m.n, moduleTitle: f.m.title, free: !!f.m.free, url: `/courses/${f.c.slug}/${f.m.slug}/${String(f.L.n).replace('.', '-')}/` },
-      sectionsList: SEC.SECTIONS.map(s => ({ key: s.key, title: s.title })), article: a, versions, problems: a ? publishProblems(a) : [] });
+      sectionsList: SEC.SECTIONS.map(s => ({ key: s.key, title: s.title })), article: a, versions, problems: a ? publishProblems(a) : [], videos: protectedVideos() });
   });
   route('PUT', /^\/articles\/([\w-]{1,80})$/, 'article.write', async (req, res, u, b, m) => {
     const cs = await courses(), f = findLesson(cs, m[1]);
@@ -200,7 +208,8 @@ function createAdmin({ store, site, compile, examples, log = console.log }) {
     });
     if (codeChanged) { a.codeOk = null; a.ranOk = false; }
     if (typeof b.ranOk === 'boolean' && !codeChanged) a.ranOk = b.ranOk;
-    if (a.video && !MD.safeUrl(a.video)) return fail(res, 400, 'The video link must start with https://');
+    if (a.video && !MD.safeUrl(a.video) && !protectedVideos().some(v => v.id === a.video))
+      return fail(res, 400, VIDEO_NAME.test(a.video) ? `There is no protected video called "${a.video}".` : 'The video must be a link starting with https:// or the name of a protected video.');
     if (a.circuit) { try { CIRCUIT.parse(a.circuit, boardOf(f.c)); } catch (e) { return fail(res, 400, 'Circuit: ' + e.message); } }
     await store.put('article', m[1], a);
     await store.put('version', `${m[1]}~${Date.now().toString(36)}`, { article: m[1], sections, by: u.name || u.email, at: a.updated, status: a.status });

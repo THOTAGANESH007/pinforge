@@ -127,6 +127,14 @@ async function startAdmin() {
 }
 if (ADMIN_ON && require.main === module) startAdmin();
 
+// protected videos (admin/video.js): made once the accounts are up (or at once when the server runs without them)
+let video = null;
+function videoApi() {
+  if (!video && (accounts || !ADMIN_ON || adminError)) video = require('./admin/video.js').createVideo({ dir: process.env.PF_VIDEO_DIR || path.join(__dirname, 'media'),
+    secret: process.env.PF_VIDEO_SECRET || '', accounts, log: m => console.log(m) });
+  return video;
+}
+
 const send = (res, code, obj) => { const b = JSON.stringify(obj); res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); res.end(b); };
 
 const server = http.createServer(async (req, res) => {
@@ -152,6 +160,11 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/account/')) {
       if (!accounts) return send(res, 503, { ok: false, error: adminError ? 'Accounts are not available right now.' : 'Starting up. Try again in a few seconds.' });
       return accounts.handle(req, res, url);
+    }
+    // protected videos: passes, playlists, locked pieces and their keys
+    if (url.pathname.startsWith('/api/video/')) {
+      const v = videoApi(); if (!v) return send(res, 503, { ok: false, error: 'Starting up. Try again in a few seconds.' });
+      return v.handle(req, res, url);
     }
     // the admin's API, behind a sign-in (admin/api.js)
     if (url.pathname.startsWith('/admin/api/') || url.pathname === '/admin/api') {

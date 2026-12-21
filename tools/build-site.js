@@ -399,8 +399,12 @@ const followBox = L => `<div style="display: flex; flex-wrap: wrap; align-items:
 <span style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 4px"><b style="font-size: 16px; color: var(--v0a4f3b)">Follow along</b><span style="font-size: 14px; line-height: 1.55; color: var(--v33453e)">${esc(L.followAlong.text)}</span></span>
 <a href="/simulator/?example=${L.followAlong.example}" class="btn" style="background: var(--v0e6b4f); color: var(--vffffff)">Open in simulator</a>
 </div>`;
-// a video added in the admin: YouTube links play in the page, any other link opens in a new tab
+// a video added in the admin: the name of a protected video (media/<name>/, tools/pack-video.js) plays in the protected player
+// (site/video-player.js: signed-in students only, no download); YouTube links play in the page; any other link opens in a new tab
+const isPfv = v => /^[a-z0-9][a-z0-9-]{0,40}$/.test(String(v || ''));
+const PFV_JS = '<script src="/assets/hls.light.min.js" defer></script>\n<script src="/assets/video-player.js" defer></script>';
 function videoEmbed(url, L) {
+  if (isPfv(url)) return `<div class="pfv" data-pfv="${url}" aria-label="${esc(L.title)}: video"></div>`;
   const m = String(url).match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/);
   if (m) return `<div class="vbox" style="position: relative; border-radius: 16px; overflow: hidden; background: var(--invbg); aspect-ratio: 16 / 9"><iframe src="https://www.youtube-nocookie.com/embed/${m[1]}" title="${esc(L.title)}: video" style="position: absolute; inset: 0; width: 100%; height: 100%; border: 0" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`;
   const v = MD.safeUrl(url); return v ? `<a class="btn" href="${esc(v)}" rel="noopener" target="_blank" style="align-self: flex-start; background: var(--v0e6b4f); color: var(--vffffff)">Watch the video${I.arrow()}</a>` : '';
@@ -422,6 +426,7 @@ ${m.free ? `<div style="background: var(--vffffff); border-radius: 12px; padding
   const kind = L.type === 'lab' ? `Lab in the simulator · ${L.minutes} min` : L.type === 'article' ? `Lesson · ${L.minutes} min` : `Video lesson · ${L.minutes} min`;
   const art = ARTICLES[L.id], artHtml = art ? `<article class="md">\n${art.html}</article>` : '';
   const all = c.lessonsAll, idx = all.indexOf(L), nextL = all[idx + 1];
+  const pv = !!(L.open && art && isPfv(art.video));   // a protected video on this page: its styles and the player's scripts come with it
   let media, follow = '', notes;
   if (!L.open) {
     media = `<div class="card" style="padding: 28px 30px; display: flex; flex-direction: column; gap: 12px"><span class="dtri" aria-hidden="true"></span><span style="display: flex; align-items: center; gap: 10px; color: var(--v8a4a1c); position: relative">${I.lock(20, 1.6)}<b style="font-size: 18px">This lesson is in a paid module</b></span><p style="margin: 0; font-size: 15.5px; line-height: 1.6; color: var(--v33453e); position: relative">Modules 1 and 2 are free. Unlock the course to watch this lesson and run its lab.</p><span style="display: flex; flex-wrap: wrap; gap: 12px; position: relative">${unlockBtn(c)}<a href="${c.url}" class="btn" style="border: 1px solid var(--v0e6b4f); color: var(--v0e6b4f); background: var(--vffffff)">See the free modules</a></span></div>`;
@@ -443,7 +448,7 @@ ${m.free ? `<div style="background: var(--vffffff); border-radius: 12px; padding
 <span class="mono" style="font-size: 14px; color: var(--v9fd8b9)">${esc(c.board)} · Module ${m.n} · ${L.n}</span>
 <span class="vt" style="font-family: Archivo, sans-serif; font-size: 30px; font-weight: 700; line-height: 1.2">${esc(L.title)}</span>
 </div>`;
-    media = `<div class="vbox" style="position: relative; border-radius: 16px; overflow: hidden; background: var(--invbg); color: var(--invtx)">
+    media = art && art.video ? videoEmbed(art.video, L) : `<div class="vbox" style="position: relative; border-radius: 16px; overflow: hidden; background: var(--invbg); color: var(--invtx)">
 ${frame}
 <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 54px; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: rgba(0,0,0,.5); color: #ffffff; font-size: 13.5px"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6.2"></circle><path d="M6.6 5.6v4.8L10.4 8z"></path></svg><span>Video coming soon</span><span class="mono" style="margin-left: auto; opacity: .8">${L.minutes} min</span></div>
 </div>`;
@@ -470,8 +475,8 @@ ${notes}
 ${nextLink}
 </div>
 </main>`;
-  page(`courses/${c.slug}/${m.slug}/${lessonSlug(L.n)}/index.html`, { title: `${L.n} ${L.title} · ${c.title} · PinForge`, css: ['courses'], bg: 'var(--vf6f8f7)', desc: L.intro || m.desc,
-    body: wrap(`${siteHeader('courses', 'learn')}\n<div style="display: flex; flex-direction: row-reverse; flex-wrap: wrap; align-items: stretch">\n${main}\n${side}\n</div>\n\n${FOOTER}`), data: { course: courseData(c), page: 'lesson', module: m.n, lesson: L.n } });
+  page(`courses/${c.slug}/${m.slug}/${lessonSlug(L.n)}/index.html`, { title: `${L.n} ${L.title} · ${c.title} · PinForge`, css: pv ? ['courses', 'video'] : ['courses'], bg: 'var(--vf6f8f7)', desc: L.intro || m.desc,
+    body: wrap(`${siteHeader('courses', 'learn')}\n<div style="display: flex; flex-direction: row-reverse; flex-wrap: wrap; align-items: stretch">\n${main}\n${side}\n</div>\n\n${FOOTER}`) + (pv ? '\n' + PFV_JS : ''), data: { course: courseData(c), page: 'lesson', module: m.n, lesson: L.n } });
 }
 
 // ---------- fixed pages ----------
@@ -581,6 +586,7 @@ function build() {
   staticPage('debugger', 'debugger/index.html');   // the debugger is in the simulator now: this page only sends people there
   staticPage('signin', 'signin/index.html');
   staticPage('privacy', 'privacy/index.html');
+  staticPage('video-demo', 'videos/demo/index.html');   // the protected video player (site/video-player.js, admin/video.js)
   coursesPage();
   require('./practice-site.js')({ page, siteHeader, wrap, esc, FOOTER });
   for (const c of COURSES) {
@@ -592,6 +598,8 @@ function build() {
   fs.writeFileSync(path.join(A, 'site.css'), read('theme.css') + '\n' + read('base.css'));
   fs.writeFileSync(path.join(A, 'site.js'), read('site.js'));
   fs.writeFileSync(path.join(A, 'practice.js'), read('practice.js')); written.push('assets/practice.js');
+  fs.writeFileSync(path.join(A, 'video-player.js'), read('video-player.js')); written.push('assets/video-player.js');
+  for (const f of fs.readdirSync(path.join(SITE, 'vendor'))) { fs.copyFileSync(path.join(SITE, 'vendor', f), path.join(A, f)); written.push('assets/' + f); }
   fs.writeFileSync(path.join(A, 'account.js'), read('account.js')); fs.writeFileSync(path.join(A, 'account.css'), accountCss()); written.push('assets/account.js', 'assets/account.css');
   for (const f of fs.readdirSync(path.join(SITE, 'img'))) fs.copyFileSync(path.join(SITE, 'img', f), path.join(A, 'img', f));
   written.push('assets/site.css', 'assets/site.js');

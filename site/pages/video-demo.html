@@ -1,0 +1,20 @@
+<!-- title: Protected video demo · PinForge -->
+<!-- css: courses,video -->
+<!-- bg: var(--vf6f8f7) -->
+{{header::site}}
+<main class="vd-wrap">
+<h1>Protected video (demo)</h1>
+<p>This is how course videos will play on PinForge. Sign in and press play.</p>
+<div class="pfv" data-pfv="demo"></div>
+<p>What keeps this video from being downloaded:</p>
+<ul class="vd-list">
+<li>Only signed-in students can watch it.</li>
+<li>The video arrives in small locked pieces, each with its own key. Saving the pieces gives you nothing you can play.</li>
+<li>The keys come only to this page, only for a few minutes, and only as fast as you watch. A download tool that grabs the whole video at once is stopped.</li>
+<li>One screen at a time: starting the video somewhere else stops it here.</li>
+<li>Your email moves across the picture, so a screen recording shows whose account it came from.</li>
+</ul>
+</main>
+{{footer}}
+<script src="/assets/hls.light.min.js" defer></script>
+<script src="/assets/video-player.js" defer></script>

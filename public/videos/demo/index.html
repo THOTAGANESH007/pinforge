@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protected video demo · PinForge</title>
+<script>(function(){var t;try{t=localStorage.getItem('pf-theme')}catch(e){}if(t!=='light'&&t!=='dark')t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-pf-theme',t)})()</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<style>.pf-body{margin:0}
+a{color:var(--v0e6b4f)}a:hover{color:var(--v0a4f3b)}
+button,input{font:inherit;color:inherit}
+.nl{display:flex;align-items:center;padding:0 14px;color:var(--v33453e);text-decoration:none;font-weight:500;font-size:15px}
+.btn{height:42px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 18px;border-radius:9px;font-weight:600;text-decoration:none;font-size:14.5px;box-sizing:border-box;white-space:nowrap}
+.chip{height:24px;display:inline-flex;align-items:center;gap:5px;padding:0 9px;border-radius:6px;font-size:12.5px;font-weight:600}
+.tag{height:24px;display:inline-flex;align-items:center;padding:0 9px;border-radius:6px;background:var(--veef3f0);color:var(--v33453e);font-size:12.5px}
+.seg{height:34px;padding:0 14px;border:0;border-radius:7px;background:transparent;color:var(--v33453e);font-size:14px;cursor:pointer}
+.th{height:176px;background-color:var(--veef3f0);background-image:radial-gradient(var(--vcbd8d1) 1px,transparent 1.2px);background-size:16px 16px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--vdce4e0)}
+.hd{margin:0;font-family:Archivo,sans-serif;font-weight:800;letter-spacing:-.3px}
+.crumb{display:flex;flex-wrap:wrap;gap:6px;font-size:14px;color:var(--v4b5b55)}.crumb a{color:var(--v4b5b55);text-decoration:none}.crumb a:hover{color:var(--v0e6b4f)}
+.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+.kick{display:flex;align-items:center;gap:12px;font-size:12.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--v0e6b4f)}
+.meta{font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--v4b5b55)}
+.card{position:relative;overflow:hidden;background:var(--vffffff);border:1px solid var(--vb9dccb);border-radius:16px;box-shadow:0 6px 18px rgba(var(--shrgb),.06)}
+.dtri{position:absolute;right:0;bottom:0;width:96px;height:86px;background:var(--ve3f1eb);clip-path:polygon(100% 0,100% 100%,0 100%);pointer-events:none}
+.dcir{position:absolute;left:-36px;bottom:-34px;width:112px;height:62px;border-radius:50%;background:var(--ve3f1eb);pointer-events:none}
+
+
+[hidden]{display:none!important}
+.pf-tab[aria-pressed="true"]{background:var(--vffffff);color:var(--v10201a);font-weight:600;box-shadow:0 1px 2px rgba(var(--shrgb),.1)}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--v0e6b4f);outline-offset:2px}
+/* sizes that follow the width of the window (no rules for particular screens) */
+.accp{margin-left:clamp(22px,7vw,88px)!important;margin-right:clamp(12px,2vw,22px)!important}
+.lside{max-width:none!important}
+.lsin{position:sticky;top:0}
+.stick{position:sticky;top:20px}
+.bits{gap:clamp(1px,.35vw,3px)!important}
+.bits span,.vhide[style*="repeat(32"]>*{font-size:clamp(7px,1.8vw,12px)!important}
+/* the lesson video frame: 16:9 at least, taller when its text needs the room */
+.vbox{display:grid}.vbox::before{content:"";grid-area:1/1;padding-top:56.25%}.vbox>.vf{position:relative!important;inset:auto!important;grid-area:1/1;padding-bottom:4.5rem!important}   /* 72px, in rem so the fluid sizing leaves it alone: the bar is 54px */
+/* lesson content: as wide as the window allows, up to a comfortable reading width, centred beside the lesson list */
+.lmain>*{width:100%;max-width:max(880px,min(70vw,1280px));margin-left:auto;margin-right:auto;box-sizing:border-box}
+
+/* the protected video player (site/video-player.js) and its demo page */
+.vd-wrap{max-width:1040px;margin:0 auto;padding:clamp(20px, 2.174vw + 12.17px, 40px) clamp(12px, 1.304vw + 7.3px, 24px) clamp(36px, 3.913vw + 21.91px, 72px);display:flex;flex-direction:column;gap:22px}
+.vd-wrap h1{margin:0;font-size:clamp(22px, 1.304vw + 17.3px, 39px);line-height:1.2}
+.vd-wrap p{margin:0;color:var(--v33453e);font-size:16px;line-height:1.6}
+.vd-list{margin:0;padding-left:20px;color:var(--v33453e);font-size:15px;line-height:1.7}
+.pfv{width:100%}
+.pfv-stage{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:16px;overflow:hidden;outline:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pfv-stage:fullscreen{border-radius:0}
+.pfv-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.pfv-mark{position:absolute;left:24px;top:24px;z-index:3;pointer-events:none;color:#fff;opacity:.6;background:rgba(0,0,0,.3);padding:3px 8px;border-radius:6px;font:600 15px/1.2 "JetBrains Mono",Consolas,monospace;text-shadow:0 1px 2px #000;white-space:nowrap;transition:left 1.2s ease,top 1.2s ease}
+.pfv-corner{position:absolute;right:14px;top:12px;z-index:3;pointer-events:none;color:#fff;opacity:.45;background:rgba(0,0,0,.25);padding:2px 6px;border-radius:5px;font:600 11px/1.2 "JetBrains Mono",Consolas,monospace;white-space:nowrap}
+.pfv-big{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;width:76px;height:76px;border-radius:50%;border:0;background:var(--v0e6b4f);color:var(--vffffff);display:grid;place-items:center;cursor:pointer;box-shadow:0 8px 28px rgba(0,0,0,.35)}
+.pfv-big svg{width:34px;height:34px;margin-left:4px}
+.pfv-msg{position:absolute;inset:0;z-index:6;display:grid;place-items:center;background:rgba(10,17,14,.86);color:#fff;text-align:center;padding:clamp(12px, 1.304vw + 7.3px, 24px)}
+.pfv-msg[hidden]{display:none}
+.pfv-msg-in{display:flex;flex-direction:column;align-items:center;gap:14px;max-width:440px}
+.pfv-msg-in p{margin:0;color:#fff;font-size:16px;line-height:1.5}
+.pfv-msg-btn{height:42px;padding:0 20px;border-radius:10px;border:0;background:var(--v0e6b4f);color:var(--vffffff);font:600 15px/42px inherit;text-decoration:none;cursor:pointer;display:inline-block}
+.pfv-bar{position:absolute;left:0;right:0;bottom:0;z-index:5;display:flex;align-items:center;gap:10px;padding:clamp(13px, 1.413vw + 7.91px, 26px) 14px 10px;background:linear-gradient(transparent,rgba(0,0,0,.72));color:#fff;transition:opacity .25s}
+.pfv-idle .pfv-bar{opacity:0}
+.pfv-idle{cursor:none}
+.pfv-btn{flex:none;height:34px;min-width:34px;border:0;border-radius:8px;background:transparent;color:#fff;display:grid;place-items:center;cursor:pointer;font:600 13px/1 inherit}
+.pfv-btn:hover,.pfv-btn:focus-visible{background:rgba(255,255,255,.14)}
+.pfv-time{flex:none;font:500 13px/1 "JetBrains Mono",Consolas,monospace;min-width:96px}
+.pfv-seek{flex:1;min-width:60px;accent-color:var(--v0e6b4f);cursor:pointer}
+.pfv-vol{width:80px;accent-color:var(--v0e6b4f);cursor:pointer}
+.pfv-speed{min-width:44px}
+@media (max-width:560px){.pfv-vol{display:none}.pfv-time{min-width:0;font-size:12px}.pfv-bar{gap:4px;padding:20px 8px 6px}.pfv-mark{font-size:12px}}
+
+html,body{background:var(--vf6f8f7)}</style>
+</head>
+<body>
+<div class="pf-body">
+<header data-pf-header>
+<a href="/" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--v10201a); margin-right: 24px"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7" style="fill: var(--v0e6b4f)"></rect><rect x="10" y="10" width="12" height="12" rx="2" fill="none" stroke-width="2" style="stroke: var(--vffffff)"></rect><path d="M13 5v4M19 5v4M13 23v4M19 23v4M5 13h4M5 19h4M23 13h4M23 19h4" stroke-width="1.8" stroke-linecap="round" style="stroke: var(--vffffff)"></path><circle cx="16" cy="16" r="2.2" style="fill: var(--ve08a4a)"></circle></svg><span style="font-family: Archivo, sans-serif; font-weight: 800; font-size: 21px; letter-spacing: -.3px">PinForge</span></a>
+<nav data-pf-nav aria-label="Main">
+<a class="nl" href="/courses/">Courses</a>
+<a class="nl" href="/simulator/new/">Simulator</a>
+<a class="nl" href="/practice/">Practice</a>
+<a class="nl" href="/community/">Community</a>
+<a class="nl" href="/reference/">Reference</a>
+</nav>
+<div style="flex: 1"></div>
+<button type="button" data-pf-toggle="" aria-label="Switch theme" style="width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--bd); border-radius: 8px; background: var(--sf); color: var(--tx); box-sizing: border-box; cursor: pointer; padding: 0"><svg class="pf-moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M13.2 9.6A5.5 5.5 0 0 1 6.4 2.8 5.5 5.5 0 1 0 13.2 9.6z"></path></svg><svg class="pf-sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3"></circle><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M3.4 12.6l1.3-1.3M11.3 4.7l1.3-1.3"></path></svg></button>
+<a class="pf-hx" href="/signin/" style="color: var(--v33453e); text-decoration: none; font-weight: 500; padding: 0 12px; white-space: nowrap">Log in</a>
+<a class="pf-hx pf-start" href="/simulator/new/">Start free</a>
+<button type="button" class="pf-menu" data-pf-menu aria-expanded="false" aria-controls="pf-panel" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5h12M3 9h12M3 13h12"/></svg></button>
+<nav class="pf-panel" id="pf-panel" aria-label="Menu"><a href="/courses/">Courses</a><a href="/simulator/new/">Simulator</a><a href="/practice/">Practice</a><a href="/community/">Community</a><a href="/reference/">Reference</a><a href="/signin/">Log in</a><a class="pf-cta" href="/simulator/new/">Start free</a></nav>
+</header>
+<script>(function(){function fit(){var hs=document.querySelectorAll('[data-pf-header]');for(var i=0;i<hs.length;i++){var h=hs[i],n=h.querySelector('[data-pf-nav]');h.classList.remove('pf-compact');if(h.scrollWidth>h.clientWidth+1||n.scrollWidth>n.clientWidth+1)h.classList.add('pf-compact');else h.classList.remove('pf-open')}}window.pfHeaderFit=fit;fit();var t;addEventListener('resize',function(){cancelAnimationFrame(t);t=requestAnimationFrame(fit)});addEventListener('load',fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit)})()</script>
+<main class="vd-wrap">
+<h1>Protected video (demo)</h1>
+<p>This is how course videos will play on PinForge. Sign in and press play.</p>
+<div class="pfv" data-pfv="demo"></div>
+<p>What keeps this video from being downloaded:</p>
+<ul class="vd-list">
+<li>Only signed-in students can watch it.</li>
+<li>The video arrives in small locked pieces, each with its own key. Saving the pieces gives you nothing you can play.</li>
+<li>The keys come only to this page, only for a few minutes, and only as fast as you watch. A download tool that grabs the whole video at once is stopped.</li>
+<li>One screen at a time: starting the video somewhere else stops it here.</li>
+<li>Your email moves across the picture, so a screen recording shows whose account it came from.</li>
+</ul>
+</main>
+<footer style="background: var(--vffffff); border-top: 1px solid var(--vdce4e0)"><div class="pf-pad" style="max-width: clamp(1312px, 86vw, 1758px); margin: 0 auto; padding: clamp(12px, 1.304vw + 7.3px, 24px) clamp(16px, 1.739vw + 9.74px, 32px); display: flex; flex-wrap: wrap; gap: clamp(12px, 1.304vw + 7.3px, 24px); color: var(--v4b5b55); font-size: 14px"><span style="font-family: Archivo, sans-serif; font-weight: 800; color: var(--v10201a)">PinForge</span><a href="/courses/" style="color: var(--v4b5b55); text-decoration: none">Courses</a><a href="/simulator/new/" style="color: var(--v4b5b55); text-decoration: none">Simulator</a><a href="/practice/" style="color: var(--v4b5b55); text-decoration: none">Practice</a><a href="/community/" style="color: var(--v4b5b55); text-decoration: none">Community</a><a href="/reference/" style="color: var(--v4b5b55); text-decoration: none">Reference</a><a href="/privacy/" style="color: var(--v4b5b55); text-decoration: none">Privacy</a><span style="margin-left: auto">© 2026 PinForge</span></div></footer>
+
+<script src="/assets/hls.light.min.js" defer></script>
+<script src="/assets/video-player.js" defer></script>
+
+</div>
+<script src="/assets/site.js" defer></script>
+<script src="/assets/account.js" defer></script>
+</body>
+</html>
