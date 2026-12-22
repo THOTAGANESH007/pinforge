@@ -1999,12 +1999,7 @@
    ],
    "before": {
     "text": "Nothing. Module 0 starts from your first line of C; if you already know basic C, start at Module 1. Everything runs in the simulator.",
-    "links": [
-     {
-      "title": "LPC1768 from the registers up",
-      "course": "lpc1768"
-     }
-    ]
+    "links": []
    },
    "boardCard": {
     "img": "board-lpc1768.png",

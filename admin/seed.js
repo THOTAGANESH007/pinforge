@@ -1,6 +1,7 @@
 'use strict';
 /* First start with a new database (and every start after it): put in what is missing.
-   - the courses of site/courses.json that the database does not have yet (after that, the admin is where courses are changed);
+   - the courses of site/courses.json: new ones are added; a course nobody has edited in the admin follows the file (an admin edit
+     stamps updatedBy with the editor's email, and from then on the admin's version stays);
    - the lessons written in content/<course>/<lesson>.md: new ones are added; a lesson nobody has edited in the admin follows its file;
    - the admin account (ADMIN_EMAIL), its first password from ADMIN_PASSWORD, or else a one-time setup link printed in the log. */
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -24,13 +25,27 @@ function repoLessons() {
   return out;
 }
 
+// the same value whatever order its keys come back in (PostgreSQL's jsonb does not keep key order)
+function stable(v) {
+  if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}';
+  return JSON.stringify(v);
+}
+
 async function seed(store, env = process.env, log = console.log) {
   const now = new Date().toISOString();
   // courses
-  const have = new Set((await store.list('course')).map(r => r.id));
+  const have = new Map((await store.list('course')).map(r => [r.id, r.data]));
   const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'site/courses.json'), 'utf8'));
   let order = 0;
-  for (const c of data.courses) { order++; if (!have.has(c.slug)) await store.put('course', c.slug, Object.assign({}, c, { order })); }
+  for (const c of data.courses) {
+    order++;
+    const doc = Object.assign({}, c, { order }), cur = have.get(c.slug);
+    if (!cur) { await store.put('course', c.slug, doc); continue; }
+    if (cur.updatedBy && cur.updatedBy !== 'repository') continue;     // edited in the admin: the admin's version stays
+    const mine = Object.assign({}, cur); delete mine.updated; delete mine.updatedBy;
+    if (stable(mine) !== stable(doc)) { await store.put('course', c.slug, doc); log('course ' + c.slug + ' updated from site/courses.json'); }
+  }
   // lessons written in the repository
   for (const L of repoLessons()) {
     const cur = await store.get('article', L.id);
