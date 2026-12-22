@@ -69,13 +69,13 @@ HOST.i2cEv=function(o){if(o.ev=='diag'){i2cDiag(o.key,'I2C'+(o.k+BRD.i2c0)+': '+
  if(!ls.init){ls.init=1;set(scl,Math.max(0,t0-1e-6),1);set(sda,Math.max(0,t0-1e-6),1)}
  let cur=ls.cur;
  if(o.ev=='S'||o.ev=='Sr'){if(o.ev=='Sr'){set(sda,t0+hd,1);set(scl,t0+h,1);set(sda,t0+tb,0);set(scl,t0+1.5*tb,0)}else{set(sda,t0,0);set(scl,t0+h,0)}
-  cur=ls.cur={t:t0,k,rep:o.ev=='Sr',addr:null,rw:0,ack:null,bytes:[],done:false};I2CLOG.push(cur);if(I2CLOG.length>400)I2CLOG.shift()}
- else if(o.ev=='P'){set(sda,t0+hd,0);set(scl,t0+h,1);set(sda,t0+tb,1);if(cur)cur.done=true}
+  cur=ls.cur={t:t0,t1:t0+tb,k,rep:o.ev=='Sr',addr:null,rw:0,ack:null,bytes:[],done:false};I2CLOG.push(cur);if(I2CLOG.length>400)I2CLOG.shift()}
+ else if(o.ev=='P'){set(sda,t0+hd,0);set(scl,t0+h,1);set(sda,t0+tb,1);if(cur){cur.done=true;cur.t1=t0+tb}}
  else if(o.ev=='hang'){set(scl,t0,0)}
  else{const d=o.ev=='addr'||o.ev=='arlo'?o.a:o.b,bits=[];for(let i=7;i>=0;i--)bits.push((d>>i)&1);bits.push(o.ack?0:1);
   const n=o.ev=='arlo'?o.bit+1:9;if(o.ev=='arlo')bits[o.bit]=0;
   for(let i=0;i<n;i++){set(sda,t0+i*tb+hd,bits[i]);set(scl,t0+(i+.5)*tb,1);set(scl,t0+(i+1)*tb,0)}
-  if(cur){if(o.ev=='addr'||o.ev=='arlo'){cur.addr=o.a>>1;cur.rw=o.a&1;cur.ack=o.ev=='arlo'?false:o.ack;if(o.ev=='arlo')cur.arlo=true}else cur.bytes.push([o.b,o.ack])}}};
+  if(cur){cur.t1=t0+n*tb;if(o.ev=='addr'||o.ev=='arlo'){cur.addr=o.a>>1;cur.rw=o.a&1;cur.ack=o.ev=='arlo'?false:o.ack;if(o.ev=='arlo')cur.arlo=true}else cur.bytes.push([o.b,o.ack])}}};
 function i2cMonText(){const dg=I2CDGL.map(e=>e.t.toFixed(6).padStart(10)+' s  ⚠ '+e.msg),head=dg.length?dg.join('\n')+'\n'+'─'.repeat(64)+'\n':'';
  if(!I2CLOG.length)return head+(run?'No I2C traffic yet.':'Run a program that uses I2C1/I2C2 (PB6/PB7, PB8/PB9 remapped, or PB10/PB11).');
  return head+I2CLOG.slice(-120).map(e=>{const hx=e.bytes.map(b=>hex2(b[0])+(b[1]?'':'!'));const body=hx.length>16?hx.slice(0,14).join(' ')+' … ('+hx.length+' bytes)':hx.join(' ');

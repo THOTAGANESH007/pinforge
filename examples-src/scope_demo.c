@@ -1,4 +1,4 @@
-/* Signals for the oscilloscope. Wire the scope probes to:
+/* Signals for the oscilloscope (open its screen from Signals in the bottom panel). Wire the scope probes to:
      PA0  TIM2 channel 1: PWM 1 kHz, duty 25 %
      PA6  TIM3 channel 1: PWM 2.5 kHz, duty 50 %
      PA9  USART1 TX: the character 'U' (0x55) every 2 ms at 9600 baud: a burst of a 4.8 kHz square wave (10 bits of 104 us), then idle high

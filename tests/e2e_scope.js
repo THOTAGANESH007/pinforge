@@ -17,9 +17,9 @@ const mock=T=>T.ev("window.__t=[];window.__s=0;window.__l=0;window.__ctx=new Pro
  // ---- registration
  T.ev('apOpen();AP.cat="instruments";apDraw()');const mb=T.ev('$("apList").textContent');
  ck('the parts library lists the digital oscilloscope and the CRO under Instruments',/Oscilloscope \(DSO\)/.test(mb)&&/Oscilloscope \(CRO\)/.test(mb),mb.slice(-200));
- ck('the Oscilloscope tab exists in the bottom panel',T.ev('!!document.querySelector("#dock [data-d=scope]")'));
+ ck('the bottom panel has the Signals button and the Oscilloscope screen',T.ev('!!document.querySelector("#dtabs #sgBtn")&&!!$("p-scope")'));
  T.ev('document.querySelector("#apList [data-key=dso]").click();document.querySelector("#apSide [data-add=dso]").click();apClose()');
- ck('adding a scope part opens its tab',T.ev('parts.some(p=>p.type=="dso")')&&T.ev('dockT')=='scope');
+ ck('adding a scope part opens its screen (Signals ▾ > Oscilloscope)',T.ev('parts.some(p=>p.type=="dso")')&&T.ev('dockT')=='scope');
  ck('Wokwi-style type names for diagram.json and not I2C devices',T.ev('D.dso.t')=='board-dso'&&T.ev('D.cro.t')=='board-cro'&&!T.ev('D.dso.i2c')&&!T.ev('D.cro.i2c'));
  T.ev('parts=[];wires=[]');
 
@@ -33,7 +33,9 @@ const mock=T=>T.ev("window.__t=[];window.__s=0;window.__l=0;window.__ctx=new Pro
  ck('CH3 (PA9, USART1 TX, character U): bit time 104 us, idle level high before the first start bit',iv.length>20&&near(Math.min(...iv)*1e6,104.2,4)&&near(e3[0][1],3.3,0.05),(Math.min(...iv)*1e6)+' '+JSON.stringify(e3[0]));
  ck('probe channels are wired and the scope GND is on the circuit ground (no warning drawn)',(()=>{mock(T);T.ev('scRender(window.__ctx,800,560,part("osc1"))');return !T.ev('window.__t').some(s=>/GND is not connected/.test(s))})());
  mock(T);T.ev('scRender(window.__ctx,800,560,part("osc1"))');const tx=J(T,'window.__t');
- ck('DSO screen: status, time base, channel scales and a measurement panel with the frequency of CH1',tx.some(s=>/TRIG|AUTO|STOP/.test(s))&&tx.some(s=>/1 ms\/div/.test(s))&&tx.some(s=>/Freq\s+(1 kHz|1000 Hz|999\.\d+ Hz)/.test(s))&&T.ev('window.__s')>=4&&T.ev('window.__l')>200,tx.join('|')+' strokes='+T.ev('window.__s')+' lineTo='+T.ev('window.__l'));
+ ck('DSO screen: its state, the scale in plain words, the time under the squares; CH1 card reads 1.000 kHz, high 25 %',tx.some(s=>/^Live|^Frozen|^Waiting/.test(s))&&tx.some(s=>/^Each square: 1 ms across · 2 V up$/.test(s))&&tx.includes('5 ms')&&T.ev('window.__s')>=4&&T.ev('window.__l')>200
+  &&J(T,'scCardInfo(part("osc1"),0)').big=='1.000 kHz'&&/^high 25 % of the time · 0 V to 3.3 V$/.test(J(T,'scCardInfo(part("osc1"),0)').small),tx.join('|')+' strokes='+T.ev('window.__s')+' lineTo='+T.ev('window.__l')+' '+JSON.stringify(J(T,'scCardInfo(part("osc1"),0)')));
+ ck('the UART channel card reads its baud rate and the last byte',/^96\d\d baud$/.test(J(T,'scCardInfo(part("osc1"),2)').big)&&/'U'/.test(J(T,'scCardInfo(part("osc1"),2)').small),JSON.stringify(J(T,'scCardInfo(part("osc1"),2)')));
  // trigger
  const p=()=>'part("osc1")';
  const fr=J(T,`(()=>{const f=scFrame(${p()});return{ttr:f.ttr,t0:f.t0,t1:f.t1,trig:scState(${p()}).trig}})()`);
@@ -52,14 +54,36 @@ const mock=T=>T.ev("window.__t=[];window.__s=0;window.__l=0;window.__ctx=new Pro
  T.ev('(()=>{const c=document.querySelector("#scCtl [data-c=e4]");c.checked=false;c.dispatchEvent(new Event("change",{bubbles:true}))})()');
  ck('a channel can be switched off',T.ev(`${p()}.attrs.e4`)==='0');
  T.ev(`${p()}.attrs.e4="1";${p()}.attrs.tdiv="0.001"`);
- T.ev('document.querySelector("#scCtl [data-b=auto]").click()');
+ T.ev('document.querySelector("#p-scope [data-b=auto]").click()');
  ck('Autoset: time base for ~3 periods of CH1 (0.5 ms/div), 5 V/div for 3.3 V in a 2-division band, stacked positions, trigger at mid level',T.ev(`${p()}.attrs.tdiv`)==='0.0005'&&T.ev(`${p()}.attrs.v1`)==='5'&&T.ev(`${p()}.attrs.p1`)==='3'&&T.ev(`${p()}.attrs.p4`)==='-3'&&T.ev(`${p()}.attrs.tlev`)==='1.65',JSON.stringify(J(T,`${p()}.attrs`)));
- T.ev('document.querySelector("#scCtl [data-b=run]").click()');const held=J(T,`scFrame(${p()}).t0`);upto(T,0.36);
- ck('Stop freezes the screen while the simulation keeps running',T.ev(`scState(${p()}).hold`)===true&&near(J(T,`scFrame(${p()}).t0`),held,1e-12));
- T.ev('document.querySelector("#scCtl [data-b=run]").click()');
- T.ev(`${p()}.attrs.tlev="1.65";${p()}.attrs.tdiv="0.001"`);T.ev('document.querySelector("#scCtl [data-b=single]").click()');upto(T,0.40);
+ T.ev('document.querySelector("#p-scope [data-b=freeze]").click()');const held=J(T,`scFrame(${p()}).t0`);upto(T,0.36);
+ ck('Freeze holds the screen while the simulation keeps running',T.ev(`scState(${p()}).hold`)===true&&near(J(T,`scFrame(${p()}).t0`),held,1e-12));
+ T.ev('document.querySelector("#p-scope [data-b=live]").click()');
+ ck('Live lets it run again',T.ev(`scState(${p()}).hold`)===false);
+ T.ev(`${p()}.attrs.tlev="1.65";${p()}.attrs.tdiv="0.001"`);T.ev('document.querySelector("#p-scope [data-b=single]").click()');upto(T,0.40);
  const sh=T.ev(`scFrame(${p()}),scState(${p()}).hold`),t0s=J(T,`scState(${p()}).win.t0`);upto(T,0.45);
  ck('Single: the scope arms, captures the next trigger once and holds that screen',sh===true&&near(J(T,`scFrame(${p()}).t0`),t0s,1e-12)&&t0s>0.3,JSON.stringify([sh,t0s]));
+ // ---- Signals ▾ (the user's design, 22 Dec 2026): the menu lists what is on the circuit; the toolbar and the channel cards change the settings
+ T.ev(`${p()}.attrs.tmode="auto";scState(${p()}).hold=false`);upto(T,0.47);
+ const it=J(T,'sgItems()');
+ ck('Signals menu: Logic Analyzer, "Oscilloscope · osc1" with its four probes, and a CRO still to add',it.length==3&&it[0].t=='Logic Analyzer'&&it[0].on&&it[1].t=='Oscilloscope · osc1'&&it[1].s=='Probes on PA0, PA6, PA9, PB0'&&it[2].t=='CRO'&&it[2].on===false&&/add one with \+ Add a part/.test(it[2].s),JSON.stringify(it));
+ T.ev(`${p()}.attrs.tdiv="0.001";$("scCtl").dataset.sig="";scDraw(true)`);T.ev(`document.querySelector('#p-scope [data-b=tz][data-d="1"]').click()`);
+ ck('toolbar: − gives 2 ms per square, and the toolbar says so',T.ev(`${p()}.attrs.tdiv`)==='0.002'&&T.ev('$("scTd").textContent')=='2 ms',T.ev(`${p()}.attrs.tdiv`));
+ T.ev(`document.querySelector('#p-scope [data-b=tz][data-d="-1"]').click()`);
+ ck('the cards: one per wired channel, with its pin and what drives it',T.ev('$("scCards").querySelectorAll(".scc[data-ch]").length')==4&&/on PA0 · PWM output/.test(T.ev('$("scCards").textContent'))&&/on PA9 · USART1 TX/.test(T.ev('$("scCards").textContent')),T.ev('$("scCards").textContent'));
+ T.ev(`${p()}.attrs.v1="5";$("scCtl").dataset.sig="";scDraw(true)`);T.ev(`document.querySelector('#scCards [data-cb=v][data-ch="0"][data-d="-1"]').click()`);
+ ck('a card\'s + makes its channel bigger (5 V to 2 V per square)',T.ev(`${p()}.attrs.v1`)==='2');
+ T.ev(`document.querySelector('#scCards [data-cb=e][data-ch="3"]').click()`);const off4=T.ev(`${p()}.attrs.e4`);T.ev(`document.querySelector('#scCards [data-cb=e][data-ch="3"]').click()`);
+ ck('a card\'s eye hides and shows its channel',off4==='0'&&T.ev(`${p()}.attrs.e4`)==='1');
+ T.ev(`document.querySelector('#p-scope [data-b=meas]').click()`);mock(T);T.ev(`scRender(window.__ctx,800,560,${p()})`);
+ ck('Measure: cursors A and B two squares apart: "A → B: 2 ms = 500 Hz"',T.ev(`${p()}.attrs.cur`)==='1'&&J(T,'window.__t').includes('A → B: 2 ms = 500 Hz'),J(T,'window.__t').join('|'));
+ T.ev(`document.querySelector('#p-scope [data-b=meas]').click()`);
+ // ---- the Logic Analyzer screen: readings, the bytes on the UART line, Fit to screen
+ T.ev('setDock("logic")');const lr=n=>J(T,`(()=>{const c=laChannels().find(c=>c.pin=="${n}");return c?laRead(c,c.ser(),simNow()-0.05,simNow()):null})()`);
+ ck('Logic Analyzer readings: PA0 1.00 kHz, high 25 %; PB0 500 Hz; PA9 the letter U at 9600 baud',lr('PA0').b=='1.00 kHz'&&lr('PA0').s=='high 25 % of the time'&&/^500\.\d\d Hz$/.test(lr('PB0').b)&&/'U'/.test(lr('PA9').b)&&/^96\d\d baud/.test(lr('PA9').s),JSON.stringify([lr('PA0'),lr('PB0'),lr('PA9')]));
+ ck('Logic Analyzer: the U frames are written on the PA9 wave',J(T,'laChips("PA9",simNow()-0.01,simNow()).map(c=>c.l)').filter(l=>l=="'U'").length>=4);
+ T.ev('laAutoFit()');ck('Fit to screen: 10 ms (four periods of the slowest pin, PB0 at 500 Hz)',T.ev('laWin')===0.01,T.ev('laWin'));
+ ck('Logic Analyzer: what drives each pin, in plain words',J(T,'["PA0","PA9","PB0"].map(laRole)').join('|')=='PWM output|USART1 TX|GPIO output',J(T,'["PA0","PA9","PB0"].map(laRole)').join('|'));
  T.ev('stopSim()');
 
  // ---- ground reference
@@ -122,6 +146,21 @@ const mock=T=>T.ev("window.__t=[];window.__s=0;window.__l=0;window.__ctx=new Pro
  start(T,'lpc_scope');upto(T,0.25);const l1=meas(T,0),l2=meas(T,1),e3l=edges(T,2),ivl=e3l.slice(3).map((e,i)=>e[0]-e3l[i+2][0]).filter(x=>x>1e-5&&x<5e-4);
  ck('LPC1768 timer interrupts: P2.0 = 1 kHz, P2.1 = 3.33 kHz, 50 % duty',near(l1.freq,1000,3)&&near(l1.duty,50,1)&&near(l2.freq,3333,12)&&near(l2.duty,50,1),JSON.stringify([l1.freq,l1.duty,l2.freq,l2.duty]));
  ck('LPC1768 UART0 stream of U: 104 us per bit, continuous frames',ivl.length>50&&near(Math.min(...ivl)*1e6,104,5),Math.min(...ivl)*1e6);
+ T.ev('stopSim()');
+
+ // ---- true voltages above 3.3 V (21 Dec 2026: the scopes used to show analog sources as the ADC sees them, cut off at 3.3 V)
+ T.ev('setBoard("bluepill")');pick(T,'scope_demo');T.ev(`(()=>{
+  parts.push({id:'sup1',type:'dcsup',x:700,y:500,rot:0,val:2048,attrs:{volts:'24'}},{id:'psu1',type:'psu5',x:820,y:500,rot:0,val:2048,attrs:{}},
+   {id:'pot1',type:'pot',x:900,y:300,rot:0,val:4095,attrs:{}},{id:'p10',type:'pwm10v',x:1000,y:500,rot:0,val:2048,attrs:{}});
+  wires.length=0;wires.push(['osc1:GND','bluepill:GND.2','black'],['sup1:-','bluepill:GND.2','black'],['psu1:GND','bluepill:GND.2','black'],
+   ['pot1:VCC','psu1:5V','red'],['pot1:GND','bluepill:GND.2','black'],['p10:VCC','sup1:+','red'],['p10:GND','bluepill:GND.2','black'],['p10:PWM','bluepill:PA0','yellow'],
+   ['osc1:CH1','sup1:+','yellow'],['osc1:CH2','psu1:5V','cyan'],['osc1:CH3','pot1:SIG','magenta'],['osc1:CH4','p10:VOUT','green']);devReset();draw()})()`);
+ T.ev('doRun()');T.ev('clearInterval(fwTimer)');upto(T,0.3);T.ev(`M.wr(0x40000034,4,Math.round((M.rd(0x4000002C,4)+1)*0.8))`);upto(T,0.6);   // TIM2 duty 80 %
+ const hv=[0,1,2,3].map(k=>meas(T,k,0.05));
+ ck('true voltages: DC supply 24 V, 5 V supply, a pot turned fully up on 5 V, a 0-10 V converter at 80 % PWM = 8 V',
+  near(hv[0].vavg,24,0.01)&&near(hv[1].vavg,5,0.01)&&near(hv[2].vavg,5,0.01)&&near(hv[3].vavg,8,0.02),JSON.stringify(hv.map(x=>x&&+x.vavg.toFixed(3))));
+ T.ev('part("sup1").attrs.volts="45";ver++');upto(T,0.7);
+ ck('the DC supply gives at most 30 V, and the scope shows it',near(meas(T,0,0.05).vavg,30,0.01),meas(T,0,0.05).vavg);
  T.ev('stopSim()');
 
  // ---- diagram round trip

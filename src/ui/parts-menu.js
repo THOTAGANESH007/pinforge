@@ -60,7 +60,7 @@ function apOpen(){if(locked())return;if(AP.cat==null)AP.cat=apRecent().length?'r
  if(AP.wide)$('apQ').focus();else apRoot.querySelector('.ap-sheet').focus()}
 function apClose(){if(!AP.on)return;if(AP.drag)apDragStop();AP.on=false;apRoot.hidden=true;apRoot.className='';apRoot.innerHTML='';clearTimeout(AP.toastT);try{$('plus').focus({preventScroll:true})}catch(e){}}
 function addPart(ty,at){const id=ty+(++cnt);const pp=at||(BRD.addPos?BRD.addPos(ty,cnt):DEVPOS[ty]||[380+(cnt%2)*40,80+(cnt%5)*80]);
- parts.push({id,type:ty,x:pp[0],y:pp[1],rot:0,val:2048,pos:0,kdown:[],attrs:defAttrs(ty)});sel={k:'p',id};apRemember(ty);draw();if(ty=='dso'||ty=='cro')setDock('scope');return id}
+ parts.push({id,type:ty,x:pp[0],y:pp[1],rot:0,val:2048,pos:0,kdown:[],attrs:defAttrs(ty)});sel={k:'p',id};apRemember(ty);draw();if(ty=='dso'||ty=='cro'){scSel=id;setDock('scope')}return id}
 function apAdd(k,at){const p=apBy(k);if(!p||!p.ready||!partOk(p.ty)||locked())return null;const id=addPart(p.ty,at);AP.added=p.name;
  if(AP.on){if(AP.wide){const o=$('apOk');if(o)o.innerHTML=`${apIco(AP_I.ok,16,2.4)} ${apE(p.name)} added to the circuit`}else apToast(p.name+' added to the circuit')}return id}
 function apToast(m){const t=$('apToast');if(!t)return;t.innerHTML=`${apIco(AP_I.ok,18,2.6)}<span>${apE(m)}</span>`;t.hidden=false;clearTimeout(AP.toastT);AP.toastT=setTimeout(()=>{t.hidden=true},2600)}

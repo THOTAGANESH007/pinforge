@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6.4 Lab: a UART command line with a ring buffer · Embedded C for microcontrollers · PinForge</title>
+<meta name="description" content="Share data safely with interrupt handlers, and run several jobs at once in one loop that never waits.">
+<script>(function(){var t;try{t=localStorage.getItem('pf-theme')}catch(e){}if(t!=='light'&&t!=='dark')t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-pf-theme',t)})()</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<style>.pf-body{margin:0}
+a{color:var(--v0e6b4f)}a:hover{color:var(--v0a4f3b)}
+button,input{font:inherit;color:inherit}
+.nl{display:flex;align-items:center;padding:0 14px;color:var(--v33453e);text-decoration:none;font-weight:500;font-size:15px}
+.btn{height:42px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 18px;border-radius:9px;font-weight:600;text-decoration:none;font-size:14.5px;box-sizing:border-box;white-space:nowrap}
+.chip{height:24px;display:inline-flex;align-items:center;gap:5px;padding:0 9px;border-radius:6px;font-size:12.5px;font-weight:600}
+.tag{height:24px;display:inline-flex;align-items:center;padding:0 9px;border-radius:6px;background:var(--veef3f0);color:var(--v33453e);font-size:12.5px}
+.seg{height:34px;padding:0 14px;border:0;border-radius:7px;background:transparent;color:var(--v33453e);font-size:14px;cursor:pointer}
+.th{height:176px;background-color:var(--veef3f0);background-image:radial-gradient(var(--vcbd8d1) 1px,transparent 1.2px);background-size:16px 16px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--vdce4e0)}
+.hd{margin:0;font-family:Archivo,sans-serif;font-weight:800;letter-spacing:-.3px}
+.crumb{display:flex;flex-wrap:wrap;gap:6px;font-size:14px;color:var(--v4b5b55)}.crumb a{color:var(--v4b5b55);text-decoration:none}.crumb a:hover{color:var(--v0e6b4f)}
+.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+.kick{display:flex;align-items:center;gap:12px;font-size:12.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--v0e6b4f)}
+.meta{font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--v4b5b55)}
+.card{position:relative;overflow:hidden;background:var(--vffffff);border:1px solid var(--vb9dccb);border-radius:16px;box-shadow:0 6px 18px rgba(var(--shrgb),.06)}
+.dtri{position:absolute;right:0;bottom:0;width:96px;height:86px;background:var(--ve3f1eb);clip-path:polygon(100% 0,100% 100%,0 100%);pointer-events:none}
+.dcir{position:absolute;left:-36px;bottom:-34px;width:112px;height:62px;border-radius:50%;background:var(--ve3f1eb);pointer-events:none}
+
+
+[hidden]{display:none!important}
+.pf-tab[aria-pressed="true"]{background:var(--vffffff);color:var(--v10201a);font-weight:600;box-shadow:0 1px 2px rgba(var(--shrgb),.1)}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--v0e6b4f);outline-offset:2px}
+/* sizes that follow the width of the window (no rules for particular screens) */
+.accp{margin-left:clamp(22px,7vw,88px)!important;margin-right:clamp(12px,2vw,22px)!important}
+.lside{max-width:none!important}
+.lsin{position:sticky;top:0}
+.stick{position:sticky;top:20px}
+.bits{gap:clamp(1px,.35vw,3px)!important}
+.bits span,.vhide[style*="repeat(32"]>*{font-size:clamp(7px,1.8vw,12px)!important}
+/* the lesson video frame: 16:9 at least, taller when its text needs the room */
+.vbox{display:grid}.vbox::before{content:"";grid-area:1/1;padding-top:56.25%}.vbox>.vf{position:relative!important;inset:auto!important;grid-area:1/1;padding-bottom:4.5rem!important}   /* 72px, in rem so the fluid sizing leaves it alone: the bar is 54px */
+/* lesson content: as wide as the window allows, up to a comfortable reading width, centred beside the lesson list */
+.lmain>*{width:100%;max-width:max(880px,min(70vw,1280px));margin-left:auto;margin-right:auto;box-sizing:border-box}
+
+html,body{background:var(--vf6f8f7)}</style>
+</head>
+<body>
+<div class="pf-body">
+<div class="pf-page" style="width: 100%; min-height: 100vh; background: var(--vf6f8f7); color: var(--v10201a); font-family: Inter, system-ui, sans-serif">
+<header data-pf-header>
+<a href="/" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--v10201a); margin-right: 24px"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7" style="fill: var(--v0e6b4f)"></rect><rect x="10" y="10" width="12" height="12" rx="2" fill="none" stroke-width="2" style="stroke: var(--vffffff)"></rect><path d="M13 5v4M19 5v4M13 23v4M19 23v4M5 13h4M5 19h4M23 13h4M23 19h4" stroke-width="1.8" stroke-linecap="round" style="stroke: var(--vffffff)"></path><circle cx="16" cy="16" r="2.2" style="fill: var(--ve08a4a)"></circle></svg><span style="font-family: Archivo, sans-serif; font-weight: 800; font-size: 21px; letter-spacing: -.3px">PinForge</span></a>
+<nav data-pf-nav aria-label="Main">
+<a class="nl" href="/courses/" aria-current="page" style="color: var(--v10201a); box-shadow: inset 0 -3px 0 var(--v0e6b4f)">Courses</a>
+<a class="nl" href="/simulator/new/">Simulator</a>
+<a class="nl" href="/practice/">Practice</a>
+<a class="nl" href="/community/">Community</a>
+<a class="nl" href="/reference/">Reference</a>
+</nav>
+<div style="flex: 1"></div>
+<button type="button" data-pf-toggle="" aria-label="Switch theme" style="width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--bd); border-radius: 8px; background: var(--sf); color: var(--tx); box-sizing: border-box; cursor: pointer; padding: 0"><svg class="pf-moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M13.2 9.6A5.5 5.5 0 0 1 6.4 2.8 5.5 5.5 0 1 0 13.2 9.6z"></path></svg><svg class="pf-sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3"></circle><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M3.4 12.6l1.3-1.3M11.3 4.7l1.3-1.3"></path></svg></button>
+<a href="/signin/" class="pf-hx" style="display: inline-flex; align-items: center; gap: 10px; font-weight: 500; color: var(--v33453e); text-decoration: none; margin-left: 8px"><span style="width: 34px; height: 34px; border-radius: 50%; background: var(--ve3f1eb); color: var(--v0a4f3b); display: inline-flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="5.5" r="2.8"></circle><path d="M2.8 14c.6-2.8 2.7-4.2 5.2-4.2s4.6 1.4 5.2 4.2"></path></svg></span>My learning</a>
+<button type="button" class="pf-menu" data-pf-menu aria-expanded="false" aria-controls="pf-panel" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5h12M3 9h12M3 13h12"/></svg></button>
+<nav class="pf-panel" id="pf-panel" aria-label="Menu"><a href="/courses/" aria-current="page">Courses</a><a href="/simulator/new/">Simulator</a><a href="/practice/">Practice</a><a href="/community/">Community</a><a href="/reference/">Reference</a><a href="/signin/">My learning</a></nav>
+</header>
+<script>(function(){function fit(){var hs=document.querySelectorAll('[data-pf-header]');for(var i=0;i<hs.length;i++){var h=hs[i],n=h.querySelector('[data-pf-nav]');h.classList.remove('pf-compact');if(h.scrollWidth>h.clientWidth+1||n.scrollWidth>n.clientWidth+1)h.classList.add('pf-compact');else h.classList.remove('pf-open')}}window.pfHeaderFit=fit;fit();var t;addEventListener('resize',function(){cancelAnimationFrame(t);t=requestAnimationFrame(fit)});addEventListener('load',fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit)})()</script>
+<div style="display: flex; flex-direction: row-reverse; flex-wrap: wrap; align-items: stretch">
+<main class="lmain" style="flex: 999 1 600px; min-width: 0; box-sizing: border-box; padding: clamp(17px, 1.848vw + 10.35px, 34px) clamp(28px, 3.043vw + 17.04px, 56px) clamp(32px, 3.478vw + 19.48px, 64px); display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px"><nav class="crumb" aria-label="Breadcrumb"><a href="/courses/embedded-c/">Embedded C for microcontrollers</a><span aria-hidden="true">›</span><a href="/courses/embedded-c/interrupts-and-non-blocking-code/">Module 6 · Interrupts and non-blocking code</a><span aria-hidden="true">›</span><span aria-current="page" style="color: var(--v10201a); font-weight: 600">Lab: a UART command line with a ring buffer</span></nav><button type="button" data-markdone="6.4" aria-pressed="false" style="display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; border: 0; background: transparent; color: var(--v0e6b4f); cursor: pointer; padding: 6px 0"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"></path></svg><span data-label>Mark as done</span></button></div>
+<div style="display: flex; flex-direction: column; gap: 14px">
+<span class="kick"><span style="width: 28px; height: 2px; background: var(--v0e6b4f)"></span>Lab in the simulator · 25 min</span>
+<h1 class="hd" style="font-size: clamp(29px, 1.848vw + 22.35px, 53px); letter-spacing: -1px; line-height: 1.08; color: var(--v0a4f3b)">Lab: a UART command line with a ring buffer</h1>
+
+</div>
+<div style="position: relative; border-radius: 16px; overflow: hidden; background: var(--invbg); color: var(--invtx); padding: clamp(17px, 1.848vw + 10.35px, 34px) clamp(20px, 2.174vw + 12.17px, 40px); display: flex; flex-direction: column; gap: 14px">
+<span class="mono" style="font-size: 14px; color: var(--v9fd8b9)">Lab · Any board</span>
+<span style="font-family: Archivo, sans-serif; font-size: clamp(22px, 0.652vw + 19.65px, 32px); font-weight: 700; line-height: 1.2">A UART command line with a ring buffer</span>
+<span style="font-size: 15px; line-height: 1.6; color: var(--vc8d8d0); max-width: 640px">Read the steps below, then build it in the simulator and make it work.</span>
+<span style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px"><a href="/simulator/new/" class="btn" style="background: var(--vffffff); color: var(--v10201a)">Open the simulator<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></a></span>
+</div>
+
+<article class="md">
+<h2 id="build">What you will build</h2>
+<p>A command line on the Serial Monitor that controls the board:</p>
+<pre class="md-code"><code>type help
+&gt; help
+help               this list
+led on|off|toggle  switch the LED
+status             LED, lines, dropped characters
+&gt; led on
+LED on
+&gt; fly
+unknown command: fly (type help)
+&gt; status
+LED on, 4 lines, 0 dropped</code></pre>
+<p>Characters are received by an interrupt and stored in a ring buffer, so nothing is lost even while the program is busy printing. Backspace works, and every command is one row in a table.</p>
+<h4>What you will learn</h4>
+<ul><li>How an interrupt and <code>main()</code> pass bytes through a ring buffer.</li><li>Why a ring buffer with one writer per index needs no critical section.</li><li>How to edit a line: echo, backspace and a length limit.</li><li>How to split a line into a command word and its argument.</li><li>How a table of names and function pointers turns text into actions.</li></ul>
+<h4>Before you start</h4>
+<p>Lessons 6.1 (shared data), 6.2 (function pointers) and 5.4 (ring buffers).</p>
+
+<h2 id="simple">In simple words</h2>
+<blockquote class="md-note"><p>The interrupt is the postman: it drops each character into a letterbox the moment it arrives. <code>main()</code> empties the letterbox when it has time. As long as the box is big enough, no letter is lost while <code>main()</code> is busy.</p>
+</blockquote>
+<p>The UART has a small letterbox of its own, a 16-character hardware FIFO, but at 9600 baud that fills in about 17 ms, less than the time it takes to print the help list. A ring buffer in RAM can be as big as you need, so <code>main()</code> can be slow now and then, as long as it catches up on average.</p>
+<h4>Words to know</h4>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Word</th><th>Meaning</th></tr></thead><tbody><tr><td>Ring buffer</td><td>A fixed array used in a circle, with a write index and a read index</td></tr><tr><td>Producer, consumer</td><td>The side that adds data (the interrupt), and the side that takes it (<code>main()</code>)</td></tr><tr><td>Echo</td><td>Sending each typed character back, so the user sees what they type</td></tr><tr><td>Parse</td><td>Split text into parts the program understands</td></tr><tr><td>Dispatch</td><td>Pick and call the function that matches a command</td></tr></tbody></table></div></div>
+
+<h2 id="how">How it works</h2>
+<h4>The ring buffer</h4>
+<pre class="md-code"><code>          rx_out (main reads here)               8 of the 64 slots shown
+            v
+  [ . | . | s | t | a | t | . | . ]
+                            ^
+                          rx_in (the interrupt writes here)</code></pre>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Event</th><th>What happens</th></tr></thead><tbody><tr><td>A character arrives</td><td>The interrupt stores it at <code>rx_in</code> and moves <code>rx_in</code> on</td></tr><tr><td><code>main()</code> reads</td><td>It takes the character at <code>rx_out</code> and moves <code>rx_out</code> on</td></tr><tr><td><code>rx_in == rx_out</code></td><td>The buffer is empty</td></tr><tr><td><code>rx_in + 1 == rx_out</code></td><td>The buffer is full: one slot is always left free to tell full from empty</td></tr></tbody></table></div></div>
+<p>Both indexes wrap with <code>% RX_SIZE</code>, and a power-of-two size makes that a single AND.</p>
+<h4>Why no critical section?</h4>
+<p>Lesson 6.1 said that variables written by both sides need protection. Here each index has exactly <strong>one</strong> writer: only the interrupt changes <code>rx_in</code>, only <code>main()</code> changes <code>rx_out</code>. Each reads the other's index, a single 32-bit load. And the interrupt writes the character <strong>before</strong> moving <code>rx_in</code>, so <code>main()</code> never sees an index pointing at a slot that is not filled yet. This one-producer, one-consumer ring is the most common lock-free structure in embedded code.</p>
+<h4>Two buffers, two jobs</h4>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Buffer</th><th>Size</th><th>Who empties it</th></tr></thead><tbody><tr><td>The UART's hardware FIFO</td><td>16 characters, fixed</td><td>The interrupt, at once: <code>FCR = 7</code> sets the receive trigger to 1 character</td></tr><tr><td>The ring in RAM</td><td><code>RX_SIZE</code>, your choice</td><td><code>main()</code>, whenever it has time</td></tr></tbody></table></div></div>
+<p>Because the interrupt drains the hardware FIFO after every character, the ring is the real storage, and its size decides how much input can wait.</p>
+<h4>When the buffer is full</h4>
+<p>The interrupt cannot wait for <code>main()</code>. It drops the character and counts it in <code>rx_dropped</code>, so the problem is visible in <code>status</code> instead of silent.</p>
+<h4>Editing a line</h4>
+<figure class="dg dg-flow"><div class="dg-scroll"><svg viewBox="0 0 729.8 148" width="729.8" style="--dgw:729.8px" role="img" aria-label="What main() does with each character" xmlns="http://www.w3.org/2000/svg"><defs><marker id="dgA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="dg-ah"></path></marker><pattern id="dgX" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" class="dg-hatch"></line></pattern></defs><path d="M85.5 56V88" class="dg-edge" marker-end="url(#dgA)"></path><rect x="88.5" y="71" width="73.2" height="16" class="dg-bg"></rect><text x="91.5" y="83" class="dg-txm dg-sm" text-anchor="start">Enter (\r)</text><path d="M85.5 56V72H269.5V88" class="dg-edge" marker-end="url(#dgA)"></path><rect x="272.5" y="71" width="66.5" height="16" class="dg-bg"></rect><text x="275.5" y="83" class="dg-txm dg-sm" text-anchor="start">backspace</text><path d="M85.5 56V76.3H460.7V96.5" class="dg-edge" marker-end="url(#dgA)"></path><rect x="463.7" y="79.5" width="214.3" height="16" class="dg-bg"></rect><text x="466.7" y="91.5" class="dg-txm dg-sm" text-anchor="start">anything else, if there is room</text><path d="M85.5 56V76.3H608.3V96.5" class="dg-edge" marker-end="url(#dgA)"></path><rect x="611.3" y="79.5" width="113.5" height="16" class="dg-bg"></rect><text x="614.3" y="84" class="dg-txm dg-sm" text-anchor="start"><tspan x="614.3" dy="0">line full, or </tspan><tspan x="614.3" dy="15"></tspan></text><path d="M85.5 8L150 32L85.5 56L21 32Z" class="dg-node dg-dia"></path><text x="85.5" y="36.5" class="dg-tx" text-anchor="middle">character</text><rect x="8" y="90" width="155" height="50" rx="7" class="dg-node"></rect><text x="85.5" y="111" class="dg-tx" text-anchor="middle"><tspan x="85.5" dy="0">end the line,</tspan><tspan x="85.5" dy="17">run it, new prompt</tspan></text><rect x="181" y="90" width="176.9" height="50" rx="7" class="dg-node"></rect><text x="269.5" y="111" class="dg-tx" text-anchor="middle"><tspan x="269.5" dy="0">remove one character,</tspan><tspan x="269.5" dy="17">send &quot;\b \b&quot;</tspan></text><rect x="375.9" y="98.5" width="169.6" height="33" rx="7" class="dg-node"></rect><text x="460.7" y="119.5" class="dg-tx" text-anchor="middle">store it and echo it</text><rect x="563.5" y="98.5" width="89.5" height="33" rx="7" class="dg-node"></rect><text x="608.3" y="119.5" class="dg-tx" text-anchor="middle">ignore it</text></svg></div><figcaption>What main() does with each character</figcaption></figure>
+<p>Sending <code>&quot;\b \b&quot;</code> moves the cursor back, overwrites the character with a space, and moves back again: that is how a terminal shows a deleted character. A <code>\n</code> after <code>\r</code> (some terminals send both) is simply ignored.</p>
+<h4>Command word and argument</h4>
+<p><code>run_line()</code> finds the first space, replaces it with <code>'\0'</code> to end the command word, then skips any further spaces: what is left is the argument.</p>
+<pre class="md-code"><code>before:  l e d ␣ o n \0
+after:   l e d \0 o n \0
+         ^ s       ^ arg</code></pre>
+<h4>A table of commands</h4>
+<pre class="md-code"><code><span class="c-kw">struct</span> command { <span class="c-kw">const</span> <span class="c-kw">char</span> *name; <span class="c-kw">void</span> (*run)(<span class="c-kw">const</span> <span class="c-kw">char</span> *arg); <span class="c-kw">const</span> <span class="c-kw">char</span> *help; };</code></pre>
+<p><code>run_line()</code> looks for the name in the table and calls its function with the argument. <code>help</code> walks the same table to print its list, so the help text can never forget a command. Adding a command means writing one function and adding one row.</p>
+<p>There is no C library in these programs (<code>-nostdlib</code>), so <code>same()</code> is a 1-line string comparison of our own.</p>
+<h4>On a real board</h4>
+<p>Connect a USB-serial adapter to P0.2 (TX) and P0.3 (RX), open any terminal at 9600 baud, 8 data bits, no parity, 1 stop bit, and set it to send only CR (<code>\r</code>) on Enter, or let the program ignore the <code>\n</code>.</p>
+
+<h2 id="registers">The registers, explained</h2>
+<figure class="md-bits"><figcaption class="mono">LSR</figcaption><div class="bitstrip" role="img" aria-label="LSR: bits 5, 0 are used"><span class="bit" title="bit 31"><i>31</i></span><span class="bit" title="bit 30"><i>30</i></span><span class="bit" title="bit 29"><i>29</i></span><span class="bit" title="bit 28"><i>28</i></span><span class="bit" title="bit 27"><i>27</i></span><span class="bit" title="bit 26"><i>26</i></span><span class="bit" title="bit 25"><i>25</i></span><span class="bit" title="bit 24"><i>24</i></span><span class="bit" title="bit 23"><i>23</i></span><span class="bit" title="bit 22"><i>22</i></span><span class="bit" title="bit 21"><i>21</i></span><span class="bit" title="bit 20"><i>20</i></span><span class="bit" title="bit 19"><i>19</i></span><span class="bit" title="bit 18"><i>18</i></span><span class="bit" title="bit 17"><i>17</i></span><span class="bit" title="bit 16"><i>16</i></span><span class="bit" title="bit 15"><i>15</i></span><span class="bit" title="bit 14"><i>14</i></span><span class="bit" title="bit 13"><i>13</i></span><span class="bit" title="bit 12"><i>12</i></span><span class="bit" title="bit 11"><i>11</i></span><span class="bit" title="bit 10"><i>10</i></span><span class="bit" title="bit 9"><i>9</i></span><span class="bit" title="bit 8"><i>8</i></span><span class="bit" title="bit 7"><i>7</i></span><span class="bit" title="bit 6"><i>6</i></span><span class="bit on" title="bit 5 · THRE"><i>5</i></span><span class="bit" title="bit 4"><i>4</i></span><span class="bit" title="bit 3"><i>3</i></span><span class="bit" title="bit 2"><i>2</i></span><span class="bit" title="bit 1"><i>1</i></span><span class="bit on" title="bit 0 · RDR"><i>0</i></span></div><div class="pf-tw"><table><thead><tr><th>Bits</th><th>Field</th><th>Value</th><th>Meaning</th></tr></thead><tbody><tr><td class="mono">5</td><td class="mono">THRE</td><td class="mono">1</td><td>: the transmit register is free for the next character</td></tr><tr><td class="mono">0</td><td class="mono">RDR</td><td class="mono">1</td><td>: at least one received character is waiting in RBR</td></tr></tbody></table></div></figure>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Register</th><th>Value</th><th>Why</th></tr></thead><tbody><tr><td><code>LPC_UART0-&gt;IER</code></td><td>1</td><td>An interrupt when received data is available</td></tr><tr><td><code>LPC_UART0-&gt;RBR</code></td><td>read</td><td>Takes one character out of the receive FIFO</td></tr><tr><td><code>LPC_UART0-&gt;LSR</code> bit 0</td><td>RDR</td><td>Keep reading while characters remain</td></tr><tr><td><code>NVIC_EnableIRQ(UART0_IRQn)</code></td><td></td><td>Let the UART interrupt reach the CPU</td></tr></tbody></table></div></div>
+
+<h2 id="code">The code</h2>
+<pre class="md-code"><code><span class="c-pp">#include</span> &lt;stdint.h&gt;
+<span class="c-pp">#include</span> <span class="c-st">&quot;lpc17xx.h&quot;</span>
+
+<span class="c-cm">/* ---- UART0 at 9600 8N1 (lesson 1.4) ---- */</span>
+<span class="c-kw">static</span> <span class="c-kw">void</span> <span class="c-fn">uart0_init</span>(<span class="c-kw">void</span>) {
+    LPC_PINCON-&gt;PINSEL0 = (LPC_PINCON-&gt;PINSEL0 &amp; ~(<span class="c-nu">0xFu</span> &lt;&lt; <span class="c-nu">4</span>)) | (<span class="c-nu">1u</span> &lt;&lt; <span class="c-nu">4</span>) | (<span class="c-nu">1u</span> &lt;&lt; <span class="c-nu">6</span>);
+    LPC_UART0-&gt;LCR = LCR_DLAB | <span class="c-nu">3</span>; LPC_UART0-&gt;DLL = <span class="c-nu">6</span>; LPC_UART0-&gt;DLM = <span class="c-nu">0</span>;
+    LPC_UART0-&gt;FDR = (<span class="c-nu">12u</span> &lt;&lt; <span class="c-nu">4</span>) | <span class="c-nu">1</span>; LPC_UART0-&gt;LCR = <span class="c-nu">3</span>; LPC_UART0-&gt;FCR = <span class="c-nu">7</span>;
+}
+<span class="c-kw">static</span> <span class="c-kw">void</span> <span class="c-fn">putc_</span>(<span class="c-kw">char</span> c) { <span class="c-kw">while</span> (!(LPC_UART0-&gt;LSR &amp; LSR_THRE)); LPC_UART0-&gt;THR = c; }
+<span class="c-kw">static</span> <span class="c-kw">void</span> <span class="c-fn">puts_</span>(<span class="c-kw">const</span> <span class="c-kw">char</span> *s) { <span class="c-kw">while</span> (*s) <span class="c-fn">putc_</span>(*s++); }
+<span class="c-kw">static</span> <span class="c-kw">void</span> <span class="c-fn">put_uint</span>(<span class="c-kw">uint32_t</span> v) { <span class="c-kw">char</span> d[<span class="c-nu">10</span>]; <span class="c-kw">int</span> n = <span class="c-nu">0</span>; <span class="c-kw">do</span> { d[n++] = <span class="c-st">'0'</span> + v % <span class="c-nu">10</span>; v /= <span class="c-nu">10</span>; } <span class="c-kw">while</span> (v); <span class="c-kw">while</span> (n) <span class="c-fn">putc_</span>(d[--n]); }
+
+<span class="c-pp">#define</span> <span class="c-fn">LED</span> (<span class="c-nu">1u</span> &lt;&lt; <span class="c-nu">18</span>)                       <span class="c-cm">/* P1.18, green */</span>
+
+<span class="c-cm">/* ---- receive ring buffer: the interrupt writes, main() reads ---- */</span>
+<span class="c-pp">#define</span> RX_SIZE <span class="c-nu">64</span>                           <span class="c-cm">/* a power of two */</span>
+<span class="c-kw">static</span> <span class="c-kw">volatile</span> <span class="c-kw">char</span> rx[RX_SIZE];
+<span class="c-kw">static</span> <span class="c-kw">volatile</span> <span class="c-kw">uint32_t</span> rx_in;              <span class="c-cm">/* written only by the interrupt */</span>
+<span class="c-kw">static</span> <span class="c-kw">volatile</span> <span class="c-kw">uint32_t</span> rx_out;             <span class="c-cm">/* written only by main() */</span>
+<span class="c-kw">static</span> <span class="c-kw">volatile</span> <span class="c-kw">uint32_t</span> rx_dropped;         <span class="c-cm">/* written only by the interrupt */</span>
+
+<span class="c-kw">void</span> <span class="c-fn">UART0_IRQHandler</span>(<span class="c-kw">void</span>) {
+    <span class="c-kw">while</span> (LPC_UART0-&gt;LSR &amp; LSR_RDR) {       <span class="c-cm">/* empty the hardware FIFO */</span>
+        <span class="c-kw">char</span> c = LPC_UART0-&gt;RBR;
+        <span class="c-kw">uint32_t</span> next = (rx_in + <span class="c-nu">1</span>) % RX_SIZE;
+        <span class="c-kw">if</span> (next == rx_out) rx_dropped++;    <span class="c-cm">/* full: drop it, but count it */</span>
+        <span class="c-kw">else</span> { rx[rx_in] = c; rx_in = next; } <span class="c-cm">/* store first, then move the index */</span>
+    }
+}
+
+<span class="c-kw">static</span> <span class="c-kw">int</span> <span class="c-fn">rx_get</span>(<span class="c-kw">char</span> *c) {                 <span class="c-cm">/* 1 and a character, or 0 if empty */</span>
+    <span class="c-kw">if</span> (rx_out == rx_in) <span class="c-kw">return</span> <span class="c-nu">0</span>;
+    *c = rx[rx_out];
+    rx_out = (rx_out + <span class="c-nu">1</span>) % RX_SIZE;
+    <span class="c-kw">return</span> <span class="c-nu">1</span>;
+}
+
+<span class="c-cm">/* ---- commands ---- */</span>
+<span class="c-kw">static</span> <span class="c-kw">uint32_t</span> lines;
+
+<span class="c-kw">static</span> <span class="c-kw">int</span> <span class="c-fn">same</span>(<span class="c-kw">const</span> <span class="c-kw">char</span> *a, <span class="c-kw">const</span> <span class="c-kw">char</span> *b) { <span class="c-kw">while</span> (*a &amp;&amp; *a == *b) { a++; b++; } <span class="c-kw">return</span> *a == *b; }
+
+<span class="c-kw">static</span> <span class="c-kw">void</span> <span class="c-fn">cmd_led</span>(<span class="c-kw">const</span> <span class="c-kw">char</span> *arg) {
+    <span class="c-kw">if</span>      (<span class="c-fn">same</span>(arg, <span class="c-st">&quot;on&quot;</span>))     LPC_GPIO1-&gt;FIOSET = LED;
+    <span class="c-kw">else</span> <span class="c-kw">if</span> (<span class="c-fn">same</span>(arg, <span class="c-st">&quot;off&quot;</span>))    LPC_GPIO1-&gt;FIOCLR = LED;
+    <span class="c-kw">else</span> <span class="c-kw">if</span> (<span class="c-fn">same</span>(arg, <span class="c-st">&quot;toggle&quot;</span>)) { <span class="c-kw">if</span> (LPC_GPIO1-&gt;FIOPIN &amp; LED) LPC_GPIO1-&gt;FIOCLR = LED; <span class="c-kw">else</span> LPC_GPIO1-&gt;FIOSET = LED; }
+    <span class="c-kw">else</span> { <span class="c-fn">puts_</span>(<span class="c-st">&quot;led: say on, off or toggle\r\n&quot;</span>); <span class="c-kw">return</span>; }
+    <span class="c-fn">puts_</span>(LPC_GPIO1-&gt;FIOPIN &amp; LED ? <span class="c-st">&quot;LED on\r\n&quot;</span> : <span class="c-st">&quot;LED off\r\n&quot;</span>);
+}
+
+<span class="c-kw">static</span> <span class="c-kw">void</span> <span class="c-fn">cmd_status</span>(<span class="c-kw">const</span> <span class="c-kw">char</span> *arg) {
+    (<span class="c-kw">void</span>)arg;                               <span class="c-cm">/* no argument needed */</span>
+    <span class="c-fn">puts_</span>(LPC_GPIO1-&gt;FIOPIN &amp; LED ? <span class="c-st">&quot;LED on, &quot;</span> : <span class="c-st">&quot;LED off, &quot;</span>);
+    <span class="c-fn">put_uint</span>(lines); <span class="c-fn">puts_</span>(<span class="c-st">&quot; lines, &quot;</span>); <span class="c-fn">put_uint</span>(rx_dropped); <span class="c-fn">puts_</span>(<span class="c-st">&quot; dropped\r\n&quot;</span>);
+}
+
+<span class="c-kw">static</span> <span class="c-kw">void</span> <span class="c-fn">cmd_help</span>(<span class="c-kw">const</span> <span class="c-kw">char</span> *arg);
+
+<span class="c-kw">struct</span> command { <span class="c-kw">const</span> <span class="c-kw">char</span> *name; <span class="c-kw">void</span> (*run)(<span class="c-kw">const</span> <span class="c-kw">char</span> *arg); <span class="c-kw">const</span> <span class="c-kw">char</span> *help; };
+<span class="c-kw">static</span> <span class="c-kw">const</span> <span class="c-kw">struct</span> command commands[] = {
+    { <span class="c-st">&quot;help&quot;</span>,   cmd_help,   <span class="c-st">&quot;help               this list&quot;</span> },
+    { <span class="c-st">&quot;led&quot;</span>,    cmd_led,    <span class="c-st">&quot;led on|off|toggle  switch the LED&quot;</span> },
+    { <span class="c-st">&quot;status&quot;</span>, cmd_status, <span class="c-st">&quot;status             LED, lines, dropped characters&quot;</span> },
+};
+<span class="c-pp">#define</span> <span class="c-fn">COMMAND_COUNT</span> (<span class="c-kw">sizeof</span> commands / <span class="c-kw">sizeof</span> commands[<span class="c-nu">0</span>])
+
+<span class="c-kw">static</span> <span class="c-kw">void</span> <span class="c-fn">cmd_help</span>(<span class="c-kw">const</span> <span class="c-kw">char</span> *arg) {
+    (<span class="c-kw">void</span>)arg;
+    <span class="c-kw">for</span> (<span class="c-kw">uint32_t</span> i = <span class="c-nu">0</span>; i &lt; COMMAND_COUNT; i++) { <span class="c-fn">puts_</span>(commands[i].help); <span class="c-fn">puts_</span>(<span class="c-st">&quot;\r\n&quot;</span>); }
+}
+
+<span class="c-kw">static</span> <span class="c-kw">void</span> <span class="c-fn">run_line</span>(<span class="c-kw">char</span> *s) {
+    lines++;
+    <span class="c-kw">char</span> *arg = s;
+    <span class="c-kw">while</span> (*arg &amp;&amp; *arg != <span class="c-st">' '</span>) arg++;       <span class="c-cm">/* find the end of the command word */</span>
+    <span class="c-kw">if</span> (*arg) *arg++ = <span class="c-st">'\0'</span>;                 <span class="c-cm">/* end it there */</span>
+    <span class="c-kw">while</span> (*arg == <span class="c-st">' '</span>) arg++;               <span class="c-cm">/* skip extra spaces */</span>
+    <span class="c-kw">for</span> (<span class="c-kw">uint32_t</span> i = <span class="c-nu">0</span>; i &lt; COMMAND_COUNT; i++)
+        <span class="c-kw">if</span> (<span class="c-fn">same</span>(s, commands[i].name)) { commands[i].<span class="c-fn">run</span>(arg); <span class="c-kw">return</span>; }
+    <span class="c-fn">puts_</span>(<span class="c-st">&quot;unknown command: &quot;</span>); <span class="c-fn">puts_</span>(s); <span class="c-fn">puts_</span>(<span class="c-st">&quot; (type help)\r\n&quot;</span>);
+}
+
+<span class="c-kw">int</span> <span class="c-fn">main</span>(<span class="c-kw">void</span>) {
+    <span class="c-fn">uart0_init</span>();
+    LPC_GPIO1-&gt;FIODIR |= LED;
+    LPC_UART0-&gt;IER = <span class="c-nu">1</span>;                      <span class="c-cm">/* interrupt on received data */</span>
+    <span class="c-fn">NVIC_EnableIRQ</span>(UART0_IRQn);
+    <span class="c-fn">puts_</span>(<span class="c-st">&quot;type help\r\n&gt; &quot;</span>);
+
+    <span class="c-kw">char</span> line[<span class="c-nu">32</span>];
+    <span class="c-kw">uint32_t</span> len = <span class="c-nu">0</span>;
+    <span class="c-kw">for</span> (;;) {
+        <span class="c-kw">char</span> c;
+        <span class="c-kw">if</span> (!<span class="c-fn">rx_get</span>(&amp;c)) <span class="c-kw">continue</span>;           <span class="c-cm">/* nothing new */</span>
+
+        <span class="c-kw">if</span> (c == <span class="c-st">'\r'</span>) {                     <span class="c-cm">/* Enter: run the line */</span>
+            <span class="c-fn">puts_</span>(<span class="c-st">&quot;\r\n&quot;</span>);
+            line[len] = <span class="c-st">'\0'</span>;
+            <span class="c-kw">if</span> (len) <span class="c-fn">run_line</span>(line);
+            len = <span class="c-nu">0</span>;
+            <span class="c-fn">puts_</span>(<span class="c-st">&quot;&gt; &quot;</span>);
+        } <span class="c-kw">else</span> <span class="c-kw">if</span> (c == <span class="c-st">'\b'</span> || c == <span class="c-nu">0x7F</span>) { <span class="c-cm">/* backspace (or DEL) */</span>
+            <span class="c-kw">if</span> (len) { len--; <span class="c-fn">puts_</span>(<span class="c-st">&quot;\b \b&quot;</span>); }
+        } <span class="c-kw">else</span> <span class="c-kw">if</span> (c != <span class="c-st">'\n'</span> &amp;&amp; len &lt; <span class="c-kw">sizeof</span> line - <span class="c-nu">1</span>) {
+            line[len++] = c;                 <span class="c-cm">/* store and echo */</span>
+            <span class="c-fn">putc_</span>(c);
+        }
+    }
+}</code></pre>
+<h4>Line by line</h4>
+<ol><li><code>UART0_IRQHandler()</code> moves every waiting character from the UART into the ring, or counts it as dropped.</li><li><code>rx_get()</code> takes one character out, if there is one.</li><li><code>same()</code> compares two strings: equal only if both end at the same place.</li><li>Each <code>cmd_</code> function receives the argument text; <code>(void)arg</code> tells the compiler an unused argument is intentional.</li><li><code>commands[]</code> connects names to functions and help text.</li><li><code>run_line()</code> splits the line in place and dispatches.</li><li><code>main()</code> edits the line: Enter runs it, backspace deletes, anything else is stored and echoed.</li></ol>
+
+<h2 id="try">Try it</h2>
+<p><a href="/simulator/?lesson=embedded-c-6-4" class="btn md-sim">Open in simulator</a></p>
+<h4>Your task, step by step</h4>
+<ol><li>Write the interrupt and <code>rx_get()</code>, and echo every character back. Type in the Serial Monitor.</li><li>Collect characters into <code>line[]</code> and print the whole line on Enter.</li><li>Add backspace.</li><li>Add <code>run_line()</code> with only <code>led</code>. Then the table, <code>help</code> and <code>status</code>.</li><li>Paste two commands at once, such as <code>help</code> and <code>status</code> with Enter after each: both run, because the second waits in the ring while the first prints.</li></ol>
+<h4>Experiments</h4>
+<ul><li><strong>A tiny buffer.</strong> Set <code>RX_SIZE</code> to 4 and paste a long line while <code>help</code> is printing. <code>status</code> now shows dropped characters.</li><li><strong>A new command.</strong> Add <code>blink N</code> that toggles the LED N times. Convert the argument with your own <code>to_uint()</code> that stops at the first non-digit.</li><li><strong>Case.</strong> Make commands work in capitals too, by lowering each character as it is stored.</li></ul>
+
+<h2 id="mistakes">Mistakes the simulator catches</h2>
+<ul><li><strong>Lost characters.</strong> What you see: a long line pasted during a long print arrives incomplete. Why: reading <code>RBR</code> directly in <code>main()</code>, so only the 16-character hardware FIFO holds the input meanwhile. Fix: the interrupt and the ring.</li><li><strong>A garbled line.</strong> What you see: old characters reappear. Why: the interrupt moved <code>rx_in</code> before storing the character, so <code>main()</code> read an unfilled slot. Fix: store first, then move the index.</li><li><strong>Commands that never match.</strong> What you see: <code>led on</code> gives &quot;unknown command&quot;. Why: the line still ends with <code>\n</code> or the word was not cut at the space. Fix: ignore <code>\n</code>, and end the command word with <code>'\0'</code>.</li></ul>
+
+<h2 id="check">Check yourself</h2>
+<ol><li>How do you tell a full ring from an empty one?</li><li>Why does this ring buffer need no critical section?</li><li>Why must the interrupt store the character before moving <code>rx_in</code>?</li><li>What does <code>&quot;\b \b&quot;</code> do on a terminal?</li><li>What do you change to add a command?</li></ol>
+<h4>Answers</h4>
+<ol><li>Empty: <code>rx_in == rx_out</code>. Full: the next <code>rx_in</code> would equal <code>rx_out</code>; one slot is kept free.</li><li>Each index has one writer, and each side only reads the other's index with a single load.</li><li>Otherwise <code>main()</code> could see the new index and read the slot before the character is in it.</li><li>Moves the cursor left, prints a space over the old character, and moves left again.</li><li>Write one function and add one row to <code>commands[]</code>; <code>help</code> lists it automatically.</li></ol>
+</article>
+<div style="height: 1px; background: var(--vb9dccb); margin-top: 8px"></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px">
+<a href="/courses/embedded-c/interrupts-and-non-blocking-code/" style="display: inline-flex; align-items: center; gap: 10px; height: 54px; padding: 0 22px; border-radius: 12px; background: var(--ve3f1eb); color: var(--v0a4f3b); font-weight: 600; font-size: 14.5px; text-decoration: none"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4"></path></svg>Module overview</a>
+<a href="/simulator/?problem=embedded-c-6-5" style="display: inline-flex; align-items: center; gap: 18px; padding: 10px 22px; border-radius: 12px; background: var(--v0e6b4f); color: var(--vffffff); text-decoration: none"><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; opacity: .85">Next lesson</span><b style="font-size: 15px">6.5 Module test: blink, button and UART together</b></span><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></a>
+</div>
+</main>
+<aside class="lside" style="flex: 1 1 280px; max-width: 330px; background: var(--ve3f1eb)">
+<div class="lsin" style="box-sizing: border-box; padding: clamp(13px, 1.413vw + 7.91px, 26px) 18px clamp(16px, 1.739vw + 9.74px, 32px); display: flex; flex-direction: column; gap: 20px">
+<a href="/courses/embedded-c/interrupts-and-non-blocking-code/" style="display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--v0a4f3b); text-decoration: none; padding: 0 12px"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4"></path></svg>Back to module</a>
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 0 12px"><span class="kick" style="font-size: 11.5px">Embedded C · Module 6</span><a href="/courses/embedded-c/interrupts-and-non-blocking-code/" class="hd" style="font-size: clamp(22px, 0.435vw + 20.43px, 30px); color: var(--v0a4f3b); text-decoration: none">Interrupts and non-blocking code</a></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12.5px; font-weight: 700; color: var(--v0a4f3b); padding: 0 12px 6px">Step 1 · Lessons</span><a href="/courses/embedded-c/interrupts-and-non-blocking-code/6-1/" data-sls="6.1" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; color: var(--v33453e); text-decoration: none; font-size: 14px"><span class="mono" style="width: 26px; font-size: 12.5px; color: var(--v4b5b55)">6.1</span><span style="flex: 1; min-width: 0">Interrupt handlers and the data they share</span><span data-st="done" hidden style="color: var(--v0e6b4f)"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"></path></svg></span></a><a href="/courses/embedded-c/interrupts-and-non-blocking-code/6-2/" data-sls="6.2" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; color: var(--v33453e); text-decoration: none; font-size: 14px"><span class="mono" style="width: 26px; font-size: 12.5px; color: var(--v4b5b55)">6.2</span><span style="flex: 1; min-width: 0">A super loop of tasks, without blocking</span><span data-st="done" hidden style="color: var(--v0e6b4f)"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"></path></svg></span></a></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12.5px; font-weight: 700; color: var(--v0a4f3b); padding: 0 12px 6px">Step 2 · Practical</span><a href="/courses/embedded-c/interrupts-and-non-blocking-code/6-3/" data-sls="6.3" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; color: var(--v33453e); text-decoration: none; font-size: 14px"><span class="mono" style="width: 26px; font-size: 12.5px; color: var(--v4b5b55)">6.3</span><span style="flex: 1; min-width: 0">Lab: count presses with an interrupt</span><span data-st="done" hidden style="color: var(--v0e6b4f)"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"></path></svg></span></a><a href="/courses/embedded-c/interrupts-and-non-blocking-code/6-4/" aria-current="page" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 10px; background: var(--v0e6b4f); color: var(--vffffff); text-decoration: none; font-size: 14px; font-weight: 600"><span class="mono" style="width: 26px; font-size: 12.5px; opacity: .8">6.4</span><span style="flex: 1; min-width: 0">Lab: a UART command line with a ring buffer</span><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"></path></svg></a><a href="/simulator/?problem=embedded-c-6-5" data-sls="6.5" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; color: var(--v33453e); text-decoration: none; font-size: 14px"><span class="mono" style="width: 26px; font-size: 12.5px; color: var(--v4b5b55)">6.5</span><span style="flex: 1; min-width: 0">Module test: blink, button and UART together</span><span data-st="done" hidden style="color: var(--v0e6b4f)"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"></path></svg></span></a></div>
+<div style="background: var(--vffffff); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--vb9dccb)"><span style="display: flex; justify-content: space-between; gap: 8px; font-size: 13px"><b style="color: var(--v0a4f3b)">Module progress</b><span data-count="mod:6" data-fmt="{d} of {t} lessons" style="color: var(--v4b5b55)">0 of 5 lessons</span></span><span style="height: 6px; border-radius: 3px; background: var(--veef3f0)"><span data-fillpct="mod:6" style="display: block; width: 0%; height: 6px; border-radius: 3px; background: var(--v0e6b4f)"></span></span></div>
+</div>
+</aside>
+</div>
+
+<footer style="background: var(--vffffff); border-top: 1px solid var(--vdce4e0)"><div class="pf-pad" style="max-width: clamp(1312px, 86vw, 1758px); margin: 0 auto; padding: clamp(12px, 1.304vw + 7.3px, 24px) clamp(16px, 1.739vw + 9.74px, 32px); display: flex; flex-wrap: wrap; gap: clamp(12px, 1.304vw + 7.3px, 24px); color: var(--v4b5b55); font-size: 14px"><span style="font-family: Archivo, sans-serif; font-weight: 800; color: var(--v10201a)">PinForge</span><a href="/courses/" style="color: var(--v4b5b55); text-decoration: none">Courses</a><a href="/simulator/new/" style="color: var(--v4b5b55); text-decoration: none">Simulator</a><a href="/practice/" style="color: var(--v4b5b55); text-decoration: none">Practice</a><a href="/community/" style="color: var(--v4b5b55); text-decoration: none">Community</a><a href="/reference/" style="color: var(--v4b5b55); text-decoration: none">Reference</a><a href="/privacy/" style="color: var(--v4b5b55); text-decoration: none">Privacy</a><span style="margin-left: auto">© 2026 PinForge</span></div></footer>
+
+</div>
+</div>
+<script type="application/json" id="pf-data">{"course":{"slug":"embedded-c","title":"Embedded C for microcontrollers","url":"/courses/embedded-c/","modules":[{"n":0,"title":"C from zero","url":"/courses/embedded-c/c-from-zero/","free":true},{"n":1,"title":"C on a microcontroller","url":"/courses/embedded-c/c-on-a-microcontroller/","free":true},{"n":2,"title":"Bits and masks","url":"/courses/embedded-c/bits-and-masks/","free":true},{"n":3,"title":"Pointers, volatile and registers","url":"/courses/embedded-c/pointers-and-registers/","free":true},{"n":4,"title":"Structs, enums and state machines","url":"/courses/embedded-c/structs-enums-and-state-machines/","free":true},{"n":5,"title":"Numbers that do not lie","url":"/courses/embedded-c/numbers-that-do-not-lie/","free":true},{"n":6,"title":"Interrupts and non-blocking code","url":"/courses/embedded-c/interrupts-and-non-blocking-code/","free":true}],"lessons":[{"n":"0.1","m":0,"title":"Your first C program","type":"article","minutes":10,"open":true,"url":"/courses/embedded-c/c-from-zero/0-1/","go":"/courses/embedded-c/c-from-zero/0-1/"},{"n":"0.2","m":0,"title":"Variables and arithmetic","type":"article","minutes":12,"open":true,"url":"/courses/embedded-c/c-from-zero/0-2/","go":"/courses/embedded-c/c-from-zero/0-2/"},{"n":"0.3","m":0,"title":"Decisions: if and else","type":"article","minutes":12,"open":true,"url":"/courses/embedded-c/c-from-zero/0-3/","go":"/courses/embedded-c/c-from-zero/0-3/"},{"n":"0.4","m":0,"title":"Loops: while and for","type":"article","minutes":12,"open":true,"url":"/courses/embedded-c/c-from-zero/0-4/","go":"/courses/embedded-c/c-from-zero/0-4/"},{"n":"0.5","m":0,"title":"Functions","type":"article","minutes":12,"open":true,"url":"/courses/embedded-c/c-from-zero/0-5/","go":"/courses/embedded-c/c-from-zero/0-5/"},{"n":"0.6","m":0,"title":"Arrays, characters and text","type":"article","minutes":12,"open":true,"url":"/courses/embedded-c/c-from-zero/0-6/","go":"/courses/embedded-c/c-from-zero/0-6/"},{"n":"0.7","m":0,"title":"Lab: Morse code on an LED","type":"lab","minutes":25,"open":true,"url":"/courses/embedded-c/c-from-zero/0-7/","go":"/courses/embedded-c/c-from-zero/0-7/"},{"n":"1.1","m":1,"title":"What is different about C on a microcontroller","type":"article","minutes":9,"open":true,"url":"/courses/embedded-c/c-on-a-microcontroller/1-1/","go":"/courses/embedded-c/c-on-a-microcontroller/1-1/"},{"n":"1.2","m":1,"title":"From main.c to a running chip","type":"article","minutes":10,"open":true,"url":"/courses/embedded-c/c-on-a-microcontroller/1-2/","go":"/courses/embedded-c/c-on-a-microcontroller/1-2/"},{"n":"1.3","m":1,"title":"Fixed-width types: uint8_t to uint32_t","type":"article","minutes":10,"open":true,"url":"/courses/embedded-c/c-on-a-microcontroller/1-3/","go":"/courses/embedded-c/c-on-a-microcontroller/1-3/"},{"n":"1.4","m":1,"title":"Lab: print numbers over UART","type":"lab","minutes":20,"open":true,"url":"/courses/embedded-c/c-on-a-microcontroller/1-4/","go":"/courses/embedded-c/c-on-a-microcontroller/1-4/"},{"n":"2.1","m":2,"title":"Bitwise operators: & | ^ ~ \u003c\u003c >>","type":"article","minutes":10,"open":true,"url":"/courses/embedded-c/bits-and-masks/2-1/","go":"/courses/embedded-c/bits-and-masks/2-1/"},{"n":"2.2","m":2,"title":"Set, clear, toggle and test one bit","type":"article","minutes":10,"open":true,"url":"/courses/embedded-c/bits-and-masks/2-2/","go":"/courses/embedded-c/bits-and-masks/2-2/"},{"n":"2.3","m":2,"title":"Fields of several bits: read-modify-write","type":"article","minutes":11,"open":true,"url":"/courses/embedded-c/bits-and-masks/2-3/","go":"/courses/embedded-c/bits-and-masks/2-3/"},{"n":"2.4","m":2,"title":"Bit macros, and why the brackets matter","type":"article","minutes":9,"open":true,"url":"/courses/embedded-c/bits-and-masks/2-4/","go":"/courses/embedded-c/bits-and-masks/2-4/"},{"n":"2.5","m":2,"title":"Lab: a byte on eight LEDs","type":"lab","minutes":20,"open":true,"url":"/courses/embedded-c/bits-and-masks/2-5/","go":"/courses/embedded-c/bits-and-masks/2-5/"},{"n":"2.6","m":2,"title":"Lab: read a button bit","type":"lab","minutes":20,"open":true,"url":"/courses/embedded-c/bits-and-masks/2-6/","go":"/courses/embedded-c/bits-and-masks/2-6/"},{"n":"3.1","m":3,"title":"Pointers: addresses, * and &","type":"article","minutes":11,"open":true,"url":"/courses/embedded-c/pointers-and-registers/3-1/","go":"/courses/embedded-c/pointers-and-registers/3-1/"},{"n":"3.2","m":3,"title":"A register is an address","type":"article","minutes":10,"open":true,"url":"/courses/embedded-c/pointers-and-registers/3-2/","go":"/courses/embedded-c/pointers-and-registers/3-2/"},{"n":"3.3","m":3,"title":"volatile: when the compiler deletes your loop","type":"article","minutes":10,"open":true,"url":"/courses/embedded-c/pointers-and-registers/3-3/","go":"/courses/embedded-c/pointers-and-registers/3-3/"},{"n":"3.4","m":3,"title":"const, flash and RAM: where variables live","type":"article","minutes":10,"open":true,"url":"/courses/embedded-c/pointers-and-registers/3-4/","go":"/courses/embedded-c/pointers-and-registers/3-4/"},{"n":"3.5","m":3,"title":"Lab: blink with no header file","type":"lab","minutes":20,"open":true,"url":"/courses/embedded-c/pointers-and-registers/3-5/","go":"/courses/embedded-c/pointers-and-registers/3-5/"},{"n":"4.1","m":4,"title":"Structs and how they sit in memory","type":"article","minutes":11,"open":true,"url":"/courses/embedded-c/structs-enums-and-state-machines/4-1/","go":"/courses/embedded-c/structs-enums-and-state-machines/4-1/"},{"n":"4.2","m":4,"title":"A struct over a peripheral","type":"article","minutes":10,"open":true,"url":"/courses/embedded-c/structs-enums-and-state-machines/4-2/","go":"/courses/embedded-c/structs-enums-and-state-machines/4-2/"},{"n":"4.3","m":4,"title":"enum and switch: state machines","type":"article","minutes":11,"open":true,"url":"/courses/embedded-c/structs-enums-and-state-machines/4-3/","go":"/courses/embedded-c/structs-enums-and-state-machines/4-3/"},{"n":"4.4","m":4,"title":"Lab: a traffic light state machine","type":"lab","minutes":25,"open":true,"url":"/courses/embedded-c/structs-enums-and-state-machines/4-4/","go":"/courses/embedded-c/structs-enums-and-state-machines/4-4/"},{"n":"5.1","m":5,"title":"Integer traps: overflow, signed and unsigned","type":"article","minutes":12,"open":true,"url":"/courses/embedded-c/numbers-that-do-not-lie/5-1/","go":"/courses/embedded-c/numbers-that-do-not-lie/5-1/"},{"n":"5.2","m":5,"title":"Fixed-point maths instead of float","type":"article","minutes":11,"open":true,"url":"/courses/embedded-c/numbers-that-do-not-lie/5-2/","go":"/courses/embedded-c/numbers-that-do-not-lie/5-2/"},{"n":"5.3","m":5,"title":"Lab: ADC counts to millivolts","type":"lab","minutes":20,"open":true,"url":"/courses/embedded-c/numbers-that-do-not-lie/5-3/","go":"/courses/embedded-c/numbers-that-do-not-lie/5-3/"},{"n":"5.4","m":5,"title":"Lab: a moving-average filter","type":"lab","minutes":20,"open":true,"url":"/courses/embedded-c/numbers-that-do-not-lie/5-4/","go":"/courses/embedded-c/numbers-that-do-not-lie/5-4/"},{"n":"6.1","m":6,"title":"Interrupt handlers and the data they share","type":"article","minutes":12,"open":true,"url":"/courses/embedded-c/interrupts-and-non-blocking-code/6-1/","go":"/courses/embedded-c/interrupts-and-non-blocking-code/6-1/"},{"n":"6.2","m":6,"title":"A super loop of tasks, without blocking","type":"article","minutes":11,"open":true,"url":"/courses/embedded-c/interrupts-and-non-blocking-code/6-2/","go":"/courses/embedded-c/interrupts-and-non-blocking-code/6-2/"},{"n":"6.3","m":6,"title":"Lab: count presses with an interrupt","type":"lab","minutes":20,"open":true,"url":"/courses/embedded-c/interrupts-and-non-blocking-code/6-3/","go":"/courses/embedded-c/interrupts-and-non-blocking-code/6-3/"},{"n":"6.4","m":6,"title":"Lab: a UART command line with a ring buffer","type":"lab","minutes":25,"open":true,"url":"/courses/embedded-c/interrupts-and-non-blocking-code/6-4/","go":"/courses/embedded-c/interrupts-and-non-blocking-code/6-4/"},{"n":"6.5","m":6,"title":"Module test: blink, button and UART together","type":"lab","minutes":30,"open":true,"url":"/courses/embedded-c/interrupts-and-non-blocking-code/6-5/","go":"/simulator/?problem=embedded-c-6-5"}]},"page":"lesson","module":6,"lesson":"6.4"}</script>
+<script src="/assets/site.js" defer></script>
+<script src="/assets/account.js" defer></script>
+</body>
+</html>

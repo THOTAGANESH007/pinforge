@@ -5,7 +5,7 @@
      P2.0  Timer0 match interrupt every 500 us: 1 kHz square wave
      P2.1  Timer1 match interrupt every 150 us: 3.33 kHz square wave
      P0.2  UART0 TXD: the character 'U' forever at 9615 baud (104 us per bit)
-   Wire the probes to these pins and the scope GND to the board GND. */
+   Wire the probes to these pins and the scope GND to the board GND. Open the screen from Signals in the bottom panel. */
 static volatile int l0, l1;
 void TIMER0_IRQHandler(void) { LPC_TIM0->IR = 1; l0 = !l0; if (l0) LPC_GPIO2->FIOSET = 1u << 0; else LPC_GPIO2->FIOCLR = 1u << 0; }
 void TIMER1_IRQHandler(void) { LPC_TIM1->IR = 1; l1 = !l1; if (l1) LPC_GPIO2->FIOSET = 1u << 1; else LPC_GPIO2->FIOCLR = 1u << 1; }

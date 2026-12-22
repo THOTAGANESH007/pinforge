@@ -15,7 +15,7 @@ function bar(){const key=BRD.id+JSON.stringify(sel)+parts.length+wires.length+(s
   if(I2CD[t.type]&&I2CD[t.type].ins){const sp=I2CD[t.type];h+=sp.ins(t,a,dis,selOpt);if(sp.pull)h+=`<span>on-board pull-ups</span>${selOpt('pullups',['on','off'])}`}
   if(t.type=='kp')h+=`<span>click keys, or type 0-9 * # A-D while running</span>`;
   if(t.type=='sw')h+=`<span>click the switch (works while running)</span>`;
-  if(t.type=='la')h+=`<span>Wire D0–D7 to any pin or net; they appear in the Logic Analyzer tab. Without this part, active pins are shown automatically.</span>`;
+  if(t.type=='la')h+=`<span>Wire D0–D7 to any pin or net; they appear in the Logic Analyzer (Signals ▾ in the bottom panel). Without this part, the pins your program uses are shown automatically.</span>`;
   if(t.type=='pot')h+=`<input type="range" min="0" max="4095" value="${t.val??2048}" data-v="1" title="Turn the knob (works while running)">`;
   h+=`<button data-act="rot"${dis}>Rotate (R)</button><button data-act="del"${dis}>Delete</button>`}
  else if(sel&&sel.k=='w'&&wires[sel.i]){h=`<b>wire</b>`+Object.keys(COL).map(c=>`<button class="sw" data-wc="${c}" title="${c}" style="background:${COL[c]}"${dis}></button>`).join('')+`${wires[sel.i].pts?`<button data-act="autor"${dis}>Auto route</button>`:''}<button data-act="del"${dis}>Delete</button><span>drag a segment sideways to move it · double-click deletes</span>`}

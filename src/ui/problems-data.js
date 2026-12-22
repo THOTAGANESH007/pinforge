@@ -10,6 +10,9 @@ const PB_CHASER={parts:[{id:'led1',type:'led',x:90,y:380,attrs:{color:'red'}},{i
 const PB_NONE={parts:[],wires:[]};
 const PB_PA5={parts:[{id:'led1',type:'led',x:360,y:240,attrs:{color:'red'}}],wires:[['led1:A','bluepill:PA5','green'],['led1:C','bluepill:GND.3','black']]};
 const PB_COURSE={slug:'lpc1768',title:'LPC1768 from the registers up',url:'/courses/lpc1768/'};
+const PB_ECOURSE={slug:'embedded-c',title:'Embedded C for microcontrollers',url:'/courses/embedded-c/'};
+const PB_BTNLED={parts:[{id:'led1',type:'led',x:150,y:380,attrs:{color:'green'}},{id:'btn1',type:'btn',x:270,y:380,attrs:{color:'blue'}}],
+ wires:[['led1:A','lpc1768:P1.18','green'],['led1:C','lpc1768:GND.3','black'],['btn1:1.l','lpc1768:P2.10','blue'],['btn1:2.l','lpc1768:GND.3','black']]};
 const pbMs=s=>Math.round(s*1000)+' ms';
 const pbMed=a=>{if(!a.length)return 0;const b=a.slice().sort((x,y)=>x-y);return b[b.length>>1]};
 // "P1.18 is an output", "the LED blinks", "on / off times" for a blink lab
@@ -575,6 +578,164 @@ int main(void) {
  {t:'The cars keep green for at least 2 s',f:H=>{const e=pbTraffic(H,5.8),f=pbTraffic(H,6.9),g=pbTraffic(H,7.25);
    if(e!=='car green, walk red'||f!=='car green, walk red')return 'The press at 5.4 s started the next cycle before the cars had green for 2 s (green came back at 5.0 s).';
    return g==='car yellow, walk red'||'The cars had their 2 s of green at 7.0 s, but then the lights show '+g+' instead of car yellow: a press made while the cars wait must be remembered.'}}]},
+
+'embedded-c-6-5':{title:'Blink, button and UART together',board:'lpc1768',course:PB_ECOURSE,lesson:'6.5',url:'/courses/embedded-c/interrupts-and-non-blocking-code/6-5/',tags:['Module test','Embedded C','Interrupts'],
+ text:'One program that does three jobs at once, with nothing that waits. The LED on P1.18 blinks: it changes every 500 ms. The button on P2.10 (to GND) pauses and resumes the blinking; while paused the LED is off. Read the button with a GPIO interrupt and debounce it: it bounces when pressed and when released. Each press prints <code>paused</code> or <code>running</code> on a line of its own, then a new prompt. UART0 (9600 baud, 8N1) is a command line: <code>ready</code>, then the prompt <code>&gt; </code>. <code>rate N</code> sets the blink to N ms (50 to 2000) and answers <code>rate N ms</code>; any other value gets <code>rate: give 50 to 2000 ms</code>. <code>status</code> answers <code>running, rate 500 ms, presses 0</code> (or <code>paused, ...</code>). Anything else gets <code>unknown command: </code> and the word. The starter already has the line editor and the task loop.',
+ steps:['In <code>EINT3_IRQHandler</code> clear the flags you read, and count a press for a falling edge of P2.10 that comes at least 20 ms after the last edge (lesson 6.3).','In <code>UART0_IRQHandler</code> move every waiting character into the ring (lesson 6.4).','In <code>main()</code> enable both edges of P2.10, <code>EINT3_IRQn</code>, the UART receive interrupt and <code>UART0_IRQn</code>.','In <code>task_button()</code> compare <code>presses</code> with the number you have already handled; for each new press flip <code>paused</code> and print the message.','In <code>run_line()</code> cut the word at the first space and handle <code>rate</code> and <code>status</code>; a new rate goes into <code>tasks[T_BLINK].period</code>.'],
+ hints:['Only the handler changes <code>presses</code> and <code>main()</code> only reads it: one 32-bit read needs no critical section (lesson 6.1).','Keep <code>paused</code> in <code>main()</code>; the handler just counts. Then each variable has one writer.','Enable the rising edge too, and update the last-edge time on every edge: bounce at release then stays inside the quiet time.','<code>to_uint()</code> in the starter already refuses letters and numbers that do not fit; you only check 50 to 2000.','Never wait inside a task: a delay in <code>task_blink()</code> makes every reply late.'],
+ note:'On the real board put a 330 Ω resistor in series with the LED, and set your terminal to send CR on Enter.',
+ expect:'ready\n> rate 100\nrate 100 ms\n> rate 5\nrate: give 50 to 2000 ms\n> \npaused\n> status\npaused, rate 100 ms, presses 1\n> fly\nunknown command: fly\n> \nrunning\n> ',
+ circuit:PB_BTNLED,run:{tmax:4.3,type:[[1.0,'rate 100\r'],[2.0,'rate 5\r'],[2.9,'status\r'],[3.1,'fly\r']],inputs:{'P2.10':(()=>{const P=[[2.50,0.08],[3.30,0.08]],f=t=>pbButton(t,P);f.next=t=>pbButtonNext(t,P);return f})()}},
+ starter:`#include <stdint.h>
+#include "lpc17xx.h"
+
+/* Module 6 test: blink, button and UART together. LED on P1.18, button on P2.10 (to GND, internal pull-up),
+   UART0 at 9600 baud 8N1. CCLK = 4 MHz, PCLK = 1 MHz. */
+#define LED    (1u << 18)
+#define BTN    (1u << 10)
+#define QUIET  20                              /* ms without edges before a new press counts */
+
+static void uart0_init(void) {
+    LPC_PINCON->PINSEL0 = (LPC_PINCON->PINSEL0 & ~(0xFu << 4)) | (1u << 4) | (1u << 6);
+    LPC_UART0->LCR = LCR_DLAB | 3; LPC_UART0->DLL = 6; LPC_UART0->DLM = 0;
+    LPC_UART0->FDR = (12u << 4) | 1; LPC_UART0->LCR = 3; LPC_UART0->FCR = 7;
+}
+static void putc_(char c) { while (!(LPC_UART0->LSR & LSR_THRE)); LPC_UART0->THR = c; }
+static void puts_(const char *s) { while (*s) putc_(*s++); }
+static void put_uint(uint32_t v) { char d[10]; int n = 0; do { d[n++] = '0' + v % 10; v /= 10; } while (v); while (n) putc_(d[--n]); }
+
+static volatile uint32_t ms;                   /* written only by SysTick */
+void SysTick_Handler(void) { ms++; }
+
+/* ---- the button ---- */
+static volatile uint32_t presses;              /* written only by the handler */
+static uint32_t last_edge;                     /* used only by the handler */
+
+void EINT3_IRQHandler(void) {
+    /* TODO 1: read IO2IntStatR and IO2IntStatF, clear them with IO2IntClr.
+               For an edge on P2.10: count a press when it is a falling edge and the last edge
+               was at least QUIET ms ago; then remember the time of this edge. */
+}
+
+/* ---- received characters ---- */
+#define RX_SIZE 64
+static volatile char rx[RX_SIZE];
+static volatile uint32_t rx_in, rx_out;        /* rx_in: the handler only; rx_out: main() only */
+
+void UART0_IRQHandler(void) {
+    /* TODO 2: while LSR bit 0 (LSR_RDR) is set, read RBR and store it at rx[rx_in],
+               then move rx_in on, unless the ring is full. */
+}
+static int rx_get(char *c) {                   /* 1 and a character, or 0 if the ring is empty */
+    if (rx_out == rx_in) return 0;
+    *c = rx[rx_out];
+    rx_out = (rx_out + 1) % RX_SIZE;
+    return 1;
+}
+
+/* ---- small helpers ---- */
+static int same(const char *a, const char *b) { while (*a && *a == *b) { a++; b++; } return *a == *b; }
+static int to_uint(const char *s, uint32_t *out) {      /* 1 for a whole number that fits, else 0 */
+    uint32_t v = 0;
+    if (!*s) return 0;
+    for (; *s; s++) {
+        if (*s < '0' || *s > '9') return 0;
+        uint32_t d = (uint32_t)(*s - '0');
+        if (v > (0xFFFFFFFFu - d) / 10) return 0;       /* it would overflow (lesson 5.1) */
+        v = v * 10 + d;
+    }
+    *out = v;
+    return 1;
+}
+
+/* ---- the tasks ---- */
+static void task_blink(void);
+static void task_button(void);
+static void task_input(void);
+
+struct task { void (*run)(void); uint32_t period; uint32_t last; };
+enum { T_BLINK, T_BUTTON, T_INPUT, TASK_COUNT };
+static struct task tasks[TASK_COUNT] = {
+    [T_BLINK]  = { task_blink,  500, 0 },
+    [T_BUTTON] = { task_button, 10,  0 },
+    [T_INPUT]  = { task_input,  0,   0 },      /* every round of the loop */
+};
+
+static int paused;                             /* owned by main(): the handler only counts presses */
+static char line[32];
+static uint32_t len;
+
+static void task_blink(void) {
+    /* TODO 3: do nothing while paused */
+    if (LPC_GPIO1->FIOPIN & LED) LPC_GPIO1->FIOCLR = LED; else LPC_GPIO1->FIOSET = LED;
+}
+
+static void task_button(void) {
+    /* TODO 4: for each press the handler counted since the last call:
+               flip paused, switch the LED off when pausing,
+               and print "\\r\\npaused\\r\\n> " or "\\r\\nrunning\\r\\n> " */
+}
+
+static void run_line(char *s) {
+    /* TODO 5: split the command word from its argument, then:
+               rate N   N from 50 to 2000: set the blink period, print "rate N ms"
+                        anything else: print "rate: give 50 to 2000 ms"
+               status   print "running, rate 500 ms, presses 0" (or "paused, ...")      */
+    puts_("unknown command: "); puts_(s); puts_("\\r\\n");
+}
+
+static void task_input(void) {                 /* the line editor from lab 6.4 */
+    char c;
+    while (rx_get(&c)) {
+        if (c == '\\r') {
+            puts_("\\r\\n");
+            line[len] = '\\0';
+            if (len) run_line(line);
+            len = 0;
+            puts_("> ");
+        } else if (c == '\\b' || c == 0x7F) {
+            if (len) { len--; puts_("\\b \\b"); }
+        } else if (c != '\\n' && len < sizeof line - 1) {
+            line[len++] = c;
+            putc_(c);
+        }
+    }
+}
+
+int main(void) {
+    uart0_init();
+    LPC_GPIO1->FIODIR |= LED;
+    SysTick->LOAD = 4000 - 1; SysTick->VAL = 0; SysTick->CTRL = 7;
+
+    /* TODO 6: interrupts on both edges of P2.10 (clear old flags first) and EINT3_IRQn in the NVIC;
+               the UART0 receive interrupt (IER) and UART0_IRQn in the NVIC */
+
+    puts_("ready\\r\\n> ");
+    for (;;) {
+        for (uint32_t i = 0; i < TASK_COUNT; i++) {
+            struct task *t = &tasks[i];
+            if (ms - t->last >= t->period) { t->last += t->period; t->run(); }
+        }
+    }
+}
+`,checks:[
+ {t:'The banner and the prompt',f:H=>/^ready\n> /.test(H.ser)||'The output should start with "ready", a new line and "> "; it starts '+JSON.stringify(H.ser.slice(0,30))+'.'},
+ {t:'The LED changes every 500 ms',f:H=>{const e=H.edges('P1.18').filter(t=>t<1.005);if(e.length<2)return e.length?'P1.18 changed only once in the first second: it should change every 500 ms.':'P1.18 never changes in the first second: task_blink() should toggle it every 500 ms.';
+   const h=e[1]-e[0];return Math.abs(h-0.5)<0.03||'In the first second the LED changes every '+pbMs(h)+'; it should be 500 ms.'}},
+ {t:'The button is read by a GPIO interrupt',f:H=>{if(!((H.reg(0x400280B4)|H.reg(0x400280B0))&(1<<10)))return 'No edge interrupt is enabled for P2.10: set bit 10 of IO2IntEnF (and IO2IntEnR).';return !!(H.reg(0xE000E100)&(1<<21))||'EINT3_IRQn (21) is not enabled in the NVIC: the port 2 pin interrupts arrive through it.'}},
+ {t:'Commands are echoed and answered at once',f:H=>{if(!/> rate 100\n/.test(H.ser))return /> \n|> rate/.test(H.ser)?'"rate 100" was typed at 1.0 s but did not come back as typed: echo each character.':'"rate 100" was typed at 1.0 s and nothing came back: the UART receive interrupt must fill the ring (IER = 1, UART0_IRQn).';
+   const t=H.serAt('rate 100 ms');if(t==null)return 'The reply "rate 100 ms" never came.';const d=t-1.0099;return d<0.08||'"rate 100 ms" came '+pbMs(d)+' after Enter: something waits inside a task. Every task must return at once.'}},
+ {t:'rate 100 makes the LED change every 100 ms',f:H=>{const e=H.edges('P1.18').filter(t=>t>1.15&&t<1.95);if(e.length<3)return 'After "rate 100" the LED should change every 100 ms; between 1.15 s and 1.95 s it changed '+(e.length===1?'once':e.length+' times')+'. Put the new rate in tasks[T_BLINK].period.';
+   const h=(e[e.length-1]-e[0])/(e.length-1);return Math.abs(h-0.1)<0.01||'After "rate 100" the LED changes every '+pbMs(h)+'.'}},
+ {t:'A rate out of range is refused',f:H=>{if(!/rate 5\nrate: give 50 to 2000 ms\n/.test(H.ser))return '"rate 5" should get "rate: give 50 to 2000 ms".';const e=H.edges('P1.18').filter(t=>t>2.05&&t<2.45);
+   return e.length>=3||'After the refused "rate 5" the LED should still change every 100 ms.'}},
+ {t:'A press pauses the blinking, once',f:H=>{const m=H.ser.match(/\n(paused|running)\n/g)||[];if(!m.length)return 'The presses at 2.5 s and 3.3 s printed nothing: count presses in EINT3_IRQHandler and react to them in task_button().';
+   if(m[0]!=='\npaused\n')return 'The first press should print "paused".';if(m.length>2)return 'Two presses printed '+m.length+' messages: the button bounces when pressed and when released. Count a falling edge only 20 ms after the last edge of any kind, with both edges enabled.';
+   if(H.levelAt('P1.18',2.7)!==0)return 'While paused the LED should be off: clear it when you pause.';const e=H.edges('P1.18').filter(t=>t>2.56&&t<3.28);return !e.length||'The LED kept changing while paused: task_blink() should do nothing then.'}},
+ {t:'status reports the state',f:H=>/status\npaused, rate 100 ms, presses 1\n/.test(H.ser)||'At 2.9 s (paused, rate 100, one press) "status" should print "paused, rate 100 ms, presses 1".'},
+ {t:'An unknown command is reported',f:H=>/fly\nunknown command: fly\n/.test(H.ser)||'"fly" should get "unknown command: fly".'},
+ {t:'A second press resumes the blinking',f:H=>{const m=H.ser.match(/\n(paused|running)\n/g)||[];if(m[1]!=='\nrunning\n')return 'The press at 3.3 s should print "running".';const e=H.edges('P1.18').filter(t=>t>3.35);
+   if(e.length<3)return 'After the press at 3.3 s the LED should blink again, every 100 ms.';const h=(e[e.length-1]-e[0])/(e.length-1);return Math.abs(h-0.1)<0.01||'After resuming the LED changes every '+pbMs(h)+'; it should keep the 100 ms rate.'}}]},
 
 'lpc1768-2-7':{title:'Blink the LED on P1.18',board:'lpc1768',course:PB_COURSE,lesson:'1.3',url:'/courses/lpc1768/gpio-outputs/1-3/',tags:['Beginner','LPC1768','GPIO'],
  text:'An LED is wired from P1.18 to GND. Make it blink: 250 ms on, 250 ms off, with <code>FIOSET</code> and <code>FIOCLR</code>. After reset the core runs at 4 MHz from the internal RC oscillator, and the SysTick millisecond counter is already there.',

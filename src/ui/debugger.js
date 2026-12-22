@@ -48,12 +48,15 @@ async function dbgStart(o){if(DBG.on||building)return;if(run)stopSim();if(!FW||!
  if(FW.src!=null&&CAN&&(FW.dirty||!FW.dbg||(FW.opt||'Os')!==DBG.opt)){const f0=FW;await doBuild(DBG.opt);if(FW!==f0||DBG.on||!FW.bytes)return;if(FW.dirty){setDock('build');return}}
  if(FW.dirty){blog('Source changed since the last build — press Build first.',false);setDock('build');chips();return}
  DBG.on=true;DBG.paused=true;DBG.fault=null;DBG.why='Reset: stopped at the first instruction';DBG.until=null;DBG.skip=false;DBG.prev=null;DBG.view=0;DBG.cur=null;DBG.bps.forEach(b=>b.hits=0);
- bootFw();if(!run){DBG.on=false;return}srcStart();dxStart();setDock('cmd');document.body.classList.add('dbg');$('code').readOnly=true;
+ bootFw();if(!run){DBG.on=false;return}srcStart();dxStart();setDock(dockT=='logic'||dockT=='scope'?dockT:'cmd');   // a signal screen that is open stays open
+ document.body.classList.add('dbg');$('code').readOnly=true;
  // with the C source, the program first runs to main() (Keil's "Run to main()"); without it, it stays on the first instruction
  const mf=!(o&&o.reset)&&srcHas()?FW.dbg.funcs.find(f=>f.name==='main'):null,ma=mf?srcPostPrologue(mf):null;
  log('Debugging '+FW.name+': '+(ma!=null?'running to main().':'paused at reset.')+' F5 runs, F10 / F11 step.'+(srcHas()?' Click the code margin for a breakpoint.':FW.src!=null?' No debug information in this build: steps go by instruction.':''));
  if(ma!=null)dbgGo({kind:'addrs',set:new Set([ma]),why:'Run to main()'});else dbgShow()}
-function dbgEnd(){if(!DBG.on)return;DBG.on=false;DBG.paused=false;DBG.until=null;document.body.classList.remove('dbg');$('code').readOnly=!codeEditable();srcMarks();srcTip(null)}
+function dbgEnd(){if(!DBG.on)return;DBG.on=false;DBG.paused=false;DBG.until=null;document.body.classList.remove('dbg');
+ if(['cmd','itm'].includes(dockT))setDock('serial');   // tabs that only the debugger has
+ $('code').readOnly=!codeEditable();srcMarks();srcTip(null)}
 function dbgGo(until){if(!DBG.on||!run)return;DBG.until=until||null;DBG.paused=false;DBG.skip=true;DBG.prev=dbgSnap();fwTick();dbgShow()}
 function dbgCont(){dbgGo(null)}
 function dbgBreak(){if(!DBG.on||DBG.paused)return;dbgPause('you pressed Pause');dbgShow()}

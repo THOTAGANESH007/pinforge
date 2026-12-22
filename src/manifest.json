@@ -86,6 +86,7 @@
     "parts/accessio.js",
     "parts/damage.js",
     "ui/scope.js",
+    "ui/signals.js",
     "ui/board-switch.js",
     "ui/view-adjust.js",
     "ui/pin-tags.js",
