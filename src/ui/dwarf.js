@@ -245,7 +245,7 @@ function parse(u8){const E=elf(u8);if(!E)return null;const sec=n=>E.sec[n]&&E.se
   for(let n=0;n<(max||32);n++){const pc=R[15]>>>0;
    if(isExc(pc)){// an exception return value: the interrupted code's registers were stacked on the stack the value names
     const fr=((pc&4)?R.psp:R.msp)>>>0;const N=cp(R,R.slice());N[0]=rd32(fr);N[1]=rd32(fr+4);N[2]=rd32(fr+8);N[3]=rd32(fr+12);N[12]=rd32(fr+16);N[14]=rd32(fr+20);N[15]=rd32(fr+24)&~1;const xpsr=rd32(fr+28);
-    N[13]=(fr+0x20+((xpsr>>9)&1)*4)>>>0;if(pc&4)N.psp=N[13];else N.msp=N[13];R=N;irq=true;ret=false;continue}
+    N[13]=(fr+((pc&0x10)?0x20:0x68)+((xpsr>>9)&1)*4)>>>0;if(pc&4)N.psp=N[13];else N.msp=N[13];R=N;irq=true;ret=false;continue}
    const look=ret?pc-1:pc;const F={pc,look,regs:R,cfa:null,irq};out.push(F);irq=false;
    const f=D.fdeAt(look);let ra;
    if(f){const row=cfaRules(f,look);if(row.cfa.ex||R[row.cfa.r]==null)break;const cfa=(R[row.cfa.r]+row.cfa.o)>>>0;F.cfa=cfa;const N=cp(R,R.slice());

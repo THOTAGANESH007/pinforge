@@ -10,8 +10,35 @@ function i2cDiag(key,msg,t){if(I2CDG[key])return;I2CDG[key]=1;I2CDGL.push({t:t==
 // supply voltage seen at a node: 5 V, 3.3 V or 0
 function netHasGnd(f,node){const r=f(node);for(const m of netMembers(f).get(r)||[])if(m.startsWith(BID+':')&&base(m.slice(BID.length+1))=='GND')return true;return false}
 function railV(f,node){const r=f(node);let v=0;for(const m of netMembers(f).get(r)||[]){if(m==BID+':5V')v=Math.max(v,5);else if(m.startsWith(BID+':3V3'))v=Math.max(v,3.3);else if(!m.startsWith(BID+':')){const i=m.lastIndexOf(':'),q=part(m.slice(0,i));if(q&&q.type=='psu5'&&m.slice(i+1)=='5V')v=Math.max(v,5);else if(q&&I2CD[q.type]&&I2CD[q.type].rail&&!I2CD[q.type].derived)v=Math.max(v,I2CD[q.type].rail(q,m.slice(i+1))||0)}}return v}   // part sources: 5 V supply, DC supply
-function i2cDevsOn(k){const pins=i2cPins(k),key='d'+k+pins.join();if(I2CC[key])return I2CC[key];const f=netf();
- return I2CC[key]=parts.filter(p=>D[p.type].i2c&&f(p.id+':SCL')==f(BID+':'+pins[0])&&f(p.id+':SDA')==f(BID+':'+pins[1]))}
+// Bridges (23 Dec 2026, parts group 8): a part can pass signals from one net to another: a level shifter's channels (d.sigBridge(p): pin pairs
+// such as ['LV1','HV1'], both ways, while it is powered) or an I2C mux's switched channels (d.i2cBridge(p): [[scl, sda], [scl2, sda2]] pin pairs,
+// while that channel is on). sigReach: the nets a net reaches through signal bridges (itself first), each with the parts it passes.
+function sigReach(f,r){const c=f._sr||(f._sr=new Map());let L=c.get(r);if(L)return L;L=[{r,via:[]}];const br=parts.filter(p=>I2CD[p.type]&&I2CD[p.type].sigBridge);
+ for(let i=0;i<L.length;i++){const a=L[i];for(const p of br)for(const [x,y] of I2CD[p.type].sigBridge(p)||[])for(const [u,v] of [[x,y],[y,x]])
+  if(f(p.id+':'+u)===a.r){const r2=f(p.id+':'+v);if(!L.some(q=>q.r===r2))L.push({r:r2,via:a.via.concat([p])})}}
+ c.set(r,L);return L}
+const sigSame=(f,a,b)=>a===b||sigReach(f,a).some(q=>q.r===b);
+// the I2C bus pairs (SCL net, SDA net) reachable from board bus k: the board's own pair first, then through bridges; via = the parts on the way
+function i2cPairs(k){const pins=i2cPins(k),key='q'+k+pins.join();if(I2CC[key])return I2CC[key];const f=netf(),L=[{c:f(BID+':'+pins[0]),d:f(BID+':'+pins[1]),via:[]}];
+ const br=[];for(const p of parts){const d=I2CD[p.type];if(!d)continue;if(d.i2cBridge)for(const b of d.i2cBridge(p)||[])br.push([p,b]);
+  if(d.sigBridge){const S=d.sigBridge(p)||[];for(const x of S)for(const y of S)if(x!==y)br.push([p,[[x[0],y[0]],[x[1],y[1]]]])}}
+ for(let i=0;i<L.length&&L.length<40;i++){const a=L[i];for(const [p,[x,y]] of br)for(const [s1,s2] of [[x,y],[y,x]])
+  if(f(p.id+':'+s1[0])===a.c&&f(p.id+':'+s1[1])===a.d){const c=f(p.id+':'+s2[0]),d=f(p.id+':'+s2[1]);if(!L.some(q=>q.c===c&&q.d===d))L.push({c,d,via:a.via.concat([p]),far:s2,by:p})}}
+ return I2CC[key]=L}
+function i2cDevsOn(k){const pins=i2cPins(k),key='d'+k+pins.join();if(I2CC[key])return I2CC[key];const f=netf(),P=i2cPairs(k);
+ return I2CC[key]=parts.filter(p=>D[p.type].i2c&&P.some(q=>f(p.id+':SCL')===q.c&&f(p.id+':SDA')===q.d))}
+const i2cPairOf=(k,p)=>{const f=netf();return i2cPairs(k).find(q=>f(p.id+':SCL')===q.c&&f(p.id+':SDA')===q.d)};
+// a bridge changed its channels (an I2C mux's control register): forget the device lists
+const i2cRewire=()=>{for(const k in I2CC)if(/^[dbq]/.test(k))delete I2CC[k]};
+// pull-up resistors on one net (g: nets without resistors as wires): resistors to a supply rail, modules' own pull-ups (on SCL / SDA, or a part's
+// pullPins: [pin, ohm, volt] such as a level shifter's 10 k on each channel)
+function pullsOn(g,gr,line){const R=[],rails=x=>railV(g,x);
+ parts.forEach(t=>{if(t.type!='res')return;const a=g(t.id+':1'),b=g(t.id+':2'),val=Math.max(1,+(t.attrs||{}).value||220);
+  if(a==gr){const v=rails(t.id+':2');if(v)R.push([val,v])}else if(b==gr){const v=rails(t.id+':1');if(v)R.push([val,v])}});
+ parts.forEach(p=>{const d=I2CD[p.type];if(!d)return;if(d.pull&&D[p.type].i2c&&(p.attrs||{}).pullups!='off'&&g(p.id+':'+line)==gr){const pw=devPower(p);if(pw.v&&pw.gnd)R.push([d.pull,pw.v])}
+  if(d.pullPins)for(const [pin,r,v] of d.pullPins(p)||[])if(v>0&&g(p.id+':'+pin)==gr)R.push([r,v])});
+ return R}
+const pullComb=R=>{if(!R.length)return null;let a=0,b=0;R.forEach(([r,v])=>{a+=1/r;b+=v/r});return{r:1/a,v:b/a}};
 // is a module powered? Above its operating maximum it still works, with a note; above its absolute maximum (damage.js) it is destroyed for the rest of
 // the run, like the real part (a part marked slow, a motor, burns out over a few seconds instead: its own tick does that)
 function devPower(p){const c=I2CC['pw'+p.id];if(c)return c;const d=I2CD[p.type],f=netf(),v=railV(f,p.id+':'+(d.vccPin||'VCC')),gnd=netHasGnd(f,p.id+':'+(d.gndPin||'GND')),st=devOf(p),vmax=(d.vmaxOf?d.vmaxOf(p):d.vmax),
@@ -22,12 +49,8 @@ function devPower(p){const c=I2CC['pw'+p.id];if(c)return c;const d=I2CD[p.type],
  return I2CC['pw'+p.id]={v,gnd,on:gnd&&!st.burnt&&v>=vmin&&(d.slow||v<=vabs+0.005)}}
 // pull-ups, rise time and drive strength of the bus (external resistors to a rail + modules' on-board resistors)
 function busInfo(k){const pins=i2cPins(k),key='b'+k+pins.join();if(I2CC[key])return I2CC[key];
- const g=netf(true),devs=i2cDevsOn(k),rails=x=>railV(g,x);
- const lines=[0,1].map(i=>{const gr=g(BID+':'+pins[i]),R=[];
-  parts.forEach(t=>{if(t.type!='res')return;const a=g(t.id+':1'),b=g(t.id+':2'),val=Math.max(1,+(t.attrs||{}).value||220);
-   if(a==gr){const v=rails(t.id+':2');if(v)R.push([val,v])}else if(b==gr){const v=rails(t.id+':1');if(v)R.push([val,v])}});
-  parts.forEach(p=>{const d=I2CD[p.type];if(d&&d.pull&&D[p.type].i2c&&(p.attrs||{}).pullups!='off'&&g(p.id+':'+(i==0?'SCL':'SDA'))==gr){const pw=devPower(p);if(pw.v&&pw.gnd)R.push([d.pull,pw.v])}});
-  return R}),comb=R=>{if(!R.length)return null;let a=0,b=0;R.forEach(([r,v])=>{a+=1/r;b+=v/r});return{r:1/a,v:b/a}};
+ const g=netf(true),devs=i2cDevsOn(k);
+ const lines=[0,1].map(i=>pullsOn(g,g(BID+':'+pins[i]),i==0?'SCL':'SDA')),comb=pullComb;
  const L=lines.map(comb),o={devs,scl:L[0],sda:L[1],cb:(15+10*devs.length)*1e-12};
  if(L[0]&&L[1]){o.tr=.8473*Math.max(L[0].r,L[1].r)*o.cb;o.v=Math.min(L[0].v,L[1].v);o.strong=Math.min(L[0].r,L[1].r)<(o.v-.4)/.003*.9}
  return I2CC[key]=o}
@@ -51,9 +74,15 @@ HOST.i2c=function(k,op,x,hz){
  if(op=='stop'){stopAll();return}
  if(op=='addr'){stopAll();if(!i2cPins(k).every(n=>S[n]&&S[n].af))return false;const b=busInfo(k),t=simNow(),hit=[];
   for(const p of b.devs){const d=I2CD[p.type],pw=devPower(p),st=devOf(p),vmax=d.vmaxOf?d.vmaxOf(p):d.vmax;
-   if(b.v>vmax+0.3&&pw.v>0&&!st.burnt){st.burnt=true;I2CC['pw'+p.id]=null;i2cDiag('burnio'+p.id,p.id+' ('+d.name+'): the bus lines are pulled up to '+b.v.toFixed(1)+' V but this part tolerates at most '+vmax+' V on its pins. It is destroyed for this run')}
+   // a part behind a bridge (level shifter, I2C mux) sees its own side's pull-ups, not the board's
+   let bv=b.v,far=null;const pr=i2cPairOf(k,p);if(pr&&pr.via.length){const g=netf(true),fc=pullComb(pullsOn(g,g(p.id+':SCL'),'SCL')),fd=pullComb(pullsOn(g,g(p.id+':SDA'),'SDA'));far={fc,fd};bv=fc&&fd?Math.min(fc.v,fd.v):0}
+   if(bv>vmax+0.3&&pw.v>0&&!st.burnt){st.burnt=true;I2CC['pw'+p.id]=null;i2cDiag('burnio'+p.id,p.id+' ('+d.name+'): the bus lines are pulled up to '+bv.toFixed(1)+' V but this part tolerates at most '+vmax+' V on its pins. It is destroyed for this run')}
    if(!pw.on)continue;const sub=d.match(p,x>>1);if(!sub)continue;
-   if(d.vih!==false&&b.v&&b.v<.7*pw.v){i2cDiag('vih'+p.id,p.id+' ('+d.name+') runs at '+pw.v+' V but the bus is pulled up to only '+b.v.toFixed(1)+' V: that is below its 0.7xVDD input-high level, so it cannot see a 1');continue}
+   if(far){const{fc,fd}=far;
+    if(!fc||!fd){i2cDiag('farpull'+p.id,p.id+' ('+d.name+') sits behind '+pr.via.map(q=>q.id).join(' and ')+', but its side of the bus has no pull-up resistors on '+(!fc&&!fd?'SCL and SDA':!fc?'SCL':'SDA')+': the lines cannot go high there, so it never answers. Add pull-ups (or use a module that has them) on that side');continue}
+    const lim=pr.via.reduce((m,q)=>Math.min(m,I2CD[q.type].i2cMaxHz?I2CD[q.type].i2cMaxHz(q):Infinity),Infinity);
+    if(hz>lim*1.02){i2cDiag('brhz'+p.id,p.id+' ('+d.name+') sits behind '+pr.via.map(q=>q.id).join(' and ')+', which passes I2C at most '+lim/1e3+' kHz, but SCL runs at '+(hz/1e3|0)+' kHz: the edges are too slow on the far side, so it does not answer');continue}}
+   if(d.vih!==false&&bv&&bv<.7*pw.v){i2cDiag('vih'+p.id,p.id+' ('+d.name+') runs at '+pw.v+' V but the bus is pulled up to only '+bv.toFixed(1)+' V: that is below its 0.7xVDD input-high level, so it cannot see a 1');continue}
    if(hz>d.maxHz*1.02){i2cDiag('hz'+p.id,p.id+' ('+d.name+') supports at most '+d.maxHz/1e3+' kHz but SCL runs at '+(hz/1e3|0)+' kHz: it does not answer (real parts glitch or ignore the bus)');continue}
    if(d.start(p,st,x&1,t,sub)===false)continue;hit.push({p,sub})}
   if(hit.length>1)i2cDiag('dup'+(x>>1)+k,hit.map(h=>h.p.id).join(' and ')+' both answer at address 0x'+hex2(x>>1)+' on the same bus: on real hardware they answer together, writes reach both and reads are corrupted (wired-AND)');

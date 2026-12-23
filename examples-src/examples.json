@@ -12621,5 +12621,1502 @@
         ]
       ]
     }
+  },
+  {
+    "id": "furnace_panel",
+    "title": "Furnace control panel: type K thermocouple (MAX31856), LCD 20x4, 4-channel relay board (heater, fan, alarm) and a DIP switch for the set point",
+    "file": "furnace_panel.c",
+    "baud": "115200",
+    "circuit": {
+      "parts": [
+        {
+          "id": "lcd1",
+          "type": "lcd2004",
+          "x": 400,
+          "y": -560,
+          "attrs": {}
+        },
+        {
+          "id": "pot1",
+          "type": "pot",
+          "x": 260,
+          "y": -760,
+          "val": 410,
+          "attrs": {}
+        },
+        {
+          "id": "tc1",
+          "type": "max31856",
+          "x": 520,
+          "y": 300,
+          "attrs": {
+            "src": "auto",
+            "temperature": "25",
+            "ambient": "25",
+            "tc": "K",
+            "probe": "ok"
+          }
+        },
+        {
+          "id": "heat1",
+          "type": "heater",
+          "x": -1040,
+          "y": -120,
+          "attrs": {
+            "volts": "12",
+            "watts": "40",
+            "ambient": "25"
+          }
+        },
+        {
+          "id": "rl1",
+          "type": "relay4",
+          "x": -760,
+          "y": 160,
+          "attrs": {
+            "jumper": "on"
+          }
+        },
+        {
+          "id": "dip1",
+          "type": "dip8",
+          "x": -300,
+          "y": 40,
+          "attrs": {
+            "sw": "00010000"
+          }
+        },
+        {
+          "id": "ps1",
+          "type": "dcsup",
+          "x": -1180,
+          "y": 360,
+          "attrs": {
+            "volts": "12"
+          }
+        },
+        {
+          "id": "fan1",
+          "type": "fan4w",
+          "x": -1260,
+          "y": 760,
+          "attrs": {}
+        },
+        {
+          "id": "res1",
+          "type": "res",
+          "x": -520,
+          "y": -120,
+          "attrs": {
+            "value": "330"
+          }
+        },
+        {
+          "id": "led1",
+          "type": "led",
+          "x": -380,
+          "y": -220,
+          "attrs": {
+            "color": "red"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "lcd1:VSS",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "lcd1:VDD",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "lcd1:V0",
+          "pot1:SIG",
+          "orange"
+        ],
+        [
+          "pot1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "pot1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "lcd1:RS",
+          "bluepill:PB10",
+          "green"
+        ],
+        [
+          "lcd1:RW",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "lcd1:E",
+          "bluepill:PB11",
+          "blue"
+        ],
+        [
+          "lcd1:D4",
+          "bluepill:PA0",
+          "yellow"
+        ],
+        [
+          "lcd1:D5",
+          "bluepill:PA1",
+          "yellow"
+        ],
+        [
+          "lcd1:D6",
+          "bluepill:PA2",
+          "yellow"
+        ],
+        [
+          "lcd1:D7",
+          "bluepill:PA3",
+          "yellow"
+        ],
+        [
+          "lcd1:A",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "lcd1:K",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "tc1:VIN",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "tc1:GND",
+          "bluepill:GND.3",
+          "black"
+        ],
+        [
+          "tc1:SCK",
+          "bluepill:PA5",
+          "blue"
+        ],
+        [
+          "tc1:SDO",
+          "bluepill:PA6",
+          "green"
+        ],
+        [
+          "tc1:SDI",
+          "bluepill:PA7",
+          "yellow"
+        ],
+        [
+          "tc1:CS",
+          "bluepill:PA4",
+          "orange"
+        ],
+        [
+          "tc1:DRDY",
+          "bluepill:PB0",
+          "purple"
+        ],
+        [
+          "tc1:FLT",
+          "bluepill:PB1",
+          "gray"
+        ],
+        [
+          "dip1:1",
+          "bluepill:PB12",
+          "green"
+        ],
+        [
+          "dip1:2",
+          "bluepill:PB13",
+          "green"
+        ],
+        [
+          "dip1:3",
+          "bluepill:PB14",
+          "green"
+        ],
+        [
+          "dip1:4",
+          "bluepill:PB15",
+          "green"
+        ],
+        [
+          "dip1:16",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "dip1:15",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "dip1:14",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "dip1:13",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "rl1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "rl1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "rl1:IN1",
+          "bluepill:PB5",
+          "blue"
+        ],
+        [
+          "rl1:IN2",
+          "bluepill:PB6",
+          "blue"
+        ],
+        [
+          "rl1:IN3",
+          "bluepill:PB7",
+          "blue"
+        ],
+        [
+          "rl1:IN4",
+          "bluepill:PB8",
+          "blue"
+        ],
+        [
+          "ps1:+",
+          "rl1:COM1",
+          "red"
+        ],
+        [
+          "rl1:NO1",
+          "heat1:H1",
+          "red"
+        ],
+        [
+          "heat1:H2",
+          "ps1:-",
+          "black"
+        ],
+        [
+          "rl1:COM2",
+          "ps1:+",
+          "red"
+        ],
+        [
+          "rl1:NO2",
+          "fan1:12V",
+          "red"
+        ],
+        [
+          "fan1:GND",
+          "ps1:-",
+          "black"
+        ],
+        [
+          "rl1:COM3",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "rl1:NO3",
+          "res1:1",
+          "orange"
+        ],
+        [
+          "res1:2",
+          "led1:A",
+          "orange"
+        ],
+        [
+          "led1:C",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "ps1:-",
+          "bluepill:GND.3",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_furnace_panel",
+    "title": "LPC1768 furnace control panel: type K thermocouple (MAX31856 on SSP1), LCD 20x4, 4-channel relay board (heater, fan, alarm) and a DIP switch for the set point",
+    "file": "lpc_furnace_panel.c",
+    "board": "lpc1768",
+    "baud": "9600",
+    "circuit": {
+      "parts": [
+        {
+          "id": "lcd1",
+          "type": "lcd2004",
+          "x": 200,
+          "y": -1040,
+          "attrs": {}
+        },
+        {
+          "id": "pot1",
+          "type": "pot",
+          "x": 40,
+          "y": -1240,
+          "val": 410,
+          "attrs": {}
+        },
+        {
+          "id": "psu1",
+          "type": "psu5",
+          "x": -160,
+          "y": -120,
+          "attrs": {}
+        },
+        {
+          "id": "tc1",
+          "type": "max31856",
+          "x": 160,
+          "y": -240,
+          "attrs": {
+            "src": "auto",
+            "temperature": "25",
+            "ambient": "25",
+            "tc": "K",
+            "probe": "ok"
+          }
+        },
+        {
+          "id": "heat1",
+          "type": "heater",
+          "x": -640,
+          "y": 420,
+          "attrs": {
+            "volts": "12",
+            "watts": "40",
+            "ambient": "25"
+          }
+        },
+        {
+          "id": "rl1",
+          "type": "relay4",
+          "x": -300,
+          "y": 620,
+          "attrs": {
+            "jumper": "on"
+          }
+        },
+        {
+          "id": "dip1",
+          "type": "dip8",
+          "x": 80,
+          "y": 420,
+          "attrs": {
+            "sw": "00010000"
+          }
+        },
+        {
+          "id": "ps1",
+          "type": "dcsup",
+          "x": -820,
+          "y": 900,
+          "attrs": {
+            "volts": "12"
+          }
+        },
+        {
+          "id": "fan1",
+          "type": "fan4w",
+          "x": -900,
+          "y": 1400,
+          "attrs": {}
+        },
+        {
+          "id": "res1",
+          "type": "res",
+          "x": 500,
+          "y": 500,
+          "attrs": {
+            "value": "330"
+          }
+        },
+        {
+          "id": "led1",
+          "type": "led",
+          "x": 660,
+          "y": 400,
+          "attrs": {
+            "color": "red"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "psu1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "lcd1:VSS",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "lcd1:VDD",
+          "psu1:5V",
+          "red"
+        ],
+        [
+          "lcd1:V0",
+          "pot1:SIG",
+          "orange"
+        ],
+        [
+          "pot1:VCC",
+          "psu1:5V",
+          "red"
+        ],
+        [
+          "pot1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "lcd1:RS",
+          "lpc1768:P2.4",
+          "green"
+        ],
+        [
+          "lcd1:RW",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "lcd1:E",
+          "lpc1768:P2.5",
+          "blue"
+        ],
+        [
+          "lcd1:D4",
+          "lpc1768:P2.0",
+          "yellow"
+        ],
+        [
+          "lcd1:D5",
+          "lpc1768:P2.1",
+          "yellow"
+        ],
+        [
+          "lcd1:D6",
+          "lpc1768:P2.2",
+          "yellow"
+        ],
+        [
+          "lcd1:D7",
+          "lpc1768:P2.3",
+          "yellow"
+        ],
+        [
+          "lcd1:A",
+          "psu1:5V",
+          "red"
+        ],
+        [
+          "lcd1:K",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "tc1:VIN",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "tc1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "tc1:SCK",
+          "lpc1768:P0.7",
+          "blue"
+        ],
+        [
+          "tc1:SDO",
+          "lpc1768:P0.8",
+          "green"
+        ],
+        [
+          "tc1:SDI",
+          "lpc1768:P0.9",
+          "yellow"
+        ],
+        [
+          "tc1:CS",
+          "lpc1768:P0.6",
+          "orange"
+        ],
+        [
+          "tc1:DRDY",
+          "lpc1768:P0.0",
+          "purple"
+        ],
+        [
+          "tc1:FLT",
+          "lpc1768:P0.1",
+          "gray"
+        ],
+        [
+          "dip1:1",
+          "lpc1768:P1.14",
+          "green"
+        ],
+        [
+          "dip1:2",
+          "lpc1768:P1.15",
+          "green"
+        ],
+        [
+          "dip1:3",
+          "lpc1768:P1.16",
+          "green"
+        ],
+        [
+          "dip1:4",
+          "lpc1768:P1.17",
+          "green"
+        ],
+        [
+          "dip1:16",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "dip1:15",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "dip1:14",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "dip1:13",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "rl1:GND",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "rl1:VCC",
+          "psu1:5V",
+          "red"
+        ],
+        [
+          "rl1:IN1",
+          "lpc1768:P2.6",
+          "blue"
+        ],
+        [
+          "rl1:IN2",
+          "lpc1768:P2.7",
+          "blue"
+        ],
+        [
+          "rl1:IN3",
+          "lpc1768:P2.8",
+          "blue"
+        ],
+        [
+          "rl1:IN4",
+          "lpc1768:P2.9",
+          "blue"
+        ],
+        [
+          "ps1:+",
+          "rl1:COM1",
+          "red"
+        ],
+        [
+          "rl1:NO1",
+          "heat1:H1",
+          "red"
+        ],
+        [
+          "heat1:H2",
+          "ps1:-",
+          "black"
+        ],
+        [
+          "rl1:COM2",
+          "ps1:+",
+          "red"
+        ],
+        [
+          "rl1:NO2",
+          "fan1:12V",
+          "red"
+        ],
+        [
+          "fan1:GND",
+          "ps1:-",
+          "black"
+        ],
+        [
+          "rl1:COM3",
+          "psu1:5V",
+          "red"
+        ],
+        [
+          "rl1:NO3",
+          "res1:1",
+          "orange"
+        ],
+        [
+          "res1:2",
+          "led1:A",
+          "orange"
+        ],
+        [
+          "led1:C",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "ps1:-",
+          "lpc1768:GND.2",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "radio_cart",
+    "title": "Radio-controlled cart: nRF24L01+ receiver (remote control packets) + TB6612FNG driving two wheel motors, with a lost-link stop",
+    "file": "radio_cart.c",
+    "baud": "115200",
+    "circuit": {
+      "parts": [
+        {
+          "id": "nrf1",
+          "type": "nrf24",
+          "x": 440,
+          "y": 320,
+          "attrs": {
+            "peer": "remote",
+            "fch": "76",
+            "frate": "1000000",
+            "faddr": "1Node",
+            "fpl": "4",
+            "fdist": "20",
+            "speed": "60",
+            "turn": "-20",
+            "horn": "off"
+          }
+        },
+        {
+          "id": "tb1",
+          "type": "tb6612",
+          "x": -320,
+          "y": 40,
+          "attrs": {}
+        },
+        {
+          "id": "m1",
+          "type": "dcmotor",
+          "x": -760,
+          "y": 80,
+          "attrs": {
+            "rated": "6",
+            "rpm": "200",
+            "vstart": "1",
+            "stall": "1.5",
+            "load": "0"
+          }
+        },
+        {
+          "id": "m2",
+          "type": "dcmotor",
+          "x": -760,
+          "y": 200,
+          "attrs": {
+            "rated": "6",
+            "rpm": "200",
+            "vstart": "1",
+            "stall": "1.5",
+            "load": "0"
+          }
+        },
+        {
+          "id": "bat1",
+          "type": "dcsup",
+          "x": -560,
+          "y": 420,
+          "attrs": {
+            "volts": "7.4"
+          }
+        },
+        {
+          "id": "bz1",
+          "type": "buzz",
+          "x": -140,
+          "y": 540,
+          "attrs": {}
+        }
+      ],
+      "wires": [
+        [
+          "nrf1:VCC",
+          "bluepill:3V3.2",
+          "red"
+        ],
+        [
+          "nrf1:GND",
+          "bluepill:GND.2",
+          "black"
+        ],
+        [
+          "nrf1:CSN",
+          "bluepill:PA4",
+          "orange"
+        ],
+        [
+          "nrf1:SCK",
+          "bluepill:PA5",
+          "blue"
+        ],
+        [
+          "nrf1:MISO",
+          "bluepill:PA6",
+          "green"
+        ],
+        [
+          "nrf1:MOSI",
+          "bluepill:PA7",
+          "yellow"
+        ],
+        [
+          "nrf1:CE",
+          "bluepill:PB0",
+          "purple"
+        ],
+        [
+          "nrf1:IRQ",
+          "bluepill:PB1",
+          "gray"
+        ],
+        [
+          "tb1:VM",
+          "bat1:+",
+          "red"
+        ],
+        [
+          "tb1:GND",
+          "bat1:-",
+          "black"
+        ],
+        [
+          "tb1:VCC",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "tb1:GND.3",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "tb1:STBY",
+          "bluepill:PB10",
+          "purple"
+        ],
+        [
+          "tb1:AI1",
+          "bluepill:PB12",
+          "blue"
+        ],
+        [
+          "tb1:AI2",
+          "bluepill:PB13",
+          "blue"
+        ],
+        [
+          "tb1:BI1",
+          "bluepill:PB14",
+          "green"
+        ],
+        [
+          "tb1:BI2",
+          "bluepill:PB15",
+          "green"
+        ],
+        [
+          "tb1:PWMA",
+          "bluepill:PA0",
+          "orange"
+        ],
+        [
+          "tb1:PWMB",
+          "bluepill:PA1",
+          "orange"
+        ],
+        [
+          "tb1:AO1",
+          "m1:M1",
+          "red"
+        ],
+        [
+          "tb1:AO2",
+          "m1:M2",
+          "black"
+        ],
+        [
+          "tb1:BO1",
+          "m2:M2",
+          "black"
+        ],
+        [
+          "tb1:BO2",
+          "m2:M1",
+          "red"
+        ],
+        [
+          "bz1:1",
+          "bluepill:PB9",
+          "yellow"
+        ],
+        [
+          "bz1:2",
+          "bluepill:GND.1",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_radio_cart",
+    "title": "LPC1768 radio-controlled cart: nRF24L01+ receiver on SSP0 + TB6612FNG on PWM1 driving two wheel motors, with a lost-link stop",
+    "file": "lpc_radio_cart.c",
+    "board": "lpc1768",
+    "baud": "9600",
+    "circuit": {
+      "parts": [
+        {
+          "id": "nrf1",
+          "type": "nrf24",
+          "x": 340,
+          "y": -140,
+          "attrs": {
+            "peer": "remote",
+            "fch": "76",
+            "frate": "1000000",
+            "faddr": "1Node",
+            "fpl": "4",
+            "fdist": "20",
+            "speed": "60",
+            "turn": "-20",
+            "horn": "off"
+          }
+        },
+        {
+          "id": "tb1",
+          "type": "tb6612",
+          "x": 160,
+          "y": 460,
+          "attrs": {}
+        },
+        {
+          "id": "m1",
+          "type": "dcmotor",
+          "x": -200,
+          "y": 480,
+          "attrs": {
+            "rated": "6",
+            "rpm": "200",
+            "vstart": "1",
+            "stall": "1.5",
+            "load": "0"
+          }
+        },
+        {
+          "id": "m2",
+          "type": "dcmotor",
+          "x": -200,
+          "y": 600,
+          "attrs": {
+            "rated": "6",
+            "rpm": "200",
+            "vstart": "1",
+            "stall": "1.5",
+            "load": "0"
+          }
+        },
+        {
+          "id": "bat1",
+          "type": "dcsup",
+          "x": -140,
+          "y": 820,
+          "attrs": {
+            "volts": "7.4"
+          }
+        },
+        {
+          "id": "bz1",
+          "type": "buzz",
+          "x": 480,
+          "y": 520,
+          "attrs": {}
+        }
+      ],
+      "wires": [
+        [
+          "nrf1:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "nrf1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "nrf1:CSN",
+          "lpc1768:P0.16",
+          "orange"
+        ],
+        [
+          "nrf1:SCK",
+          "lpc1768:P0.15",
+          "blue"
+        ],
+        [
+          "nrf1:MISO",
+          "lpc1768:P0.17",
+          "green"
+        ],
+        [
+          "nrf1:MOSI",
+          "lpc1768:P0.18",
+          "yellow"
+        ],
+        [
+          "nrf1:CE",
+          "lpc1768:P0.19",
+          "purple"
+        ],
+        [
+          "nrf1:IRQ",
+          "lpc1768:P0.20",
+          "gray"
+        ],
+        [
+          "tb1:VM",
+          "bat1:+",
+          "red"
+        ],
+        [
+          "tb1:GND",
+          "bat1:-",
+          "black"
+        ],
+        [
+          "tb1:VCC",
+          "lpc1768:3V3.2",
+          "red"
+        ],
+        [
+          "tb1:GND.3",
+          "lpc1768:GND.2",
+          "black"
+        ],
+        [
+          "tb1:STBY",
+          "lpc1768:P2.6",
+          "purple"
+        ],
+        [
+          "tb1:AI1",
+          "lpc1768:P2.2",
+          "blue"
+        ],
+        [
+          "tb1:AI2",
+          "lpc1768:P2.3",
+          "blue"
+        ],
+        [
+          "tb1:BI1",
+          "lpc1768:P2.4",
+          "green"
+        ],
+        [
+          "tb1:BI2",
+          "lpc1768:P2.5",
+          "green"
+        ],
+        [
+          "tb1:PWMA",
+          "lpc1768:P2.0",
+          "orange"
+        ],
+        [
+          "tb1:PWMB",
+          "lpc1768:P2.1",
+          "orange"
+        ],
+        [
+          "tb1:AO1",
+          "m1:M1",
+          "red"
+        ],
+        [
+          "tb1:AO2",
+          "m1:M2",
+          "black"
+        ],
+        [
+          "tb1:BO1",
+          "m2:M2",
+          "black"
+        ],
+        [
+          "tb1:BO2",
+          "m2:M1",
+          "red"
+        ],
+        [
+          "bz1:1",
+          "lpc1768:P2.7",
+          "yellow"
+        ],
+        [
+          "bz1:2",
+          "lpc1768:GND.2",
+          "black"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "bus_hub",
+    "title": "I2C hub + RS-232 log: TCA9548A with two BH1750 at the same address, a 5 V LCD 20x4 behind a BSS138 level shifter, MAX3232 to a PC",
+    "file": "bus_hub.c",
+    "baud": "9600",
+    "circuit": {
+      "parts": [
+        {
+          "id": "ls1",
+          "type": "bss138",
+          "x": -300,
+          "y": 300,
+          "attrs": {}
+        },
+        {
+          "id": "mux1",
+          "type": "tca9548a",
+          "x": -700,
+          "y": 160,
+          "attrs": {
+            "pullups": "on"
+          }
+        },
+        {
+          "id": "bh1",
+          "type": "bh1750",
+          "x": -1060,
+          "y": 120,
+          "attrs": {
+            "lux": "350"
+          }
+        },
+        {
+          "id": "bh2",
+          "type": "bh1750",
+          "x": -1060,
+          "y": 420,
+          "attrs": {
+            "lux": "1200"
+          }
+        },
+        {
+          "id": "lcd1",
+          "type": "lcd2004i2c",
+          "x": -200,
+          "y": -620,
+          "attrs": {
+            "i2c-address": "0x27",
+            "pullups": "on",
+            "contrast": "90"
+          }
+        },
+        {
+          "id": "rs1",
+          "type": "max3232",
+          "x": -400,
+          "y": 620,
+          "attrs": {
+            "pc": "on",
+            "baud": "9600",
+            "fmt": "8N1",
+            "eol": "crlf"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "ls1:LV1",
+          "bluepill:PB6",
+          "blue"
+        ],
+        [
+          "ls1:LV2",
+          "bluepill:PB7",
+          "purple"
+        ],
+        [
+          "ls1:LV",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "ls1:GND.2",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "ls1:HV",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "ls1:HV1",
+          "lcd1:SCL",
+          "blue"
+        ],
+        [
+          "ls1:HV2",
+          "lcd1:SDA",
+          "purple"
+        ],
+        [
+          "lcd1:VCC",
+          "bluepill:5V",
+          "red"
+        ],
+        [
+          "lcd1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "mux1:VIN",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "mux1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "mux1:SDA",
+          "bluepill:PB7",
+          "purple"
+        ],
+        [
+          "mux1:SCL",
+          "bluepill:PB6",
+          "blue"
+        ],
+        [
+          "bh1:VCC",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "bh1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "bh1:SCL",
+          "mux1:SC0",
+          "blue"
+        ],
+        [
+          "bh1:SDA",
+          "mux1:SD0",
+          "purple"
+        ],
+        [
+          "bh2:VCC",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "bh2:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "bh2:SCL",
+          "mux1:SC1",
+          "blue"
+        ],
+        [
+          "bh2:SDA",
+          "mux1:SD1",
+          "purple"
+        ],
+        [
+          "rs1:VCC",
+          "bluepill:3V3.1",
+          "red"
+        ],
+        [
+          "rs1:GND",
+          "bluepill:GND.1",
+          "black"
+        ],
+        [
+          "rs1:TXD",
+          "bluepill:PA10",
+          "green"
+        ],
+        [
+          "rs1:RXD",
+          "bluepill:PA9",
+          "yellow"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lpc_bus_hub",
+    "title": "LPC1768 I2C hub + RS-232 log: TCA9548A with two BH1750 at the same address, a 5 V LCD 20x4 behind a BSS138 level shifter, MAX3232 to a PC",
+    "file": "lpc_bus_hub.c",
+    "board": "lpc1768",
+    "baud": "9600",
+    "circuit": {
+      "parts": [
+        {
+          "id": "ls1",
+          "type": "bss138",
+          "x": 180,
+          "y": -340,
+          "attrs": {}
+        },
+        {
+          "id": "mux1",
+          "type": "tca9548a",
+          "x": 620,
+          "y": -420,
+          "attrs": {
+            "pullups": "on"
+          }
+        },
+        {
+          "id": "bh1",
+          "type": "bh1750",
+          "x": 900,
+          "y": -300,
+          "attrs": {
+            "lux": "350"
+          }
+        },
+        {
+          "id": "bh2",
+          "type": "bh1750",
+          "x": 900,
+          "y": -40,
+          "attrs": {
+            "lux": "1200"
+          }
+        },
+        {
+          "id": "lcd1",
+          "type": "lcd2004i2c",
+          "x": -260,
+          "y": -1100,
+          "attrs": {
+            "i2c-address": "0x27",
+            "pullups": "on",
+            "contrast": "90"
+          }
+        },
+        {
+          "id": "psu1",
+          "type": "psu5",
+          "x": -60,
+          "y": -300,
+          "attrs": {}
+        },
+        {
+          "id": "rs1",
+          "type": "max3232",
+          "x": 160,
+          "y": 520,
+          "attrs": {
+            "pc": "on",
+            "baud": "9600",
+            "fmt": "8N1",
+            "eol": "crlf"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "ls1:LV1",
+          "lpc1768:P0.11",
+          "blue"
+        ],
+        [
+          "ls1:LV2",
+          "lpc1768:P0.10",
+          "purple"
+        ],
+        [
+          "ls1:LV",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "ls1:GND.2",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "ls1:HV",
+          "psu1:5V",
+          "red"
+        ],
+        [
+          "psu1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "ls1:HV1",
+          "lcd1:SCL",
+          "blue"
+        ],
+        [
+          "ls1:HV2",
+          "lcd1:SDA",
+          "purple"
+        ],
+        [
+          "lcd1:VCC",
+          "psu1:5V",
+          "red"
+        ],
+        [
+          "lcd1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "mux1:VIN",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "mux1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "mux1:SDA",
+          "lpc1768:P0.10",
+          "purple"
+        ],
+        [
+          "mux1:SCL",
+          "lpc1768:P0.11",
+          "blue"
+        ],
+        [
+          "bh1:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "bh1:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "bh1:SCL",
+          "mux1:SC0",
+          "blue"
+        ],
+        [
+          "bh1:SDA",
+          "mux1:SD0",
+          "purple"
+        ],
+        [
+          "bh2:VCC",
+          "lpc1768:3V3.1",
+          "red"
+        ],
+        [
+          "bh2:GND",
+          "lpc1768:GND.1",
+          "black"
+        ],
+        [
+          "bh2:SCL",
+          "mux1:SC1",
+          "blue"
+        ],
+        [
+          "bh2:SDA",
+          "mux1:SD1",
+          "purple"
+        ],
+        [
+          "rs1:VCC",
+          "lpc1768:3V3.3",
+          "red"
+        ],
+        [
+          "rs1:GND",
+          "lpc1768:GND.3",
+          "black"
+        ],
+        [
+          "rs1:TXD",
+          "lpc1768:P0.16",
+          "green"
+        ],
+        [
+          "rs1:RXD",
+          "lpc1768:P0.15",
+          "yellow"
+        ]
+      ]
+    }
   }
 ]

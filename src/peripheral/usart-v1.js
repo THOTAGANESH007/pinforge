@@ -19,10 +19,10 @@ function UsartV1(T,c){
  const fresh=()=>({brr:0,cr1:0,cr2:0,cr3:0,gtpr:0,tdr:-1,shift:false,tc:true,rdr:0,rxne:false,ore:false,pe:false,fe:false,idle:false,idleArm:false,lbd:false,cts:false,ctsLv:-1,rxGen:0,srRead:false,gen:0,rts:-1});
  T.us=c.base.map(fresh);
  T.usReset=k=>{const u=T.us[k];u.gen++;Object.assign(u,fresh(),{gen:u.gen})};
- const kOf=a=>c.base.indexOf(a&~0x3FF),name=k=>'USART'+(k+1);
+ const kOf=a=>c.base.indexOf(a&~0x3FF),name=k=>c.names?c.names[k]:'USART'+(k+1);
  const on=k=>c.on?c.on(k):true;
  const diag=(key,m)=>{if(T.diag)T.diag(key,m)};
- const bitCy=k=>{const u=T.us[k];return u.brr?u.brr*T.sysclk()/(c.pclk?c.pclk(k):T.sysclk()):0};
+ const bitCy=k=>{const u=T.us[k];if(!u.brr)return 0;const d=c.over8&&(u.cr1&0x8000)?((u.brr>>4)<<3)|(u.brr&7):u.brr;return d*T.sysclk()/(c.pclk?c.pclk(k):T.sysclk())};   // CR1.OVER8 (STM32F4): 8 samples per bit, BRR[2:0] is the fraction
  T.uartBit=k=>on(k)&&(T.us[k].cr1&0x2000)?bitCy(k):0;
  const wordBits=u=>(u.cr1&0x1000)?9:8,stopB=u=>[1,0.5,2,1.5][(u.cr2>>12)&3];
  const fmt=u=>({n:wordBits(u)-((u.cr1&0x400)?1:0),par:(u.cr1&0x400)?((u.cr1&0x200)?'O':'E'):'N',sb:stopB(u)});
@@ -33,7 +33,7 @@ function UsartV1(T,c){
  const send=k=>{const u=T.us[k];if(u.shift||u.tdr<0)return;if(ctsHigh(k))return;   // CTSE: the transmitter waits while CTS is high
   const f=fmt(u),ch=u.tdr&((1<<f.n)-1),bc=bitCy(k),fb=1+wordBits(u)+f.sb;u.tdr=-1;u.shift=true;u.tc=false;
   if(!c.txOk||c.txOk(k)){if(T.host.serial)T.host.serial(k,ch);if(T.host.uartTx)T.host.uartTx(k,ch,bc,f)}
-  else diag('ustx'+k,name(k)+' is transmitting but '+c.txName(k)+' is not set to an alternate-function output (MODE not 00, CNF 10: for example 0xB in its GPIO CRH/CRL nibble, with the port clock on): nothing appears on the pin.');
+  else diag('ustx'+k,c.txHint?c.txHint(k):name(k)+' is transmitting but '+c.txName(k)+' is not set to an alternate-function output (MODE not 00, CNF 10: for example 0xB in its GPIO CRH/CRL nibble, with the port clock on): nothing appears on the pin.');
   const g=u.gen;T.sched(T.cy+Math.max(1,Math.round(fb*bc)),()=>{if(u.gen!==g)return;u.shift=false;
    if((u.cr3&8)&&(u.cr1&0x2004)===0x2004)T.rxByte(k,ch);   // HDSEL: TX and RX are joined inside the chip, so the receiver hears every byte sent (RM0008 27.3.10)
    if(u.tdr<0)u.tc=true;send(k);T.level();if(T.dmaKick)T.dmaKick()})};
@@ -55,7 +55,7 @@ function UsartV1(T,c){
    u.rdr=w;u.rxne=true;u.pe=pe;u.fe=!!fe;u.idleArm=true}rtsOut(k);T.level();if(T.dmaKick)T.dmaKick()};
  const sr=u=>(u.cts?0x200:0)|(u.lbd?0x100:0)|(u.tdr<0?0x80:0)|(u.tc?0x40:0)|(u.rxne?0x20:0)|(u.idle?0x10:0)|(u.ore?8:0)|(u.fe?2:0)|(u.pe?1:0);
  T.usSr=k=>sr(T.us[k]);   // SR as the CPU would read it, without the read's side effect (the CPU Registers tab)
- const off=(k,how)=>diag('usclk'+k,name(k)+' was '+how+' while its clock is off: set '+(k==0?'RCC->APB2ENR bit 14 (USART1EN)':'RCC->APB1ENR bit '+(16+k)+' (USART'+(k+1)+'EN)')+' first. Until then it reads 0 and ignores writes.');
+ const off=(k,how)=>diag('usclk'+k,name(k)+' was '+how+' while its clock is off: set '+(c.clkMsg?c.clkMsg(k):k==0?'RCC->APB2ENR bit 14 (USART1EN)':'RCC->APB1ENR bit '+(16+k)+' (USART'+(k+1)+'EN)')+' first. Until then it reads 0 and ignores writes.');
  return{name:'usart',regions:c.base.map(b=>[b,b+0x400]),
   rd(a){const k=kOf(a),u=T.us[k],o=a&0x3FF;if(!on(k)){off(k,'read');return 0}
    if(T.peeking)return o==0?sr(u):o==4?u.rdr:o==8?u.brr:o==0xC?u.cr1:o==0x10?u.cr2:o==0x14?u.cr3:o==0x18?u.gtpr:0;
@@ -68,7 +68,7 @@ function UsartV1(T,c){
     u.tdr=v&0x1FF;if(u.srRead)u.tc=false;u.srRead=false;send(k);T.level();if(T.dmaKick)T.dmaKick();return}
    u.srRead=false;
    if(o==0){if(!(v&0x20))u.rxne=false;if(!(v&0x40))u.tc=false;if(!(v&0x100))u.lbd=false;if(!(v&0x200))u.cts=false;rtsOut(k);T.level()}
-   else if(o==8)u.brr=v&0xFFFF;else if(o==0xC){u.cr1=v&0x3FFF;if(v&1){const g=u.gen;T.sched(T.cy+Math.max(1,Math.round((2+wordBits(u))*bitCy(k))),()=>{if(u.gen===g)u.cr1&=~1})}T.level();if(T.dmaKick)T.dmaKick()}else if(o==0x10)u.cr2=v&0x7F6F;else if(o==0x14){u.cr3=v&0x7FF;u.ctsLv=-1;ctsSample();rtsOut(k);if(v&0x36)diag('usmode'+k,name(k)+': IrDA and smartcard modes (CR3 IREN / IRLP / NACK / SCEN) are stored but not simulated yet.');if(T.dmaKick)T.dmaKick()}else if(o==0x18)u.gtpr=v&0xFFFF},
+   else if(o==8)u.brr=v&0xFFFF;else if(o==0xC){u.cr1=v&(c.over8?0xBFFF:0x3FFF);if(v&1){const g=u.gen;T.sched(T.cy+Math.max(1,Math.round((2+wordBits(u))*bitCy(k))),()=>{if(u.gen===g)u.cr1&=~1})}T.level();if(T.dmaKick)T.dmaKick()}else if(o==0x10)u.cr2=v&0x7F6F;else if(o==0x14){u.cr3=v&(c.over8?0xFFF:0x7FF);u.ctsLv=-1;ctsSample();rtsOut(k);if(v&0x36)diag('usmode'+k,name(k)+': IrDA and smartcard modes (CR3 IREN / IRLP / NACK / SCEN) are stored but not simulated yet.');if(T.dmaKick)T.dmaKick()}else if(o==0x18)u.gtpr=v&0xFFFF},
   reset(){T.us.forEach((u,k)=>{u.gen++;Object.assign(u,fresh(),{gen:u.gen})})},
   level(){for(let i=0;i<T.us.length;i++){const u=T.us[i];if(!(u.cr1&0x2000))continue;
    if(((u.cr1&0x20)&&(u.rxne||u.ore))||((u.cr1&0x80)&&u.tdr<0)||((u.cr1&0x40)&&u.tc)||((u.cr1&0x100)&&u.pe)||((u.cr1&0x10)&&u.idle)||((u.cr2&0x40)&&u.lbd)||((u.cr3&0x400)&&u.cts)||((u.cr3&1)&&(u.cr3&0x40)&&(u.fe||u.ore)))T.irq(c.irq[i])}}}}

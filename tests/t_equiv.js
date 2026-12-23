@@ -59,7 +59,7 @@ function lock(name,bin,steps){const a=mk(REF),b=mk(NEW);for(const x of[a,b]){x.M
  return {ok:1,log:a.log.length,cy:a.M.cy}}
 let bins=[];const out=path.join(__dirname,'fw/out');
 const bpSrc=new Set(fs.readdirSync(path.join(__dirname,'fw/bp')).map(f=>f.replace(/\.c$/,'.bin')));   // the new Blue Pill chip tests need the new peripherals
-if(fs.existsSync(out))for(const f of fs.readdirSync(out))if(f.endsWith('.bin')&&!bpSrc.has(f)){const b=fs.readFileSync(path.join(out,f));if(b.length>=4&&(b.readUInt32LE(0)>>>24)===0x20)bins.push([f,b])}   // STM32F103 images only (initial SP in 0x2000_0000 SRAM)
+if(fs.existsSync(out))for(const f of fs.readdirSync(out))if(f.endsWith('.bin')&&!bpSrc.has(f)&&!/^(f4|m4)_/.test(f)){const b=fs.readFileSync(path.join(out,f));if(b.length>=4&&(b.readUInt32LE(0)>>>24)===0x20)bins.push([f,b])}   // STM32F103 images only (initial SP in 0x2000_0000 SRAM; f4_ / m4_ are Cortex-M4 / STM32F411 images: tests/t_m4core.js, tests/t_f411.js)
 const exs=JSON.parse(html.match(/^const EXS=(\[.*\]);$/m)[1]);for(const e of exs.filter(e=>!e.board))bins.push(['ex:'+e.id,Buffer.from(e.b64,'base64')]);
 let fail=0;for(const[n,bin]of bins){const r=lock(n,bin,300000);if(r.ok)console.log('PASS '+n+' ('+r.cy+' cycles, '+r.log+' host events identical)');else{fail++;console.log('FAIL '+r)}}
 console.log(fail?'FAIL equivalence':'PASS all '+bins.length+' firmware images behave identically on the old and the new emulator');process.exit(fail?1:0)

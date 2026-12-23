@@ -12,7 +12,7 @@ function WdgF1(T,c){
  const freshW=()=>Object.assign(W,{cr:0x7F,cfr:0x7F,ewif:0,acc:0,lastCy:T.cy,gen:0});
  freshI();freshW();
  const diag=(k,m,n)=>{if(T.diag)T.diag(k,m,n)};
- const LSI=40000,lsiCy=n=>Math.max(1,Math.round(n/LSI*T.sysclk()));
+ const LSI=c.lsi||40000,lsiCy=n=>Math.max(1,Math.round(n/LSI*T.sysclk()));
  T.lsiBusy=()=>!!I.on;
  // ---- IWDG: the reset comes at a known time; one scheduled event, re-planned at every reload / clock change
  const div=()=>4<<Math.min(6,I.pr);

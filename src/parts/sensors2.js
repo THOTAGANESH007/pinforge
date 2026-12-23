@@ -742,10 +742,10 @@ regSpi('rc522',{name:'RC522 RFID reader',vmin:2.5,vmax:3.6,vabs:4.0,drives:1,gro
 // The UART whose RX pin is on the net of node: Blue Pill USART1-3 (AFIO remap aware), LPC1768 UART0-3 (any of their RXD pins; ok = the pin is switched to RXD in PINSEL)
 const LPC_URX=[[[0,3,1]],[[0,16,1],[2,1,2]],[[0,11,1],[2,9,2]],[[0,1,2],[0,26,3],[4,29,3]]];
 function uartRxAt(node){if(!M||!BRD)return null;const f=netf(),r=f(node);
- if(BRD.id==='lpc1768'){for(let k=0;k<4;k++)for(const [pp,i,fn] of LPC_URX[k]){const n=BRD.pn(pp,i);if(f(BID+':'+n)===r)return{k,pin:n,ok:M.pinFn?M.pinFn(pp,i)===fn:true,fn}}return null}
- for(let k=0;k<3;k++){const q=M.pinsOf?M.pinsOf('usart'+(k+1)).rx:null;if(!q)continue;const n=BRD.pn(q[0],q[1]);if(f(BID+':'+n)===r)return{k,pin:n,ok:true}}return null}
+ if(BRD.id==='lpc1768'){for(let k=0;k<4;k++)for(const [pp,i,fn] of LPC_URX[k]){const n=BRD.pn(pp,i);if(sigSame(f,f(BID+':'+n),r))return{k,pin:n,ok:M.pinFn?M.pinFn(pp,i)===fn:true,fn}}return null}
+ for(let k=0;k<3;k++){const q=M.pinsOf?M.pinsOf('usart'+(k+1)).rx:null;if(!q)continue;const n=BRD.pn(q[0],q[1]);if(sigSame(f,f(BID+':'+n),r))return{k,pin:n,ok:true}}return null}   // sigSame: also through a level shifter
 // which board pin (if any) a part pin is wired to
-const brdPinAt=node=>{const f=netf(),r=f(node);for(const b of BN)if(f(BID+':'+b.id)===r&&!/^(GND|3V3|5V)/.test(b.id))return b.id;return null};
+const brdPinAt=node=>{const f=netf(),r=f(node);for(const b of BN)if(!/^(GND|3V3|5V)/.test(b.id)&&sigSame(f,f(BID+':'+b.id),r))return b.id;return null};
 // send bytes (8N1 at baud) from part pin 'pin' starting now: the UART on that net receives them (garbled, as a real receiver would, when its rate or format differ),
 // and the logic analyzer shows the frames on the board pin
 function partSerial(p,st,pin,bytes,baud,fmt){if(!M||!bytes.length)return;const nm=p.id+' ('+I2CD[p.type].name+')',node=p.id+':'+pin,u=uartRxAt(node),bp=brdPinAt(node),mf=fmtOf(fmt||'8N1');
@@ -828,7 +828,7 @@ regSensor('neom8n',{name:'NEO-M8N GPS',vmin:3.0,vmax:5.5,vabs:6.5,vhigh:3.3,evt:
 // ---------- what the chip sends on a UART reaches the parts listening on its TX pin (a module's RX line): each part samples the line at its own baud rate
 // and format, like a real receiver, so a wrong rate gives wrong characters. Parts declare serIn(p,st,byte,error), serBaud(p,st), serFmt(p,st), serOn(p,st), serPin.
 function partUartTx(k,c,t,bit,fmt){const n=(UTX||[])[k];if(!n||!M)return;const f=netf(),r=f(BID+':'+n);
- for(const p of parts){const d=I2CD[p.type];if(!d||!d.serIn||f(p.id+':'+(d.serPin||'RXD'))!==r)continue;const st=devOf(p);if(d.serOn&&!d.serOn(p,st))continue;
+ for(const p of parts){const d=I2CD[p.type];if(!d||!d.serIn||!sigSame(f,r,f(p.id+':'+(d.serPin||'RXD'))))continue;const st=devOf(p);if(d.serOn&&!d.serOn(p,st))continue;
   const want=d.serBaud(p,st),wf=fmtOf(d.serFmt?d.serFmt(p,st):'8N1'),ff=fmtOf(fmt),len=fBits(ff)*bit,R=st.urx||(st.urx={fr:[],pos:0}),nm=p.id+' ('+d.name+')';
   if(!baudOk(1/bit,want))swarn(st,'ub'+want,nm+': '+uartName(k)+' sends at '+Math.round(1/bit)+' baud but the module listens at '+want+' baud, so it receives wrong characters. Set '+uartName(k)+' to '+want+' baud.');
   else if(!sameFmt(ff,wf))swarn(st,'uf',nm+': '+uartName(k)+' sends '+fmtName(ff)+' frames but the module expects '+fmtName(wf)+'.');

@@ -1,9 +1,10 @@
 // The debugger's Thumb-2 disassembler (src/ui/disasm.js) against GNU objdump: every instruction of the given ELF files must read the same.
 // node tests/t_disasm.js [elf ...]   (default: every program in tests/fw/out, plus the example programs compiled at -O0, -Os and -O2 if
 // PF_DIS_CORPUS names a folder of .elf files; and fw/dis/isa.S, every instruction form)
+// Cortex-M4 images (fw/out/f4_*, m4_*) are left out: FP / DSP disassembly comes with the NUCLEO-F411RE debugger work.
 const fs=require('fs'),path=require('path'),cp=require('child_process'),DIS=require('../src/ui/disasm.js');
 let files=process.argv.slice(2);
-if(!files.length){files=fs.readdirSync(path.join(__dirname,'fw/out')).filter(f=>f.endsWith('.elf')).map(f=>path.join(__dirname,'fw/out',f));
+if(!files.length){files=fs.readdirSync(path.join(__dirname,'fw/out')).filter(f=>f.endsWith('.elf')&&!/^(f4|m4)_/.test(f)).map(f=>path.join(__dirname,'fw/out',f));
  // plus fw/dis/isa.S: one of every Cortex-M3 instruction form, assembled here
  const isa=path.join(require('os').tmpdir(),'pf_dis_isa.elf');cp.execSync('arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -nostdlib -Ttext=0x08000000 -o '+JSON.stringify(isa)+' '+JSON.stringify(path.join(__dirname,'fw/dis/isa.S')));if(!files.includes(isa))files.push(isa);
  if(process.env.PF_DIS_CORPUS)files=files.concat(fs.readdirSync(process.env.PF_DIS_CORPUS).filter(f=>f.endsWith('.elf')).map(f=>path.join(process.env.PF_DIS_CORPUS,f)))}

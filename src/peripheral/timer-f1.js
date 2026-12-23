@@ -18,10 +18,11 @@
    lazily to T.cy (sync), so CNT reads and captures are exact to the cycle. */
 function TimerF1(T,c){
  const U=c.units,N=U.length;
- const fresh=u=>({nextCy:Infinity,dbi:0,cr1:0,cr2:0,smcr:0,dier:0,sr:0,ccmr:[0,0],ccer:0,cnt:0,psc:0,pscA:0,arr:0xFFFF,arrA:0xFFFF,rcr:0,rcrA:0,rep:0,ccr:[0,0,0,0],ccrA:[0,0,0,0],
+ const fresh=u=>({w:u.w32?0xFFFFFFFF:0xFFFF,nextCy:Infinity,dbi:0,cr1:0,cr2:0,smcr:0,dier:0,sr:0,ccmr:[0,0],ccer:0,cnt:0,psc:0,pscA:0,arr:u.w32?0xFFFFFFFF:0xFFFF,arrA:u.w32?0xFFFFFFFF:0xFFFF,rcr:0,rcrA:0,rep:0,ccr:[0,0,0,0],ccrA:[0,0,0,0],
   bdtr:0,dcr:0,dmar:0,pc:0,down:0,ref:[0,0,0,0],icn:[0,0,0,0],ti:[0,0,0,0],raw:[-1,-1,-1,-1],flt:[null,null,null,null],trgi:0,gate:1,etr:-1,etrn:0,lastCy:T.cy,r:1,
   ccerA:0,ccmrA:[0,0],brk:0,trgo:0});
  const tm=U.map(fresh);T.tims=tm;
+ const cw=(t,x)=>t.w===0xFFFF?x&0xFFFF:x>>>0;   // the counter's width: 16 bits, or 32 (TIM2 and TIM5 of the STM32F4: unit.w32)
  const idx=n=>U.findIndex(u=>u.name==n);
  const on=k=>T.clkOn(U[k].apb,U[k].bit);
  const diag=(k,m,n)=>{if(T.diag)T.diag(k,m,n)};
@@ -89,17 +90,17 @@ function TimerF1(T,c){
   const m=ocm(t,ch);if(m==1)setRef(k,ch,1);else if(m==2)setRef(k,ch,0);else if(m==3)setRef(k,ch,t.ref[ch]^1)};
  // one counter step (CK_CNT): returns after flags / outputs are updated
  const step1=k=>{const t=tm[k],c3=cms(t);let ev=null;
-  if(c3){if(!t.down){t.cnt=(t.cnt+1)&0xFFFF;if(t.cnt>=t.arrA){t.cnt=t.arrA;t.down=1;ev='ovf'}}else{t.cnt=(t.cnt-1)&0xFFFF;if(t.cnt==0||t.cnt==0xFFFF){t.cnt=0;t.down=0;ev='ovf'}}}
-  else if(!(t.cr1&0x10)){if(t.cnt==t.arrA){t.cnt=0;ev='ovf'}else t.cnt=(t.cnt+1)&0xFFFF}
-  else{if(t.cnt==0){t.cnt=t.arrA;ev='ovf'}else t.cnt=(t.cnt-1)&0xFFFF}
+  if(c3){if(!t.down){t.cnt=cw(t,t.cnt+1);if(t.cnt>=t.arrA){t.cnt=t.arrA;t.down=1;ev='ovf'}}else{t.cnt=cw(t,t.cnt-1);if(t.cnt==0||t.cnt==t.w){t.cnt=0;t.down=0;ev='ovf'}}}
+  else if(!(t.cr1&0x10)){if(t.cnt==t.arrA){t.cnt=0;ev='ovf'}else t.cnt=cw(t,t.cnt+1)}
+  else{if(t.cnt==0){t.cnt=t.arrA;ev='ovf'}else t.cnt=cw(t,t.cnt-1)}
   if(ev){if(U[k].adv){if(t.rep>0){t.rep--;ev=null}else t.rep=t.rcrA}if(ev){uev(k,'ovf');if(!c3&&(t.cr1&0x10))t.cnt=t.arrA}}
   for(let ch=0;ch<4;ch++)if(ccs(t,ch)==0){if(t.cnt===t.ccrA[ch])match(k,ch);const m=ocm(t,ch);if(m==6||m==7)setRef(k,ch,pwmRef(t,ch,t.cnt,c3?t.down:(t.cr1>>4)&1))}};
  // distance (counter steps) to the next step where anything can happen: a compare value or the end of the count
- const nextEv=t=>{const c3=cms(t),dn=c3?t.down:(t.cr1>>4)&1;let d=dn?t.cnt+1:(t.cnt<=t.arrA?t.arrA-t.cnt+1:0x10000-t.cnt+t.arrA+1);
+ const nextEv=t=>{const c3=cms(t),dn=c3?t.down:(t.cr1>>4)&1;let d=dn?t.cnt+1:(t.cnt<=t.arrA?t.arrA-t.cnt+1:t.w+1-t.cnt+t.arrA+1);
   if(c3)d=dn?t.cnt:Math.max(1,t.arrA-t.cnt);
-  for(let ch=0;ch<4;ch++)if(ccs(t,ch)==0){const cv=t.ccrA[ch];let e=dn?t.cnt-cv:cv-t.cnt;if(e<=0)e+=0x10000;if(e<d)d=e}return Math.max(1,d)};
- const advance=(k,n,at)=>{const t=tm[k];let m=0;while(n>0){const d=nextEv(t);if(d>n){const c3=cms(t),dn=c3?t.down:(t.cr1>>4)&1;t.cnt=dn?(t.cnt-n)&0xFFFF:(t.cnt+n)&0xFFFF;return}
-   if(d>1){const c3=cms(t),dn=c3?t.down:(t.cr1>>4)&1;t.cnt=dn?(t.cnt-(d-1))&0xFFFF:(t.cnt+(d-1))&0xFFFF}m+=d;evCy=at?at(m):null;step1(k);evCy=null;n-=d;if(!(t.cr1&1))return}};
+  for(let ch=0;ch<4;ch++)if(ccs(t,ch)==0){const cv=t.ccrA[ch];let e=dn?t.cnt-cv:cv-t.cnt;if(e<=0)e+=t.w+1;if(e<d)d=e}return Math.max(1,d)};
+ const advance=(k,n,at)=>{const t=tm[k];let m=0;while(n>0){const d=nextEv(t);if(d>n){const c3=cms(t),dn=c3?t.down:(t.cr1>>4)&1;t.cnt=cw(t,dn?t.cnt-n:t.cnt+n);return}
+   if(d>1){const c3=cms(t),dn=c3?t.down:(t.cr1>>4)&1;t.cnt=cw(t,dn?t.cnt-(d-1):t.cnt+(d-1))}m+=d;evCy=at?at(m):null;step1(k);evCy=null;n-=d;if(!(t.cr1&1))return}};
  // prescaled clock: n CK_PSC edges
  const psclk=(k,n,c0)=>{const t=tm[k],pc0=t.pc,d=t.pscA+1,r=t.r;t.pc+=n;if(t.pc>=d){const c=Math.floor(t.pc/d);t.pc-=c*d;advance(k,c,c0==null?null:m=>Math.ceil(c0+(d*m-pc0)/r-1e-9))}};
  const internal=t=>{const s=sms(t);return !(t.smcr&0x4000)&&(s==0||s==4||s==5||s==6)};
@@ -199,12 +200,12 @@ function TimerF1(T,c){
     if(v&0x40){t.sr|=0x40;tdma(k)}if(adv&&(v&0x20))com(k);if(adv&&(v&0x80)){t.sr|=0x80;brk(k)}T.level();return}
    if(o==0x18||o==0x1C){wrCcmr(k,(o-0x18)>>2,v);primeTi(k);return}
    if(o==0x20){t.ccer=v&(adv?0xBFFF:0x3333);for(let ch=0;ch<4;ch++){const m=ocm(t,ch);if(m==6||m==7)setRef(k,ch,pwmRef(t,ch,t.cnt,cms(t)?t.down:(t.cr1>>4)&1))}outAll(k);t.raw=[-1,-1,-1,-1];primeTi(k);return}
-   if(o==0x24){t.cnt=v&0xFFFF;for(let ch=0;ch<4;ch++){const m=ocm(t,ch);if(m==6||m==7)setRef(k,ch,pwmRef(t,ch,t.cnt,cms(t)?t.down:(t.cr1>>4)&1))}return}
-   if((o==0x28||o==0x2C||(o>=0x34&&o<=0x40))&&v>0xFFFF&&n==4)diag('tim16'+k+'_'+o,U[k].name+'_'+(o==0x28?'PSC':o==0x2C?'ARR':'CCR'+((o-0x30)>>2))+' is 16 bits wide (0 to 65535): '+v+' was cut to '+(v&0xFFFF)+'. Split the division between PSC and ARR, for example PSC + 1 = 7200 and ARR + 1 = 5000 for 0.5 s at 72 MHz.');
+   if(o==0x24){t.cnt=cw(t,v);for(let ch=0;ch<4;ch++){const m=ocm(t,ch);if(m==6||m==7)setRef(k,ch,pwmRef(t,ch,t.cnt,cms(t)?t.down:(t.cr1>>4)&1))}return}
+   if((o==0x28||((o==0x2C||(o>=0x34&&o<=0x40))&&t.w==0xFFFF))&&v>0xFFFF&&n==4)diag('tim16'+k+'_'+o,U[k].name+'_'+(o==0x28?'PSC':o==0x2C?'ARR':'CCR'+((o-0x30)>>2))+' is 16 bits wide (0 to 65535): '+v+' was cut to '+(v&0xFFFF)+'. Split the division between PSC and ARR, for example PSC + 1 = 7200 and ARR + 1 = 5000 for 0.5 s at 72 MHz.');
    if(o==0x28){t.psc=v&0xFFFF;return}
-   if(o==0x2C){t.arr=v&0xFFFF;if(!(t.cr1&0x80))t.arrA=t.arr;duties(k);return}
+   if(o==0x2C){t.arr=cw(t,v);if(!(t.cr1&0x80))t.arrA=t.arr;duties(k);return}
    if(o==0x30){if(adv)t.rcr=v&0xFF;return}
-   if(o>=0x34&&o<=0x40){const ch=(o-0x34)>>2;if(ccs(t,ch))return;t.ccr[ch]=v&0xFFFF;if(!((t.ccmr[ch>>1]>>((ch&1)*8+3))&1))t.ccrA[ch]=t.ccr[ch];
+   if(o>=0x34&&o<=0x40){const ch=(o-0x34)>>2;if(ccs(t,ch))return;t.ccr[ch]=cw(t,v);if(!((t.ccmr[ch>>1]>>((ch&1)*8+3))&1))t.ccrA[ch]=t.ccr[ch];
     const m=ocm(t,ch);if((m==6||m==7)&&!((t.ccmr[ch>>1]>>((ch&1)*8+3))&1))setRef(k,ch,pwmRef(t,ch,t.cnt,cms(t)?t.down:(t.cr1>>4)&1));duties(k);return}
    if(o==0x44){if(adv){const lock=(t.bdtr>>8)&3;if(lock==3)return;t.bdtr=v&0xFFFF;if(bkActive(k)){t.bdtr&=~0x8000;t.sr|=0x80;T.level()}outAll(k,true)}return}
    if(o==0x48){t.dcr=v&0x1F1F;return}

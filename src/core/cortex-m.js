@@ -25,7 +25,9 @@
      periphRanges                   optional extra peripheral windows below 0x40000000 [[lo,hi]] (e.g. LPC1768 GPIO at 0x2009C000)
      prioBits                       implemented NVIC priority bits (default 4; LPC1768 has 5)
      irqCount                       number of interrupt lines (ICTR; LPC1768 35)
-     cpuid                          value of the CPUID register (its variant field also sets the CCR.STKALIGN reset value: r2 parts reset it to 1)
+     cpuid                          value of the CPUID register (its variant field also sets the CCR.STKALIGN reset value: r2 parts reset it to 1).
+                                    A Cortex-M4 part number (0x410FC241) gives the DSP extension (src/core/dsp.js) and the FPv4-SP floating-point
+                                    unit (src/core/fpv4.js; fpu: false for a Cortex-M4 without it)
      periphBusErr                   optional: an access to the peripheral space that no module answers is a bus error (default: reads 0)
      unmodelled                     optional [[lo, hi, name]]: peripherals that exist on the chip but are not simulated (reported once)
 
@@ -35,7 +37,8 @@
    ============================================================================================ */
 function CortexM(host,cfg){
  const T=this;T.host=host||{};T.cfg=cfg;
- T.r=new Int32Array(16);T.N=T.Z=T.C=T.V=T.Q=0;T.it=0;T.ipsr=0;T.primask=0;T.cy=0;T.halted=null;
+ const CPUID=(cfg.cpuid||0x411FC231)>>>0,M4=((CPUID>>>4)&0xFFF)==0xC24,CORE=M4?'Cortex-M4':'Cortex-M3';T.m4=M4;T.coreName=CORE;
+ T.r=new Int32Array(16);T.N=T.Z=T.C=T.V=T.Q=0;T.GE=0;T.it=0;T.ipsr=0;T.primask=0;T.cy=0;T.halted=null;
  const FB=cfg.flashBase>>>0,FS=cfg.flashSize,AL=cfg.flashAlias==null?-1:cfg.flashAlias>>>0,RB=cfg.ramBase>>>0,RS=cfg.ramSize;
  T.flash=new Uint8Array(FS);T.ram=new Uint8Array(RS);
  T.banks=(cfg.ramBanks||[]).map(b=>({base:b.base>>>0,size:b.size,data:new Uint8Array(b.size)}));
@@ -43,8 +46,9 @@ function CortexM(host,cfg){
  T.pend=[];T.nvEn=[0,0,0];T.nvPend=[0,0,0];T.ipr=new Uint8Array(96);T.shp=new Uint8Array(12);T.act=[];
  // banked stack pointers and special registers (r13 is the stack pointer in use: PSP in thread mode with CONTROL.SPSEL = 1, otherwise MSP)
  T.msp=0;T.psp=0;T.control=0;T.basepri=0;T.faultmask=0;T.tbit=1;T.excl=null;T.event=0;T.sleeping=null;T.locked=false;T.lp=null;T.inExec=false;
- const STKRESET=(((cfg.cpuid||0x411FC231)>>>20)&15)>=2?0x200:0;   // CCR.STKALIGN resets to 1 on Cortex-M3 r2p0 and later, 0 on r1
+ const STKRESET=M4||((CPUID>>>20)&15)>=2?0x200:0;   // CCR.STKALIGN resets to 1 on the Cortex-M4 and the Cortex-M3 r2p0 and later, 0 on r1
  T.scb={vtor:0,prigroup:0,scr:0,ccr:STKRESET,shcsr:0,cfsr:0,hfsr:0,dfsr:0,mmfar:0,bfar:0,afsr:0};
+ T.fpu=M4&&cfg.fpu!==false?FPv4(T):null;const FPU=!!T.fpu,DSP=M4?CmDSP(T):null;   // Cortex-M4: the FPU (CPACR, FPCCR...) and the DSP instructions
  T.st={ctrl:0,load:0,val:0,flag:0,acc:0};
  T.dwt={demcr:0,ctrl:0,val:0,base:0,run:false};T.itm={ter:0,tpr:0,tcr:0};T.onItm=null;
  T.evq=[];T.sched=function(at,f,ext){const q=T.evq;let i=q.length;while(i>0&&q[i-1].at>at)i--;q.splice(i,0,{at,f,ext:!!ext})};
@@ -63,7 +67,7 @@ function CortexM(host,cfg){
  T.ramZero=!!cfg.ramZero;
  const ramNoise=(a,seed)=>{if(T.ramZero){a.fill(0);return}let s=(seed>>>0)||1;for(let i=0;i<a.length;i+=4){s^=s<<13;s^=s>>>17;s^=s<<5;a[i]=s;a[i+1]=s>>>8;a[i+2]=s>>>16;a[i+3]=s>>>24}};
  T.reset=function(kind){kind=kind||'por';const por=kind=='por';T.resetKind=kind;T.resetReq=null;
-  T.r.fill(0);T.N=T.Z=T.C=T.V=T.Q=0;T.it=0;T.ipsr=0;T.primask=0;T.halted=null;T.lastFault=null;if(por)T.cy=0;T.pend=[];T.act=[];T.ipr.fill(0);T.shp.fill(0);
+  T.r.fill(0);T.N=T.Z=T.C=T.V=T.Q=0;T.GE=0;T.it=0;if(T.fpu)T.fpu.reset();T.ipsr=0;T.primask=0;T.halted=null;T.lastFault=null;if(por)T.cy=0;T.pend=[];T.act=[];T.ipr.fill(0);T.shp.fill(0);
   T.control=0;T.basepri=0;T.faultmask=0;T.excl=null;T.event=0;T.sleeping=null;T.locked=false;T.lp=null;T.inExec=false;T.pendImp=false;
   T.scb={vtor:0,prigroup:0,scr:0,ccr:STKRESET,shcsr:0,cfsr:0,hfsr:0,dfsr:0,mmfar:0,bfar:0,afsr:0};
   T.msp=(T.rd32(FB)&~3)|0;T.psp=0;T.r[13]=T.msp;const rv=T.rd32(FB+4);T.r[15]=rv&~1;T.tbit=rv&1;T.r[14]=-1;
@@ -187,7 +191,7 @@ T.rdQ=a=>{T.quiet=true;T.qerr=false;let v=0;try{v=T.rd(a,4)}finally{T.quiet=fals
   const B=T.scb;
   if(a>=0xE000ED28&&a<0xE000ED2C)return(B.cfsr>>>(8*(a-0xE000ED28)))>>>0&(n==1?0xFF:n==2?0xFFFF:0xFFFFFFFF);   // CFSR, or MMFSR / BFSR / UFSR as bytes
   switch(a){
-   case 0xE000ED00:return T.cfg.cpuid||0x411FC231;
+   case 0xE000ED00:return CPUID;
    case 0xE000ED04:{const b=T.best(true),pend=e=>T.pend.includes(e);let isr=0;for(let w=0;w<3;w++)if(T.nvPend[w])isr=1;
     return((pend(2)?1<<31:0)|(pend(14)?1<<28:0)|(pend(15)?1<<26:0)|(isr<<22)|((b?b[0]:0)<<12)|((T.act.length<=1)?1<<11:0)|T.ipsr)>>>0}
    case 0xE000ED08:return B.vtor;
@@ -198,6 +202,9 @@ T.rdQ=a=>{T.quiet=true;T.qerr=false;let v=0;try{v=T.rd(a,4)}finally{T.quiet=fals
    case 0xE000EDFC:return T.dwt.demcr;
    case 0xE000ED2C:return B.hfsr;case 0xE000ED30:return B.dfsr;case 0xE000ED34:return B.mmfar;case 0xE000ED38:return B.bfar;case 0xE000ED3C:return B.afsr;
   }
+  if(FPU){const U=T.fpu;switch(a){case 0xE000ED88:return U.cpacr;case 0xE000EF34:return U.fpccr;case 0xE000EF38:return U.fpcar;case 0xE000EF3C:return U.fpdscr;
+   case 0xE000EF40:return 0x10110021;case 0xE000EF44:return 0x11000011}}   // MVFR0 / MVFR1: FPv4-SP (Cortex-M4 TRM)
+  if(M4){const ID4={0xE000ED64:0x02112000,0xE000ED68:0x21232231};if(a in ID4)return ID4[a]}   // ID_ISAR1 / ID_ISAR2 of the Cortex-M4 (the DSP instructions)
   // ID registers (Cortex-M3 Technical Reference Manual; board-check lines R15-R27 compare them with a real chip)
   const ID={0xE000ED40:0x30,0xE000ED44:0x200,0xE000ED48:0x100000,0xE000ED4C:0,0xE000ED50:0x00100030,0xE000ED54:0,0xE000ED58:0x01000000,0xE000ED5C:0,
    0xE000ED60:0x01141110,0xE000ED64:0x02111000,0xE000ED68:0x21112231,0xE000ED6C:0x01111110,0xE000ED70:0x01310132};
@@ -223,6 +230,10 @@ T.rdQ=a=>{T.quiet=true;T.qerr=false;let v=0;try{v=T.rd(a,4)}finally{T.quiet=fals
     if(v&3&&T.diag)T.diag('aircrdbg','SCB->AIRCR VECTRESET / VECTCLRACTIVE are for a debugger only (the Cortex-M3 manual: UNPREDICTABLE otherwise): ignored. Use SYSRESETREQ (bit 2), as NVIC_SystemReset() does.');return;
    case 0xE000ED10:B.scr=v&0x16;return;
    case 0xE000ED14:B.ccr=v&0x31B;return;
+   case 0xE000ED88:if(FPU)T.fpu.cpacr=(v&0x00F00000)>>>0;return;
+   case 0xE000EF34:if(FPU)T.fpu.fpccr=(v&0xC000017B)>>>0;return;
+   case 0xE000EF38:if(FPU)T.fpu.fpcar=(v&~7)>>>0;return;
+   case 0xE000EF3C:if(FPU)T.fpu.fpdscr=(v&0x07C00000)>>>0;return;
    case 0xE000ED24:B.shcsr=(B.shcsr&~0x70000)|(v&0x70000);return;
    case 0xE000ED2C:B.hfsr&=~v;return;case 0xE000ED30:B.dfsr&=~v;return;case 0xE000ED34:B.mmfar=v>>>0;return;case 0xE000ED38:B.bfar=v>>>0;return;case 0xE000ED3C:B.afsr&=~v;return;
   }};
@@ -253,8 +264,8 @@ T.rdQ=a=>{T.quiet=true;T.qerr=false;let v=0;try{v=T.rd(a,4)}finally{T.quiet=fals
    while(n>0){if(s.val==0){if(s.load==0)break;s.val=s.load;n--;continue}const k=n<s.val?n:s.val;s.val-=k;n-=k;if(s.val==0){s.flag=1;if(s.ctrl&2)T.raise(15)}}}}
   for(const f of T.tickers)f(c)};
  // ---- exceptions
-T.xpsr=()=>((T.N<<31)|(T.Z<<30)|(T.C<<29)|(T.V<<28)|(T.Q<<27)|(T.tbit<<24)|((T.it&3)<<25)|((T.it>>2)<<10)|T.ipsr)>>>0;
-T.setx=function(x){T.N=x>>>31;T.Z=(x>>>30)&1;T.C=(x>>>29)&1;T.V=(x>>>28)&1;T.Q=(x>>>27)&1;T.it=((x>>>25)&3)|(((x>>>10)&0x3F)<<2);T.ipsr=x&0x1FF;T.tbit=(x>>>24)&1};
+T.xpsr=()=>((T.N<<31)|(T.Z<<30)|(T.C<<29)|(T.V<<28)|(T.Q<<27)|(T.tbit<<24)|(T.GE<<16)|((T.it&3)<<25)|((T.it>>2)<<10)|T.ipsr)>>>0;
+T.setx=function(x){T.N=x>>>31;T.Z=(x>>>30)&1;T.C=(x>>>29)&1;T.V=(x>>>28)&1;T.Q=(x>>>27)&1;if(DSP)T.GE=(x>>>16)&15;T.it=((x>>>25)&3)|(((x>>>10)&0x3F)<<2);T.ipsr=x&0x1FF;T.tbit=(x>>>24)&1};
 // ---- stack pointers
 const useP=()=>T.ipsr==0&&(T.control&2)!=0;
 T.spOut=()=>{if(useP())T.psp=T.r[13];else T.msp=T.r[13]};
@@ -265,23 +276,32 @@ T.setSP=(w,v)=>{T.spOut();if(w)T.psp=(v&~3)|0;else T.msp=(v&~3)|0;T.spIn()};
 const lockup=why=>{T.locked=true;T.r[15]=-2;if(T.diag)T.diag('lockup','The core locked up: '+why+'. On a Cortex-M3 it stops executing until a reset (the watchdog, if it runs, resets the chip).')};
 T.enter=function(exc,ret){if(ret===undefined)ret=T.r[15];
  const thread=T.ipsr==0,psp=useP(),B=T.scb;let sp=T.r[13]>>>0;
- const pad=(B.ccr&0x200)&&(sp&4)?1:0,fp=((sp-32)&~(pad?4:0))>>>0;   // CCR.STKALIGN: the frame starts on an 8-byte boundary, xPSR bit 9 records the padding
+ // CONTROL.FPCA (the code uses the FPU): the extended frame, S0-S15 and FPSCR after the 8 words, 0x68 bytes, always 8-byte aligned
+ const ext=FPU&&(T.control&4)?1:0,fsz=ext?0x68:0x20;
+ const pad=((B.ccr&0x200)||ext)&&(sp&4)?1:0,fp=((sp-fsz)&~(pad?4:0))>>>0;   // CCR.STKALIGN: the frame starts on an 8-byte boundary, xPSR bit 9 records the padding
  const f=[T.r[0],T.r[1],T.r[2],T.r[3],T.r[12],T.r[14],ret,(T.xpsr()&~0x200)|(pad<<9)];let stkerr=false;
  for(let i=0;i<8;i++)if(!T.wrQ(fp+i*4,f[i]))stkerr=true;
+ if(ext){const U=T.fpu;
+  if(!(U.fpccr&0x40000000)){for(let i=0;i<16;i++)if(!T.wrQ(fp+32+i*4,U.S[i]))stkerr=true;if(!T.wrQ(fp+96,U.fpscr))stkerr=true}   // FPCCR.LSPEN = 0: saved now
+  else{const ep=T.execPrio(),rdy=(e,bit)=>(B.shcsr&(1<<bit))&&ep>T.grp(T.prio(e))?1:0;U.fpcar=(fp+32)>>>0;   // FPCCR: LSPACT, USER, THREAD, HFRDY, MMRDY, BFRDY (UpdateFPCCR)
+   U.fpccr=((U.fpccr&~0x17B)|1|(thread&&(T.control&1)?2:0)|(thread?8:0)|(ep>-1?16:0)|(rdy(4,16)<<5)|(rdy(5,17)<<6))>>>0}}   // lazy: space reserved, saved by the handler's first FP instruction (FPCCR.LSPACT)
  T.r[13]=fp|0;T.spOut();
- T.r[14]=thread?(psp?-3:-7):-15;   // EXC_RETURN 0xFFFFFFFD / 0xFFFFFFF9 / 0xFFFFFFF1
- T.ipsr=exc;T.control&=~2;T.spIn();T.act.push(exc);unpend(exc);T.it=0;T.excl=null;
+ T.r[14]=(thread?(psp?-3:-7):-15)-(ext?16:0);   // EXC_RETURN 0xFFFFFFFD / 0xFFFFFFF9 / 0xFFFFFFF1 (bit 4 clear: 0xFFFFFFED / E9 / E1 with the extended frame)
+ T.ipsr=exc;T.control&=~6;T.spIn();T.act.push(exc);unpend(exc);T.it=0;T.excl=null;
  const v=T.rdQ((B.vtor+exc*4)>>>0);
  if(T.qerr){if(exc==3){lockup('the HardFault vector could not be read');return}B.hfsr|=2;T.act.pop();T.ipsr=0;T.enter(3,ret);return}   // HFSR.VECTTBL
  T.r[15]=v&~1;T.tbit=v&1;
  if(stkerr){B.cfsr|=1<<12;T.raise(5);if(T.diag)T.diag('stkerr','The exception stack frame could not be written at '+hx8(fp)+' (the stack pointer points where there is no memory): BFSR.STKERR, a BusFault follows.')}
  T.adv(12)};
 // ---- exception return: EXC_RETURN loaded into the PC in handler mode (BX, POP / LDM, LDR)
-T.exret=function(er){er>>>=0;const B=T.scb,others=T.act.length-1,toThread=er!=0xFFFFFFF1,psp=er==0xFFFFFFFD;
- if((er!=0xFFFFFFF1&&er!=0xFFFFFFF9&&er!=0xFFFFFFFD)||(!toThread&&others==0)||(toThread&&others>0&&!(B.ccr&1)))T.usage(18,'an exception return with EXC_RETURN '+hx8(er)+' that does not fit the active exceptions');
+T.exret=function(er){er>>>=0;const B=T.scb,others=T.act.length-1,ext=FPU&&!(er&0x10),eb=FPU?(er|0x10)>>>0:er,toThread=eb!=0xFFFFFFF1,psp=eb==0xFFFFFFFD;
+ if((eb!=0xFFFFFFF1&&eb!=0xFFFFFFF9&&eb!=0xFFFFFFFD)||(!toThread&&others==0)||(toThread&&others>0&&!(B.ccr&1)))T.usage(18,'an exception return with EXC_RETURN '+hx8(er)+' that does not fit the active exceptions');
  T.spOut();const done=T.act.pop();if(done!=2)T.faultmask=0;T.ipsr=0;if(toThread)T.control=(T.control&~2)|(psp?2:0);   // FAULTMASK clears on return from any handler but NMI
  let sp=(psp?T.psp:T.msp)>>>0;const f=[];let bad=false;for(let i=0;i<8;i++){f.push(T.rdQ(sp+i*4)|0);if(T.qerr)bad=true}
- sp=(sp+32+((f[7]>>>9)&1?4:0))>>>0;if(psp)T.psp=sp|0;else T.msp=sp|0;
+ if(FPU){const U=T.fpu;if(ext){if(U.fpccr&1)U.fpccr=(U.fpccr&~1)>>>0;   // the handler never used the FPU: S0-S15 still hold the interrupted code's values
+   else{for(let i=0;i<16;i++){U.S[i]=T.rdQ(sp+32+i*4);if(T.qerr)bad=true}U.fpscr=T.rdQ(sp+96)&0xF7C0009F;if(T.qerr)bad=true}}
+  T.control=(T.control&~4)|(ext?4:0)}   // CONTROL.FPCA = NOT(EXC_RETURN[4])
+ sp=(sp+(ext?0x68:32)+((f[7]>>>9)&1?4:0))>>>0;if(psp)T.psp=sp|0;else T.msp=sp|0;
  T.r[0]=f[0];T.r[1]=f[1];T.r[2]=f[2];T.r[3]=f[3];T.r[12]=f[4];T.r[14]=f[5];T.r[15]=f[6]&~1;T.setx(f[7]>>>0);
  if(!toThread&&T.ipsr==0)T.ipsr=T.act.length?T.act[T.act.length-1]:0;   // a frame that does not hold the IPSR it should: keep the mode consistent
  if(toThread)T.ipsr=0;T.spIn();T.excl=null;T.adv(12);T.level();
@@ -317,7 +337,8 @@ const shift=(v,ty,n,ci)=>{sc=ci;v|=0;if(n==0)return v;switch(ty){case 0:if(n>32)
 const rrx=(v,ci)=>{sc=v&1;return(v>>>1)|(ci<<31)};
 const sx=(v,b)=>(v<<(32-b))>>(32-b);
 const expand=(i,i3,i8)=>{const x=(i<<11)|(i3<<8)|i8;if((x>>10)==0){switch((x>>8)&3){case 0:return i8;case 1:return(i8<<16)|i8;case 2:return(i8<<24)|(i8<<8);default:return i8*0x01010101|0}}const u=0x80|(x&0x7F),r=x>>7;sc=(((u>>>r)|(u<<(32-r)))>>>31)&1;return((u>>>r)|(u<<(32-r)))|0};
-T.un=function(h,h2,a){T.usage(16,'the instruction 0x'+h.toString(16).toUpperCase()+(h2>=0?' 0x'+h2.toString(16).toUpperCase().padStart(4,'0'):'')+' is undefined on the Cortex-M3 (if your compiler made it, PinForge may not support it yet: please report it)')};
+T.un=function(h,h2,a){if(DSP&&h2>=0&&DSP(h,h2))return;T.undef(h,h2)};   // Cortex-M4: the DSP instructions live where the Cortex-M3 has none
+T.undef=function(h,h2){T.usage(16,'the instruction 0x'+h.toString(16).toUpperCase()+(h2>=0?' 0x'+h2.toString(16).toUpperCase().padStart(4,'0'):'')+' is undefined on the '+CORE+(FPU?'F':'')+' (if your compiler made it, PinForge may not support it yet: please report it)')};
 // ---- step
 const IDLE=4;   // cycles per step while the core sleeps or is locked up: the same cost as a busy-wait loop, and wake-up is that exact
 // in a deep low-power mode (T.lp; the chip sets T.lpSkip) nothing but scheduled events can happen: go straight to the next one (at most 2^16 cycles,
@@ -349,7 +370,7 @@ T.step=function(){
   const it0=T.it;c=run(h,h2,pc,pc4,size,true);if(c<0){T.it=it0;return 12}if((h&0xFF00)!=0xBF00||(h&0xF)==0)adv();T.adv(c);post();return c}
  c=run(h,h2,pc,pc4,size,false);if(c<0)return 12;T.adv(c);post();return c};
 // runs one instruction; a fault inside it (T.flt) abandons it: the PC goes back to it and the fault is taken (returns -1)
-const run=(h,h2,pc,pc4,size,inIT)=>{T.inExec=true;try{return T.exec(h,h2,pc,pc4,size,inIT)}catch(x){if(x!==FLT)throw x;T.inExec=false;const f=T.flt;T.flt=null;T.r[15]=pc|0;
+const run=(h,h2,pc,pc4,size,inIT)=>{T.inExec=true;try{return T.exec(h,h2,pc,pc4,size,inIT)}catch(x){if(x!==FLT)throw x;T.inExec=false;T.alignAll=false;const f=T.flt;T.flt=null;T.r[15]=pc|0;
   if(f.kind==3){if(f.dbg){T.scb.hfsr|=1<<31;T.scb.dfsr|=2}T.takeFault(3,0,pc,f.what);return-1}
   T.takeFault(f.kind,f.bits,pc,f.what,f.addr);return-1}finally{T.inExec=false}};
 // after an instruction: an SVC is taken at once (or escalates to HardFault if it cannot pre-empt)
@@ -392,7 +413,7 @@ T.exec=function(h,h2,pc,pc4,size,inIT){const r=T.r,S=!inIT;let c=1;r[15]=pc+size
   T.un(h,-1,pc);return 1}
  // ---- 32-bit
  const rn=h&15,rd=(h2>>8)&15,rm=h2&15,hi=h>>11;
- if((h&0xEC00)==0xEC00)T.usage(19,'a coprocessor instruction (0x'+h.toString(16).toUpperCase()+'): the Cortex-M3 has no coprocessors (UFSR.NOCP)');
+ if((h&0xEC00)==0xEC00){if(FPU)return T.fpu.exec(h,h2,pc,pc4);T.usage(19,'a coprocessor instruction (0x'+h.toString(16).toUpperCase()+'): the '+CORE+(M4?' here has no FPU':' has no coprocessors')+' (UFSR.NOCP)')}
  if(hi==0x1D){
   if((h>>9)==0x74&&!(h&0x40)&&(((h>>7)&3)==1||((h>>7)&3)==2)){const L=(h>>4)&1,W=(h>>5)&1,db=((h>>7)&3)==2,list=h2&0xFFFF,n=bc16(list);let a=r[rn]>>>0;if(db)a=(a-n*4)>>>0;const start=a;
    T.alignAll=true;const got=[];for(let i=0;i<16;i++)if((list>>i)&1){if(L)got.push([i,T.rd32(a)|0]);else T.wr(a,4,rg(i));a+=4}T.alignAll=false;
@@ -458,17 +479,17 @@ T.exec=function(h,h2,pc,pc4,size,inIT){const r=T.r,S=!inIT;let c=1;r[15]=pc+size
    if(L&&rt==15&&n<4)return 1;   // PLD / PLI (and the unallocated halfword forms): memory hints, nothing to do here
    if(L){let v=T.rd(a,n);if(sg)v=sx(v,n*8);if(wb!==null)r[rn]=wb;if(rt==15)T.bx(v|0);else r[rt]=v|0;return 2}
    T.wr(a,n,r[rt]);if(wb!==null)r[rn]=wb;return 2}
-  if((h&0xFF80)==0xFB00&&(h2&0xF0)==0){const ra=(h2>>12)&15;if(ra==15)r[rd]=Math.imul(r[rn],r[rm]);else r[rd]=(r[ra]+Math.imul(r[rn],r[rm]))|0;return 1}
-  if((h&0xFF80)==0xFB00&&(h2&0xF0)==0x10){const ra=(h2>>12)&15;r[rd]=(r[ra]-Math.imul(r[rn],r[rm]))|0;return 1}
+  if((h&0xFFF0)==0xFB00&&(h2&0xF0)==0){const ra=(h2>>12)&15;if(ra==15)r[rd]=Math.imul(r[rn],r[rm]);else r[rd]=(r[ra]+Math.imul(r[rn],r[rm]))|0;return 1}
+  if((h&0xFFF0)==0xFB00&&(h2&0xF0)==0x10){const ra=(h2>>12)&15;r[rd]=(r[ra]-Math.imul(r[rn],r[rm]))|0;return 1}
   if((h&0xFFF0)==0xFB90&&(h2&0xF0F0)==0xF0F0){const b=r[rm];if(b==0&&(T.scb.ccr&16))T.usage(25,'SDIV by zero with CCR.DIV_0_TRP set');r[rd]=b==0?0:(r[rn]==-2147483648&&b==-1?-2147483648:(r[rn]/b)|0);return 8}
   if((h&0xFFF0)==0xFBB0&&(h2&0xF0F0)==0xF0F0){const b=r[rm]>>>0;if(b==0&&(T.scb.ccr&16))T.usage(25,'UDIV by zero with CCR.DIV_0_TRP set');r[rd]=b==0?0:((r[rn]>>>0)/b)>>>0|0;return 8}
   if(((h&0xFFF0)==0xFBE0||(h&0xFFF0)==0xFBC0)&&(h2&0xF0)==0){const sg=(h&0xFFF0)==0xFBC0,lo=(h2>>12)&15,hi2=rd;   // UMLAL / SMLAL
    const acc=(BigInt(r[hi2]>>>0)<<32n)|BigInt(r[lo]>>>0),p=sg?BigInt(r[rn])*BigInt(r[rm]):BigInt(r[rn]>>>0)*BigInt(r[rm]>>>0),t=BigInt.asUintN(64,acc+p);
-   r[lo]=Number(BigInt.asIntN(32,t));r[hi2]=Number(BigInt.asIntN(32,t>>32n));return 4}
-  if((h&0xFFF0)==0xFBA0||(h&0xFFF0)==0xFB80){const sg=(h&0xFFF0)==0xFB80,lo=(h2>>12)&15,hi2=rd;let p=sg?BigInt(r[rn])*BigInt(r[rm]):BigInt(r[rn]>>>0)*BigInt(r[rm]>>>0);r[lo]=Number(BigInt.asIntN(32,p));r[hi2]=Number(BigInt.asIntN(32,p>>32n));return 3}
+   r[lo]=Number(BigInt.asIntN(32,t));r[hi2]=Number(BigInt.asIntN(32,t>>32n));return M4?1:4}   // Cortex-M4: single-cycle MAC
+  if(((h&0xFFF0)==0xFBA0||(h&0xFFF0)==0xFB80)&&(h2&0xF0)==0){const sg=(h&0xFFF0)==0xFB80,lo=(h2>>12)&15,hi2=rd;let p=sg?BigInt(r[rn])*BigInt(r[rm]):BigInt(r[rn]>>>0)*BigInt(r[rm]>>>0);r[lo]=Number(BigInt.asIntN(32,p));r[hi2]=Number(BigInt.asIntN(32,p>>32n));return M4?1:3}
   if((h&0xFF80)==0xFA00&&(h2&0xF0F0)==0xF000){const ty=(h>>5)&3,s=(h>>4)&1,v=shift(r[rn],ty,r[rm]&255,T.C);if(s){T.C=sc;nz(v|0)}r[rd]=v;return 1}
   if((h&0xFF80)==0xFA00&&(h2&0xF0C0)==0xF080){const op=(h>>4)&7,v=r[rm],ro=((h2>>4)&3)*8,x=ro?((v>>>ro)|(v<<(32-ro))):v,a=(h&0xF)==15?0:r[rn];
-   const e=op==0?sx(x&0xFFFF,16):op==1?x&0xFFFF:op==4?sx(x&255,8):op==5?x&255:null;if(e!==null){r[rd]=(a+e)|0;return 1}T.un(h,h2,pc);return 1}
+   const e=op==0?sx(x&0xFFFF,16):op==1?x&0xFFFF:op==4?sx(x&255,8):op==5?x&255:null;if(e!==null&&((h&0xF)==15||DSP)){r[rd]=(a+e)|0;return 1}T.un(h,h2,pc);return 1}   // the add forms (SXTAB...) are DSP instructions
   if(h==0xFA0F||h==0xFA1F||h==0xFA4F||h==0xFA5F){const v=r[rm],ro=((h2>>4)&3)*8,x=ro?((v>>>ro)|(v<<(32-ro))):v;r[rd]=h==0xFA0F?sx(x&0xFFFF,16):h==0xFA1F?x&0xFFFF:h==0xFA4F?sx(x&255,8):x&255;return 1}
   if((h&0xFFF0)==0xFAB0&&(h2&0xF0F0)==0xF080){r[rd]=Math.clz32(r[rm]);return 1}
   if((h&0xFFF0)==0xFA90&&(h2&0xF0F0)==0xF0A0){let v=r[rm],o=0;for(let i=0;i<32;i++)o=(o<<1)|((v>>>i)&1);r[rd]=o;return 1}
@@ -479,14 +500,14 @@ T.exec=function(h,h2,pc,pc4,size,inIT){const r=T.r,S=!inIT;let c=1;r[15]=pc+size
 };
 const bc=x=>{let n=0;while(x){n+=x&1;x>>=1}return n},bc16=bc;
 // ---- special registers (MRS / MSR, CPS) and hints
-function mrs(sy){switch(sy){case 0:case 1:case 2:case 3:return((T.xpsr()&0xF8000000)|(sy&1?T.ipsr:0))|0;case 5:case 7:return T.ipsr;case 6:return 0;   // the EPSR reads as 0
- case 8:return T.getSP(0);case 9:return T.getSP(1);case 16:return T.primask;case 17:case 18:return T.basepri;case 19:return T.faultmask;case 20:return T.control&3}return 0}
-function msr(sy,mask,v){if(sy<4){if(mask&2){T.N=v>>>31;T.Z=(v>>>30)&1;T.C=(v>>>29)&1;T.V=(v>>>28)&1;T.Q=(v>>>27)&1}return}
+function mrs(sy){switch(sy){case 0:case 1:case 2:case 3:return((T.xpsr()&(DSP?0xF80F0000:0xF8000000))|(sy&1?T.ipsr:0))|0;case 5:case 7:return T.ipsr;case 6:return 0;   // the EPSR reads as 0
+ case 8:return T.getSP(0);case 9:return T.getSP(1);case 16:return T.primask;case 17:case 18:return T.basepri;case 19:return T.faultmask;case 20:return T.control&(FPU?7:3)}return 0}
+function msr(sy,mask,v){if(sy<4){if(mask&2){T.N=v>>>31;T.Z=(v>>>30)&1;T.C=(v>>>29)&1;T.V=(v>>>28)&1;T.Q=(v>>>27)&1}if((mask&1)&&DSP)T.GE=(v>>>16)&15;return}
  if(T.ipsr==0&&(T.control&1))return;   // unprivileged: the write is ignored
  switch(sy){case 8:T.setSP(0,v);break;case 9:T.setSP(1,v);break;case 16:T.primask=v&1;break;case 17:T.basepri=v&T.pmask;break;
   case 18:{const b=v&T.pmask;if(b&&(!T.basepri||b<T.basepri))T.basepri=b;break}   // BASEPRI_MAX only raises the priority
   case 19:if(!(v&1))T.faultmask=0;else if(T.execPrio()>-1)T.faultmask=1;break;   // set only below priority -1 (not in NMI / HardFault); clearing always works here (board line R29 checks it)
-  case 20:T.spOut();T.control=(T.control&2&(T.ipsr?~0:0))|(v&1)|(T.ipsr?T.control&2:v&2);T.spIn();break}}   // SPSEL can only change in thread mode
+  case 20:T.spOut();T.control=(T.control&2&(T.ipsr?~0:0))|(v&1)|(T.ipsr?T.control&2:v&2)|(FPU?v&4:0);T.spIn();break}}   // FPCA: CONTROL bit 2 (FPU)   // SPSEL can only change in thread mode
 function cps(dis,fi){if(T.ipsr==0&&(T.control&1))return;if(fi&2)T.primask=dis;if((fi&1)&&(!dis||T.execPrio()>-1))T.faultmask=dis}
 function hint(op){if(op==2){if(T.event)T.event=0;else T.sleep('wfe')}else if(op==3)T.sleep('wfi');else if(op==4){T.event=1;if(T.onSev)T.onSev()}}   // 0 NOP, 1 YIELD, 2 WFE, 3 WFI, 4 SEV
 }

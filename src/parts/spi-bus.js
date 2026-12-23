@@ -27,7 +27,7 @@ function spiTick(p,st,d){if(!M)return;const s=d.spi,pw=devPower(p);if(!pw.on){st
  if(s.latch){const v=spiLv(p,s.latch),pv=st.lv;st.lv=v;if(pv===0&&v===1&&d.onLatch)d.onLatch(p,st)}
  if(d.tick)d.tick(p,st,devNow())}
 function spiDevsOn(k){const pp=spiPinIds(k);if(!pp)return[];const key='sp'+k+Object.values(pp).join();if(I2CC[key])return I2CC[key];const f=netf();
- return I2CC[key]=parts.filter(p=>{const d=I2CD[p.type];return d&&d.spi&&f(p.id+':'+d.spi.sck)==f(BID+':'+pp.sck)})}
+ return I2CC[key]=parts.filter(p=>{const d=I2CD[p.type];return d&&d.spi&&sigSame(f,f(BID+':'+pp.sck),f(p.id+':'+d.spi.sck))})}   // sigSame: also through a level shifter
 // logic analyzer / scope waveform of one frame on SCK, MOSI and MISO (and SSEL when the pin is switched to SSEL), drawn as in the user manual (figures 77-80), SPI format:
 // SSEL falls at the start; CPHA = 0: data is valid half a bit later and the first (capture) edge of SCK comes one bit after the start; CPHA = 1: data and the first SCK edge come half a bit after the start, capture is on the second edge;
 // SSEL rises one bit time after the last capture (HOST.spiEnd), and stays low between back-to-back words of a CPHA = 1 burst. The analyzer shows the synthesized edges, polling is switched off for these pins.
@@ -49,12 +49,14 @@ HOST.spiXfer=function(k,o){const pp=spiPinIds(k);if(!pp||!M)return undefined;
  let rx=null,n=0;const hit=[];
  for(const p of spiDevsOn(k)){const d=I2CD[p.type],s=d.spi,st=devOf(p),pw=devPower(p);if(!pw.on)continue;
   if(s.cs){const v=spiLv(p,s.cs);if(v===null){swarn(st,'cs',p.id+' ('+d.name+'): its '+s.cs+' pin is not connected to anything, so the part never sees a chip select and ignores the bus');continue}if(v!==s.csActive){if(d.idleClk)d.idleClk(p,st,o);continue}}
-  if(s.mosi&&f(p.id+':'+s.mosi)!=f(BID+':'+pp.mosi)){swarn(st,'mosi',p.id+' ('+d.name+'): '+s.mosi+' is not connected to the MOSI pin of '+spiNm(k)+' ('+pp.mosi+'), the part receives nothing');continue}
+  const via=(sigReach(f,f(BID+':'+pp.sck)).find(q=>q.r===f(p.id+':'+s.sck))||{via:[]}).via,blim=via.reduce((m,q)=>Math.min(m,I2CD[q.type].sigMaxHz?I2CD[q.type].sigMaxHz(q):Infinity),Infinity);
+  if(hz>blim*1.02){swarn(st,'brhz',p.id+' ('+d.name+'): SCK runs at '+(hz/1e6).toFixed(2)+' MHz through '+via.map(q=>q.id+' ('+I2CD[q.type].name+')').join(', ')+', which passes at most '+(blim/1e6).toFixed(2)+' MHz: its edges are too slow there. '+spiHint('slow')+'. A real part returns garbage');continue}
+  if(s.mosi&&!sigSame(f,f(BID+':'+pp.mosi),f(p.id+':'+s.mosi))){swarn(st,'mosi',p.id+' ('+d.name+'): '+s.mosi+' is not connected to the MOSI pin of '+spiNm(k)+' ('+pp.mosi+'), the part receives nothing');continue}
   if(o.frf!==0){swarn(st,'frf',p.id+' ('+d.name+'): '+spiNm(k)+' is set to the '+(o.frf==1?'TI synchronous serial':'Microwire')+' frame format; this part speaks SPI (CR0.FRF = 0) and ignores the frame');continue}
   if(!s.modes.includes(mode)){swarn(st,'mode',p.id+' ('+d.name+'): SPI mode '+mode+' (CPOL = '+o.cpol+', CPHA = '+o.cpha+') is not supported, the part needs mode '+s.modes.join(' or ')+'. Set '+spiHint('mode')+'; a real part returns garbage here');continue}
   const lim=s.maxHz?s.maxHz(p,pw.v):null;if(lim&&hz>lim*1.02){swarn(st,'hz',p.id+' ('+d.name+'): SCK runs at '+(hz/1e6).toFixed(2)+' MHz but the part allows at most '+(lim/1e6).toFixed(2)+' MHz at '+pw.v+' V: '+spiHint('slow')+'. A real part returns garbage');continue}
   hit.push(p);
-  if(s.miso&&f(p.id+':'+s.miso)==f(BID+':'+pp.miso)&&d.reply){const r=d.reply(p,st,o);if(r!=null){const w=r&((1<<o.bits)-1);rx=rx===null?w:(rx&w);n++}}}
+  if(s.miso&&sigSame(f,f(BID+':'+pp.miso),f(p.id+':'+s.miso))&&d.reply){const r=d.reply(p,st,o);if(r!=null){const w=r&((1<<o.bits)-1);rx=rx===null?w:(rx&w);n++}}}
  if(n>1)swarn(devOf({id:'spi'+k}),'mult',spiNm(k)+': '+n+' selected parts drive MISO at the same time; on real hardware this is bus contention (each chip select must be unique and only one part may be selected)');
  if(asw)spiWave(k,o,pp,rx===null?(spiPull(pp.miso)?(1<<o.bits)-1:0):rx);
  // the parts get the frame when its last bit has been clocked; deselecting before that cuts the frame

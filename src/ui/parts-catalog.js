@@ -25,7 +25,7 @@ inputs||ec11|Rotary encoder (EC11)|Endless knob with a push|GPIO|3.3–5 V
 inputs|||Keypad 4×3|12-key phone keypad|GPIO|
 inputs|||Joystick (2-axis)|Two pots and a button|Analog+GPIO|3.3–5 V
 inputs|||Toggle switch|Panel on/off switch|GPIO|
-inputs|||DIP switch (8-way)|Eight setting switches|GPIO|
+inputs||dip8|DIP switch (8-way)|Eight setting switches, click to flip|GPIO|
 inputs||limitsw|Limit switch (lever)|End stop for machines, C / NO / NC|GPIO|
 inputs||estop|Emergency stop button|Latching red stop button, 1 NO + 1 NC|GPIO|
 inputs|||MPR121 touch controller|12 capacitive touch pads|I²C|3.3 V
@@ -49,7 +49,8 @@ displays||tft9341|ILI9341 2.8" TFT|240×320 colour screen|SPI|3.3 V
 displays||max7219seg|MAX7219 8-digit 7-segment|Eight digits on SPI|SPI|5 V
 displays||max7219m1|MAX7219 8×8 matrix|64-dot LED matrix|SPI|5 V
 displays||max7219m4|MAX7219 4× 8×8 matrix|Scrolling text panel|SPI|5 V
-displays|||LCD 20×4 (HD44780)|Four lines of text|GPIO+I²C|5 V
+displays||lcd2004|LCD 20×4 (HD44780)|Four lines of 20 characters|GPIO|5 V
+displays||lcd2004i2c|LCD 20×4 with I²C backpack|Four lines of text on two wires|I²C|5 V
 displays|||TM1637 4-digit display|Clock display on two wires|GPIO|3.3–5 V
 displays|||SH1106 OLED 1.3"|Larger graphic OLED|I²C|3.3–5 V
 displays|||SSD1351 colour OLED|128×128 colour OLED|SPI|3.3 V
@@ -67,7 +68,7 @@ sensors|Temperature and humidity|ds18b20|DS18B20|Waterproof temperature probe|1-
 sensors|Temperature and humidity||SHT31|Precise humidity sensor|I²C|3.3 V
 sensors|Temperature and humidity||LM35|Analog temperature chip|Analog|4–30 V
 sensors|Temperature and humidity|max31865|MAX31865 + PT100|Industrial RTD probe|SPI|3.3–5 V
-sensors|Temperature and humidity||MAX31855 thermocouple|Up to 1350 °C|SPI|3.3 V
+sensors|Temperature and humidity|max31856|MAX31856 thermocouple + type K probe|Furnaces and ovens, -200 to 1372 °C|SPI|3.3–5 V
 sensors|Light and colour|ldr|LDR module|Light level, analog and digital|Analog+GPIO|3.3–5 V
 sensors|Light and colour|bh1750|BH1750|Light level in lux|I²C|3.3–5 V
 sensors|Light and colour||TSL2591|High-range light sensor|I²C|3.3 V
@@ -133,14 +134,14 @@ motors||a4988|A4988 stepper driver|Steps a motor on STEP and DIR|GPIO|8–35 V m
 motors||tmc2209|TMC2209 stepper driver|Silent stepper driver, STEP / DIR and UART|GPIO+UART|5–29 V motor
 motors||nema17|NEMA 17 stepper motor|1.8° a step, 1.7 A|||Wires to a stepper driver
 motors|||DRV8825|Stepper driver, 1/32 step|GPIO|8–45 V
-motors|||TB6612FNG|Dual DC motor driver|GPIO+PWM|2.7–5.5 V
+motors||tb6612|TB6612FNG|Dual DC motor driver, 1.2 A a channel|GPIO+PWM|2.7–5.5 V
 motors||bts7960|BTS7960 motor driver (IBT-2)|43 A H-bridge with current sense|PWM|6–27 V motor
 motors||jgb37|JGB37-520 encoder motor|12 V gear motor with A/B encoder|Power+Timer|12 V
 motors||vfd|VFD frequency drive|Runs a 3-phase motor, Modbus and 0–10 V|RS-485+Analog|230 V AC
 motors||motor3ph|3-phase induction motor|0.37 kW, 4 poles, for the VFD|||Wires to the VFD's U V W
 motors||fan4w|4-wire PWM fan|80 mm fan, 25 kHz PWM and tach|PWM+Timer|12 V
 motors||pca9685|PCA9685 servo driver|16 PWM channels, 12-bit|I²C|3.3–5 V
-motors|||4-channel relay module|Four switched loads|GPIO|5 V
+motors||relay4|4-channel relay module|Four switched loads, optocoupled|GPIO|5 V
 motors||ssr40da|Solid-state relay SSR-40DA|Switches an AC load, zero-cross|GPIO|3–32 V in
 motors||valve12|Solenoid valve 12 V (NC)|Opens and closes water flow|GPIO|12 V
 motors||esc30a|HW 30A brushless ESC|Drives a brushless motor from servo pulses|PWM|7–12 V
@@ -170,8 +171,8 @@ chips||mcp4725|MCP4725 DAC|12-bit analog voltage out|I²C|2.7–5.5 V
 chips||pwm10v|PWM to 0–10 V converter|Turns a PWM into an industrial 0–10 V signal|PWM|12–30 V
 chips|||CD4051 analog mux|8 inputs to 1 pin|GPIO+Analog|3.3–5 V
 chips||cd4067|CD74HC4067 analog mux|16 inputs to 1 pin|GPIO+Analog|2–6 V
-chips|||TCA9548A I²C mux|Eight I²C buses|I²C|3.3–5 V
-chips|||Level shifter (BSS138)|3.3 V to 5 V signals|GPIO|3.3–5 V
+chips||tca9548a|TCA9548A I²C mux|Eight I²C buses, same addresses apart|I²C|1.65–5.5 V
+chips||bss138|Level shifter (BSS138)|3.3 V to 5 V signals, both ways|GPIO+I²C+UART+SPI|3.3–5 V
 chips||pc817|PC817 4-channel optocoupler|Isolated inputs, 24 V to 3.3 V|GPIO|
 comms||hc05|HC-05 Bluetooth|Wireless serial to a phone|UART|3.6–6 V
 comms||neom8n|NEO-M8N GPS|Position and time|UART|3.3–5 V
@@ -179,9 +180,10 @@ comms||irrecv|VS1838B IR receiver|Reads remote controls|GPIO|2.7–5.5 V
 comms||irremote|IR remote control|21 keys, NEC codes|||Infrared, to the IR receiver
 comms||max485|MAX485 RS-485 module|Long-cable networks, Modbus|UART|5 V
 comms|||SN65HVD230 CAN|Car and machine bus|CAN|3.3 V
-comms|||MAX3232 RS-232|PC serial port|UART|3.3–5 V
+comms||max3232|MAX3232 RS-232 (DB9)|A PC's serial port, with a terminal|UART|3–5.5 V
 comms|||CH340 USB to serial|Talk to a computer|UART|5 V
-comms|||nRF24L01 radio|2.4 GHz radio link|SPI|3.3 V
+comms||nrf24|nRF24L01+ radio|2.4 GHz radio link|SPI|3.3 V
+comms||nrf24pa|nRF24L01+ PA + LNA radio|2.4 GHz, long range, SMA antenna|SPI|3.3 V
 comms||ra02|LoRa SX1278 (Ra-02)|Long-range radio, 433 MHz|SPI|3.3 V
 comms|||SIM800L GSM|SMS and calls|UART|4 V
 comms||a7670c|A7670C 4G modem|SMS and data over LTE|UART|5–12 V
