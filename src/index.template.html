@@ -59,6 +59,8 @@ button,select,input{font:inherit;color:inherit}
 #plus:disabled{background:var(--ib);color:var(--mu);cursor:not-allowed;box-shadow:none}
 /* pin names on the circuit (pin-tags.js): a tag beside each pin of the selected part or board, and a highlighted one on the pin under the pointer */
 #cvt rect{fill:var(--pn);fill-opacity:.95;stroke:var(--ac);stroke-width:1px;vector-effect:non-scaling-stroke}
+#cvl text{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:700;paint-order:stroke;stroke-linejoin:round}#cvl .pn-out{fill:var(--tx);stroke:var(--cvbg)}#cv.pn-on .pn-art{display:none}
+#cvt .pt-on rect{fill:var(--ac);fill-opacity:1;stroke:none}#cvt .pt-on text{fill:var(--act)}#cvt .pt-ring{fill:none;stroke:var(--ac);stroke-width:2px;vector-effect:non-scaling-stroke}
 #cvt text{fill:var(--tx);font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:700}
 #cvt .pt-hi rect{fill:var(--ac);fill-opacity:1;stroke:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.28))}#cvt .pt-hi text{fill:var(--act)}#cvt .pt-hi .pt-sub{font-family:Inter,system-ui,sans-serif;font-weight:500}
 /* Add a part: the parts library (parts-menu.js). #addp.ap-w = the dialog (wide windows), #addp.ap-n = the bottom sheet (narrow ones) */

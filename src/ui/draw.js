@@ -21,6 +21,7 @@ function draw(){ver++;const f=netf();let h='<g data-board>'+boardSvg()+'</g>',cn
   h+=`<path data-w="${i}" d="${d}" stroke="${COL[w[2]]||w[2]||'#2ecc71'}" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" style="cursor:pointer"/>`;
   if(r.bad)h+=`<path class="wbad" d="${d}" stroke="#ff3b3b" stroke-width="3" stroke-dasharray="5 6" fill="none" pointer-events="none"/>`;   // lies on top of another wire (wiring.js)
   if(s&&!locked())wHandles(r).forEach(q=>hs+=`<rect data-h="${i}:${q.k}" x="${q.x-5}" y="${q.y-5}" width="10" height="10" rx="2" fill="#fff" stroke="#2f6fed" stroke-width="2" style="cursor:${q.ax?'ns':'ew'}-resize"/>`)});
+ h+='<g id="cvl" pointer-events="none" aria-hidden="true"></g>';   // the board's pin names (pin-tags.js): over the wires, under the parts
  parts.forEach(t=>{const d=D[t.type],s=sel&&sel.k=='p'&&sel.id==t.id,bx=d.box;
   const dv=DV[t.id],bad=dv&&dv.burnt;
   const inner=`<rect x="${bx[0]}" y="${bx[1]}" width="${bx[2]}" height="${bx[3]}" fill="transparent"${s?' stroke="#3ddc97" stroke-dasharray="4 3" rx="4"':''}/>${partSvg(t,f)}`;ins.push(inner.split('<!--~-->'));

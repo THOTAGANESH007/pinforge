@@ -13,12 +13,18 @@ BOARDS.nucleo=(()=>{
  const tip=l=>{if(SUP[l])return SUP[l];const af=typeof F411_AF!='undefined'&&F411_AF[l]?Object.keys(F411_AF[l]).filter(s=>!/^(SYS|RCC_OSC|I2S|SDIO|USB|RTC_REFIN)/.test(s)):[];
   return l+(ARD[l]?' ('+ARD[l]+')':'')+' · GPIO'+(af.length?', '+af.join(', '):'')+(AN[l]?', '+AN[l]:'')+(NOTE[l]?' · '+NOTE[l]:'')};
  const p=makePins(ORD.map(k=>({ls:R[k].ls,x:R[k].x,y:R[k].y,dy:20,d:R[k].d})),tip);
+ // what the real board prints beside each pin (user, 25 Dec 2026: names as the real board shows them): the Arduino headers' silkscreen
+ // (SCK/D13, A0, +3V3 ...); the Morpho headers CN7 / CN10 have no pin names on the board (only on hover in the simulator)
+ const PRN=new Map();let pi=0;ORD.forEach(k=>R[k].ls.forEach((_,i)=>{PRN.set(p.BN[pi++].id,/^cn[5689]$/.test(k)?NUC_PRINT[k][i]:null)}));
  const UN=['usart2','usart1','usart6'];
  const lab=pp=>pp?'P'+'ABCDEFGH'[pp[0]]+pp[1]:null;
  // the pin a signal uses now (its alternate function selected), or the first one it can use (for messages and the bus models)
  const sig=(inst,k,def)=>{const q=M&&M.pinsOf?M.pinsOf(inst)[k]:null;return q?lab(q):def};
  const SPID=[{ssel:'PA4',sck:'PA5',miso:'PA6',mosi:'PA7'},{ssel:'PB12',sck:'PB13',miso:'PB14',mosi:'PB15'},{ssel:'PA15',sck:'PC10',miso:'PC11',mosi:'PC12'},{ssel:'PB12',sck:'PB13',miso:'PA11',mosi:'PA1'},{ssel:'PB1',sck:'PB0',miso:'PA12',mosi:'PA10'}];
  return{id:'nucleo',name:'NUCLEO-F411RE',...p,svg:nucleoSvg,bg:nucleoBg(),vb:'0 0 760 720',
+  pcb:[NUC.X0,NUC.Y0,NUC.X0+70*NUC.MM,NUC.Y0+82.5*NUC.MM],ink:'#2d6fd0',inkHalo:'#ffffff',inkFont:'Arial,Helvetica,sans-serif',   // the board's silkscreen (pin-tags.js)
+  print:id=>PRN.has(id)?PRN.get(id):null,
+
   ports:8,npins:16,gpio:/^P[A-H]\d+$/,pn:(p,i)=>'P'+'ABCDEFGH'[p]+i,parse:l=>{const m=/^P([A-H])(\d+)$/.exec(l);return m?['ABCDEFGH'.indexOf(m[1]),+m[2]]:null},
   utx:['PA2','PA9','PC6'],usInst:UN,uartName:k=>['USART2','USART1','USART6'][k],create:h=>pfEngine().STM32F411(h),target:'stm32f411',flashBase:0x08000000,flashSize:0x80000,
   vecOk:(sp,rv)=>sp>=0x20000000&&sp<=0x20020000&&rv>=0x08000000&&rv<0x08080000,

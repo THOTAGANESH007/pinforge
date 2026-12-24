@@ -27,9 +27,11 @@ function nucleoBg(){const{X0,Y0,MM}=NUC,x=v=>+(X0+v*MM).toFixed(2),y=v=>+(Y0+v*M
 <linearGradient id="nu-hd" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#202124"/><stop offset=".5" stop-color="#2d2e32"/><stop offset="1" stop-color="#17181a"/></linearGradient>
 <linearGradient id="nu-ic" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b2c2f"/><stop offset="1" stop-color="#141517"/></linearGradient>
 <linearGradient id="nu-sv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6e8eb"/><stop offset=".5" stop-color="#b9bdc3"/><stop offset="1" stop-color="#8d9299"/></linearGradient>
-<linearGradient id="nu-bl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5aa0ff"/><stop offset="1" stop-color="#1b5fd1"/></linearGradient></defs>`;
- // PCB: white solder mask, rounded corners; the break-off line between the ST-LINK part and the target part
- h+=`<rect x="${x(0)}" y="${y(0)}" width="${s(W)}" height="${s(H)}" rx="${s(1.6)}" fill="url(#nu-pcb)" stroke="#c8cdd3" stroke-width="1.2"/>`;
+<linearGradient id="nu-bl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5aa0ff"/><stop offset="1" stop-color="#1b5fd1"/></linearGradient>
+<filter id="nu-sh" x="-6%" y="-5%" width="112%" height="112%"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#0f2a20" flood-opacity=".42"/></filter></defs>`;
+ // PCB: white solder mask, rounded corners; the break-off line between the ST-LINK part and the target part. The edge (the bare
+ // FR4 of a real board's cut edge) and a soft shadow keep the white board apart from the light theme's near-white canvas.
+ h+=`<rect x="${x(0)}" y="${y(0)}" width="${s(W)}" height="${s(H)}" rx="${s(1.6)}" fill="url(#nu-pcb)" stroke="#5f6b75" stroke-width="3.5" filter="url(#nu-sh)"/>`;
  for(let i=0;i<9;i++)h+=`<rect x="${x(2.2+i*7.6)}" y="${y(BRK-0.5)}" width="${s(5.6)}" height="${s(1)}" rx="${s(0.5)}" fill="#d7dce2" stroke="#c4cad1" stroke-width=".6"/>`;
  const silk=(tx,ty,t,sz,a,ro)=>`<text x="${x(tx)}" y="${y(ty)}" fill="#2d6fd0" font-size="${s(sz||1.2)}" font-family="Arial,Helvetica,sans-serif" text-anchor="${a||'middle'}"${ro?` transform="rotate(${ro} ${x(tx)} ${y(ty)})"`:''}>${t}</text>`;
  const box=(bx,by,bw,bh,f,st,r)=>`<rect x="${x(bx)}" y="${y(by)}" width="${s(bw)}" height="${s(bh)}" rx="${s(r||0)}" fill="${f}"${st?` stroke="${st}" stroke-width=".8"`:''}/>`;
@@ -89,10 +91,12 @@ function nucleoBg(){const{X0,Y0,MM}=NUC,x=v=>+(X0+v*MM).toFixed(2),y=v=>+(Y0+v*M
  h+=male(60,300,19)+male(540,300,19)+fem(120,380,8)+fem(120,560,6)+fem(500,280,10)+fem(500,500,8);
  h+=silk(px2mm(70),py2mm(300)-2.2,'CN7',1)+silk(px2mm(550),py2mm(300)-2.2,'CN10',1)+silk(px2mm(120),py2mm(380)-2.2,'CN6',.9)+silk(px2mm(120),py2mm(560)-2.2,'CN8',.9)+silk(px2mm(500),py2mm(280)-2.2,'CN5',.9)+silk(px2mm(500),py2mm(500)-2.2,'CN9',.9);
  // silkscreen next to the ARDUINO headers (inside the board)
+ h+='<g class="pn-art">';   // hidden while pin-tags.js prints the names readably
  NUC_PRINT.cn6.forEach((t,i)=>h+=silk(px2mm(120)+2.2,py2mm(380+i*20)+0.42,t,1.0,'start'));
  NUC_PRINT.cn8.forEach((t,i)=>h+=silk(px2mm(120)+2.2,py2mm(560+i*20)+0.42,t,1.0,'start'));
  NUC_PRINT.cn5.forEach((t,i)=>h+=silk(px2mm(500)-2.2,py2mm(280+i*20)+0.42,t,1.0,'end'));
  NUC_PRINT.cn9.forEach((t,i)=>h+=silk(px2mm(500)-2.2,py2mm(500+i*20)+0.42,t,1.0,'end'));
+ h+='</g>';
  h+=silk(px2mm(120)+8.4,py2mm(450),'POWER',.95,'middle',-90)+silk(px2mm(120)+8.4,py2mm(610),'ANALOG IN',.95,'middle',-90);
  // pin 1 marks of the morpho headers
  h+=`<path d="M${x(px2mm(60)-2.3)} ${y(py2mm(300)-.7)}l${s(.9)} ${s(.7)}l${-s(.9)} ${s(.7)}z" fill="#2d6fd0"/><path d="M${x(px2mm(560)+2.3)} ${y(py2mm(300)-.7)}l${-s(.9)} ${s(.7)}l${s(.9)} ${s(.7)}z" fill="#2d6fd0"/>`;

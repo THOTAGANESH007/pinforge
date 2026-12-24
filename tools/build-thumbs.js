@@ -25,7 +25,7 @@ const CHROME = process.env.CHROME || '/usr/bin/google-chrome', H = 360, MAXW = 6
       const cv = document.getElementById('cv'); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
       for (const g of cv.children) { if (!g.getBBox) continue; const r = g.getBBox(); if (!r.width && !r.height) continue; x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.width); y1 = Math.max(y1, r.y + r.height); }
       const pad = 10, vb = [x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad].map(v => Math.round(v));
-      const c = cv.cloneNode(true); c.querySelectorAll('.plbl').forEach(e => e.remove());
+      const c = cv.cloneNode(true); c.querySelectorAll('.plbl,#cvl,#cvt').forEach(e => e.remove()); c.classList.remove('pn-on');   // part ids and pin-name tags are for the live page only
       // a display drawn on a live <canvas> (TFT) becomes a plain picture of what it shows now
       const live = [...cv.querySelectorAll('foreignObject')], copy = [...c.querySelectorAll('foreignObject')];
       live.forEach((fo, k) => { const cnv = fo.querySelector('canvas'), im = document.createElementNS('http://www.w3.org/2000/svg', 'image');

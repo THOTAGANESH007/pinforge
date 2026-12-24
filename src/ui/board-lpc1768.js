@@ -5,7 +5,7 @@ BOARDS.lpc1768=(()=>{
  const R=LPC_ROWS,P=20,X0=60;
  const p=makePins([{ls:R.T1,x:X0,y:60,dx:P,d:[0,-1]},{ls:R.T2,x:X0,y:80,dx:P,d:[0,1]},{ls:R.B1,x:X0,y:280,dx:P,d:[0,-1]},{ls:R.B2,x:X0,y:300,dx:P,d:[0,1]}],
   l=>ALT[l]?l+' · GPIO'+ALT[l].filter(Boolean).map(a=>' / '+a).join(''):l=='3V3'||l=='GND'?l+' (power)':null);
- return{id:'lpc1768',name:'PinForge LPC1768 board',...p,svg:()=>'',bg:LPC_BG,vb:'0 0 760 600',
+ return{id:'lpc1768',name:'PinForge LPC1768 board',...p,svg:()=>'',bg:LPC_BG,vb:'0 0 760 600',pcb:[24,41.7,456.1,317],ink:'#f6fbf8',inkHalo:'#12693c',
   ports:5,npins:32,gpio:/^P[0-4]\.\d+$/,pn:(p,i)=>'P'+p+'.'+i,parse:l=>{const m=/^P([0-4])\.(\d+)$/.exec(l);return m?[+m[1],+m[2]]:null},
   utx:['P0.2','P0.15','P0.10','P0.0'],create:h=>new (pfEngine().LPC1768)(h),target:'lpc1768',flashBase:0,flashSize:0x80000,
   vecOk:(sp,rv)=>sp>=0x10000000&&sp<=0x10008000&&rv<0x80000,
