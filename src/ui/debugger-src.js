@@ -38,7 +38,9 @@ function srcStepDone(u,pc,lc){const D=srcD();if(!D)return true;const npc=M.r[15]
 function srcRunToLine(line){const r=srcBpAddrs(line);if(!r){log('No code for line '+line+'.');return}dbgGo({kind:'addrs',set:new Set(r.as),why:'Run to line '+r.line})}
 function srcRunToCursor(){if(SRC.focus==='src'&&srcHas()){const ta=$('code');srcRunToLine(ta.value.slice(0,ta.selectionStart).split('\n').length)}else dbgRunTo(DBG.sel)}
 // ---- the call stack of the paused program, and the frame the windows show
-const srcRegs=()=>{const r=[...M.r].map(x=>x>>>0);const useP=M.ipsr==0&&(M.control&2)!=0;r.msp=(useP?M.msp:M.r[13])>>>0;r.psp=(useP?M.r[13]:M.psp)>>>0;return r};
+const srcRegs=()=>{const r=[...M.r].map(x=>x>>>0);const useP=M.ipsr==0&&(M.control&2)!=0;r.msp=(useP?M.msp:M.r[13])>>>0;r.psp=(useP?M.r[13]:M.psp)>>>0;
+ if(M.fpu)for(let i=0;i<32;i++)r[64+i]=M.fpu.S[i]>>>0;   // the Cortex-M4F's S0-S31 are DWARF registers 64-95 (a float variable kept in a register)
+ return r};
 const srcCtx=()=>({rd8:dbgPeek8,rd32:a=>dbgPeek32(a)||0,regs:srcRegs(),hex:SRC.hex});
 function srcStack(){const D=srcD();if(!D||!M)return[];return D.stack(srcRegs(),a=>dbgPeek32(a)||0,24)}
 // ---- the editor while debugging: margin marks (breakpoints, current line, selected frame's line) and the current-line band

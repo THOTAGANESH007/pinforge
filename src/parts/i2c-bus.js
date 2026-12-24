@@ -9,7 +9,8 @@ const I2CDGL=[];
 function i2cDiag(key,msg,t){if(I2CDG[key])return;I2CDG[key]=1;I2CDGL.push({t:t==null?devNow():t,msg});if(I2CDGL.length>40)I2CDGL.shift()}
 // supply voltage seen at a node: 5 V, 3.3 V or 0
 function netHasGnd(f,node){const r=f(node);for(const m of netMembers(f).get(r)||[])if(m.startsWith(BID+':')&&base(m.slice(BID.length+1))=='GND')return true;return false}
-function railV(f,node){const r=f(node);let v=0;for(const m of netMembers(f).get(r)||[]){if(m==BID+':5V')v=Math.max(v,5);else if(m.startsWith(BID+':3V3'))v=Math.max(v,3.3);else if(!m.startsWith(BID+':')){const i=m.lastIndexOf(':'),q=part(m.slice(0,i));if(q&&q.type=='psu5'&&m.slice(i+1)=='5V')v=Math.max(v,5);else if(q&&I2CD[q.type]&&I2CD[q.type].rail&&!I2CD[q.type].derived)v=Math.max(v,I2CD[q.type].rail(q,m.slice(i+1))||0)}}return v}   // part sources: 5 V supply, DC supply
+function railV(f,node){const r=f(node);let v=0;for(const m of netMembers(f).get(r)||[]){if(m==BID+':5V'||m.startsWith(BID+':5V.'))v=Math.max(v,5);   // 5V, or 5V.n on a board with several 5 V pins (NUCLEO)
+ else if(m.startsWith(BID+':3V3'))v=Math.max(v,3.3);else if(!m.startsWith(BID+':')){const i=m.lastIndexOf(':'),q=part(m.slice(0,i));if(q&&q.type=='psu5'&&m.slice(i+1)=='5V')v=Math.max(v,5);else if(q&&I2CD[q.type]&&I2CD[q.type].rail&&!I2CD[q.type].derived)v=Math.max(v,I2CD[q.type].rail(q,m.slice(i+1))||0)}}return v}   // part sources: 5 V supply, DC supply
 // Bridges (23 Dec 2026, parts group 8): a part can pass signals from one net to another: a level shifter's channels (d.sigBridge(p): pin pairs
 // such as ['LV1','HV1'], both ways, while it is powered) or an I2C mux's switched channels (d.i2cBridge(p): [[scl, sda], [scl2, sda2]] pin pairs,
 // while that channel is on). sigReach: the nets a net reaches through signal bridges (itself first), each with the parts it passes.

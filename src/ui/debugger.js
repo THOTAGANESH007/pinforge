@@ -83,7 +83,8 @@ function dbgRegsHtml(){const s=dbgSnap(),p=DBG.prev||s,ch=(a,b)=>a!==b?' chg':''
   +'<div class="rg"><span>States</span><span class="v">'+M.cy.toLocaleString('en-US').replace(/,/g,' ')+'</span></div><div class="rg"><span>Sec</span><span class="v">'+simNow().toFixed(8)+'</span></div>';
  return h+'<p class="rgn">Blue: changed by the last step. Double-click a value to change it.</p>'}
 function dbgSetReg(k,v){if(!M)return;v>>>=0;const useP=M.ipsr==0&&(M.control&2)!=0;
- if(typeof k=='number'||/^\d+$/.test(k)){const i=+k;if(i==15){M.r[15]=v&~1}else M.r[i]=v|0;if(i==13){if(useP)M.psp=v;else M.msp=v}}
+ if((typeof k=='number'||/^\d+$/.test(k))&&+k>=64&&+k<96){if(M.fpu)M.fpu.S[+k-64]=v}   // S0-S31 (DWARF numbers 64-95)
+ else if(typeof k=='number'||/^\d+$/.test(k)){const i=+k;if(i==15){M.r[15]=v&~1}else M.r[i]=v|0;if(i==13){if(useP)M.psp=v;else M.msp=v}}
  else if(k=='xpsr'){M.N=v>>>31;M.Z=(v>>>30)&1;M.C=(v>>>29)&1;M.V=(v>>>28)&1;M.Q=(v>>>27)&1}
  else if(k=='msp'){M.msp=v;if(!useP)M.r[13]=v|0}else if(k=='psp'){M.psp=v;if(useP)M.r[13]=v|0}
  else if(k=='primask')M.primask=v&1;else if(k=='faultmask')M.faultmask=v&1;else if(k=='basepri')M.basepri=v&0xFF;else if(k=='control')M.control=v&3;

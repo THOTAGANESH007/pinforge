@@ -2,7 +2,7 @@
 const fs=require('fs'),cp=require('child_process'),path=require('path'),http=require('http');
 const root=path.join(__dirname,'..'),PORT=3300+Math.floor(Math.random()*500);
 const src=fs.readFileSync(path.join(root,'public/simulator/index.html'),'utf8').match(/<script>\n([\s\S]*?)<\/script>/)[1];
-const {CM3,LPC1768}=new Function(src+';return {CM3,LPC1768}')();const {valid}=require('../toolchain/lpc-checksum.js');
+const {CM3,LPC1768,STM32F411}=new Function(src+';return {CM3,LPC1768,STM32F411}')();const {valid}=require('../toolchain/lpc-checksum.js');
 let P=0,F=0;const ok=(n,c,d)=>{if(c){P++;console.log('PASS '+n)}else{F++;console.log('FAIL '+n+(d!==undefined?' -> '+d:''))}};
 const post=(body)=>new Promise((res,rej)=>{const b=JSON.stringify(body),r=http.request({port:PORT,path:'/api/compile',method:'POST',headers:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(b)}},x=>{let d='';x.on('data',c=>d+=c);x.on('end',()=>res(JSON.parse(d)))});r.on('error',rej);r.end(b)});
 const LPC='#include "lpc17xx.h"\nint main(void){LPC_GPIO1->FIODIR=1u<<18;for(;;){LPC_GPIO1->FIOSET=1u<<18;for(volatile int i=0;i<2000;i++);LPC_GPIO1->FIOCLR=1u<<18;for(volatile int i=0;i<2000;i++);}}\n';
@@ -25,6 +25,18 @@ const F1='#include "stm32f1.h"\nint main(void){RCC->APB2ENR|=RCC_APB2ENR_IOPCEN;
    const ev=[];let M;const m=new LPC1768({gpio:(p,i,q)=>{if(p==1&&i==18&&q.mode==3)ev.push(q.odr)},readPin:()=>0});M=m;m.load(bin);m.reset();while(m.cy<200000&&!m.halted)m.step();
    ok('server: compiled LPC1768 firmware blinks P1.18 in the simulator',!m.halted&&ev.length>=6&&ev.slice(0,6).join()==='0,1,0,1,0,1',ev.slice(0,8)+' halted='+m.halted)}
   r=await post({code:F1,opt:'Os'});ok('server: default target is still STM32F103',r.ok&&Buffer.from(r.bin,'base64').readUInt32LE(0)===0x20005000,r.log);
+  // STM32F411RE (NUCLEO-F411RE): Cortex-M4F with the FPU on (hard-float), 512 KB flash, 128 KB RAM
+  {const F4=v=>'#include "stm32f4xx.h"\nvolatile float f=1.5f;volatile unsigned x;\nint main(void){RCC->AHB1ENR|=RCC_AHB1ENR_GPIOAEN;gpio_mode(GPIOA,5,GPIO_OUT);'+v+'for(;;){GPIOA->ODR^=1u<<5;f=f*1.25f;for(volatile int i=0;i<2000;i++);}}\n';
+   const a=await post({code:F4(''),opt:'Os',target:'stm32f411'});
+   ok('server: STM32F411 program compiles',a.ok,a.log);
+   if(a.ok){const bin=Buffer.from(a.bin,'base64');ok('server: STM32F411 image: SP at the top of its 128 KB RAM, reset vector in flash',bin.readUInt32LE(0)===0x20020000&&bin.readUInt32LE(4)>0x08000000&&bin.readUInt32LE(4)<0x08080000,bin.readUInt32LE(0).toString(16));
+    const ev=[];const m=STM32F411({gpio:(p,i,q)=>{if(p==0&&i==5)ev.push(q.odr)},readPin:()=>0,pinStamp:()=>0});m.load(bin,0x08000000);m.reset();while(m.cy<400000&&!m.halted)m.step();
+    let fp=0;for(let o=0;o+4<=bin.length;o+=2){const h=bin.readUInt16LE(o),h2=bin.readUInt16LE(o+2);if((h&0xFFB0)===0xEE20&&(h2&0x0F50)===0x0A00)fp++}   // VMUL.F32 in the code
+    ok('server: compiled STM32F411 firmware blinks PA5 and runs float code on the FPU (hard-float, no NOCP fault)',!m.halted&&ev.length>=6&&ev.slice(-6).join()==='0,1,0,1,0,1'&&fp,ev.slice(0,8)+' halted='+m.halted)}
+   const b=await post({code:F4('float s;__asm volatile("vmrs %0, fpscr" : "=r"(x));x+=__get_CONTROL();'),opt:'Os',target:'stm32f411'});
+   ok('server: the Cortex-M4 FPU / DSP helpers of stm32f4.h compile (VMRS FPSCR)',b.ok,b.log);
+   const c=await post({code:'#include "stm32f1.h"\nvolatile unsigned x;\nint main(void){__asm volatile("vmrs %0, fpscr" : "=r"(x));for(;;){}}\n',opt:'Os',target:'stm32f103'});
+   ok('server: the same FPU instruction is refused for the Blue Pill (Cortex-M3 has no FPU)',!c.ok,JSON.stringify(c).slice(0,160));}
   r=await post({code:'#include <stdio.h>\nint main(void){return 0;}\n',opt:'Os',target:'lpc1768'});ok('server: a header outside the toolchain is rejected for LPC1768 too',!r.ok,r.log)
   // website pages: folders with index.html; a path without the slash is redirected, the query kept
   const get=(u)=>new Promise((res,rej)=>http.get({port:PORT,path:u},x=>{let d='';x.on('data',c=>d+=c);x.on('end',()=>res({s:x.statusCode,loc:x.headers.location,t:x.headers['content-type'],d}))}).on('error',rej));

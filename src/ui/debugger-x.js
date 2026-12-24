@@ -127,5 +127,5 @@ function dxShow(){const d=dockT;$('dMore').classList.toggle('a',['trace','perf',
 function dxStart(){DX.col=dxColNew();DX.itm='';DX.itmDirty=true;DX.laVars.forEach(c=>{c.ser=[]});
  // the debugger turns the trace port on, as a probe does: DEMCR.TRCENA, ITM TCR.ITMENA and port 0
  if(M){M.dwt.demcr|=1<<24;M.itm.tcr|=1;M.itm.ter|=1;M.onItm=dxItm}dbgWatchInstall();
- DX.log.push('Debug session started · '+(BRD.id==='lpc1768'?'LPC1768':'STM32F103C8')+' · '+FW.name+(FW.opt?' ('+'-'+FW.opt+')':''));dxCmdShow()}
+ DX.log.push('Debug session started · '+(BRD.id==='lpc1768'?'LPC1768':BRD.id==='nucleo'?'STM32F411RE':'STM32F103C8')+' · '+FW.name+(FW.opt?' ('+'-'+FW.opt+')':''));dxCmdShow()}
 setInterval(()=>{if(DBG.on&&!DBG.paused&&run&&['trace','perf','cov'].includes(dockT))dxShow();if(DX.itmDirty)dxShow()},300);

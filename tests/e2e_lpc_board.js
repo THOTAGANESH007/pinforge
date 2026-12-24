@@ -11,7 +11,7 @@ const con=T=>T.ev('$("con").textContent');
 (async()=>{
  const T=await load();
  // ---- board selector
- ck('starts on the Blue Pill with a two-board selector',T.ev('BRD.id')=='bluepill'&&T.ev('$("brd").options.length')==2&&T.ev('$("brd").value')=='bluepill');
+ ck('starts on the Blue Pill with a three-board selector (Blue Pill, LPC1768, NUCLEO-F411RE)',T.ev('BRD.id')=='bluepill'&&T.ev('$("brd").options.length')==3&&T.ev('$("brd").value')=='bluepill');
  const bpEx=T.ev('EXS.filter(e=>(e.board||"bluepill")=="bluepill").length');ck('Blue Pill starts on one of its own examples; there is no examples menu (examples are on the Community page)',bpEx>=26&&T.ev('(EXS[EXCUR].board||"bluepill")')=='bluepill'&&T.ev('document.getElementById("ex")')===null,bpEx);
  T.ev('setBoard("lpc1768")');
  ck('switching board: LPC1768 is active with its own id, status line and serial name',T.ev('BRD.id')=='lpc1768'&&T.ev('BID')=='lpc1768'&&/LPC1768/.test(T.ev('$("stChip").textContent'))&&/UART0/.test(T.ev('$("si").placeholder')));

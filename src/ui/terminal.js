@@ -11,7 +11,7 @@ const TERM={r:[],warn:{}};
 function termReset(){TERM.r=[0,1,2,3].map(()=>({fr:[],pos:0}));TERM.warn={}}
 termReset();
 const baudOk=(a,b)=>Math.abs(a/b-1)<=0.03;
-const uartName=k=>BRD&&BRD.id=='lpc1768'?'UART'+k:'USART'+(k+1);
+const uartName=k=>BRD&&BRD.uartName?BRD.uartName(k):BRD&&BRD.id=='lpc1768'?'UART'+k:'USART'+(k+1);
 // a format {n: data bits, par: 'N' | 'E' | 'O' | '1' (mark) | '0' (space), sb: stop bits}; written as 8N1, 7E1, 8M1 (parity forced to 1), 8S2 ...
 const fmtOf=x=>typeof x=='string'?{n:+x[0],par:x[1],sb:+x.slice(2)}:x||{n:8,par:'N',sb:1};
 const fmtName=f=>f.n+({'1':'M','0':'S'}[f.par]||f.par)+f.sb;

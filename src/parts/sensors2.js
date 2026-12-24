@@ -743,7 +743,7 @@ regSpi('rc522',{name:'RC522 RFID reader',vmin:2.5,vmax:3.6,vabs:4.0,drives:1,gro
 const LPC_URX=[[[0,3,1]],[[0,16,1],[2,1,2]],[[0,11,1],[2,9,2]],[[0,1,2],[0,26,3],[4,29,3]]];
 function uartRxAt(node){if(!M||!BRD)return null;const f=netf(),r=f(node);
  if(BRD.id==='lpc1768'){for(let k=0;k<4;k++)for(const [pp,i,fn] of LPC_URX[k]){const n=BRD.pn(pp,i);if(sigSame(f,f(BID+':'+n),r))return{k,pin:n,ok:M.pinFn?M.pinFn(pp,i)===fn:true,fn}}return null}
- for(let k=0;k<3;k++){const q=M.pinsOf?M.pinsOf('usart'+(k+1)).rx:null;if(!q)continue;const n=BRD.pn(q[0],q[1]);if(sigSame(f,f(BID+':'+n),r))return{k,pin:n,ok:true}}return null}   // sigSame: also through a level shifter
+ for(let k=0;k<3;k++){const q=M.pinsOf?M.pinsOf(BRD.usInst?BRD.usInst[k]:'usart'+(k+1)).rx:null;if(!q)continue;const n=BRD.pn(q[0],q[1]);if(sigSame(f,f(BID+':'+n),r))return{k,pin:n,ok:true}}return null}   // sigSame: also through a level shifter
 // which board pin (if any) a part pin is wired to
 const brdPinAt=node=>{const f=netf(),r=f(node);for(const b of BN)if(!/^(GND|3V3|5V)/.test(b.id)&&sigSame(f,f(BID+':'+b.id),r))return b.id;return null};
 // send bytes (8N1 at baud) from part pin 'pin' starting now: the UART on that net receives them (garbled, as a real receiver would, when its rate or format differ),

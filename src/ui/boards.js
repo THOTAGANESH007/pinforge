@@ -1,4 +1,4 @@
-// ---------- board registry: everything that differs between boards lives in one object (board-bluepill.js, board-lpc1768.js)
+// ---------- board registry: everything that differs between boards lives in one object (board-bluepill.js, board-lpc1768.js, board-nucleo.js)
 // A board provides: id, name, BN (pins: id, label, x, y, d = wire direction, tip), DUP, svg() (dynamic layer), bg (static layer), vb (viewBox),
 // ports / npins (GPIO geometry), gpio (regex of GPIO labels), pn(p,i) / parse(label) (port,pin <-> label), utx (UART TX pin per UART),
 // create(host) (chip), flashBase / flashSize / vecOk(sp,reset), target (compile server), status, serialName, diagType, noParts / noI2C,
@@ -20,5 +20,5 @@ const partOk=t=>!BRD.noParts.has(t)&&!(BRD.noI2C&&D[t]&&D[t].i2c)&&!(BRD.noSPI&&
 let ENG_SRC=null;
 function pfEngine(){pfEngine.n=pfEngine.n||0;if(ENG_SRC==null){const s=[...document.scripts].find(x=>!x.src&&x.textContent.includes('function CortexM('));ENG_SRC=s?s.textContent:''}
  // (the comment with a counter makes each source unique: V8 caches the code of identical source text, and the copies would share it again)
- if(ENG_SRC)try{return new Function(ENG_SRC+'\n;return{CM3,LPC1768}\n//'+(++pfEngine.n))()}catch(e){console.warn('emulator copy: '+e.message)}
- return{CM3,LPC1768}}
+ if(ENG_SRC)try{return new Function(ENG_SRC+'\n;return{CM3,LPC1768,STM32F411}\n//'+(++pfEngine.n))()}catch(e){console.warn('emulator copy: '+e.message)}
+ return{CM3,LPC1768,STM32F411}}

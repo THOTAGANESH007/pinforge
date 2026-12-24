@@ -239,9 +239,9 @@ function parse(u8){const E=elf(u8);if(!E)return null;const sec=n=>E.sec[n]&&E.se
  D.fdeAt=pc=>{for(const f of fdes)if(pc>=f.lo&&pc<f.hi)return f;return null};
  D.cfa=(pc,regs)=>{const f=D.fdeAt(pc);if(!f)return null;const row=cfaRules(f,pc);if(row.cfa.ex)return null;return(regs[row.cfa.r]+row.cfa.o)>>>0};
  // the call stack: frames from the current one out to the reset handler, through interrupt entries; rd32 reads memory (no side effects)
- // regs: r0..r15 plus .msp/.psp; each frame: {pc, look (the address to look up: pc-1 for a return address), regs, cfa, irq (it was interrupted)}
+ // regs: r0..r15 (and the FPU's S0-S31 as 64-95) plus .msp/.psp; each frame: {pc, look (the address to look up: pc-1 for a return address), regs, cfa, irq (it was interrupted)}
  const isExc=v=>v===0xFFFFFFF1||v===0xFFFFFFF9||v===0xFFFFFFFD||v===0xFFFFFFE1||v===0xFFFFFFE9||v===0xFFFFFFED;
- D.unwind=(regs,rd32,max)=>{const out=[];const cp=(R,N)=>{N.msp=R.msp;N.psp=R.psp;return N};let R=cp(regs,regs.slice(0,16)),irq=false,ret=false;
+ D.unwind=(regs,rd32,max)=>{const out=[];const cp=(R,N)=>{N.msp=R.msp;N.psp=R.psp;return N};let R=cp(regs,regs.slice(0,96)),irq=false,ret=false;   // r0-r15, and S0-S31 (64-95) on the Cortex-M4F
   for(let n=0;n<(max||32);n++){const pc=R[15]>>>0;
    if(isExc(pc)){// an exception return value: the interrupted code's registers were stacked on the stack the value names
     const fr=((pc&4)?R.psp:R.msp)>>>0;const N=cp(R,R.slice());N[0]=rd32(fr);N[1]=rd32(fr+4);N[2]=rd32(fr+8);N[3]=rd32(fr+12);N[12]=rd32(fr+16);N[14]=rd32(fr+20);N[15]=rd32(fr+24)&~1;const xpsr=rd32(fr+28);

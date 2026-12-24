@@ -174,7 +174,7 @@ Order the user asked for: 1) diagrams, 2) Practice tab + 20 problems on any boar
   - Examples: furnace_panel / lpc_furnace_panel (the 12 V supply's minus joined to the board GND: the fan part needs the board ground for its supply), radio_cart / lpc_radio_cart, bus_hub / lpc_bus_hub (134 examples, 61 on the LPC1768; e2e_lpc_board counts them). The compile server allows single `nop`s only: use `__NOP()`.
   - Tests: tests/e2e_parts8.js (in run-all.sh; about 75 s), firmware tests/fw/bp/bp_panel.c (+ -DBF / -DNODELAY / -DSHORTE / -DNOSTBY variants, built by run-all.sh) and bp_nrf.c.
 - Next (user, 23 Dec 2026): after the parts, the STM32F411RE (Nucleo) instead of the Black Pill: plan first, then build.
-- STM32F411RE / NUCLEO-F411RE (23 Dec 2026, not pushed). Plan (user OK, board = NUCLEO-F411RE): 1 Cortex-M4F core, 2 the chip, 3 the board drawing,
+- STM32F411RE / NUCLEO-F411RE (steps 1-2 pushed 23 Dec 2026 in 3ba650f; steps 3-5 done and pushed 24 Dec 2026). Plan (user OK, board = NUCLEO-F411RE): 1 Cortex-M4F core, 2 the chip, 3 the board drawing,
   4 toolchain + compile target + site cards, 5 examples, tests, real-board checklist.
   - Step 1 done: src/core/dsp.js (ARMv7E-M DSP, via T.un for encodings the M3 lacks; APSR.GE), src/core/fpv4.js (FPv4-SP: S0-S31, FPSCR, exact
     IEEE rounding with a double fast path and a BigInt exact path, CPACR / NOCP, FPCCR / FPCAR / FPDSCR, lazy stacking, extended frames
@@ -188,8 +188,24 @@ Order the user asked for: 1) diagrams, 2) Practice tab + 20 problems on any boar
     wdg-f1 (lsi). USART2 is unit 0 (the ST-LINK VCP = Serial Monitor). toolchain/stm32f4.h (tools/gen-f4-header from ST's stm32f411xe.h +
     core_cm4 part + DSP intrinsics + gpio_mode/gpio_pull/gpio_af), stm32f4xx.h, startup_f411.c (FPU on), f411.ld. tests/t_f411.js +
     tests/fw/f4/f4_chip.c (build_f4.sh; 29 checks). Server target and ASM allow list: not yet (step 4).
-  - Step 3: src/ui/board-nucleo-art.js (NUC_ROWS pins on the grid, NUC_PRINT names, nucleoBg()) drawn at real size from the user's photos;
-    preview sent, waiting for the user's OK. Default solder bridges: PA2 / PA3 only on the ST-LINK VCP (D0 / D1 and CN10-35 / 37 NC), PC14 /
-    PC15 to X2, PH0 / PH1 to the ST-LINK MCO (NC on CN7). To do: BOARDS.nucleo (board-nucleo.js), B1 on PC13 (external pull-up, a board pin
-    driver in netlist sense) and LD2 (PA5) / LD3 / LD1 in the dynamic layer, pfEngine returns STM32F411, manifest, board switch, site cards.
+  - Step 3 done (user OK on the drawing): src/ui/board-nucleo-art.js (NUC_ROWS pins on the grid, NUC_PRINT names, nucleoBg()) drawn at real
+    size from the user's photos. Default solder bridges: PA2 / PA3 only on the ST-LINK VCP (D0 / D1 and CN10-35 / 37 NC), PC14 / PC15 to X2,
+    PH0 / PH1 to the ST-LINK MCO (NC). src/ui/board-nucleo.js: BOARDS.nucleo (108 pins; a label on two headers, e.g. PA5 = PA5.1 / PA5.2, is one
+    net: netf0 unions BID:id with BID:label), B1 = PC13 through BRD.pinDrv (netlist sense; NUCB.b1, ver++ on a press), B2 = pin reset
+    (M.rstFlag('pin')), LD2 from S.PA5, LD3 on, LD1 green while running; clicks via data-nb in inspector.js (NBUP). BRD.blank = a blank
+    stm32f4xx.h main (site-link.js). uartName / usInst for USART2 / 1 / 6; Registers tab f4Regs(); SVD public/simulator/svd/stm32f411.json
+    (tools/build-svd.js third argument); debugger-hw knows stm32f411.
+  - Step 4 done: server.js TARGETS.stm32f411 (cortex-m4, fpv4-sp-d16, hard-float; startup_f411.c, f411.ld) and the ASM_M4 allow list (VMRS /
+    VMSR FPSCR, DSP intrinsics); tools/build-examples.js maps board nucleo -> target stm32f411. Example nuc_start (LD2 blink + B1 + USART2,
+    no circuit). Website: new.html card selectable (data-board="nucleo", site/img/board-nucleo.png rendered from nucleoBg), home.html card
+    live, Community filter "NUCLEO-F411RE" (build-site.js B map, site.js), thumbnail example-nuc_start.webp. Debugger: disasm.js decodes
+    every DSP and FPv4-SP form like objdump (tests/fw/dis/isa_m4.S; t_disasm now includes the f4 / m4 images), S0-S31 are DWARF regs 64-95
+    (srcRegs, unwind keeps them, dbgSetReg). Tests: tests/e2e_nucleo.js (28), tests/e2e_debug_f4.js + fw/dbg/f4_float.c (13), t_server F411
+    checks; e2e_lpc_board now expects three boards.
+  - Step 5 done (user OK, 24 Dec 2026): examples nuc_button_irq (EXTI13 + WFI, masked until release), nuc_pwm_fade (TIM2_CH1 on PA5),
+    nuc_pot (pot on A0), nuc_temp (TS_CAL1 / TS_CAL2 / VREFINT_CAL), nuc_fpu (float vs soft double, SysTick cycles), nuc_100mhz (HSE
+    bypass + PLL 100 MHz, VOS scale 1, 3 WS, APB1 / 2), nuc_oled (I2C1 on D15 / D14, OLED VCC on 5V.2). tests/e2e_nucleo_ex.js (26).
+    railV (i2c-bus.js) now takes 5V.n pins (the NUCLEO has several 5V pins: the OLED was unpowered before). NUCLEO_F411RE_STATUS.md has
+    the real-board checklist; tools/export-bins.js writes real-board/nucleo-f411re/*.bin (copy onto the NUCLEO drive). The user has an
+    STM32F411RE board: their measured numbers (checklist rows 5-7) are still to come.
 

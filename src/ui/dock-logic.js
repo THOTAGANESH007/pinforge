@@ -42,7 +42,7 @@ const LA_WINS=[1e-4,2e-4,5e-4,1e-3,2e-3,5e-3,.01,.02,.05,.1,.2,.5,1,2,5,10];
 const fmtSpan=t=>t>=1?+t.toFixed(2)+' s':t>=1e-3?+(t*1e3).toFixed(2)+' ms':+(t*1e6).toFixed(1)+' µs';
 // what drives a board pin, in plain words
 function laRole(n){if(!n)return '';const nm=LANAME[n];if(nm&&nm.includes('· '))return nm.split('· ')[1];
- if(UARTON[n]){const k=UTX.indexOf(n);return (BID=='lpc1768'?'UART'+k:'USART'+(k+1))+' TX'}if(PWMON[n])return 'PWM output';if(SPION[n])return 'SPI';const s=S[n];if(!s)return '';
+ if(UARTON[n]){const k=UTX.indexOf(n);return uartName(k)+' TX'}if(PWMON[n])return 'PWM output';if(SPION[n])return 'SPI';const s=S[n];if(!s)return '';
  if(s.m=='OUTPUT')return s.af?'peripheral output':'GPIO output';if(s.m=='INPUT_PULLUP')return 'input, pulled up';if(s.pd)return 'input, pulled down';return 'input'}
 // frequency and duty of a periodic 0/1 series in a window (null: not periodic); measure() gives the same as one line of text
 function measureX(a,t0,t1){const m=measure(a,t0,t1);if(!m)return null;const r=/^(.*?)(?: · (\d+)%)?$/.exec(m);return{f:r[1],duty:r[2]!=null?+r[2]:null}}

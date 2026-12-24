@@ -1,5 +1,6 @@
 'use strict';
-/* PinForge server: serves the simulator and compiles C for the STM32F103 (Blue Pill) and the LPC1768 with arm-none-eabi-gcc ({target: "stm32f103" | "lpc1768"}).
+/* PinForge server: serves the simulator and compiles C for the STM32F103 (Blue Pill), the LPC1768 and the STM32F411RE (NUCLEO-F411RE: Cortex-M4F, hard float) with arm-none-eabi-gcc
+   ({target: "stm32f103" | "lpc1768" | "stm32f411"}).
    One npm dependency: pg, for the admin's database (admin/). Compiling untrusted code: see validate() and the README security notes. */
 const http = require('http'), fs = require('fs'), fsp = require('fs/promises'), path = require('path'), os = require('os');
 const { execFile } = require('child_process');
@@ -17,6 +18,10 @@ const ASM_OK = new Set(['wfi', 'wfe', 'nop', 'sev', 'cpsid i', 'cpsie i', 'dmb',
   'msr faultmask, %0', 'mrs %0, control', 'msr control, %0 isb', 'mrs %0, psp', 'msr psp, %0', 'mrs %0, msp', 'msr msp, %0', 'mrs %0, ipsr', 'ldrex %0, [%1]', 'strex %0, %2, [%1]',
   // the usual HardFault entry (Blue Pill lesson 14.3): pass the stacked frame (MSP or PSP) to a C function named hardfault_report
   'tst lr, #4 ite eq mrseq r0, msp mrsne r0, psp b hardfault_report']);
+// the Cortex-M4 helpers of toolchain/stm32f4.h: FPSCR and the DSP / SIMD intrinsics (registers only, one instruction each)
+const ASM_M4 = [/^vmrs %0, fpscr$/, /^vmsr fpscr, %0$/, /^(s|q|sh|u|uq|uh)(add8|sub8|add16|sub16|asx|sax) %0, %1, %2$/,
+  /^(usad8|qadd|qsub|sel|smuad|smuadx|smusd|smusdx|uxtab16|sxtab16) %0, %1, %2$/, /^(usada8|smlad|smladx|smlsd|smlsdx|smmla) %0, %1, %2, %3$/,
+  /^(smlald|smlaldx|smlsld|smlsldx) %0, %1, %2, %3$/, /^(uxtb16|sxtb16) %0, %1$/, /^(ssat16|usat16) %0, %1, %2$/];
 // SVC, BKPT and UDF with a small immediate number
 const ASM_NUM = /^(svc|bkpt|udf) #?\d{1,3}$/;
 
@@ -39,7 +44,7 @@ function validatePre(pre) {
     const mm = rest.match(/^\s*(?:volatile|__volatile__)?\s*\(\s*((?:"(?:[^"\\\n]|\\.)*"\s*)+)(:|\))/);
     if (!mm) return 'Inline assembly is limited to simple instructions: wfi, wfe, nop, sev, cpsid i, cpsie i, dmb, dsb, isb, bkpt, svc 0, and the CMSIS helpers of lpc17xx.h.';
     const text = [...mm[1].matchAll(/"((?:[^"\\\n]|\\.)*)"/g)].map(x => x[1]).join('').replace(/\\n|\\t/g, ' ').trim().replace(/\s+/g, ' ').toLowerCase();
-    if (!ASM_OK.has(text) && !ASM_NUM.test(text)) return 'Inline assembly "' + text.slice(0, 30) + '" is not on the allow list (wfi, wfe, nop, sev, cpsid i, cpsie i, dmb, dsb, isb, bkpt, svc n, and the CMSIS helpers of lpc17xx.h).';
+    if (!ASM_OK.has(text) && !ASM_NUM.test(text) && !ASM_M4.some(r => r.test(text))) return 'Inline assembly "' + text.slice(0, 30) + '" is not on the allow list (wfi, wfe, nop, sev, cpsid i, cpsie i, dmb, dsb, isb, bkpt, svc n, and the CMSIS helpers of lpc17xx.h and stm32f4.h).';
   }
   return null;
 }
@@ -60,6 +65,7 @@ const lim = (cmd, args) => LIM.length ? [LIM[0], LIM.slice(1).concat([cmd], args
 const TARGETS = {
   stm32f103: { startup: 'startup.c', ld: 'link.ld', flash: 65536, label: '64 KB' },
   lpc1768: { startup: 'lpc17xx_startup.c', ld: 'lpc17xx.ld', flash: 524288, label: '512 KB', checksum: true },
+  stm32f411: { startup: 'startup_f411.c', ld: 'f411.ld', flash: 524288, label: '512 KB', cpu: ['-mcpu=cortex-m4', '-mfpu=fpv4-sp-d16', '-mfloat-abi=hard'] },
 };
 async function compile(code, opt, target) {
   const TG = TARGETS[target] || TARGETS.stm32f103;
@@ -81,14 +87,14 @@ async function compile(code, opt, target) {
     const p1 = await run(c, a, { cwd: dir, env, timeout: TMO });
     const incs = [...p1.stderr.matchAll(/^\.+ (.+)$/gm)].map(m => path.resolve(m[1]));
     const okInc = f => f.startsWith(TC + path.sep) || f.startsWith(GCCINC + path.sep);
-    if (incs.some(f => !okInc(f))) return { ok: false, log: 'error: only <stdint.h>, <stdbool.h>, <stddef.h>, "stm32f1.h", "stm32f10x.h" and "lpc17xx.h" can be included.' };
+    if (incs.some(f => !okInc(f))) return { ok: false, log: 'error: only <stdint.h>, <stdbool.h>, <stddef.h>, "stm32f1.h", "stm32f10x.h", "stm32f4.h", "stm32f4xx.h" and "lpc17xx.h" can be included.' };
     const diag = s => clean(s.split('\n').filter(l => !/^\.+ /.test(l) && !/^Multiple include guards|^ \/|^Use '#pragma once'/.test(l)).join('\n'));
     if (p1.err) return { ok: false, log: diag(p1.stderr) || why(p1, 'preprocessing') };
     const pre = await fsp.readFile(path.join(dir, 'pre.i'), 'utf8');
     const bad2 = validatePre(pre); if (bad2) return { ok: false, log: 'error: ' + bad2 };
     // 2) compile exactly the text that was checked, link with our startup + linker script
     // -g: debug information for the debugger's C source level (it does not change the code gcc makes: checked on every example)
-    [c, a] = lim('arm-none-eabi-gcc', ['-mcpu=cortex-m3', '-mthumb', O, '-g', '-Wall', '-Wextra', '-fmax-errors=20', '-fno-diagnostics-color', '-nostdlib', '-ffreestanding', '-ffunction-sections', '-fdata-sections',
+    [c, a] = lim('arm-none-eabi-gcc', [...(TG.cpu || ['-mcpu=cortex-m3']), '-mthumb', O, '-g', '-Wall', '-Wextra', '-fmax-errors=20', '-fno-diagnostics-color', '-nostdlib', '-ffreestanding', '-ffunction-sections', '-fdata-sections',
       '-T', path.join(TC, TG.ld), '-Wl,--gc-sections', path.join(TC, TG.startup), '-x', 'cpp-output', 'pre.i', '-o', 'out.elf', '-lgcc']);
     const r = await run(c, a, { cwd: dir, env, timeout: TMO });
     if (r.err) return { ok: false, log: clean(r.stderr) || why(r, 'compile/link') };

@@ -48,6 +48,8 @@
     "ui/board-bluepill.js",
     "ui/board-lpc1768-art.js",
     "ui/board-lpc1768.js",
+    "ui/board-nucleo-art.js",
+    "ui/board-nucleo.js",
     "ui/model.js",
     "ui/wiring.js",
     "ui/netlist.js",

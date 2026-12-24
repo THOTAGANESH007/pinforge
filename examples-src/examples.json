@@ -14118,5 +14118,150 @@
         ]
       ]
     }
+  },
+  {
+    "id": "nuc_start",
+    "board": "nucleo",
+    "title": "NUCLEO-F411RE start here: LD2 blink + B1 button + USART2 (stm32f4xx.h)",
+    "file": "nuc_start.c",
+    "circuit": {
+      "parts": [],
+      "wires": []
+    },
+    "baud": 115200
+  },
+  {
+    "id": "nuc_button_irq",
+    "board": "nucleo",
+    "title": "NUCLEO-F411RE: B1 button interrupt (EXTI13) toggles LD2",
+    "file": "nuc_button_irq.c",
+    "circuit": {
+      "parts": [],
+      "wires": []
+    },
+    "baud": 115200
+  },
+  {
+    "id": "nuc_pwm_fade",
+    "board": "nucleo",
+    "title": "NUCLEO-F411RE: LD2 fading with TIM2 PWM",
+    "file": "nuc_pwm_fade.c",
+    "circuit": {
+      "parts": [],
+      "wires": []
+    },
+    "baud": 115200
+  },
+  {
+    "id": "nuc_pot",
+    "board": "nucleo",
+    "title": "NUCLEO-F411RE: potentiometer on A0 (ADC1) to the Serial Monitor",
+    "file": "nuc_pot.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "pot1",
+          "type": "pot",
+          "x": 200,
+          "y": 780,
+          "attrs": {}
+        }
+      ],
+      "wires": [
+        [
+          "pot1:SIG",
+          "nucleo:PA0.2",
+          "orange"
+        ],
+        [
+          "pot1:VCC",
+          "nucleo:3V3.7",
+          "red"
+        ],
+        [
+          "pot1:GND",
+          "nucleo:GND.9",
+          "black"
+        ]
+      ]
+    },
+    "baud": 115200
+  },
+  {
+    "id": "nuc_temp",
+    "board": "nucleo",
+    "title": "NUCLEO-F411RE: chip temperature and VDDA with the factory calibration",
+    "file": "nuc_temp.c",
+    "circuit": {
+      "parts": [],
+      "wires": []
+    },
+    "baud": 115200
+  },
+  {
+    "id": "nuc_fpu",
+    "board": "nucleo",
+    "title": "NUCLEO-F411RE: floating point on the FPU, float vs double timed",
+    "file": "nuc_fpu.c",
+    "circuit": {
+      "parts": [],
+      "wires": []
+    },
+    "baud": 115200
+  },
+  {
+    "id": "nuc_100mhz",
+    "board": "nucleo",
+    "title": "NUCLEO-F411RE: 100 MHz from the PLL (HSE bypass from the ST-LINK)",
+    "file": "nuc_100mhz.c",
+    "circuit": {
+      "parts": [],
+      "wires": []
+    },
+    "baud": 115200
+  },
+  {
+    "id": "nuc_oled",
+    "board": "nucleo",
+    "title": "NUCLEO-F411RE: OLED 128x64 on I2C1 (D15 / D14): text, uptime, B1 count",
+    "file": "nuc_oled.c",
+    "circuit": {
+      "parts": [
+        {
+          "id": "oled1",
+          "type": "oled",
+          "x": 640,
+          "y": 260,
+          "attrs": {
+            "color": "white",
+            "i2c-address": "0x3C",
+            "height": "64"
+          }
+        }
+      ],
+      "wires": [
+        [
+          "oled1:GND",
+          "nucleo:GND.10",
+          "black"
+        ],
+        [
+          "oled1:VCC",
+          "nucleo:5V.2",
+          "red"
+        ],
+        [
+          "oled1:SCL",
+          "nucleo:PB8.2",
+          "green"
+        ],
+        [
+          "oled1:SDA",
+          "nucleo:PB9.2",
+          "blue"
+        ]
+      ]
+    },
+    "baud": 115200
   }
 ]

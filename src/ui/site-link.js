@@ -11,7 +11,7 @@ if($('thm'))$('thm').addEventListener('click',()=>pfSetTheme(pfTheme()=='dark'?'
 addEventListener('storage',e=>{if(e.key=='pf-theme'&&(e.newValue=='light'||e.newValue=='dark'))pfSetTheme(e.newValue,false)});
 pfThemeLabel();
 
-// a blank LPC1768 project (the Blue Pill has the 'blank' example)
+// a blank project for a board without a 'blank' example (the Blue Pill has one): the board's own (BRD.blank) or the LPC1768's
 const LPC_BLANK='#include <stdint.h>\n#include "lpc17xx.h"\n\nint main(void) {\n    /* your code here */\n    for (;;) {\n    }\n}\n';
 function pfProjectName(n){n=String(n||'').trim().slice(0,60);if(!n)return;$('pname').textContent=n;document.title=n+' · PinForge'}
 function urlStart(q){
@@ -23,7 +23,7 @@ function urlStart(q){
   const i=EXS.findIndex(e=>e.id=='blank'&&(e.board||'bluepill')==BRD.id);
   if(i>=0)loadExample(i);
   else{EXCUR=-1;
-   if(!run)applyCircuit({parts:[],wires:[]});setFw({name:'main.bin',bytes:null,src:LPC_BLANK,dirty:true,used:0});blog('Blank project: write main.c, then press Run.',true)}
+   if(!run)applyCircuit({parts:[],wires:[]});setFw({name:'main.bin',bytes:null,src:BRD.blank||LPC_BLANK,dirty:true,used:0});blog('Blank project: write main.c, then press Run.',true)}
  }else if(ex>=0&&exBoard==BRD.id)loadExample(ex);
  pfProjectName(q.get('name')||(blank?'Blank project':ex>=0?EXS[ex].title.split(': ')[0]:''));   // an example from Community shows its name
  const ls=q.get('lesson');if(ls&&/^[\w-]{1,80}$/.test(ls))pfOpenLesson(ls,q.get('draft')=='1');
@@ -37,7 +37,7 @@ function pfOpenLesson(id,draft){
   if(BOARDS[L.board]&&L.board!=BRD.id)setBoard(L.board);
   EXCUR=-1;setBaud(L.baud||(BRD&&BRD.baud)||9600);setFmt('8N1');
   if(L.circuit&&!run)applyCircuit(L.circuit);
-  setFw({name:'main.c',bytes:null,src:L.code||LPC_BLANK,dirty:true,used:0});
+  setFw({name:'main.c',bytes:null,src:L.code||BRD.blank||LPC_BLANK,dirty:true,used:0});
   pfProjectName((L.n?L.n+' ':'')+(L.title||'Lesson'));
   blog('The circuit and code of lesson '+(L.n||id)+' are loaded: press Run.',true);
  }).catch(e=>log('Could not open the lesson: '+e.message))}

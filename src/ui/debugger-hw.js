@@ -3,7 +3,7 @@
 // Core (NVIC, SysTick, faults). Every read goes through M.peek, which has no side effect (a status flag is not cleared, a FIFO is not popped);
 // a change typed here is a real bus write, as a debug probe makes it.
 const HW={svd:{},load:{},tab:'per',per:null,open:new Set(),prev:new Map(),vals:new Map(),mem:[{expr:'0x20000000',fmt:'b8'}],mtab:0,mprev:[new Map()],stamp:null,allIrq:false};
-const hwChip=()=>BRD.id==='lpc1768'?'lpc1768':'stm32f103';
+const hwChip=()=>BRD.id==='lpc1768'?'lpc1768':BRD.id==='nucleo'?'stm32f411':'stm32f103';
 const hwH=(v,n)=>'0x'+(v>>>0).toString(16).toUpperCase().padStart(n||8,'0');
 const hwPeek=(a,n)=>M&&M.peek?M.peek(a>>>0,n||4):0;
 // ---- the register descriptions: fetched once per chip (window.PF_SVD can hold them already); "~n" texts are expanded from the table S
@@ -16,7 +16,11 @@ function hwSvd(){const c=hwChip();if(HW.svd[c])return HW.svd[c];if(HW.load[c])re
 const HW_CLK_F1={DMA1:['ahb',0],CRC:['ahb',6],AFIO:[2,0],GPIOA:[2,2],GPIOB:[2,3],GPIOC:[2,4],GPIOD:[2,5],ADC1:[2,9],ADC2:[2,10],TIM1:[2,11],SPI1:[2,12],USART1:[2,14],
  TIM2:[1,0],TIM3:[1,1],TIM4:[1,2],WWDG:[1,11],SPI2:[1,14],USART2:[1,17],USART3:[1,18],I2C1:[1,21],I2C2:[1,22],USB:[1,23],CAN:[1,25],BKP:[1,27],PWR:[1,28],RTC:[1,27]};
 const HW_PCONP={TIMER0:1,TIMER1:2,UART0:3,UART1:4,PWM1:6,I2C0:7,SPI:8,RTC:9,SSP1:10,ADC:12,CAN1:13,CAN2:14,CANAF:13,CCAN:13,GPIO:15,RITIMER:16,MCPWM:17,QEI:18,I2C1:19,SSP0:21,TIMER2:22,TIMER3:23,UART2:24,UART3:25,I2C2:26,I2S:27,GPDMA:29,EMAC:30,USB:31};
-function hwClk(p){if(BRD.id==='lpc1768'){const b=HW_PCONP[p.n];return b==null||!M.pconp||((M.pconp()>>>b)&1)===1}const c=HW_CLK_F1[p.n];return!c||!M.clkOn||!!M.clkOn(c[0],c[1])}
+// STM32F411: RCC_AHB1ENR ('ahb1'), APB1ENR (1), APB2ENR (2)
+const HW_CLK_F4={GPIOA:['ahb1',0],GPIOB:['ahb1',1],GPIOC:['ahb1',2],GPIOD:['ahb1',3],GPIOE:['ahb1',4],GPIOH:['ahb1',7],CRC:['ahb1',12],DMA1:['ahb1',21],DMA2:['ahb1',22],
+ TIM2:[1,0],TIM3:[1,1],TIM4:[1,2],TIM5:[1,3],WWDG:[1,11],SPI2:[1,14],SPI3:[1,15],USART2:[1,17],I2C1:[1,21],I2C2:[1,22],I2C3:[1,23],PWR:[1,28],
+ TIM1:[2,0],USART1:[2,4],USART6:[2,5],ADC1:[2,8],ADC_Common:[2,8],SPI1:[2,12],SPI4:[2,13],SYSCFG:[2,14],TIM9:[2,16],TIM10:[2,17],TIM11:[2,18],SPI5:[2,20]};
+function hwClk(p){if(BRD.id==='lpc1768'){const b=HW_PCONP[p.n];return b==null||!M.pconp||((M.pconp()>>>b)&1)===1}const c=(BRD.id==='nucleo'?HW_CLK_F4:HW_CLK_F1)[p.n];return!c||!M.clkOn||!!M.clkOn(c[0],c[1])}
 function hwInUse(p){if(!M||!M.mapped(p.b)||!hwClk(p))return false;for(const r of p.r){if(r.a==='w'||r.a==='w1'||r.s>32)continue;if((hwPeek(p.b+r.o,r.s>>3)>>>0)!==(r.v>>>0))return true}return false}
 function hwFieldVal(v,f){return Math.floor((v>>>0)/Math.pow(2,f[1]))%Math.pow(2,f[2])}
 function hwPerHtml(){const j=hwSvd(),c=hwChip();if(!j)return'<p class="dbe">'+(HW.load[c]==='err'?'The register descriptions could not be loaded (svd/'+c+'.json).':'Loading the register descriptions…')+'</p>';
@@ -40,7 +44,7 @@ function hwWrite(key,lsb,w,val){const j=hwSvd();const [pn,rn]=key.split('.');con
 const HW_EXC={2:'NMI',3:'HardFault',4:'MemManage',5:'BusFault',6:'UsageFault',11:'SVCall',12:'DebugMon',14:'PendSV',15:'SysTick'};
 function hwExcName(e){if(e<16)return HW_EXC[e]||('exception '+e);const j=HW.svd[hwChip()];const n=j&&j.irq[e-16];return(n||'IRQ')+' ('+(e-16)+')'}
 function hwCoreHtml(){if(!M)return'<p class="dbe">Start debugging to see the NVIC, SysTick and faults.</p>';hwSvd();
- const nIrq=BRD.id==='lpc1768'?35:43,rows=[];const en=i=>(M.nvEn[i>>5]>>>(i&31))&1,pd=i=>(M.nvPend[i>>5]>>>(i&31))&1,ac=e=>M.act.includes(e)?1:0;
+ const nIrq=BRD.id==='lpc1768'?35:BRD.id==='nucleo'?86:43,rows=[];const en=i=>(M.nvEn[i>>5]>>>(i&31))&1,pd=i=>(M.nvPend[i>>5]>>>(i&31))&1,ac=e=>M.act.includes(e)?1:0;
  for(const e of[3,4,5,6,11,14,15]){const sys=e>3&&e<7?(M.scb.shcsr>>>(e+12))&1:1;const pend=M.pend.includes(e)?1:0;if(HW.allIrq||e===15||e===3||pend||ac(e)||(e>3&&e<7&&sys))rows.push([e,sys,pend,ac(e),M.prio(e)])}
  for(let i=0;i<nIrq;i++){const e=16+i;if(HW.allIrq||en(i)||pd(i)||ac(e)||M.ipr[i])rows.push([e,en(i),pd(i),ac(e),M.prio(e)])}
  let h='<div class="hwsec">Interrupts <label class="mu"><input type="checkbox" id="hwAllIrq"'+(HW.allIrq?' checked':'')+'> show all</label></div><table class="vt hwi"><thead><tr><th>Interrupt</th><th>On</th><th>Waiting</th><th>Active</th><th>Priority</th></tr></thead><tbody>';

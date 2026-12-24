@@ -205,7 +205,7 @@
     var cards = all('[data-ex]'); if (!cards.length) return;
     var q = new URLSearchParams(location.search), board = q.get('board') || '', search = $('#ps'), none = $('[data-exnone]'), more = $('[data-exmore]');
     var PAGE = 25, limit = PAGE;   // 25 cards, then Show more adds 25 at a time; a new filter or search starts at 25 again
-    if (board !== 'bluepill' && board !== 'lpc1768') board = '';
+    if (board !== 'bluepill' && board !== 'lpc1768' && board !== 'nucleo') board = '';
     function apply() {
       var words = ((search && search.value) || '').toLowerCase().split(/\s+/).filter(Boolean), shown = 0, match = 0;
       cards.forEach(function (c) {

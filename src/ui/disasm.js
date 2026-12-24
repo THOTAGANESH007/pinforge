@@ -1,10 +1,11 @@
-// ---------- Thumb-2 disassembler (ARMv7-M: the Cortex-M3 of both boards), for the debugger's Disassembly window and instruction trace
+// ---------- Thumb-2 disassembler (ARMv7-M: the Cortex-M3 of the Blue Pill and the LPC1768, and the Cortex-M4F of the NUCLEO-F411RE with its
+// DSP instructions and FPv4-SP floating point), for the debugger's Disassembly window and instruction trace
 // DIS.one(rd16, a, it) decodes the instruction at address a. rd16(addr) returns the halfword there (no side effects: read the flash / RAM arrays,
 // never the bus). it is the IT state before it (as the core keeps it: firstcond << 4 | mask; 0 = not in an IT block).
 // Returns {a, size, hex, mn, ops, text, it, call, branch, target, lit}: mn the mnemonic as GNU objdump writes it (unified syntax: condition suffix
 // inside IT blocks, .n / .w where objdump puts them), ops the operands, it the IT state after it, call = BL / BLX, branch = any change of flow,
 // target = the branch or literal address (lit = true for a PC-relative load), so the window can show symbols.
-// Checked against arm-none-eabi-objdump 2.42 on every example program at -O0, -Os and -O2 (tests/t_disasm.js).
+// Checked against arm-none-eabi-objdump 2.42 on every example program at -O0, -Os and -O2 and on every instruction form (tests/t_disasm.js).
 const DIS=(()=>{
  const R=['r0','r1','r2','r3','r4','r5','r6','r7','r8','r9','sl','fp','ip','sp','lr','pc'];
  const CC=['eq','ne','cs','cc','mi','pl','vs','vc','hi','ls','ge','lt','gt','le','',''];
@@ -91,8 +92,11 @@ const DIS=(()=>{
      if(rd==15&&S&&(k==0||k==4||k==8||k==13)){const t={0:'tst',4:'teq',8:'cmn',13:'cmp'}[k];set(t+cc+(k==4?'':'.w'),R[rn]+', '+R[rm]+sh);return}
      if(k==2&&rn==15){set(w32('mov',S,1),R[rd]+', '+R[rm]+sh);return}
      if(k==3&&rn==15){set(w32('mvn',S,1),R[rd]+', '+R[rm]+sh);return}
+     if(k==6&&!S){const tb=(ty>>1)&1;set((tb?'pkhtb':'pkhbt')+cc,R[rd]+', '+R[rn]+', '+R[rm]+(tb?', asr #'+(n||32):n?', lsl #'+n:''));return}   // DSP (Cortex-M4)
      if(!N[k])return;set(w32(N[k],S,k!=3&&k!=14),R[rd]+', '+R[rn]+', '+R[rm]+sh);return}
-    return}   // coprocessor: none on the Cortex-M3
+    if(op2&0x40){fp();return}   // coprocessor space: the Cortex-M4F's floating point (coprocessors 10 and 11)
+    if((op2&0x60)==0x20)return;
+    return}
    if(op1==2){
     if(!(h2&0x8000)){
      const rd=(h2>>8)&15,S=(h>>4)&1;
@@ -107,6 +111,7 @@ const DIS=(()=>{
      if(k==10){if(rn==15){o.target=(((a+4)&~3)-i12)>>>0;set('subw'+cc,R[rd]+', pc, #'+i12);return}set('subw'+cc,R[rd]+', '+R[rn]+', #'+i12);return}
      if(k==4||k==12){const v=(rn<<12)|i12;set((k==4?'movw':'movt')+cc,R[rd]+', #'+v);return}
      const lsb=((h2>>12)&7)<<2|((h2>>6)&3),wd=h2&31;
+     if((k==0x12||k==0x1A)&&!lsb){set((k==0x12?'ssat16':'usat16')+cc,R[rd]+', #'+((h2&15)+(k==0x12?1:0))+', '+R[rn]);return}   // DSP (Cortex-M4)
      if((k&0x1D)==0x10||(k&0x1D)==0x18){const sh=(h>>5)&1,ss=(k&0x1D)==0x10;set((ss?'ssat':'usat')+cc,R[rd]+', #'+(ss?wd+1:wd)+', '+R[rn]+(lsb||sh?', '+(sh?'asr':'lsl')+' #'+lsb:''));return}
      if(k==20||k==28){set((k==20?'sbfx':'ubfx')+cc,R[rd]+', '+R[rn]+', #'+lsb+', #'+(wd+1));return}
      if(k==22){if(rn==15){set('bfc'+cc,R[rd]+', #'+lsb+', #'+(wd-lsb+1));return}set('bfi'+cc,R[rd]+', '+R[rn]+', #'+lsb+', #'+(wd-lsb+1));return}
@@ -148,15 +153,29 @@ const DIS=(()=>{
    if((op2&0x70)==0x20){   // data processing, register
     const k=(h>>4)&15,o2=(h2>>4)&15,rd=(h2>>8)&15,rm=h2&15;
     if(o2==0&&k<8){set(w32(['lsl','lsr','asr','ror'][k>>1],k&1,1),R[rd]+', '+R[rn]+', '+R[rm]);return}
-    if((k&0xC)==8&&(o2&0xC)==8){const m=(k&3)<<2|(o2&3);const N={4:'rev.w',5:'rev16.w',6:'rbit',7:'revsh.w',12:'clz'}[m];if(!N)return;
+    if((k&8)&&!(o2&8)){const op={1:'add16',2:'asx',6:'sax',5:'sub16',0:'add8',4:'sub8'}[k&7],pre=['s','q','sh','','u','uq','uh'][o2&7];   // DSP parallel add / subtract
+     if(!op||!pre||((h2>>12)&15)!=15)return;set(pre+op+cc,R[rd]+', '+R[rn]+', '+R[rm]);return}
+    if((k&0xC)==8&&(o2&0xC)==8){const m=(k&3)<<2|(o2&3);
+     if(m<4){set(['qadd','qdadd','qsub','qdsub'][m]+cc,R[rd]+', '+R[rm]+', '+R[rn]);return}if(m==8){set('sel'+cc,R[rd]+', '+R[rn]+', '+R[rm]);return}
+     const N={4:'rev.w',5:'rev16.w',6:'rbit',7:'revsh.w',12:'clz'}[m];if(!N)return;
      const nn=N.replace('.w','');set(nn+cc+(N.endsWith('.w')?'.w':''),R[rd]+', '+R[rm]);return}
-    if(o2&8){const rot=((h2>>4)&3)*8,ro=rot?', ror #'+rot:'',ext={0:'sxth',1:'uxth',4:'sxtb',5:'uxtb'}[k],exa={0:'sxtah',1:'uxtah',4:'sxtab',5:'uxtab'}[k];
-     if(!ext)return;if(rn==15){set(ext+cc+'.w',R[rd]+', '+R[rm]+ro);return}set(exa+cc,R[rd]+', '+R[rn]+', '+R[rm]+ro);return}
+    if(o2&8){const rot=((h2>>4)&3)*8,ro=rot?', ror #'+rot:'',ext={0:'sxth',1:'uxth',2:'sxtb16',3:'uxtb16',4:'sxtb',5:'uxtb'}[k],exa={0:'sxtah',1:'uxtah',2:'sxtab16',3:'uxtab16',4:'sxtab',5:'uxtab'}[k];
+     if(!ext)return;if(rn==15){set(ext+cc+(k==2||k==3?'':'.w'),R[rd]+', '+R[rm]+ro);return}set(exa+cc,R[rd]+', '+R[rn]+', '+R[rm]+ro);return}
     return}
    if((op2&0x78)==0x30){   // multiply, multiply accumulate
     const k=(h>>4)&7,o2=(h2>>4)&3,rd=(h2>>8)&15,ra=(h2>>12)&15,rm=h2&15;
     if(k==0&&o2==0){if(ra==15){set('mul'+cc+'.w',R[rd]+', '+R[rn]+', '+R[rm]);return}set('mla'+cc,R[rd]+', '+R[rn]+', '+R[rm]+', '+R[ra]);return}
     if(k==0&&o2==1){set('mls'+cc,R[rd]+', '+R[rn]+', '+R[rm]+', '+R[ra]);return}
+    // DSP (Cortex-M4): halfword, dual and most-significant-word multiplies; without an accumulator (Ra = 15) they are the MUL forms
+    const acc=ra!=15,ops3=R[rd]+', '+R[rn]+', '+R[rm],ops4=ops3+', '+R[ra],x=o2&1,XY=['bb','bt','tb','tt'][o2];
+    if(k==1){set((acc?'smla':'smul')+XY+cc,acc?ops4:ops3);return}
+    if(o2>1)return;
+    if(k==2){set((acc?'smlad':'smuad')+(x?'x':'')+cc,acc?ops4:ops3);return}
+    if(k==3){set((acc?'smlaw':'smulw')+(x?'t':'b')+cc,acc?ops4:ops3);return}
+    if(k==4){set((acc?'smlsd':'smusd')+(x?'x':'')+cc,acc?ops4:ops3);return}
+    if(k==5){set((acc?'smmla':'smmul')+(x?'r':'')+cc,acc?ops4:ops3);return}
+    if(k==6){set('smmls'+(x?'r':'')+cc,ops4);return}
+    if(k==7&&!x){set((acc?'usada8':'usad8')+cc,acc?ops4:ops3);return}
     return}
    if((op2&0x78)==0x38){   // long multiply, divide
     const k=(h>>4)&7,o2=(h2>>4)&15,lo=(h2>>12)&15,hi=(h2>>8)&15,rm=h2&15;
@@ -166,7 +185,51 @@ const DIS=(()=>{
     if(k==3&&o2==15){set('udiv'+cc,R[hi]+', '+R[rn]+', '+R[rm]);return}
     if(k==4&&o2==0){set('smlal'+cc,R[lo]+', '+R[hi]+', '+R[rn]+', '+R[rm]);return}
     if(k==6&&o2==0){set('umlal'+cc,R[lo]+', '+R[hi]+', '+R[rn]+', '+R[rm]);return}
+    const L4=R[lo]+', '+R[hi]+', '+R[rn]+', '+R[rm];   // DSP (Cortex-M4) long multiplies
+    if(k==4&&(o2&12)==8){set('smlal'+['bb','bt','tb','tt'][o2&3]+cc,L4);return}
+    if(k==4&&(o2&14)==12){set('smlald'+(o2&1?'x':'')+cc,L4);return}
+    if(k==5&&(o2&14)==12){set('smlsld'+(o2&1?'x':'')+cc,L4);return}
+    if(k==6&&o2==6){set('umaal'+cc,L4);return}
     return}
+  }
+  // FPv4-SP floating point (coprocessors 10 = single, 11 = double registers): as GNU objdump writes it, condition before the type (vaddeq.f32)
+  function fp(){const cp=(h2>>8)&15;if((cp&14)!=10)return;const dbl=cp==11;
+   const sr=(v,b)=>dbl?'d'+(b<<4|v):'s'+(v<<1|b);   // a register from its 4-bit field and its extra bit
+   const Vd=(h2>>12)&15,D=(h>>6)&1,Vn=h&15,N=(h2>>7)&1,Vm=h2&15,M=(h2>>5)&1,sd=sr(Vd,D),sn=sr(Vn,N),sm=sr(Vm,M),T=dbl?'.f64':'.f32';
+   if((h&0xFE00)==0xEC00){   // extension register load / store, and 64-bit moves
+    const P=(h>>8)&1,U=(h>>7)&1,W=(h>>5)&1,L=(h>>4)&1,i8=h2&0xFF;
+    if((h&0xFFE0)==0xEC40){const rt=R[(h2>>12)&15],rt2=R[h&15],m=dbl?'d'+(M<<4|Vm):'s'+(Vm<<1|M)+', s'+((Vm<<1|M)+1);set('vmov'+cc,L?rt+', '+rt2+', '+m:m+', '+rt+', '+rt2);return}
+    if(P&&!W){const off=i8*4,ad=rn=>'['+rn+(U?(off?', #'+off:''):', #-'+off)+']';
+     if((h&15)==15){o.lit=true;o.target=((((a+4)&~3)+(U?off:-off))>>>0)}set((L?'vldr':'vstr')+cc,sd+', '+ad(R[h&15]));return}
+    if(P==U)return;const rn=h&15,n=dbl?i8>>1:i8,f=dbl?(D<<4|Vd):(Vd<<1|D),pfx=dbl?'d':'s';if(!n)return;
+    const list='{'+pfx+f+(n>1?'-'+pfx+(f+n-1):'')+'}';
+    if(rn==13&&W&&(P?!L:L)){set((L?'vpop':'vpush')+cc,list);return}
+    set((L?'vldm':'vstm')+(P?'db':'ia')+cc,R[rn]+(W?'!':'')+', '+list);return}
+   if((h&0xFF00)!=0xEE00)return;
+   if(h2&0x10){   // transfers between core and floating-point registers
+    const L=(h>>4)&1,rt=(h2>>12)&15;
+    if(!dbl){const A=(h>>5)&7;
+     if(A==0){const s='s'+(Vn<<1|N);set('vmov'+cc,L?R[rt]+', '+s:s+', '+R[rt]);return}
+     if(A==7){const sy={0:'fpsid',1:'fpscr',6:'mvfr1',7:'mvfr0',8:'fpexc'}[h&15]||('c'+(h&15));if(L){set('vmrs'+cc,(rt==15?'APSR_nzcv':R[rt])+', '+sy);return}set('vmsr'+cc,sy+', '+R[rt]);return}
+     return}
+    if((h&0x40)||(h2&0x60))return;const sc='d'+(N<<4|Vn)+'['+((h>>5)&1)+']';set('vmov'+cc+'.32',L?R[rt]+', '+sc:sc+', '+R[rt]);return}
+   // data processing
+   const o1=(h>>4)&11,op=(h2>>6)&1,three=sd+', '+sn+', '+sm;
+   const AR={0:['vmla','vmls'],1:['vnmls','vnmla'],2:['vmul','vnmul'],3:['vadd','vsub'],8:['vdiv',null],9:['vfnms','vfnma'],10:['vfma','vfms']}[o1];
+   if(AR){if(!AR[op])return;set(AR[op]+cc+T,three);return}
+   if(o1!=11)return;const o2=h&15,o3=(h2>>6)&3;
+   if(!(o3&1)){set('vmov'+cc+T,sd+', #'+((h&15)<<4|(h2&15)));return}   // immediate: objdump shows the 8-bit encoding
+   const two=sd+', '+sm,E=(h2>>7)&1;
+   if(o2==0){set((o3==1?'vmov':'vabs')+cc+T,two);return}
+   if(o2==1){set((o3==1?'vneg':'vsqrt')+cc+T,two);return}
+   if(o2==2||o2==3){if(dbl)return;set('vcvt'+(E?'t':'b')+cc+(o2==3?'.f16.f32':'.f32.f16'),'s'+(Vd<<1|D)+', s'+(Vm<<1|M));return}
+   if(o2==4){set('vcmp'+(E?'e':'')+cc+T,two);return}
+   if(o2==5){set('vcmp'+(E?'e':'')+cc+T,sd+', #0.0');return}
+   if(o2==7){if(o3!=3)return;set('vcvt'+cc+(dbl?'.f32.f64':'.f64.f32'),(dbl?'s'+(Vd<<1|D):'d'+(D<<4|Vd))+', '+sm);return}
+   if(o2==8){set('vcvt'+cc+T+(E?'.s32':'.u32'),sd+', s'+(Vm<<1|M));return}
+   if(o2==10||o2==11||o2==14||o2==15){const U=o2&1,to=(o2>>2)&1,sx=E,size=sx?32:16,fb=size-((h2&15)<<1|((h2>>5)&1)),ty=(U?'.u':'.s')+size;
+    set('vcvt'+cc+(to?ty+T:T+ty),sd+', '+sd+', #'+fb);return}
+   if(o2==12||o2==13){set('vcvt'+(E?'':'r')+cc+(o2==13?'.s32':'.u32')+T,'s'+(Vd<<1|D)+', '+sm);return}
   }
  }
  // decode n instructions from a, carrying the IT state from one to the next

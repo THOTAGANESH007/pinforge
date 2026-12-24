@@ -14,7 +14,7 @@ const post = (url, body) => new Promise((res, rej) => { const u = new URL(url), 
   for (const e of meta) {
     if (only && !only.includes(e.id)) continue;
     const src = fs.readFileSync(path.join(root, 'examples-src', e.file), 'utf8');
-    const j = await post(base + '/api/compile', { code: src, opt: 'Os', target: e.board || 'stm32f103' });
+    const j = await post(base + '/api/compile', { code: src, opt: 'Os', target: ({ nucleo: 'stm32f411' })[e.board] || e.board || 'stm32f103' });   // the board's compile target (server.js TARGETS)
     if (!j.ok) { console.error('FAILED', e.id, '\n' + j.log); process.exit(1); }
     console.log('built', e.id, j.size, 'bytes' + (j.log ? '\n' + j.log : ''));
     const entry = { id: e.id, title: e.title, src, b64: j.bin, circuit: e.circuit }, i = exs.findIndex(x => x.id === e.id); if (e.board) entry.board = e.board; if (e.baud) entry.baud = e.baud;   // the rate its program uses: the Serial Monitor is set to it when the example is loaded
