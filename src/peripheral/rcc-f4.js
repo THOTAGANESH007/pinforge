@@ -69,7 +69,7 @@ function RccF4(T,c){
  const clkChanged=()=>{T.fire('clock');const f=T.sysclk(),s=T.sysclkHz();
   if(s>100e6)diag('sysmax','RCC: SYSCLK is '+(s/1e6)+' MHz, above the STM32F411\'s 100 MHz maximum (data sheet DS10314). It may run on one board and fail on another.');
   else if(R.sws==2&&f>vosMax())diag('vos','RCC: HCLK is '+(f/1e6)+' MHz but the voltage scale (PWR_CR.VOS = '+((P.cr>>14)&3)+') allows only '+(vosMax()/1e6)+' MHz (scale 3: 64, scale 2: 84, scale 1: 100 MHz; RM0383 5.4.1). Set VOS to 11 (scale 1) with the PLL off, before switching to it.');
-  if(T.pclk1()>50e6)diag('pclk1','RCC: PCLK1 (APB1) is '+(T.pclk1()/1e6)+' MHz, above its 50 MHz maximum: set PPRE1 to divide HCLK by 2 or more (at 100 MHz: /2).');
+  if(T.pclk1()>50e6)after(20e-6,()=>{if(T.pclk1()>50e6)diag('pclk1','RCC: PCLK1 (APB1) is '+(T.pclk1()/1e6)+' MHz, above its 50 MHz maximum: set PPRE1 to divide HCLK by 2 or more (at 100 MHz: /2).')});   // 20 us later: a divider set right after the switch is fine
   if(T.pclk2()>100e6)diag('pclk2','RCC: PCLK2 (APB2) is '+(T.pclk2()/1e6)+' MHz, above its 100 MHz maximum.');
   mcoOut()};
  const usesHsi=()=>R.sws==0||(R.sws==2&&!psrc()),usesHse=()=>R.sws==1||(R.sws==2&&psrc());

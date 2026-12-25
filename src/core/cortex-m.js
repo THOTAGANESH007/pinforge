@@ -69,7 +69,7 @@ function CortexM(host,cfg){
  T.reset=function(kind){kind=kind||'por';const por=kind=='por';T.resetKind=kind;T.resetReq=null;
   T.r.fill(0);T.N=T.Z=T.C=T.V=T.Q=0;T.GE=0;T.it=0;if(T.fpu)T.fpu.reset();T.ipsr=0;T.primask=0;T.halted=null;T.lastFault=null;if(por)T.cy=0;T.pend=[];T.act=[];T.ipr.fill(0);T.shp.fill(0);
   T.control=0;T.basepri=0;T.faultmask=0;T.excl=null;T.event=0;T.sleeping=null;T.locked=false;T.lp=null;T.inExec=false;T.pendImp=false;
-  T.scb={vtor:0,prigroup:0,scr:0,ccr:STKRESET,shcsr:0,cfsr:0,hfsr:0,dfsr:0,mmfar:0,bfar:0,afsr:0};
+  T.scb={vtor:0,prigroup:0,scr:0,ccr:STKRESET,shcsr:0,cfsr:0,hfsr:0,dfsr:0,mmfar:0,bfar:0,afsr:0};mpuReset();
   T.msp=(T.rd32(FB)&~3)|0;T.psp=0;T.r[13]=T.msp;const rv=T.rd32(FB+4);T.r[15]=rv&~1;T.tbit=rv&1;T.r[14]=-1;
   T.st={ctrl:0,load:0,val:0,flag:0,acc:0};T.dwt={demcr:0,ctrl:0,val:0,base:0,run:false};T.itm={ter:0,tpr:0,tcr:0};if(por||kind=='dpd'){ramNoise(T.ram,T.ramSeed);T.banks.forEach((b,i)=>ramNoise(b.data,T.ramSeed+i+1))}   // deep power-down cuts the power to RAM too
   T.nvEn=[0,0,0];T.nvPend=[0,0,0];T.evq=por?[]:T.evq.filter(e=>e.ext);
@@ -93,7 +93,35 @@ const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return
  // UsageFault UNALIGNED: LDM / STM / LDRD / STRD / LDREX / STREX always (T.alignAll), LDR / STR / LDRH / STRH only with CCR.UNALIGN_TRP
  const unal=(a,n)=>{if(T.inExec&&n>1&&(a&(n-1))&&(T.alignAll||(T.scb.ccr&8)))T.usage(24,'an unaligned '+n+'-byte access to 0x'+a.toString(16).toUpperCase()+(T.alignAll?' by an instruction that needs word alignment (LDM, STM, LDRD, STRD, LDREX, STREX)':' with CCR.UNALIGN_TRP set'))};
  T.alignAll=false;
- T.rd=function(a,n){a>>>=0;if(n>1&&(a&(n-1)))unal(a,n);
+ // ---- MPU (ARMv7-M B3.5; cfg.mpu: the LPC1768 and the STM32F411 have one with 8 regions, the STM32F103 has none: its MPU registers read 0).
+ // CTRL: ENABLE, HFNMIENA (also while priority < 0), PRIVDEFENA (background map for privileged code). A region: RBAR (base, VALID, REGION), RASR
+ // (XN, AP, SRD, SIZE, ENABLE); the highest-numbered region that matches wins, a disabled subregion does not match. A data access an instruction
+ // makes that the regions forbid is a MemManage fault (MMFSR.DACCVIOL, MMFAR = the address); an instruction fetch, IACCVIOL. The System space
+ // (0xE0000000-0xE00FFFFF), vector fetches, exception stacking and DMA always use the default map here (MSTKERR / MUNSTKERR are not modelled).
+ const MPUN=cfg.mpu?8:0;
+ function mpuReset(){T.mpu={ctrl:0,rnr:0,rbar:new Array(8).fill(0),rasr:new Array(8).fill(0),on:false,ic:null}}
+ mpuReset();
+ const mpuLive=()=>{const m=T.mpu;return m.on&&T.inExec&&!T.quiet&&!T.peeking&&(T.execPrio()>=0||(m.ctrl&2))};
+ // which region holds a: its number, or -1 (background)
+ const mpuRegion=a=>{const m=T.mpu;for(let r=MPUN-1;r>=0;r--){const s=m.rasr[r];if(!(s&1))continue;const sz=(s>>>1)&31;if(sz<4)continue;
+   const len=Math.pow(2,sz+1),base=sz>=31?0:((m.rbar[r]&~31)>>>0)-(((m.rbar[r]&~31)>>>0)%len),off=a-base;if(off<0||off>=len)continue;
+   if(len>=256&&((s>>>8)&(1<<Math.floor(off/(len/8)))))continue;return r}return-1};
+ // AP: 0 none, 1 privileged RW, 2 privileged RW + unprivileged RO, 3 RW, 4 reserved (none), 5 privileged RO, 6 and 7 RO
+ const apOk=(ap,w,priv)=>ap==3||(ap==1&&priv)||(ap==2&&(priv||!w))||(!w&&(ap==6||ap==7||(ap==5&&priv)));
+ const mpuData=(a,w,n)=>{if(a>=0xE0000000&&a<0xE0100000)return;const priv=!unpriv(),r=mpuRegion(a);
+  if(r<0){if(priv&&(T.mpu.ctrl&4))return}else if(apOk((T.mpu.rasr[r]>>>24)&7,w,priv))return;
+  T.flt={kind:4,bits:(1<<1)|(1<<7),addr:a>>>0,what:(w?'a write to ':'a read from ')+hx8(a)+(r<0?' outside every MPU region':' that MPU region '+r+' does not allow'+(priv?'':' to unprivileged code'))+' (MMFSR.DACCVIOL)'};throw FLT};
+ // instruction fetch: the region must allow reading and not have XN; the last good range is remembered while nothing changes
+ const mpuFetch=pc=>{const m=T.mpu,priv=!unpriv();if(m.ic&&pc>=m.ic.lo&&pc<m.ic.hi&&m.ic.priv===priv)return '';
+  const r=mpuRegion(pc);let ok;if(r<0)ok=priv&&(m.ctrl&4);else{const s=m.rasr[r];ok=!(s&(1<<28))&&apOk((s>>>24)&7,false,priv)}
+  if(!ok)return 'an instruction fetch from '+hx8(pc)+(r<0?' outside every MPU region':(m.rasr[r]&(1<<28)?' in MPU region '+r+', which is execute-never (XN)':' that MPU region '+r+' does not allow'))+' (MMFSR.IACCVIOL)';
+  m.ic={lo:pc&~31,hi:(pc&~31)+32,priv};return ''};
+ const mpuRd=a=>{if(!MPUN)return 0;const m=T.mpu,o=a-0xE000ED90;if(o==0)return MPUN<<8;if(o==4)return m.ctrl;if(o==8)return m.rnr;
+  return o%8==4?((m.rbar[m.rnr]&~31)|m.rnr)>>>0:m.rasr[m.rnr]>>>0};   // RBAR / RASR and their aliases A1-A3
+ const mpuWr=(a,v)=>{if(!MPUN)return;const m=T.mpu,o=a-0xE000ED90;v>>>=0;m.ic=null;
+  if(o==4){m.ctrl=v&7;m.on=!!(v&1)}else if(o==8)m.rnr=v&7;
+  else if(o%8==4){if(v&16)m.rnr=v&7;m.rbar[m.rnr]=(v&~31)>>>0}else if(o>=16)m.rasr[m.rnr]=v&0x173FFF3F};
+ T.rd=function(a,n){a>>>=0;if(n>1&&(a&(n-1)))unal(a,n);if(T.mpu.on&&mpuLive())mpuData(a,false,n);
   if((a-RB)>>>0<RS)return rdMem(T.ram,a-RB,n);
   if(inBB(a))return bbRd(a,n);
   if((a-FB)>>>0<FS)return rdMem(T.flash,a-FB,n);
@@ -101,7 +129,7 @@ const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return
   for(const b of T.banks)if((a-b.base)>>>0<b.size)return rdMem(b.data,a-b.base,n);
   if(a>=0x40000000||inHi(a))return T.prd(a,n);
   return T.berr(a,false,n)};
- T.wr=function(a,n,v){a>>>=0;if(n>1&&(a&(n-1)))unal(a,n);
+ T.wr=function(a,n,v){a>>>=0;if(n>1&&(a&(n-1)))unal(a,n);if(T.mpu.on&&mpuLive())mpuData(a,true,n);
   if((a-RB)>>>0<RS){wrMem(T.ram,a-RB,n,v);return}
   if(inBB(a)){bbWr(a,n,v);return}
   for(const b of T.banks)if((a-b.base)>>>0<b.size){wrMem(b.data,a-b.base,n,v);return}
@@ -188,6 +216,7 @@ T.rdQ=a=>{T.quiet=true;T.qerr=false;let v=0;try{v=T.rd(a,4)}finally{T.quiet=fals
   if(a>=0xE000E280&&a<0xE000E28C)return T.nvPend[(a-0xE000E280)>>2];
   if(a>=0xE000E180&&a<0xE000E18C)return T.nvEn[(a-0xE000E180)>>2];
   if(a==0xE000E004)return Math.max(0,Math.ceil((T.cfg.irqCount||T.ipr.length)/32)-1);   // ICTR: interrupt lines in groups of 32
+  if(a>=0xE000ED90&&a<0xE000EDBC)return mpuRd((a&~3)>>>0);
   const B=T.scb;
   if(a>=0xE000ED28&&a<0xE000ED2C)return(B.cfsr>>>(8*(a-0xE000ED28)))>>>0&(n==1?0xFF:n==2?0xFFFF:0xFFFFFFFF);   // CFSR, or MMFSR / BFSR / UFSR as bytes
   switch(a){
@@ -214,6 +243,7 @@ T.rdQ=a=>{T.quiet=true;T.qerr=false;let v=0;try{v=T.rd(a,4)}finally{T.quiet=fals
   if(a>=0xE000E010&&a<=0xE000E01C){const s=T.st;if(a==0xE000E010)s.ctrl=v&7;else if(a==0xE000E014)s.load=v&0xFFFFFF;else if(a==0xE000E018){s.val=0;s.flag=0}return}
   if(a>=0xE000E400&&a<0xE000E460){for(let i=0;i<n;i++)T.ipr[a-0xE000E400+i]=(v>>>(8*i))&T.pmask;return}
   if(a>=0xE000ED18&&a<0xE000ED24){for(let i=0;i<n;i++)T.shp[a-0xE000ED18+i]=(v>>>(8*i))&T.pmask;return}
+  if(a>=0xE000ED90&&a<0xE000EDBC){mpuWr((a&~3)>>>0,v);return}
   if(a>=0xE000E100&&a<0xE000E10C){T.nvEn[(a-0xE000E100)>>2]|=v;return}
   if(a>=0xE000E180&&a<0xE000E18C){T.nvEn[(a-0xE000E180)>>2]&=~v;return}
   if(a>=0xE000E200&&a<0xE000E20C){T.nvPend[(a-0xE000E200)>>2]|=v;return}
@@ -321,7 +351,7 @@ T.takeFault=function(kind,bits,ret,what,addr){const B=T.scb;
  if(e==3&&kind!=3)B.hfsr|=1<<30;
  T.lastFault={kind,e,ret:ret>>>0,what,addr:addr==null?null:addr>>>0,cy:T.cy};
  if(T.diag)T.diag('flt'+kind+'_'+(ret>>>0),(e==3?'HardFault':FNAME[e])+': '+what+' by the instruction at '+hx8(ret)+(e==3&&kind!=3?' ('+FNAME[kind]+' is not enabled in SHCSR, so it escalates)':'')+
-  ': CFSR '+hx8(B.cfsr)+', HFSR '+hx8(B.hfsr)+(bits&(1<<15)?', BFAR '+hx8(B.bfar):'')+'. The program\'s '+(e==3?'HardFault':FNAME[e])+'_Handler runs now, as on a board.');
+  ': CFSR '+hx8(B.cfsr)+', HFSR '+hx8(B.hfsr)+(bits&(1<<15)?', BFAR '+hx8(B.bfar):'')+(bits&(1<<7)?', MMFAR '+hx8(B.mmfar):'')+'. The program\'s '+(e==3?'HardFault':FNAME[e])+'_Handler runs now, as on a board.');
  unpend(e);T.enter(e,ret)};
 // ---- sleep (WFI / WFE / SLEEPONEXIT); the chip decides the mode (Sleep, Deep-sleep, Power-down...) through T.onSleep
 T.sleep=function(kind){T.sleeping=kind;T.lp=null;if(T.onSleep){const m=T.onSleep();T.lp=m&&m!='sleep'?m:null}};
@@ -360,6 +390,7 @@ T.step=function(){
  const r=T.r,pc=r[15]>>>0;
  if(!T.tbit){T.takeFault(6,1<<17,pc,'execution with the Thumb bit (EPSR.T) clear: a branch to an even address or a vector without bit 0');return 12}
  if((pc>=0x40000000&&pc<0x60000000)||pc>=0xE0000000){T.takeFault(4,1,pc,'an instruction fetch from '+hx8(pc)+', which is execute-never memory (peripherals / system)');return 12}
+ if(T.mpu.on&&(T.execPrio()>=0||(T.mpu.ctrl&2))){const why=mpuFetch(pc);if(why){T.takeFault(4,1,pc,why);return 12}}
  const h=T.rdQ(pc)&0xFFFF;if(T.qerr){T.takeFault(5,1<<8,pc,'an instruction fetch from '+hx8(pc)+' where there is no memory');return 12}
  let c=1;
  const big=(h>>11)>=0x1D;let h2=-1;if(big)h2=T.rd(pc+2,2);

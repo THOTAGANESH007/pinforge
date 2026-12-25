@@ -44,7 +44,7 @@ function CM3(host){
  T.dpdWake=()=>T.f1Wake();
  // a peripheral whose RCC_APBxRSTR bit is set goes back to its reset state
  const gpioReset=p=>{const g=T.gp[p];Object.assign(g,{crl:0x44444444,crh:0x44444444,odr:0,lck:0,lckk:0,seq:0});T.shadow[p].fill(-1);T.gpioSync(p)};
- T.unitReset=(bus,b)=>{if(bus==2){if(b==0){T.afio.evcr=0;T.afio.mapr=0;T.afio.swj=0;T.afio.exticr=[0,0,0,0]}else if(b>=2&&b<=6)gpioReset(b-2);else if(b==9||b==10)adc.unitReset(b-9);
+ T.unitReset=(bus,b)=>{if(bus==2){if(b==0){T.afio.evcr=0;T.afio.mapr=0;T.afio.swj=0;T.afio.swjw=0;T.afio.exticr=[0,0,0,0]}else if(b>=2&&b<=6)gpioReset(b-2);else if(b==9||b==10)adc.unitReset(b-9);
    else if(b==11)tim.unitReset('TIM1');else if(b==12)spi.unitReset(0);else if(b==14&&T.usReset)T.usReset(0)}
   else{if(b<=2)tim.unitReset('TIM'+(b+2));else if(b==11)wdg.unitReset();else if(b==14)spi.unitReset(1);else if((b==17||b==18)&&T.usReset)T.usReset(b-16);else if(b==21||b==22)T.i2c[b-21].init()}
   T.fire('unitreset',bus,b)};

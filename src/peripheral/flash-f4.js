@@ -34,7 +34,7 @@ function FlashF4(T,c){
  const crcOn=()=>T.clkOn('ahb1',12);
  const crc=(x,w)=>{x^=w;for(let i=0;i<32;i++)x=(x&0x80000000)?((x<<1)^0x04C11DB7):(x<<1);return x>>>0};
  T.attach({name:'crc',regions:[[0x40023000,0x40023400],[0xE0042000,0xE0042010]],
-  rd(a){if(a>=0xE0042000){const o=a-0xE0042000;return o==4?DB.cr:o==8?DB.apb1:o==12?DB.apb2:0}   // IDCODE reads 0 without a debugger
+  rd(a){if(a>=0xE0042000){const o=a-0xE0042000;return o==0?0x10006431:o==4?DB.cr:o==8?DB.apb1:o==12?DB.apb2:0}   // IDCODE: REV_ID 0x1000 (revision A), DEV_ID 0x431 (RM0383 23.6.1); unlike the F1 (errata ES096) software can read it
    if(!crcOn())return 0;const o=a-0x40023000;return o==0?CR.dr:o==4?CR.idr:0},
   wr(a,n,v){if(a>=0xE0042000){const o=a-0xE0042000;if(o==4)DB.cr=v&7;else if(o==8)DB.apb1=v&0x7E01C0F;else if(o==12)DB.apb2=v&0x70001;return}
    if(!crcOn()){diag('crcclk','The CRC unit was written while its clock is off: set RCC->AHB1ENR bit 12 (CRCEN) first. Until then it ignores writes and reads 0.');return}

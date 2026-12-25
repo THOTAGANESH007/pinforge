@@ -6,7 +6,8 @@
 function LPC1768(host,opt){
  const XT=(opt&&opt.xtal)||12e6;
  const T=new CortexM(host,{flashBase:0,flashSize:0x80000,ramBase:0x10000000,ramSize:0x8000,ramBanks:[{base:0x2007C000,size:0x4000},{base:0x20080000,size:0x4000}],
-  periphRanges:[[0x2009C000,0x2009C0A0]],prioBits:5,irqCount:35,cpuid:0x412FC230,
+  periphRanges:[[0x2009C000,0x2009C0A0]],prioBits:5,irqCount:35,cpuid:0x412FC230,mpu:true,   // the LPC1768's Cortex-M3 has the 8-region MPU (UM10360 34.4.5)
+ 
   // an address in the peripheral space that no block answers is a bus error (a BusFault for the CPU); these blocks exist but are not simulated yet
   periphBusErr:true,unmodelled:[[0x40038000,0x4004C000,'CAN (CAN1, CAN2 and the acceptance filter)'],[0x400A8000,0x400AC000,'I2S'],
    [0x400B8000,0x400BC000,'MCPWM (motor control PWM)'],[0x400BC000,0x400C0000,'QEI (quadrature encoder)'],
@@ -41,7 +42,7 @@ function LPC1768(host,opt){
  const pdiv=(reg,sh)=>[4,1,2,8][((reg>>sh)&3)];
  const checkSpeed=()=>{const f=T.cclk(),tim=(sc.flashcfg>>12)&15,max=[20,40,60,80,100,120][Math.min(tim,5)]*1e6;
   if(f>100e6)T.diag('cclkmax','CCLK is '+(f/1e6)+' MHz: the LPC1768 is specified up to 100 MHz');
-  else if(f>max)T.diag('flashtim','CCLK is '+(f/1e6)+' MHz but FLASHCFG.FLASHTIM='+tim+' allows only '+(max/1e6)+' MHz: set FLASHTIM before raising the clock (4 for up to 100 MHz). Real silicon crashes or misbehaves here.')};
+  else if(f>max)T.diag('flashtim','CCLK is '+(f/1e6)+' MHz but FLASHCFG.FLASHTIM='+tim+' allows only '+(max/1e6)+' MHz: set FLASHTIM before raising the clock (4 for up to 100 MHz). Real silicon may misbehave, more often when warm.')};
  const apply=()=>{const wasOn=sc.con&1,oldCfg=sc.cfg,oldSrc=sc.clksrc;sc.con=sc.conW;sc.cfg=sc.cfgW;
   // lock is only lost when PLL0 is switched off or reconfigured; changing just the connect bit keeps it
   if(!(sc.con&1)){sc.lock=false;sc.gen++}else if(!wasOn||oldCfg!==sc.cfg){sc.lock=false;sc.gen++;sc.pend=true}else sc.pend=false;

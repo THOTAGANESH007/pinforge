@@ -9,7 +9,9 @@ function netNodes(f){if(f._ni)return f._ni;const L=[];for(const n of nodes()){co
 function netCache(){if(NCv===ver&&NC)return NC;const f=netf(),m={};
  for(const x of netNodes(f)){const o=m[x.r]||(m[x.r]={hi:0,lo:0,an:null});
   if(x.l!=null){const l=x.l;if(l=='GND')o.lo=1;else if(l=='3V3'||l=='5V')o.hi=1;else{const s=S[l];if(s&&s.m=='OUTPUT'&&!s.od){const v=(PWMON[l]&&s.pl!=null)?s.pl:s.pw!=null?(s.pw>0?1:0):s.o;v?o.hi=1:o.lo=1}}}
-  else{const a=x.an?anOf(x.n):null;if(a!=null){o.an=a}else if(x.dr){const dv=drvOf(x.n);dv===1?o.hi=1:dv===0?o.lo=1:0}}}NC={f,m};NCv=ver;return NC}
+  else{const a=x.an?anOf(x.n):null;if(a!=null){o.an=a}else if(x.dr){const dv=drvOf(x.n);dv===1?o.hi=1:dv===0?o.lo=1:0}}}
+ if(f._wk){weakOf(f,'');for(const r of f._wm.keys()){const o=m[r]||(m[r]={hi:0,lo:0,an:null});if(!o.hi&&!o.lo&&o.an==null)weakSet(o,weakOf(f,r))}}   // nets held only by pull resistors
+ NC={f,m};NCv=ver;return NC}
 function lvl(node){const c=netCache(),o=c.m[c.f(node)];if(!o)return null;if(o.hi&&!o.lo)return 1;if(o.lo&&!o.hi)return 0;if(o.an!=null)return o.an>2047?1:0;return null}
 const DV={},TAU=0.005,DEVT={};
 const devNow=()=>M?simNow():simT;

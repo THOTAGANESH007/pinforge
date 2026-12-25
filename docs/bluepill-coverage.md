@@ -84,7 +84,7 @@ see the BP lines in `tests/hw-validation/BOARD_CHECKLIST.md`.
 
 ### AFIO (9.3-9.4)
 * Done: no AFIO clock = writes lost (reported), EVCR (SEV gives a pulse on the selected pin), MAPR remaps of USART1-3, I2C1, SPI1, TIM1-4,
-  CAN (pins only), SWJ_CFG (write-only); MAPR2 reads 0 (no TIM9-14 / FSMC on this part). Tested: AFIO lines.
+  CAN (pins only), SWJ_CFG (write-only in RM0008: here it reads back the value written, as ST's LL examples expect; 011-111 change nothing); MAPR2 reads 0 (no TIM9-14 / FSMC on this part). Tested: AFIO lines.
 * Stored only: PD01_REMAP, the ADC external-trigger remap bits (they select TIM8 events, which this part does not have).
 
 ### EXTI (10.2-10.3)
@@ -123,13 +123,14 @@ see the BP lines in `tests/hw-validation/BOARD_CHECKLIST.md`.
 * Step 3 (tools/bp-audit): TRISE in the SCL timing (26.3.3: the high count waits for SCL only after TRISE PCLK1 periods, so a rise time
   longer than TRISE lengthens every clock); notes for TRISE below max rise + 1, TRISE / CCR written with PE = 1, CR1 written while START /
   STOP / PEC is set; warnings for STOP set while a byte still waits in DR (TxE = 0) and for an ACK on the last received byte.
-* DMA requests (DMAEN) reach DMA1; LAST is stored (the automatic NACK after the last DMA byte is not generated). Not modelled: slave mode,
-  SMBus, PEC, 10-bit addressing (left for later, as on the LPC1768).
+* DMA requests (DMAEN) reach DMA1; LAST is stored (the automatic NACK after the last DMA byte is not generated). Slave mode (25 Dec 2026) with
+  another I2C of the chip as the master. Not modelled: SMBus, PEC, 10-bit addressing (left for later, as on the LPC1768).
 
 ### SPI1 / SPI2 (chapter 25; no I2S on this part)
 * Done: master mode with the NSS rules (SSM / SSI / SSOE, MODF), BR from PCLK2 / PCLK1, CPOL / CPHA, 8 / 16 bit, LSBFIRST, TXE / RXNE /
   OVR / BSY, receive-only master, hardware CRC (CRCNEXT, CRCERR), interrupts, DMA, pins via AFIO (SPI1 remap), the page's SPI bus.
-  Slave mode through T.spiSlave. A note when BR / CPOL / CPHA / LSBFIRST change during a frame (25.5.1). Step 4: the page's SPI parts
+  Slave mode (25 Dec 2026): another SPI of the chip as the master (full duplex, receive-only, half duplex with BIDIMODE; NSS by SSI or
+  the pin; OVR; a mode or speed mismatch is reported). A wire from MOSI to MISO reads back what was sent. A note when BR / CPOL / CPHA / LSBFIRST change during a frame (25.5.1). Step 4: the page's SPI parts
   on SPI1 / SPI2 (pins follow the SPI1 remap; NSS driven by the chip with SSOE). Tested: SPI lines, e2e_bp_spi.
 
 ### DMA1 (chapter 13)

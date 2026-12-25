@@ -17,7 +17,7 @@ Status as of 24 Dec 2026. The board is the third one in the simulator's board li
 
 ## Not simulated yet
 
-USB OTG FS, SDIO, I2S, the MPU, DWT / ITM trace, I2C slave mode.
+USB OTG FS, SDIO, I2S, DWT / ITM trace. (Added 25 Dec 2026: the MPU, I2C and SPI slave mode between peripherals of the chip, tested with ST's own OneBoard examples.)
 
 ## Real-board checklist
 

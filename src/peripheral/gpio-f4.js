@@ -37,7 +37,7 @@ function GpioF4(T,c){
  // e.g. pinsOf('usart2') -> {tx:[0,2], rx:null, ...}; pinsOf('tim1') -> {ch1, ch2, ch3, ch4, ch1n, ch2n, ch3n, etr, bkin}
  const KEYS={usart:['tx','rx','ck','cts','rts'],spi:['sck','miso','mosi','nss'],i2c:['scl','sda','smba'],tim:['ch1','ch2','ch3','ch4','ch1n','ch2n','ch3n','etr','bkin']};
  const sigName=(inst,k)=>inst.toUpperCase()+'_'+(k=='bkin'?'BKIN':k.toUpperCase());
- T.pinsOf=inst=>{const h=cache[inst];if(h&&h.v===ver)return h.r;const kind=/^[a-z]+/.exec(inst)[0],r={};
+ T.pinsOf=inst=>{const h=cache[inst];if(h&&h.v===ver)return h.r;const kind=inst.replace(/\d+$/,''),r={};   // 'i2c1' -> 'i2c' (a /^[a-z]+/ match stopped at the 2 of i2c)
   for(const k of KEYS[kind]||[]){const sn=sigName(inst,k);let hit=null;for(const[p,i,a]of SIG[sn]||[]){if(en(p)&&T.pinAFn(p,i)===a){hit=[p,i];break}}r[k]=hit}
   cache[inst]={v:ver,r};return r};
  // the pins a signal could use, for the messages: "PA2 (AF7)" or "PA9 or PB6 (AF7)"

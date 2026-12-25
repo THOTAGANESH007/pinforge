@@ -209,3 +209,31 @@ Order the user asked for: 1) diagrams, 2) Practice tab + 20 problems on any boar
     the real-board checklist; tools/export-bins.js writes real-board/nucleo-f411re/*.bin (copy onto the NUCLEO drive). The user has an
     STM32F411RE board: their measured numbers (checklist rows 5-7) are still to come.
 
+
+## Vendor-code check and fixes (25 Dec 2026, NOT pushed; the user: "first only modify, push later")
+- The user asked to run the chip makers' own example code (STM32CubeF1 / CubeF4 for the NUCLEO-F103RB / F411RE, NXP's LPC17xx CMSIS
+  driver library v3.1) unchanged in the simulator and compare with the expected behaviour, plus fault tests. Workspace outside the repo:
+  /home/claude/vcheck (suite.js = the cases with their oracles, vlib.js = headless runner, build-st.sh / build-nxp.sh), vendor sources in
+  /home/claude/vendor. Review doc for the user: https://claude.ai/artifact/6KeJTa7JJJxmMYdHMZvGUh .
+- Fixes made from what it found (each with a test):
+  - F411 DBGMCU_IDCODE 0x10006431 (flash-f4.js); TIMx with ARR = 0 does not count (timer-f1.js, RM0008 15.4.12); t_fixes.js.
+  - Warnings: F1 ADCCLK above 14 MHz (adc-f1.js); PCLK1 limit checked 20 us after a clock switch, not mid-sequence (rcc-f1/f4.js);
+    temperature-sensor sample time and LPC FLASHTIM wording no longer claim a crash.
+  - SPI: a wire from the chip's MOSI to its MISO reads back what is sent (spi-bus.js); SPI slave mode on the STM32 (spi-f1.js
+    T.spiSlaveInfo / spiSlaveStart / spiSlaveEnd, routed by chipSpiSlaves in spi-bus.js): full duplex, receive-only, half duplex
+    (BIDIMODE; a sending-only master receives nothing), NSS by SSI or pin, OVR, mode / DFF / speed mismatch messages.
+  - I2C slave mode: STM32 F1 / F4 (i2c-v1.js I.slv, I.held) and LPC1768 (i2c-lpc17.js, UM10360 slave states), routed by i2cChipSlaves
+    in i2c-bus.js; the master waits while a slave stretches SCL (waitFree). START retried when the bus is busy.
+  - MPU (cortex-m.js, cfg.mpu on LPC1768 and F411; not on the F103): 8 regions, sub-regions, PRIVDEFENA, HFNMIENA, MemManage with
+    DACCVIOL / IACCVIOL and MMFAR. tests/t_cmpu.js + fw/lpc/t_cmpu.c (t_mpu.c is the MPU-6050 test, do not reuse the name).
+  - gpio-f4.js pinsOf: 'i2c1' kept its digit (before, F411 I2C1 always fell back to PB8 / PB9).
+  - timer-f1.js: a timer whose clock is off does not claim an AF pin (TIM4_CH1 / I2C1_SCL share PB6).
+  - netlist.js weak pulls: a resistor to a supply rail is a weak pull (Thevenin), not a wire; before, a pull-down button read 0 when
+    pressed and pressing a button with a pull-up merged GND and 3V3.
+  - AFIO_MAPR.SWJ_CFG reads back the value written (ST's LL SPI_OneBoard examples poll it; RM0008 says undefined); 011-111 change nothing.
+- New test e2e_onchip.js (fw bp/bp_link.c, f4/f4_link.c, lpc/t_i2cslv.c): SPI and I2C between peripherals of one chip on all three
+  boards, loop-back wire, pull-resistor buttons. Vendor cases that pass now: ST I2C_OneBoard (4 F1 + 5 F4), SPI_OneBoard_HalfDuplex
+  IT / DMA / DMA_Init (F1 and F4), NXP I2C Master_Slave_Interrupt, NXP SPI LoopBack, MPU and privilege examples.
+- Known and left as is: ST's own F411 LL examples run 100 MHz at VOS scale 2 (the warning is right); "STOP set while a byte waits in DR"
+  shows on ST's DMA examples (data still arrives).
+- Not done (new UI, waits for the user's OK): a "strict mode" / red badge for real-board problems.

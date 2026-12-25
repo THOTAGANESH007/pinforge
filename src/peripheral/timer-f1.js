@@ -45,7 +45,8 @@ function TimerF1(T,c){
   if(!ne)return (U[k].adv&&e&&((t.bdtr>>11)&1))?np:null;return (r^1)^np};
  const pinOfCh=(k,ch,neg)=>{const pp=outPins(k);return pp[(neg?'ch'+(ch+1)+'n':'ch'+(ch+1))]};
  const emit=(k,ch,neg,force)=>{const pp=pinOfCh(k,ch,neg);if(!pp||!T.host.pwmEdge||pp[0]>=(T.hostPorts||99))return;const key=pp[0]+'.'+pp[1];
-  if(!T.pinAF(pp[0],pp[1])||(T.dbgPin&&T.dbgPin(pp[0],pp[1]))){if(sent[key]&&sent[key].k===k){delete sent[key];if(T.host.pwm)T.host.pwm(pp[0],pp[1],null)}return}
+  // a timer whose clock is off drives nothing: an AF pin it shares with another peripheral (TIM4_CH1 / I2C1_SCL on PB6) belongs to that one (RM0008 9.1.4: enable one at a time)
+  if(!T.pinAF(pp[0],pp[1])||!on(k)||(T.dbgPin&&T.dbgPin(pp[0],pp[1]))){if(sent[key]&&sent[key].k===k){delete sent[key];if(T.host.pwm)T.host.pwm(pp[0],pp[1],null)}return}
   const lv=chLevel(k,ch,neg),v=lv==null?0:lv,s=sent[key];if(!force&&s&&s.k===k&&s.v===v)return;
   const dtc=U[k].adv&&v&&(chLevel(k,ch,!neg)!=null)?deadCy(k):0;
   sent[key]={k,ch,neg,v};if(dtc){const g=s?s.g=(s.g||0)+1:1,at=(evCy==null?T.cy:evCy)+dtc;sent[key].g=g;T.sched(at,()=>{const x=sent[key];if(x&&x.g===g&&x.v===v){const e0=evCy;evCy=at;edgeOut(pp[0],pp[1],v);evCy=e0}})}
@@ -99,14 +100,15 @@ function TimerF1(T,c){
  const nextEv=t=>{const c3=cms(t),dn=c3?t.down:(t.cr1>>4)&1;let d=dn?t.cnt+1:(t.cnt<=t.arrA?t.arrA-t.cnt+1:t.w+1-t.cnt+t.arrA+1);
   if(c3)d=dn?t.cnt:Math.max(1,t.arrA-t.cnt);
   for(let ch=0;ch<4;ch++)if(ccs(t,ch)==0){const cv=t.ccrA[ch];let e=dn?t.cnt-cv:cv-t.cnt;if(e<=0)e+=t.w+1;if(e<d)d=e}return Math.max(1,d)};
- const advance=(k,n,at)=>{const t=tm[k];let m=0;while(n>0){const d=nextEv(t);if(d>n){const c3=cms(t),dn=c3?t.down:(t.cr1>>4)&1;t.cnt=cw(t,dn?t.cnt-n:t.cnt+n);return}
+ const advance=(k,n,at)=>{const t=tm[k];let m=0;if(!t.arrA)return;   // RM0008 15.4.12: the counter is blocked while the auto-reload value is 0
+ while(n>0){const d=nextEv(t);if(d>n){const c3=cms(t),dn=c3?t.down:(t.cr1>>4)&1;t.cnt=cw(t,dn?t.cnt-n:t.cnt+n);return}
    if(d>1){const c3=cms(t),dn=c3?t.down:(t.cr1>>4)&1;t.cnt=cw(t,dn?t.cnt-(d-1):t.cnt+(d-1))}m+=d;evCy=at?at(m):null;step1(k);evCy=null;n-=d;if(!(t.cr1&1))return}};
  // prescaled clock: n CK_PSC edges
  const psclk=(k,n,c0)=>{const t=tm[k],pc0=t.pc,d=t.pscA+1,r=t.r;t.pc+=n;if(t.pc>=d){const c=Math.floor(t.pc/d);t.pc-=c*d;advance(k,c,c0==null?null:m=>Math.ceil(c0+(d*m-pc0)/r-1e-9))}};
  const internal=t=>{const s=sms(t);return !(t.smcr&0x4000)&&(s==0||s==4||s==5||s==6)};
  const sync=k=>{const t=tm[k],dc=T.cy-t.lastCy;t.lastCy=T.cy;if(dc>0&&(t.cr1&1)&&on(k)&&internal(t)&&!(sms(t)==5&&!t.gate))psclk(k,dc*t.r,T.cy-dc);plan(k)};
  // the CPU cycle of the next counter step at which something can happen (a compare value, the end of the count): tick() does nothing before it
- const plan=k=>{const t=tm[k];if(!(t.cr1&1)||!internal(t)||(sms(t)==5&&!t.gate)||!t.r){t.nextCy=Infinity;return}const need=nextEv(t)*(t.pscA+1)-t.pc;t.nextCy=t.lastCy+Math.max(1,Math.ceil(need/t.r-1e-9))};
+ const plan=k=>{const t=tm[k];if(!(t.cr1&1)||!internal(t)||(sms(t)==5&&!t.gate)||!t.r||!t.arrA){t.nextCy=Infinity;return}const need=nextEv(t)*(t.pscA+1)-t.pc;t.nextCy=t.lastCy+Math.max(1,Math.ceil(need/t.r-1e-9))};
  T.timSync=k=>sync(k);
  const reclk=()=>{for(let k=0;k<N;k++){sync(k);tm[k].r=ratio(k);plan(k)}};
  T.hook('clock',reclk);
@@ -158,7 +160,7 @@ function TimerF1(T,c){
   if(s==1&&ch!=1||s==2&&ch!=0)return;const rising=(ch==0?t1:t2);let up;
   if(ch==0)up=rising?!t2:t2;else up=rising?t1:!t1;   // RM0008 Table 83 / 87
   t.cr1=(t.cr1&~0x10)|(up?0:0x10);
-  const a=t.arrA;if(up){if(t.cnt>=a){t.cnt=0;uev(k,'ovf')}else t.cnt++}else{if(t.cnt==0){t.cnt=a;uev(k,'ovf')}else t.cnt--}
+  const a=t.arrA;if(!a)return;if(up){if(t.cnt>=a){t.cnt=0;uev(k,'ovf')}else t.cnt++}else{if(t.cnt==0){t.cnt=a;uev(k,'ovf')}else t.cnt--}
   for(let c2=0;c2<4;c2++)if(ccs(t,c2)==0&&t.cnt===t.ccrA[c2])match(k,c2)};
  // TRGI edge or level from source ts (lv = new TRGI level)
  const trgIn=(k,lv)=>{const t=tm[k],ts=(t.smcr>>4)&7;if(ts<4)trgEdge(k,ts,lv)};

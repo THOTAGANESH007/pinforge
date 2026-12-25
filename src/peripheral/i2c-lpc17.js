@@ -9,7 +9,11 @@
    hang through host.i2cPhy, clock stretching, host.i2cLow (bus held low), host.i2cEv for the waveform and monitor.
    I2DATA_BUFFER (offset 0x2C) holds each byte that has been on the bus (address, sent or received data) once its 9th bit is done.
    Rates above 400 kHz need Fast-mode Plus, which only I2C0 has, and only with SDADRV0 and SCLDRV0 set in I2CPADCFG (UM10360 19.4.1).
-   Not modelled: slave mode (I2ADRn, general call), monitor mode.
+   Slave mode (UM10360 19.8.3 / 19.8.4), for a master that is another I2C of the chip wired to this one (the host calls I.slv): own addresses I2ADR0-3 with
+   I2MASK0-3 (bit 0 = general call), AA = 1 -> 0x60 / 0x70 (SLA+W, general call), 0x80 / 0x88 / 0x90 / 0x98 (data received, ACK / NACK returned),
+   0xA8 (SLA+R), 0xB8 / 0xC0 / 0xC8 (data sent: ACK, NACK, last byte with AA = 0), 0xA0 (STOP or repeated START while addressed). While SI is set
+   for a slave event the slave holds SCL low (I.held(), host.i2cHeld for the master); an event that comes while SI is still set waits for it.
+   Not modelled: arbitration lost into slave mode (0x68, 0x78, 0xB0), monitor mode.
    cfg: {base:[..], irq:[..], pbit:[..], div:k=>PCLK divider, on:(k,quiet)=>bool} */
 function I2cLpc17(T,c){
  const AA=4,SI=8,STO=16,STA=32,EN=64;
@@ -21,6 +25,8 @@ function I2cLpc17(T,c){
   const host=(op,x)=>T.host.i2c?T.host.i2c(k,op,x,T.sysclk()/tbc()):(op=='read'?0xFF:false);
   const phy=(bits,dir)=>(T.host.i2cPhy?T.host.i2cPhy(k,{hz:T.sysclk()/tbc(),bits,dir}):null)||{};
   const stretch=f=>{const x=T.host.i2cStretch?T.host.i2cStretch(k):0;if(x>0)at(x,f);else f()};
+  // a slave of this chip holds SCL low: wait one bit time and look again
+  const waitFree=f=>{if(T.host.i2cHeld&&T.host.i2cHeld(k))at(tbc(),()=>waitFree(f));else f()};
   const firstOne=b=>{for(let i=7;i>=0;i--)if((b>>i)&1)return 7-i;return -1};
   const done=st=>{I.busy=false;I.stat=st;I.con|=SI;T.level()};
   const check=()=>{if(!I.sclh||!I.scll){diag('scl'+k,'I2SCLH / I2SCLL are 0: no SCL clock can be generated');return false}
@@ -45,17 +51,29 @@ function I2cLpc17(T,c){
    at(rep?tb*1.5:tb/2,()=>{I.own=true;done(rep?0x10:0x08)})};
   const sendByte=(b,addr)=>{const tb=tbc(),c0=T.cy,p=phy(b,'tx');if(fail(p,b,c0,tb))return;I.busy=true;
    at(9*tb,()=>{const ack=p.f!='garble'&&host(addr?'addr':'write',b)!==false;
-    stretch(()=>{ev({ev:addr?'addr':'wr',c0,tb,a:b,b,ack});I.buf=b&255;done(addr?((b&1)?(ack?0x40:0x48):(ack?0x18:0x20)):(ack?0x28:0x30))})})};
+    waitFree(()=>stretch(()=>{ev({ev:addr?'addr':'wr',c0,tb,a:b,b,ack});I.buf=b&255;done(addr?((b&1)?(ack?0x40:0x48):(ack?0x18:0x20)):(ack?0x28:0x30))}))})};
   const recv=()=>{const tb=tbc(),c0=T.cy,p=phy(0xFF,'rx'),ackBit=(I.con&AA)?1:0;if(p.f=='hang'&&fail(p,0xFF,c0,tb))return;I.busy=true;
-   at(9*tb,()=>{const b=p.f=='garble'?0xFF:host('read',ackBit)&255;
-    stretch(()=>{ev({ev:'rd',c0,tb,b,ack:ackBit});I.dat=b;I.buf=b;done(ackBit?0x50:0x58)})})};
+   at(9*tb,()=>waitFree(()=>{const b=p.f=='garble'?0xFF:host('read',ackBit)&255;
+    stretch(()=>{ev({ev:'rd',c0,tb,b,ack:ackBit});I.dat=b;I.buf=b;done(ackBit?0x50:0x58)})}))};
+  // ---- slave side (the host calls it for a master of this chip on the same wires)
+  const sdone=st=>{if(I.con&SI){I.pend.push(st);return}I.sev=true;done(st)};   // an event while SI is still set waits for it
+  const own=a=>{for(let i=0;i<4;i++){const ad=I.adr[i]&0xFE,m=I.mask[i]&0xFE;if(!ad&&!m)continue;if(!(((a<<1)^ad)&~m&0xFE))return true}return false};   // an address register left at 0 is unused
+  const gcOn=()=>(I.adr[0]&1)||(I.adr[1]&1)||(I.adr[2]&1)||(I.adr[3]&1);
+  I.slv=(op,x)=>{if(!(I.con&EN))return op=='read'?0xFF:false;
+   if(op=='addr'){if(!(I.con&AA)||I.own)return false;const a=x>>1,gc=a==0&&gcOn();if(!gc&&(a==0||!own(a)))return false;
+    I.sl=(x&1)?'tx':'rx';I.gc=gc;sdone((x&1)?0xA8:gc?0x70:0x60);return true}
+   if(op=='write'){if(I.sl!='rx')return false;const ack=!!(I.con&AA);I.dat=x&255;I.buf=x&255;sdone(I.gc?(ack?0x90:0x98):(ack?0x80:0x88));if(!ack)I.sl='';return ack}
+   if(op=='read'){if(I.sl!='tx')return 0xFF;const b=I.dat&255,aa=!!(I.con&AA);I.buf=b;sdone(!x?0xC0:aa?0xB8:0xC8);if(!x||!aa)I.sl='';return b}
+   if(op=='stop'){if(!I.sl)return;I.sl='';sdone(0xA0)}};
+  I.held=()=>(I.sev&&!!(I.con&SI))||I.pend.length>0;
   // run the next step when SI is clear and nothing is in progress
   I.go=()=>{if(I.busy||!(I.con&EN)||(I.con&SI))return;
+   if(I.pend.length){I.sev=true;done(I.pend.shift());return}
    if(I.con&STO){stop();return}
    if(I.con&STA){start();return}
    const s=I.stat;
    if(s==0x08||s==0x10)sendByte(I.dat&255,true);else if(s==0x18||s==0x28)sendByte(I.dat&255,false);else if(s==0x40||s==0x50)recv()};
-  I.hw=()=>{I.ep++;I.busy=false;I.own=false;I.stat=0xF8};
+  I.hw=()=>{I.ep++;I.busy=false;I.own=false;I.stat=0xF8;I.sl='';I.gc=false;I.pend=[];I.sev=false};
   I.init=()=>{I.con=0;I.dat=0;I.buf=0;I.adr=[0,0,0,0];I.sclh=4;I.scll=4;I.mask=[0,0,0,0];I.mm=0;I.hw()};
   I.init();return I};
  T.i2c=c.base.map((_,k)=>mk(k));
@@ -66,7 +84,7 @@ function I2cLpc17(T,c){
    if(o>=0x20&&o<=0x28)return I.adr[1+((o-0x20)>>2)];if(o>=0x30&&o<=0x3C)return I.mask[(o-0x30)>>2];return 0},
   wr(a,n,v){const k=kOf(a);if(!c.on(k))return;const I=T.i2c[k],o=a-c.base[k];
    if(o==0){const was=I.con&EN;I.con|=v&0x74;if((I.con&EN)&&!was)I.hw();I.go()}
-   else if(o==0x18){I.con&=~(v&0x6C);if(!(I.con&EN))I.hw();I.go()}
+   else if(o==0x18){I.con&=~(v&0x6C);if(!(I.con&SI))I.sev=false;if(!(I.con&EN))I.hw();I.go()}
    else if(o==8)I.dat=v&255;else if(o==0xC)I.adr[0]=v&255;else if(o==0x10)I.sclh=v&0xFFFF;else if(o==0x14)I.scll=v&0xFFFF;else if(o==0x1C)I.mm=v&15;
    else if(o>=0x20&&o<=0x28)I.adr[1+((o-0x20)>>2)]=v&255;else if(o>=0x30&&o<=0x3C)I.mask[(o-0x30)>>2]=v&0xFE;
    T.level()},

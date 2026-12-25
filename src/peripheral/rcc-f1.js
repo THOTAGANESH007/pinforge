@@ -44,7 +44,7 @@ function RccF1(T,c){
  const startLsi=()=>{const g=++R.gen.lsi;after(LSI_T,()=>{if(R.gen.lsi===g&&R.lsion){R.lsirdy=1;ready(0)}})};
  const srcReady=s=>s==0?R.hsirdy:s==1?R.hserdy:s==2?R.pllrdy:0;
  const trySwitch=()=>{if(R.sw!=R.sws&&R.sw<3&&srcReady(R.sw)){T.fire('clockpre');R.sws=R.sw;clkChanged()}};
- const clkChanged=()=>{T.fire('clock');if(T.pclk1()>36e6)diag('pclk1','RCC: PCLK1 (APB1) is '+T.pclk1()/1e6+' MHz, above its 36 MHz maximum: set PPRE1 to divide HCLK by 2 or more (at 72 MHz: /2).');
+ const clkChanged=()=>{T.fire('clock');if(T.pclk1()>36e6)after(20e-6,()=>{if(T.pclk1()>36e6)diag('pclk1','RCC: PCLK1 (APB1) is '+T.pclk1()/1e6+' MHz, above its 36 MHz maximum: set PPRE1 to divide HCLK by 2 or more (at 72 MHz: /2).')});   // checked 20 us later: switching SYSCLK first and the APB1 divider next (as ST's own code does) is fine
   if(T.adcclk()>14e6&&(R.apb2&0x600))diag('adcclk','RCC: the ADC clock is '+T.adcclk()/1e6+' MHz, above its 14 MHz maximum (RM0008 11.1): set ADCPRE so that PCLK2 / ADCPRE is at most 14 MHz (at 72 MHz: /6).');
   mcoOut()};
  // in use (directly or through the PLL) and so not stoppable

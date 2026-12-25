@@ -33,7 +33,7 @@ function AdcF4(T,c){
    if(ch==17&&!ts||ch==18&&!vb&&!ts){diag('tsv'+ch,'ADC1: channel '+ch+' ('+(ch==17?'VREFINT':'the temperature sensor')+') needs ADC->CCR TSVREFE (bit 23): it reads 0.');return 0}
    if(ch==18&&vb){v=3.3/4/3.3*4095;r=1e3}
    else if(ch==18){const t=T.host&&T.host.dieTemp?T.host.dieTemp():25;v=(0.76+(t-25)*0.0025)/3.3*4095;r=10e3;
-    if(smp(ch)/T.adcclk()<10e-6)diag('tsmp','ADC1: the temperature sensor needs a sample time of at least 10 us (data sheet DS10314: TS_temp); with '+smp(ch)+' cycles at '+(T.adcclk()/1e6)+' MHz it reads too low.')}
+    if(smp(ch)/T.adcclk()<10e-6)diag('tsmp','ADC1: the temperature sensor needs a sample time of at least 10 us (data sheet DS10314: TS_temp); with '+smp(ch)+' cycles at '+(T.adcclk()/1e6)+' MHz it is shorter. A real chip can read too low then; the simulator does not model that error.')}
    else{v=1.21/3.3*4095;r=1e3}}
   else if(ch>15)return 0;
   else{v=T.host.analog?T.host.analog(ch):0;r=T.host.analogR?T.host.analogR(ch):0;const pp=PIN(ch);

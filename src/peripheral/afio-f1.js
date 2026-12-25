@@ -2,12 +2,15 @@
    cfg: {base, ports, clk:()=>bool (RCC_APB2ENR.AFIOEN)}
    - Like the chip, AFIO registers need the AFIO clock: without it they read 0 and writes are lost (the classic "EXTI on PB5 never fires"
      because EXTICR2 was written before RCC_APB2ENR.AFIOEN). The program is told once.
-   - MAPR2 (TIM9-14, FSMC remaps) does not exist on the medium-density parts: reads 0. SWJ_CFG is write-only (reads 0).
+   - MAPR2 (TIM9-14, FSMC remaps) does not exist on the medium-density parts: reads 0. SWJ_CFG is write-only: RM0008 says a read gives
+     an undefined value; here it reads back the last value written, because ST's own LL examples poll it (SPI_OneBoard: "while
+     ((AFIO->MAPR & SWJ_CFG_JTAGDISABLE) != JTAGDISABLE)"). Writing 011, 101, 110 or 111 changes nothing (ST's LL remap calls write 111 so that a
+     read-modify-write of MAPR cannot change the debug port).
    - T.dbgPin(p, i): {pull} while the debug port (JTAG / SWD) owns the pin, per SWJ_CFG: 000 all five, 001 all but PB4 (NJTRST), 010 SWD only
      (PA13, PA14), 100 none. Pulls at reset (RM0008 9.3.5): PA15 JTDI up, PA13 JTMS/SWDIO up, PA14 JTCK/SWCLK down, PB4 NJTRST up, PB3 JTDO none.
    - T.remap(name) -> the remap field of a peripheral; T.pinsOf(name) -> its pins as [port, pin] by function name. */
 function AfioF1(T,c){
- const A={evcr:0,mapr:0,swj:0,exticr:[0,0,0,0]};T.afio=A;
+ const A={evcr:0,mapr:0,swj:0,swjw:0,exticr:[0,0,0,0]};T.afio=A;
  const on=()=>c.clk();
  const warned={};const off=how=>{if(!warned[how]&&T.diag){warned[how]=1;T.diag('afioclk'+how,'AFIO was '+how+' while its clock is off: set RCC->APB2ENR bit 0 (AFIOEN) first. Until then AFIO reads 0 and ignores writes (EXTI line selection and remaps stay at their reset value).')}};
  const DBG={'0.13':1,'0.14':0,'0.15':1,'1.3':-1,'1.4':1};
@@ -38,9 +41,9 @@ function AfioF1(T,c){
  T.onSev=()=>{if(!(A.evcr&0x80)||!T.host.pwmEdge)return;const p=(A.evcr>>4)&7,i=A.evcr&15;if(p<c.ports&&T.pinAF&&T.pinAF(p,i)){T.host.pwmEdge(p,i,1);T.sched(T.cy+1,()=>T.host.pwmEdge(p,i,0))}};
  return{name:'afio',regions:[[c.base,c.base+0x400]],
   rd(a){const o=a-c.base;if(!on()){off('read');return 0}
-   if(o==0)return A.evcr;if(o==4)return A.mapr;if(o>=8&&o<=0x14&&!(o&3))return A.exticr[(o-8)>>2];return 0},
+   if(o==0)return A.evcr;if(o==4)return (A.mapr|(A.swjw<<24))>>>0;if(o>=8&&o<=0x14&&!(o&3))return A.exticr[(o-8)>>2];return 0},
   wr(a,n,v){const o=a-c.base;if(!on()){off('written');return}v>>>=0;
    if(o==0)A.evcr=v&0xFF;
-   else if(o==4){A.mapr=v&0x001FFFFF;const s=(v>>24)&7;if(s==0||s==1||s==2||s==4)A.swj=s;sync()}
+   else if(o==4){A.mapr=v&0x001FFFFF;const s=(v>>24)&7;A.swjw=s;if(s==0||s==1||s==2||s==4)A.swj=s;sync()}
    else if(o>=8&&o<=0x14&&!(o&3)){A.exticr[(o-8)>>2]=v&0xFFFF;if(T.extiSel)T.extiSel()}},
-  reset(){A.evcr=0;A.mapr=0;A.swj=0;A.exticr=[0,0,0,0];for(const k in warned)delete warned[k]}}}
+  reset(){A.evcr=0;A.mapr=0;A.swj=0;A.swjw=0;A.exticr=[0,0,0,0];for(const k in warned)delete warned[k]}}}

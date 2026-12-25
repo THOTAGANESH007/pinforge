@@ -64,7 +64,7 @@ const run=(M,max,stop)=>{while(M.cy<max&&!M.halted){M.step();if(stop&&stop())bre
  ok('GPIO: PB3 set as output after reset still shows the JTAG pin (input), not the GPIO output',q1&&q1.mode==0,JSON.stringify(q1));
  ok('GPIO: the program is told that PB3 still belongs to JTAG',h.diag.some(m=>/PB3 is set as an output, but it still belongs to the JTAG/.test(m)));
  ok('GPIO: after SWJ_CFG = 010 PB3 is the GPIO output (high)',q2&&q2.mode==2&&q2.odr==1,JSON.stringify(q2));
- ok('AFIO: SWJ_CFG is write-only (MAPR reads 0)',M.res(7)==0,hex(M.res(7)));
+ ok('AFIO: SWJ_CFG reads back the value written (undefined per RM0008; ST LL examples poll it)',M.res(7)==0x02000000,hex(M.res(7)));
  ok('AFIO: EXTICR2 holds the port of EXTI5 (PB)',M.res(8)==0x10,hex(M.res(8)));
  ok('EXTI: a rising edge on an output pin (PB5) fires its line, as on the chip',M.res(9)==100&&M.res(20)==0x20,M.res(9)+' '+hex(M.res(20)));
  ok('EXTI: SWIER reads back and sets PR (IMR on)',M.res(10)==1&&M.res(11)==1,M.res(10)+' '+M.res(11));

@@ -57,11 +57,32 @@ HOST.spiXfer=function(k,o){const pp=spiPinIds(k);if(!pp||!M)return undefined;
   const lim=s.maxHz?s.maxHz(p,pw.v):null;if(lim&&hz>lim*1.02){swarn(st,'hz',p.id+' ('+d.name+'): SCK runs at '+(hz/1e6).toFixed(2)+' MHz but the part allows at most '+(lim/1e6).toFixed(2)+' MHz at '+pw.v+' V: '+spiHint('slow')+'. A real part returns garbage');continue}
   hit.push(p);
   if(s.miso&&sigSame(f,f(BID+':'+pp.miso),f(p.id+':'+s.miso))&&d.reply){const r=d.reply(p,st,o);if(r!=null){const w=r&((1<<o.bits)-1);rx=rx===null?w:(rx&w);n++}}}
+ // another SPI of the same chip in slave mode on the same wires (ST's SPI_OneBoard examples): it gets the frame and may answer
+ if(asw)for(const r of chipSpiSlaves(k,o,pp,f,end)){rx=rx===null?r:(rx&r);n++}
+ // a wire from the chip's own MOSI to its MISO (the usual first SPI test): with no part driving MISO the chip reads back what it sends
+ if(rx===null&&asw&&o.tx!==false&&pp.miso&&pp.mosi&&sigSame(f,f(BID+':'+pp.mosi),f(BID+':'+pp.miso)))rx=o.out&((1<<o.bits)-1);
  if(n>1)swarn(devOf({id:'spi'+k}),'mult',spiNm(k)+': '+n+' selected parts drive MISO at the same time; on real hardware this is bus contention (each chip select must be unique and only one part may be selected)');
  if(asw)spiWave(k,o,pp,rx===null?(spiPull(pp.miso)?(1<<o.bits)-1:0):rx);
  // the parts get the frame when its last bit has been clocked; deselecting before that cuts the frame
  hit.forEach(p=>{const d=I2CD[p.type],st=devOf(p);st.fr={end,cut:false};
   if(d.recv)(M.schedExt||M.sched)(end,()=>{const fr=st.fr;if(!fr||fr.end!==end)return;st.fr=null;if(fr.cut)return;d.recv(p,st,o.out&((1<<o.bits)-1),o);if(d.drives)spiTouch();else spiShow()})});
  return rx===null?undefined:rx};
+// slaves on the chip itself: SPI k2 (SPE = 1, MSTR = 0, selected) whose SCK is wired to the master's SCK. The slave reads the master's MOSI
+// (on its MOSI, or on MISO in bidirectional mode); what it sends goes back to the master if its output pin is wired to the master's input.
+// Returns the frames the slaves put on the master's input.
+function chipSpiSlaves(k,o,pp,f,end){const out=[];if(!M||!M.spiSlaveInfo||!M.spis)return out;const ws=devOf({id:'spi'+k}),mnm=spiNm(k),n=o.bits,all=(1<<n)-1;
+ for(let k2=0;k2<M.spis.length;k2++){if(k2===k)continue;const q=spiPinIds(k2),sl=q&&M.spiSlaveInfo(k2);if(!sl||!q.sck||!sigSame(f,f(BID+':'+pp.sck),f(BID+':'+q.sck)))continue;
+  const inOk=sl.inp&&q[sl.inp]&&o.tx!==false&&sigSame(f,f(BID+':'+pp.mosi),f(BID+':'+q[sl.inp]));
+  const mIn=pp[o.inPin||'miso'],drv=sl.out&&q[sl.out]&&S[q[sl.out]]&&S[q[sl.out]].af&&mIn&&sigSame(f,f(BID+':'+q[sl.out]),f(BID+':'+mIn));
+  let bad=false;
+  if(sl.cpol!==o.cpol||sl.cpha!==o.cpha){bad=true;swarn(ws,'smode'+k2,mnm+' and '+sl.name+' use different SPI modes (master CPOL = '+o.cpol+', CPHA = '+o.cpha+'; slave CPOL = '+sl.cpol+', CPHA = '+sl.cpha+'): the slave samples on the wrong edge and reads shifted bits. Set CPOL and CPHA the same on both.')}
+  if(sl.bits!==n)swarn(ws,'sbits'+k2,mnm+' sends '+n+'-bit frames but '+sl.name+' expects '+sl.bits+'-bit frames (DFF): set DFF the same on both.');
+  if(o.hz>sl.maxHz*1.02){bad=true;swarn(ws,'shz'+k2,mnm+' clocks at '+(o.hz/1e6).toFixed(2)+' MHz but '+sl.name+' as a slave follows at most f_PCLK / 2 = '+(sl.maxHz/1e6).toFixed(2)+' MHz: it reads wrong bits. Raise BR on the master.')}
+  if(sl.inp&&!inOk&&o.tx!==false)swarn(ws,'sdat'+k2,sl.name+' (slave) shares SCK with '+mnm+' but its '+(sl.inp==='miso'?'MISO (its data line in bidirectional mode)':'MOSI')+' pin '+q[sl.inp]+' is not wired to '+mnm+' MOSI ('+pp.mosi+'): it receives nothing useful.');
+  const st=M.spiSlaveStart(k2,!!sl.out);
+  let w=inOk?o.out&all:(spiPull(q[sl.inp]||q.mosi)?all:0);if(bad)w=(w>>>1)&all;
+  (M.schedExt||M.sched)(end,()=>M.spiSlaveEnd(k2,w,!!sl.inp,st.g));
+  if(drv)out.push(bad?(st.out>>>1)&all:st.out&all)}
+ return out}
 // level the chip sees on MISO when no part drives it (pull-up from PINMODE, or the circuit)
 const spiPull=n=>{const pi=BRD.parse(n);return pi?(HOST.readPin(pi[0],pi[1],2,1)?1:0):0};

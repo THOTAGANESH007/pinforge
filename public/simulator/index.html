@@ -533,7 +533,7 @@ function CortexM(host,cfg){
  T.reset=function(kind){kind=kind||'por';const por=kind=='por';T.resetKind=kind;T.resetReq=null;
   T.r.fill(0);T.N=T.Z=T.C=T.V=T.Q=0;T.GE=0;T.it=0;if(T.fpu)T.fpu.reset();T.ipsr=0;T.primask=0;T.halted=null;T.lastFault=null;if(por)T.cy=0;T.pend=[];T.act=[];T.ipr.fill(0);T.shp.fill(0);
   T.control=0;T.basepri=0;T.faultmask=0;T.excl=null;T.event=0;T.sleeping=null;T.locked=false;T.lp=null;T.inExec=false;T.pendImp=false;
-  T.scb={vtor:0,prigroup:0,scr:0,ccr:STKRESET,shcsr:0,cfsr:0,hfsr:0,dfsr:0,mmfar:0,bfar:0,afsr:0};
+  T.scb={vtor:0,prigroup:0,scr:0,ccr:STKRESET,shcsr:0,cfsr:0,hfsr:0,dfsr:0,mmfar:0,bfar:0,afsr:0};mpuReset();
   T.msp=(T.rd32(FB)&~3)|0;T.psp=0;T.r[13]=T.msp;const rv=T.rd32(FB+4);T.r[15]=rv&~1;T.tbit=rv&1;T.r[14]=-1;
   T.st={ctrl:0,load:0,val:0,flag:0,acc:0};T.dwt={demcr:0,ctrl:0,val:0,base:0,run:false};T.itm={ter:0,tpr:0,tcr:0};if(por||kind=='dpd'){ramNoise(T.ram,T.ramSeed);T.banks.forEach((b,i)=>ramNoise(b.data,T.ramSeed+i+1))}   // deep power-down cuts the power to RAM too
   T.nvEn=[0,0,0];T.nvPend=[0,0,0];T.evq=por?[]:T.evq.filter(e=>e.ext);
@@ -557,7 +557,35 @@ const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return
  // UsageFault UNALIGNED: LDM / STM / LDRD / STRD / LDREX / STREX always (T.alignAll), LDR / STR / LDRH / STRH only with CCR.UNALIGN_TRP
  const unal=(a,n)=>{if(T.inExec&&n>1&&(a&(n-1))&&(T.alignAll||(T.scb.ccr&8)))T.usage(24,'an unaligned '+n+'-byte access to 0x'+a.toString(16).toUpperCase()+(T.alignAll?' by an instruction that needs word alignment (LDM, STM, LDRD, STRD, LDREX, STREX)':' with CCR.UNALIGN_TRP set'))};
  T.alignAll=false;
- T.rd=function(a,n){a>>>=0;if(n>1&&(a&(n-1)))unal(a,n);
+ // ---- MPU (ARMv7-M B3.5; cfg.mpu: the LPC1768 and the STM32F411 have one with 8 regions, the STM32F103 has none: its MPU registers read 0).
+ // CTRL: ENABLE, HFNMIENA (also while priority < 0), PRIVDEFENA (background map for privileged code). A region: RBAR (base, VALID, REGION), RASR
+ // (XN, AP, SRD, SIZE, ENABLE); the highest-numbered region that matches wins, a disabled subregion does not match. A data access an instruction
+ // makes that the regions forbid is a MemManage fault (MMFSR.DACCVIOL, MMFAR = the address); an instruction fetch, IACCVIOL. The System space
+ // (0xE0000000-0xE00FFFFF), vector fetches, exception stacking and DMA always use the default map here (MSTKERR / MUNSTKERR are not modelled).
+ const MPUN=cfg.mpu?8:0;
+ function mpuReset(){T.mpu={ctrl:0,rnr:0,rbar:new Array(8).fill(0),rasr:new Array(8).fill(0),on:false,ic:null}}
+ mpuReset();
+ const mpuLive=()=>{const m=T.mpu;return m.on&&T.inExec&&!T.quiet&&!T.peeking&&(T.execPrio()>=0||(m.ctrl&2))};
+ // which region holds a: its number, or -1 (background)
+ const mpuRegion=a=>{const m=T.mpu;for(let r=MPUN-1;r>=0;r--){const s=m.rasr[r];if(!(s&1))continue;const sz=(s>>>1)&31;if(sz<4)continue;
+   const len=Math.pow(2,sz+1),base=sz>=31?0:((m.rbar[r]&~31)>>>0)-(((m.rbar[r]&~31)>>>0)%len),off=a-base;if(off<0||off>=len)continue;
+   if(len>=256&&((s>>>8)&(1<<Math.floor(off/(len/8)))))continue;return r}return-1};
+ // AP: 0 none, 1 privileged RW, 2 privileged RW + unprivileged RO, 3 RW, 4 reserved (none), 5 privileged RO, 6 and 7 RO
+ const apOk=(ap,w,priv)=>ap==3||(ap==1&&priv)||(ap==2&&(priv||!w))||(!w&&(ap==6||ap==7||(ap==5&&priv)));
+ const mpuData=(a,w,n)=>{if(a>=0xE0000000&&a<0xE0100000)return;const priv=!unpriv(),r=mpuRegion(a);
+  if(r<0){if(priv&&(T.mpu.ctrl&4))return}else if(apOk((T.mpu.rasr[r]>>>24)&7,w,priv))return;
+  T.flt={kind:4,bits:(1<<1)|(1<<7),addr:a>>>0,what:(w?'a write to ':'a read from ')+hx8(a)+(r<0?' outside every MPU region':' that MPU region '+r+' does not allow'+(priv?'':' to unprivileged code'))+' (MMFSR.DACCVIOL)'};throw FLT};
+ // instruction fetch: the region must allow reading and not have XN; the last good range is remembered while nothing changes
+ const mpuFetch=pc=>{const m=T.mpu,priv=!unpriv();if(m.ic&&pc>=m.ic.lo&&pc<m.ic.hi&&m.ic.priv===priv)return '';
+  const r=mpuRegion(pc);let ok;if(r<0)ok=priv&&(m.ctrl&4);else{const s=m.rasr[r];ok=!(s&(1<<28))&&apOk((s>>>24)&7,false,priv)}
+  if(!ok)return 'an instruction fetch from '+hx8(pc)+(r<0?' outside every MPU region':(m.rasr[r]&(1<<28)?' in MPU region '+r+', which is execute-never (XN)':' that MPU region '+r+' does not allow'))+' (MMFSR.IACCVIOL)';
+  m.ic={lo:pc&~31,hi:(pc&~31)+32,priv};return ''};
+ const mpuRd=a=>{if(!MPUN)return 0;const m=T.mpu,o=a-0xE000ED90;if(o==0)return MPUN<<8;if(o==4)return m.ctrl;if(o==8)return m.rnr;
+  return o%8==4?((m.rbar[m.rnr]&~31)|m.rnr)>>>0:m.rasr[m.rnr]>>>0};   // RBAR / RASR and their aliases A1-A3
+ const mpuWr=(a,v)=>{if(!MPUN)return;const m=T.mpu,o=a-0xE000ED90;v>>>=0;m.ic=null;
+  if(o==4){m.ctrl=v&7;m.on=!!(v&1)}else if(o==8)m.rnr=v&7;
+  else if(o%8==4){if(v&16)m.rnr=v&7;m.rbar[m.rnr]=(v&~31)>>>0}else if(o>=16)m.rasr[m.rnr]=v&0x173FFF3F};
+ T.rd=function(a,n){a>>>=0;if(n>1&&(a&(n-1)))unal(a,n);if(T.mpu.on&&mpuLive())mpuData(a,false,n);
   if((a-RB)>>>0<RS)return rdMem(T.ram,a-RB,n);
   if(inBB(a))return bbRd(a,n);
   if((a-FB)>>>0<FS)return rdMem(T.flash,a-FB,n);
@@ -565,7 +593,7 @@ const inHi=a=>{for(const r of T.hiP)if((a-r[0])>>>0<r[1]-r[0])return true;return
   for(const b of T.banks)if((a-b.base)>>>0<b.size)return rdMem(b.data,a-b.base,n);
   if(a>=0x40000000||inHi(a))return T.prd(a,n);
   return T.berr(a,false,n)};
- T.wr=function(a,n,v){a>>>=0;if(n>1&&(a&(n-1)))unal(a,n);
+ T.wr=function(a,n,v){a>>>=0;if(n>1&&(a&(n-1)))unal(a,n);if(T.mpu.on&&mpuLive())mpuData(a,true,n);
   if((a-RB)>>>0<RS){wrMem(T.ram,a-RB,n,v);return}
   if(inBB(a)){bbWr(a,n,v);return}
   for(const b of T.banks)if((a-b.base)>>>0<b.size){wrMem(b.data,a-b.base,n,v);return}
@@ -652,6 +680,7 @@ T.rdQ=a=>{T.quiet=true;T.qerr=false;let v=0;try{v=T.rd(a,4)}finally{T.quiet=fals
   if(a>=0xE000E280&&a<0xE000E28C)return T.nvPend[(a-0xE000E280)>>2];
   if(a>=0xE000E180&&a<0xE000E18C)return T.nvEn[(a-0xE000E180)>>2];
   if(a==0xE000E004)return Math.max(0,Math.ceil((T.cfg.irqCount||T.ipr.length)/32)-1);   // ICTR: interrupt lines in groups of 32
+  if(a>=0xE000ED90&&a<0xE000EDBC)return mpuRd((a&~3)>>>0);
   const B=T.scb;
   if(a>=0xE000ED28&&a<0xE000ED2C)return(B.cfsr>>>(8*(a-0xE000ED28)))>>>0&(n==1?0xFF:n==2?0xFFFF:0xFFFFFFFF);   // CFSR, or MMFSR / BFSR / UFSR as bytes
   switch(a){
@@ -678,6 +707,7 @@ T.rdQ=a=>{T.quiet=true;T.qerr=false;let v=0;try{v=T.rd(a,4)}finally{T.quiet=fals
   if(a>=0xE000E010&&a<=0xE000E01C){const s=T.st;if(a==0xE000E010)s.ctrl=v&7;else if(a==0xE000E014)s.load=v&0xFFFFFF;else if(a==0xE000E018){s.val=0;s.flag=0}return}
   if(a>=0xE000E400&&a<0xE000E460){for(let i=0;i<n;i++)T.ipr[a-0xE000E400+i]=(v>>>(8*i))&T.pmask;return}
   if(a>=0xE000ED18&&a<0xE000ED24){for(let i=0;i<n;i++)T.shp[a-0xE000ED18+i]=(v>>>(8*i))&T.pmask;return}
+  if(a>=0xE000ED90&&a<0xE000EDBC){mpuWr((a&~3)>>>0,v);return}
   if(a>=0xE000E100&&a<0xE000E10C){T.nvEn[(a-0xE000E100)>>2]|=v;return}
   if(a>=0xE000E180&&a<0xE000E18C){T.nvEn[(a-0xE000E180)>>2]&=~v;return}
   if(a>=0xE000E200&&a<0xE000E20C){T.nvPend[(a-0xE000E200)>>2]|=v;return}
@@ -785,7 +815,7 @@ T.takeFault=function(kind,bits,ret,what,addr){const B=T.scb;
  if(e==3&&kind!=3)B.hfsr|=1<<30;
  T.lastFault={kind,e,ret:ret>>>0,what,addr:addr==null?null:addr>>>0,cy:T.cy};
  if(T.diag)T.diag('flt'+kind+'_'+(ret>>>0),(e==3?'HardFault':FNAME[e])+': '+what+' by the instruction at '+hx8(ret)+(e==3&&kind!=3?' ('+FNAME[kind]+' is not enabled in SHCSR, so it escalates)':'')+
-  ': CFSR '+hx8(B.cfsr)+', HFSR '+hx8(B.hfsr)+(bits&(1<<15)?', BFAR '+hx8(B.bfar):'')+'. The program\'s '+(e==3?'HardFault':FNAME[e])+'_Handler runs now, as on a board.');
+  ': CFSR '+hx8(B.cfsr)+', HFSR '+hx8(B.hfsr)+(bits&(1<<15)?', BFAR '+hx8(B.bfar):'')+(bits&(1<<7)?', MMFAR '+hx8(B.mmfar):'')+'. The program\'s '+(e==3?'HardFault':FNAME[e])+'_Handler runs now, as on a board.');
  unpend(e);T.enter(e,ret)};
 // ---- sleep (WFI / WFE / SLEEPONEXIT); the chip decides the mode (Sleep, Deep-sleep, Power-down...) through T.onSleep
 T.sleep=function(kind){T.sleeping=kind;T.lp=null;if(T.onSleep){const m=T.onSleep();T.lp=m&&m!='sleep'?m:null}};
@@ -824,6 +854,7 @@ T.step=function(){
  const r=T.r,pc=r[15]>>>0;
  if(!T.tbit){T.takeFault(6,1<<17,pc,'execution with the Thumb bit (EPSR.T) clear: a branch to an even address or a vector without bit 0');return 12}
  if((pc>=0x40000000&&pc<0x60000000)||pc>=0xE0000000){T.takeFault(4,1,pc,'an instruction fetch from '+hx8(pc)+', which is execute-never memory (peripherals / system)');return 12}
+ if(T.mpu.on&&(T.execPrio()>=0||(T.mpu.ctrl&2))){const why=mpuFetch(pc);if(why){T.takeFault(4,1,pc,why);return 12}}
  const h=T.rdQ(pc)&0xFFFF;if(T.qerr){T.takeFault(5,1<<8,pc,'an instruction fetch from '+hx8(pc)+' where there is no memory');return 12}
  let c=1;
  const big=(h>>11)>=0x1D;let h2=-1;if(big)h2=T.rd(pc+2,2);
@@ -1270,7 +1301,7 @@ function RccF1(T,c){
  const startLsi=()=>{const g=++R.gen.lsi;after(LSI_T,()=>{if(R.gen.lsi===g&&R.lsion){R.lsirdy=1;ready(0)}})};
  const srcReady=s=>s==0?R.hsirdy:s==1?R.hserdy:s==2?R.pllrdy:0;
  const trySwitch=()=>{if(R.sw!=R.sws&&R.sw<3&&srcReady(R.sw)){T.fire('clockpre');R.sws=R.sw;clkChanged()}};
- const clkChanged=()=>{T.fire('clock');if(T.pclk1()>36e6)diag('pclk1','RCC: PCLK1 (APB1) is '+T.pclk1()/1e6+' MHz, above its 36 MHz maximum: set PPRE1 to divide HCLK by 2 or more (at 72 MHz: /2).');
+ const clkChanged=()=>{T.fire('clock');if(T.pclk1()>36e6)after(20e-6,()=>{if(T.pclk1()>36e6)diag('pclk1','RCC: PCLK1 (APB1) is '+T.pclk1()/1e6+' MHz, above its 36 MHz maximum: set PPRE1 to divide HCLK by 2 or more (at 72 MHz: /2).')});   // checked 20 us later: switching SYSCLK first and the APB1 divider next (as ST's own code does) is fine
   if(T.adcclk()>14e6&&(R.apb2&0x600))diag('adcclk','RCC: the ADC clock is '+T.adcclk()/1e6+' MHz, above its 14 MHz maximum (RM0008 11.1): set ADCPRE so that PCLK2 / ADCPRE is at most 14 MHz (at 72 MHz: /6).');
   mcoOut()};
  // in use (directly or through the PLL) and so not stoppable
@@ -1378,12 +1409,15 @@ function GpioF1(T,c){
    cfg: {base, ports, clk:()=>bool (RCC_APB2ENR.AFIOEN)}
    - Like the chip, AFIO registers need the AFIO clock: without it they read 0 and writes are lost (the classic "EXTI on PB5 never fires"
      because EXTICR2 was written before RCC_APB2ENR.AFIOEN). The program is told once.
-   - MAPR2 (TIM9-14, FSMC remaps) does not exist on the medium-density parts: reads 0. SWJ_CFG is write-only (reads 0).
+   - MAPR2 (TIM9-14, FSMC remaps) does not exist on the medium-density parts: reads 0. SWJ_CFG is write-only: RM0008 says a read gives
+     an undefined value; here it reads back the last value written, because ST's own LL examples poll it (SPI_OneBoard: "while
+     ((AFIO->MAPR & SWJ_CFG_JTAGDISABLE) != JTAGDISABLE)"). Writing 011, 101, 110 or 111 changes nothing (ST's LL remap calls write 111 so that a
+     read-modify-write of MAPR cannot change the debug port).
    - T.dbgPin(p, i): {pull} while the debug port (JTAG / SWD) owns the pin, per SWJ_CFG: 000 all five, 001 all but PB4 (NJTRST), 010 SWD only
      (PA13, PA14), 100 none. Pulls at reset (RM0008 9.3.5): PA15 JTDI up, PA13 JTMS/SWDIO up, PA14 JTCK/SWCLK down, PB4 NJTRST up, PB3 JTDO none.
    - T.remap(name) -> the remap field of a peripheral; T.pinsOf(name) -> its pins as [port, pin] by function name. */
 function AfioF1(T,c){
- const A={evcr:0,mapr:0,swj:0,exticr:[0,0,0,0]};T.afio=A;
+ const A={evcr:0,mapr:0,swj:0,swjw:0,exticr:[0,0,0,0]};T.afio=A;
  const on=()=>c.clk();
  const warned={};const off=how=>{if(!warned[how]&&T.diag){warned[how]=1;T.diag('afioclk'+how,'AFIO was '+how+' while its clock is off: set RCC->APB2ENR bit 0 (AFIOEN) first. Until then AFIO reads 0 and ignores writes (EXTI line selection and remaps stay at their reset value).')}};
  const DBG={'0.13':1,'0.14':0,'0.15':1,'1.3':-1,'1.4':1};
@@ -1414,12 +1448,12 @@ function AfioF1(T,c){
  T.onSev=()=>{if(!(A.evcr&0x80)||!T.host.pwmEdge)return;const p=(A.evcr>>4)&7,i=A.evcr&15;if(p<c.ports&&T.pinAF&&T.pinAF(p,i)){T.host.pwmEdge(p,i,1);T.sched(T.cy+1,()=>T.host.pwmEdge(p,i,0))}};
  return{name:'afio',regions:[[c.base,c.base+0x400]],
   rd(a){const o=a-c.base;if(!on()){off('read');return 0}
-   if(o==0)return A.evcr;if(o==4)return A.mapr;if(o>=8&&o<=0x14&&!(o&3))return A.exticr[(o-8)>>2];return 0},
+   if(o==0)return A.evcr;if(o==4)return (A.mapr|(A.swjw<<24))>>>0;if(o>=8&&o<=0x14&&!(o&3))return A.exticr[(o-8)>>2];return 0},
   wr(a,n,v){const o=a-c.base;if(!on()){off('written');return}v>>>=0;
    if(o==0)A.evcr=v&0xFF;
-   else if(o==4){A.mapr=v&0x001FFFFF;const s=(v>>24)&7;if(s==0||s==1||s==2||s==4)A.swj=s;sync()}
+   else if(o==4){A.mapr=v&0x001FFFFF;const s=(v>>24)&7;A.swjw=s;if(s==0||s==1||s==2||s==4)A.swj=s;sync()}
    else if(o>=8&&o<=0x14&&!(o&3)){A.exticr[(o-8)>>2]=v&0xFFFF;if(T.extiSel)T.extiSel()}},
-  reset(){A.evcr=0;A.mapr=0;A.swj=0;A.exticr=[0,0,0,0];for(const k in warned)delete warned[k]}}}
+  reset(){A.evcr=0;A.mapr=0;A.swj=0;A.swjw=0;A.exticr=[0,0,0,0];for(const k in warned)delete warned[k]}}}
 /* EXTI, STM32F1 (RM0008 chapter 10.2-10.3): IMR, EMR, RTSR, FTSR, SWIER, PR for lines 0-18 (19 exists on connectivity-line parts only).
    cfg: {base, ports, irqOf: line => IRQ number, mask: the lines that exist (default 0-18; the STM32F411: 0-18, 21, 22)}
    - Lines 0-15 follow the pin AFIO_EXTICRx selects. The EXTI sees the pin through its input Schmitt trigger, which also works for an output
@@ -1561,10 +1595,11 @@ function AdcF1(T,c){
  const jsq=(a,i)=>(a.jsqr>>((4-JL(a)+i)*5))&31;   // JSQ4 is the last of the group; a group of JL+1 starts at JSQ(4-JL) (RM0008 11.12.12); results go to JDR1.. in conversion order
  // the voltage on the sample capacitor at the end of the sample time, as a 12-bit code
  const sampleCode=(k,ch)=>{const a=A[k];let v,r;
+  if(T.adcclk()>14e6)diag('adcclk','ADC: ADCCLK is '+T.adcclk()/1e6+' MHz, above its 14 MHz maximum (RM0008 11.1): set ADCPRE in RCC_CFGR so that PCLK2 / ADCPRE is at most 14 MHz (at 72 MHz: /6).');
   if(ch==16||ch==17){if(k!=0||!(A[0].cr2&(1<<23))){diag('tsv'+ch,name(k)+': channel '+ch+' ('+(ch==16?'temperature sensor':'VREFINT')+') needs TSVREFE (ADC1->CR2 bit 23) and exists on ADC1 only: it reads 0.');return 0}
    const t=T.host&&T.host.dieTemp?T.host.dieTemp():25;   // the chip's temperature (the simulator's "chip temperature" control, 25 C by default)
   v=ch==16?(1.43+(t-25)*-0.0043)/3.3*4095:1.20/3.3*4095;r=ch==16?10e3:1e3;
-   if(ch==16&&smp(a,ch)/T.adcclk()<17.1e-6)diag('tsmp','ADC: the temperature sensor needs a sample time of at least 17.1 us (data sheet: TS_temp); with '+smp(a,ch)+' cycles at '+(T.adcclk()/1e6)+' MHz it reads too low.')}
+   if(ch==16&&smp(a,ch)/T.adcclk()<17.1e-6)diag('tsmp','ADC: the temperature sensor needs a sample time of at least 17.1 us (data sheet: TS_temp); with '+smp(a,ch)+' cycles at '+(T.adcclk()/1e6)+' MHz it is shorter. A real chip can read too low then; the simulator does not model that error.')}
   else if(ch>17){return 0}
   else{v=T.host.analog?T.host.analog(ch):0;r=T.host.analogR?T.host.analogR(ch):0;
    if(ch<10&&T.pinCfg){const pp=ch<8?[0,ch]:[1,ch-8];if(T.pinCfg(pp[0],pp[1])!==0)diag('adcpin'+ch,name(k)+': channel '+ch+' (P'+'AB'[pp[0]]+pp[1]+') is converted while its pin is not in analog mode: the digital input stays connected and loads it. Set the pin to analog (gpio_cfg(..., GPIO_ANALOG), CNF/MODE = 0000).',true)}}
@@ -1683,7 +1718,8 @@ function TimerF1(T,c){
   if(!ne)return (U[k].adv&&e&&((t.bdtr>>11)&1))?np:null;return (r^1)^np};
  const pinOfCh=(k,ch,neg)=>{const pp=outPins(k);return pp[(neg?'ch'+(ch+1)+'n':'ch'+(ch+1))]};
  const emit=(k,ch,neg,force)=>{const pp=pinOfCh(k,ch,neg);if(!pp||!T.host.pwmEdge||pp[0]>=(T.hostPorts||99))return;const key=pp[0]+'.'+pp[1];
-  if(!T.pinAF(pp[0],pp[1])||(T.dbgPin&&T.dbgPin(pp[0],pp[1]))){if(sent[key]&&sent[key].k===k){delete sent[key];if(T.host.pwm)T.host.pwm(pp[0],pp[1],null)}return}
+  // a timer whose clock is off drives nothing: an AF pin it shares with another peripheral (TIM4_CH1 / I2C1_SCL on PB6) belongs to that one (RM0008 9.1.4: enable one at a time)
+  if(!T.pinAF(pp[0],pp[1])||!on(k)||(T.dbgPin&&T.dbgPin(pp[0],pp[1]))){if(sent[key]&&sent[key].k===k){delete sent[key];if(T.host.pwm)T.host.pwm(pp[0],pp[1],null)}return}
   const lv=chLevel(k,ch,neg),v=lv==null?0:lv,s=sent[key];if(!force&&s&&s.k===k&&s.v===v)return;
   const dtc=U[k].adv&&v&&(chLevel(k,ch,!neg)!=null)?deadCy(k):0;
   sent[key]={k,ch,neg,v};if(dtc){const g=s?s.g=(s.g||0)+1:1,at=(evCy==null?T.cy:evCy)+dtc;sent[key].g=g;T.sched(at,()=>{const x=sent[key];if(x&&x.g===g&&x.v===v){const e0=evCy;evCy=at;edgeOut(pp[0],pp[1],v);evCy=e0}})}
@@ -1737,14 +1773,15 @@ function TimerF1(T,c){
  const nextEv=t=>{const c3=cms(t),dn=c3?t.down:(t.cr1>>4)&1;let d=dn?t.cnt+1:(t.cnt<=t.arrA?t.arrA-t.cnt+1:t.w+1-t.cnt+t.arrA+1);
   if(c3)d=dn?t.cnt:Math.max(1,t.arrA-t.cnt);
   for(let ch=0;ch<4;ch++)if(ccs(t,ch)==0){const cv=t.ccrA[ch];let e=dn?t.cnt-cv:cv-t.cnt;if(e<=0)e+=t.w+1;if(e<d)d=e}return Math.max(1,d)};
- const advance=(k,n,at)=>{const t=tm[k];let m=0;while(n>0){const d=nextEv(t);if(d>n){const c3=cms(t),dn=c3?t.down:(t.cr1>>4)&1;t.cnt=cw(t,dn?t.cnt-n:t.cnt+n);return}
+ const advance=(k,n,at)=>{const t=tm[k];let m=0;if(!t.arrA)return;   // RM0008 15.4.12: the counter is blocked while the auto-reload value is 0
+ while(n>0){const d=nextEv(t);if(d>n){const c3=cms(t),dn=c3?t.down:(t.cr1>>4)&1;t.cnt=cw(t,dn?t.cnt-n:t.cnt+n);return}
    if(d>1){const c3=cms(t),dn=c3?t.down:(t.cr1>>4)&1;t.cnt=cw(t,dn?t.cnt-(d-1):t.cnt+(d-1))}m+=d;evCy=at?at(m):null;step1(k);evCy=null;n-=d;if(!(t.cr1&1))return}};
  // prescaled clock: n CK_PSC edges
  const psclk=(k,n,c0)=>{const t=tm[k],pc0=t.pc,d=t.pscA+1,r=t.r;t.pc+=n;if(t.pc>=d){const c=Math.floor(t.pc/d);t.pc-=c*d;advance(k,c,c0==null?null:m=>Math.ceil(c0+(d*m-pc0)/r-1e-9))}};
  const internal=t=>{const s=sms(t);return !(t.smcr&0x4000)&&(s==0||s==4||s==5||s==6)};
  const sync=k=>{const t=tm[k],dc=T.cy-t.lastCy;t.lastCy=T.cy;if(dc>0&&(t.cr1&1)&&on(k)&&internal(t)&&!(sms(t)==5&&!t.gate))psclk(k,dc*t.r,T.cy-dc);plan(k)};
  // the CPU cycle of the next counter step at which something can happen (a compare value, the end of the count): tick() does nothing before it
- const plan=k=>{const t=tm[k];if(!(t.cr1&1)||!internal(t)||(sms(t)==5&&!t.gate)||!t.r){t.nextCy=Infinity;return}const need=nextEv(t)*(t.pscA+1)-t.pc;t.nextCy=t.lastCy+Math.max(1,Math.ceil(need/t.r-1e-9))};
+ const plan=k=>{const t=tm[k];if(!(t.cr1&1)||!internal(t)||(sms(t)==5&&!t.gate)||!t.r||!t.arrA){t.nextCy=Infinity;return}const need=nextEv(t)*(t.pscA+1)-t.pc;t.nextCy=t.lastCy+Math.max(1,Math.ceil(need/t.r-1e-9))};
  T.timSync=k=>sync(k);
  const reclk=()=>{for(let k=0;k<N;k++){sync(k);tm[k].r=ratio(k);plan(k)}};
  T.hook('clock',reclk);
@@ -1796,7 +1833,7 @@ function TimerF1(T,c){
   if(s==1&&ch!=1||s==2&&ch!=0)return;const rising=(ch==0?t1:t2);let up;
   if(ch==0)up=rising?!t2:t2;else up=rising?t1:!t1;   // RM0008 Table 83 / 87
   t.cr1=(t.cr1&~0x10)|(up?0:0x10);
-  const a=t.arrA;if(up){if(t.cnt>=a){t.cnt=0;uev(k,'ovf')}else t.cnt++}else{if(t.cnt==0){t.cnt=a;uev(k,'ovf')}else t.cnt--}
+  const a=t.arrA;if(!a)return;if(up){if(t.cnt>=a){t.cnt=0;uev(k,'ovf')}else t.cnt++}else{if(t.cnt==0){t.cnt=a;uev(k,'ovf')}else t.cnt--}
   for(let c2=0;c2<4;c2++)if(ccs(t,c2)==0&&t.cnt===t.ccrA[c2])match(k,c2)};
  // TRGI edge or level from source ts (lv = new TRGI level)
  const trgIn=(k,lv)=>{const t=tm[k],ts=(t.smcr>>4)&7;if(ts<4)trgEdge(k,ts,lv)};
@@ -1856,8 +1893,13 @@ function TimerF1(T,c){
   unitReset(name){const k=idx(name);if(k<0)return;Object.assign(tm[k],fresh(U[k]));tm[k].r=ratio(k);tm[k].lastCy=T.cy;outAll(k,true);plan(k)},
   resync(){for(let k=0;k<N;k++)outAll(k,true)}};
  function brk(k){const t=tm[k];if(t.bdtr&0x1000){t.bdtr&=~0x8000;outAll(k,true)}}}
-/* ---- I2C1 / I2C2 master (RM0008) with cycle-based timing and a physical-layer hook ----
+/* ---- I2C1 / I2C2 (RM0008) with cycle-based timing and a physical-layer hook: master mode, and slave mode for a master that is another I2C of the same chip ----
    Slave devices:  T.host.i2c(k, op, x, hz)   op = addr | write | read | stop
+   Slave mode (RM0008 26.3.2): I.slv(op, x) is called by the host when this peripheral is wired to the bus of another I2C of the chip that is master:
+   own address OAR1 (7 bit; ENDUAL + OAR2; ENGC general call) with ACK = 1 -> ADDR, TRA, BUSY; received bytes -> RXNE (BTF when DR is still full);
+   bytes to send come from DR (TXE); the master's NACK -> AF; STOP after a received byte -> STOPF (cleared by reading SR1, then writing CR1).
+   While ADDR is set, while a received byte waits behind a full DR, or while a byte to send is missing, the slave holds SCL low: I.held(),
+   T.host.i2cHeld(k) for the master, which then waits (clock stretching, NOSTRETCH = 0). 10-bit addressing is not modelled.
    Physical layer: T.host.i2cPhy(k,{hz,bits,dir}) -> {f:'hang'|'arlo'|'garble'}   T.host.i2cRise(k) -> seconds   T.host.i2cLow(k) -> bool
    T.host.i2cStretch(k) -> extra CPU cycles a slave holds SCL low after a byte;  T.host.i2cEv(o) -> waveform / monitor / diagnostics */
 function makeI2C(T,k){
@@ -1882,8 +1924,10 @@ function makeI2C(T,k){
  const host=(op,x)=>T.host.i2c?T.host.i2c(k,op,x,T.sysclk()/tbc()):(op=='read'?0xFF:false);
  const phy=(bits,dir)=>(T.host.i2cPhy?T.host.i2cPhy(k,{hz:T.sysclk()/tbc(),bits,dir}):null)||{};
  const stretch=f=>{const x=T.host.i2cStretch?T.host.i2cStretch(k):0;if(x>0)at(x,f);else f()};
+ // a slave of this chip holds SCL low: wait one bit time and look again
+ const waitFree=f=>{if(T.host.i2cHeld&&T.host.i2cHeld(k))at(tbc(),()=>waitFree(f));else f()};
  const firstOne=b=>{for(let i=7;i>=0;i--)if((b>>i)&1)return 7-i;return -1};
- I.hw=()=>{I.ep++;I.sr1=0;I.sr2=0;I.dr=0;I.sh=0;I.shFull=false;I.busy=false;I.mode='';I.addrRead=false;I.stopReq=false;I.startReq=false;I.rxIdx=0;I.lastAck=0;I.cr1&=~0x300};
+ I.hw=()=>{I.ep++;I.sr1=0;I.sr2=0;I.dr=0;I.sh=0;I.shFull=false;I.busy=false;I.mode='';I.smode='';I.txFull=false;I.stopfRead=false;I.addrRead=false;I.stopReq=false;I.startReq=false;I.rxIdx=0;I.lastAck=0;I.cr1&=~0x300};
  I.init=()=>{I.cr1=I.cr2=I.oar1=I.oar2=I.ccr=0;I.trise=2;I.hw()};
  I.low=()=>!!(T.host.i2cLow&&T.host.i2cLow(k));
  I.after=()=>{I.tryStop();I.tryStart();T.level()};
@@ -1896,7 +1940,7 @@ function makeI2C(T,k){
   I.busy=false;return false};
  I.tryStart=()=>{if(!I.startReq||I.busy||!(I.cr1&1))return;
   const why=I.check();if(why){diag('chk'+k,'START ignored: '+why);return}
-  if((I.sr2&2||I.low())&&!(I.sr2&1)){diag('busy'+k,'START waits: the bus is busy because SCL or SDA is held low (shorted to GND, or driven low by another pin)');return}
+  if((I.sr2&2||I.low())&&!(I.sr2&1)){if(I.low())diag('busy'+k,'START waits: the bus is busy because SCL or SDA is held low (shorted to GND, or driven low by another pin)');at(tbc(),()=>I.tryStart());return}   // as the chip: the START goes out by itself once the bus is free
   {const f=I.cr2&63,fm=I.ccr&0x8000,want=fm?Math.floor(0.3*f)+1:f+1;
    if(I.trise<want)cdiag('trise','TRISE is '+I.trise+', but RM0008 (26.6.9) wants the maximum SCL rise time of the bus in PCLK1 periods + 1: '+want+' here ('+(fm?'300 ns, fast mode':'1000 ns, standard mode')+', FREQ = '+f+' MHz). Too small, and a slow SCL rise makes every clock longer.',true)}
   I.startReq=false;const rep=!!(I.sr2&1),tb=tbc();I.busy=true;I.sr1&=~BTF;
@@ -1909,30 +1953,41 @@ function makeI2C(T,k){
   at(tb,()=>{I.busy=false;I.sr1&=~(BTF|SB);I.sr2&=~7;I.cr1&=~0x200;I.mode='';I.rxIdx=0;host('stop');I.after()})};
  I.sendAddr=a=>{const tb=tbc(),c0=T.cy,p=phy(a,'tx');if(I.fail(p,a,c0,tb,a))return;I.busy=true;
   at(9*tb,()=>{const ack=p.f!='garble'&&host('addr',a)!==false,rw=a&1;
-   stretch(()=>{I.busy=false;ev({ev:'addr',c0,tb,a,ack});
+   waitFree(()=>stretch(()=>{I.busy=false;ev({ev:'addr',c0,tb,a,ack});
     if(ack){I.sr1|=ADDR;I.mode=rw?'rx':'tx';I.sr2=(I.sr2&~4)|(rw?0:4);if(!rw)I.sr1|=TXE;I.rxIdx=0}else{I.sr1|=AF;I.mode='nak'}
-    I.after()})})};
+    I.after()}))})};
  I.pump=()=>{if(I.busy||I.mode!='tx'||(I.sr1&TXE)||(I.sr1&ADDR))return;const b=I.dr&255,tb=tbc(),c0=T.cy,p=phy(b,'tx');I.sr1|=TXE;
   if(I.fail(p,b,c0,tb,b)){T.level();return}I.busy=true;
   at(9*tb,()=>{const ack=p.f!='garble'&&host('write',b)!==false;
-   stretch(()=>{I.busy=false;ev({ev:'wr',c0,tb,b,ack});
+   waitFree(()=>stretch(()=>{I.busy=false;ev({ev:'wr',c0,tb,b,ack});
     if(!ack){I.sr1|=AF;I.mode='nak'}else if(!(I.sr1&TXE))I.pump();else I.sr1|=BTF;
-    I.after()})});T.level()};
+    I.after()}))});T.level()};
  I.startRx=()=>{if(I.busy||I.mode!='rx')return;const tb=tbc(),c0=T.cy,p=phy(0xFF,'rx');if(p.f=='hang'&&I.fail(p,0xFF,c0,tb,0xFF))return;I.busy=true;
-  at(9*tb,()=>{const ackBit=((I.cr1&0x800)&&I.rxIdx==0)||(I.cr1&0x400)?1:0,b=p.f=='garble'?0xFF:host('read',ackBit)&255;
+  at(9*tb,()=>waitFree(()=>{const ackBit=((I.cr1&0x800)&&I.rxIdx==0)||(I.cr1&0x400)?1:0,b=p.f=='garble'?0xFF:host('read',ackBit)&255;
    stretch(()=>{I.busy=false;ev({ev:'rd',c0,tb,b,ack:ackBit});I.rxIdx++;I.lastAck=ackBit;
     if(!(I.sr1&RXNE)){I.dr=b;I.sr1|=RXNE}else{I.sh=b;I.shFull=true;I.sr1|=BTF}
     if(!ackBit)I.mode='rxdone';
-    I.tryStop();if(I.mode=='rx'&&!I.shFull&&!I.stopReq)I.startRx();T.level()})})};
- I.clearAddr=()=>{I.sr1&=~ADDR;I.addrRead=false;if(I.mode=='tx')I.pump();else if(I.mode=='rx')I.startRx();T.level()};
+    I.tryStop();if(I.mode=='rx'&&!I.shFull&&!I.stopReq)I.startRx();T.level()})}))};
+ // ---- slave side (called by the host for the chip's own master on the same wires)
+ I.slv=(op,x)=>{if(!(I.cr1&1))return op=='read'?0xFF:false;
+  if(op=='addr'){const a=x>>1,own1=(I.oar1&0x8000)?-1:(I.oar1>>1)&0x7F,own2=(I.oar2&1)?(I.oar2>>1)&0x7F:-1,gc=!!(I.cr1&0x40)&&a==0;
+   if(!(I.cr1&0x400)||(I.sr2&1))return false;   // ACK = 0 (the address is not acknowledged), or this I2C is a master itself
+   if(a!==own1&&a!==own2&&!gc)return false;
+   I.smode=(x&1)?'stx':'srx';I.txFull=false;I.shFull=false;I.sr1=(I.sr1&~(TXE|RXNE|BTF|0x10))|ADDR;I.sr2=(I.sr2&~0x95)|2|((x&1)?4:0)|(gc?0x10:0)|(a===own2&&a!==own1?0x80:0);T.level();return true}
+  if(op=='write'){if(I.smode!='srx')return false;const ack=!!(I.cr1&0x400);if(!(I.sr1&RXNE)){I.dr=x&255;I.sr1|=RXNE}else{I.sh=x&255;I.shFull=true;I.sr1|=BTF}T.level();return ack}
+  if(op=='read'){if(I.smode!='stx')return 0xFF;const b=I.txFull?I.dr&255:0xFF;I.txFull=false;I.sr1|=TXE;if(!x){I.sr1|=AF;I.smode='sdone'}T.level();return b}
+  if(op=='stop'){const was=I.smode;if(!was)return;I.smode='';I.sr1&=~ADDR;if(!x){I.sr2&=~0x96;if(was=='srx')I.sr1|=0x10}T.level()}};   // x: a repeated START, not a STOP
+ I.held=()=>I.smode!==''&&(!!(I.sr1&ADDR)||(I.smode=='srx'&&I.shFull)||(I.smode=='stx'&&!I.txFull));
+ I.clearAddr=()=>{I.sr1&=~ADDR;I.addrRead=false;if(I.smode=='stx')I.sr1|=TXE;if(I.mode=='tx')I.pump();else if(I.mode=='rx')I.startRx();T.level()};
  I.rd=o=>{switch(o){
   case 0:return I.cr1;case 4:return I.cr2;case 8:return I.oar1;case 0xC:return I.oar2;
-  case 0x10:{const v=I.dr&255;if(T.peeking)return v;if(I.mode=='rx'||I.mode=='rxdone'){if(I.shFull){I.dr=I.sh;I.shFull=false;I.sr1&=~BTF;I.startRx()}else I.sr1&=~RXNE}else I.sr1&=~RXNE;T.level();return v}
-  case 0x14:if(I.sr1&ADDR&&!T.peeking)I.addrRead=true;return I.sr1;
+  case 0x10:{const v=I.dr&255;if(T.peeking)return v;if(I.smode=='srx'){if(I.shFull){I.dr=I.sh;I.shFull=false;I.sr1&=~BTF}else I.sr1&=~RXNE;T.level();return v}if(I.mode=='rx'||I.mode=='rxdone'){if(I.shFull){I.dr=I.sh;I.shFull=false;I.sr1&=~BTF;I.startRx()}else I.sr1&=~RXNE}else I.sr1&=~RXNE;T.level();return v}
+  case 0x14:if(!T.peeking){if(I.sr1&ADDR)I.addrRead=true;if(I.sr1&0x10)I.stopfRead=true}return I.sr1;
   case 0x18:{const v=I.sr2|((!(I.sr2&1)&&I.low())?2:0);if(I.addrRead&&(I.sr1&ADDR)&&!T.peeking)I.clearAddr();return v}
   case 0x1C:return I.ccr;case 0x20:return I.trise}return 0};
  I.wr=(o,v)=>{switch(o){
   case 0:{if(v&0x8000){I.cr1=0x8000;I.hw();T.level();return}
+   if(I.stopfRead){I.stopfRead=false;I.sr1&=~0x10;I.sr2&=~2}   // STOPF: read SR1, then write CR1
    if(I.cr1&0x1300)cdiag('cr1p','CR1 was written while START, STOP or PEC was still set. RM0008 (26.6.1, note): do not write CR1 until the hardware has cleared that bit, or a second START / STOP / PEC request can be made.',true);
    if((v&0x200)&&!(I.cr1&0x200)&&(I.cr1&1)&&I.mode=='tx'&&!(I.sr1&TXE))cdiag('stopdr','STOP was set while a byte was still waiting in DR (TxE = 0). The stop comes after the byte being sent now (RM0008 26.6.1), so the waiting byte may never go out: set STOP only when TxE = 1 or BTF = 1 (EV8_2, RM0008 26.3.3).');
    const pe0=I.cr1&1;I.cr1=(v&0xBFFB&~0x8000&~0x300)|(I.cr1&0x300);if(!(v&1)){if(pe0){I.hw();I.cr1&=~0x300}}
@@ -1940,6 +1995,7 @@ function makeI2C(T,k){
   case 4:I.cr2=v&0x1F3F;T.level();return;
   case 8:I.oar1=v&0xC3FF;return;case 0xC:I.oar2=v&0xFF;return;
   case 0x10:if(!(I.cr1&1))return;I.dr=v&255;
+   if(I.smode=='stx'||I.smode=='sdone'){I.txFull=true;I.sr1&=~(TXE|BTF);T.level();return}
    if(I.sr1&SB){I.sr1&=~SB;I.sendAddr(v&255)}else if(I.mode=='tx'){I.sr1&=~(TXE|BTF);I.pump()}T.level();return;
   case 0x14:{const m=0xDF00;I.sr1=(I.sr1&~m)|(I.sr1&v&m);T.level();return}
   case 0x1C:if(I.cr1&1)cdiag('ccrpe','CCR was written while the peripheral is enabled (PE = 1): RM0008 (26.6.8) allows it only with PE = 0.',true);I.ccr=v&0xCFFF;return;
@@ -1952,7 +2008,7 @@ function I2CModule(T,c){
  T.i2cOn=c.enabled;
  // DMA requests (CR2.DMAEN, RM0008 26.3.7): TX while TXE in master transmitter mode, RX while RXNE; LAST is stored (the NACK after the last
  // DMA byte is not generated automatically yet: set ACK = 0 yourself before the last byte)
- if(T.dmaLevel)T.i2c.forEach((I,k)=>{T.dmaLevel('I2C'+(k+1)+'_TX',()=>T.i2cOn(k)&&(I.cr2&0x800)&&(I.sr1&0x80)&&I.mode=='tx');T.dmaLevel('I2C'+(k+1)+'_RX',()=>T.i2cOn(k)&&(I.cr2&0x800)&&(I.sr1&0x40))});
+ if(T.dmaLevel)T.i2c.forEach((I,k)=>{T.dmaLevel('I2C'+(k+1)+'_TX',()=>T.i2cOn(k)&&(I.cr2&0x800)&&(I.sr1&0x80)&&(I.mode=='tx'||I.smode=='stx'));T.dmaLevel('I2C'+(k+1)+'_RX',()=>T.i2cOn(k)&&(I.cr2&0x800)&&(I.sr1&0x40))});
  const kOf=a=>{for(let k=0;k<c.base.length;k++)if(a>=c.base[k]&&a<c.base[k]+c.size)return k;return -1};
  return{name:'i2c',regions:c.base.map(b=>[b,b+c.size]),
   rd(a){const k=kOf(a);return T.i2cOn(k)?T.i2c[k].rd(a&0x3FF)>>>0:0},
@@ -2023,11 +2079,15 @@ function DmaF1(T,c){
    BIDIMODE with BIDIOE = 0) clocks continuously while SPE = 1. Hardware CRC (CRCEN, CRCPR, CRCNEXT: the TX CRC goes out after the next
    frame; the received CRC is compared: CRCERR). The frame reaches the bus only if SCK and MOSI are alternate-function outputs (AFIO remap
    aware); otherwise the chip says so. The bus side is the page's SPI bus (host.spiXfer / host.spiEnd, the same as the LPC1768's SSP), with
-   k = 0 / 1 for SPI1 / SPI2. DMA requests: TXE with TXDMAEN, RXNE with RXDMAEN (T.dmaLevel). Slave mode: T.spiSlave(k, word) lets an outside
-   master clock a frame in (it returns the frame the chip sends). */
+   k = 0 / 1 for SPI1 / SPI2. DMA requests: TXE with TXDMAEN, RXNE with RXDMAEN (T.dmaLevel). Bidirectional mode (BIDIMODE, 25.3.4): one data line,
+   MOSI on the master and MISO on the slave; with BIDIOE = 1 the SPI only sends (nothing is received, so no RXNE / OVR).
+   Slave mode (SPE = 1, MSTR = 0): the slave is selected by SSI = 0 with SSM = 1, or by its NSS pin low with SSM = 0 (25.3.2). A master on the
+   page bus clocks it: T.spiSlaveInfo(k) says which pin the slave reads and which it drives (null: not a selected slave), T.spiSlaveStart(k)
+   hands over the frame the slave sends (its TX buffer, or the last frame again when nothing was written; UDR is an I2S flag, not set
+   here), and T.spiSlaveEnd(k, word, rx, g) puts the received frame in the RX buffer (RXNE, or OVR when RXNE is still set). */
 function SpiF1(T,c){
  const N=c.base.length;
- const fresh=()=>({cr1:0,cr2:0,crcpr:7,txb:null,rxb:0,rxne:0,ovr:0,modf:0,crcerr:0,udr:0,sh:false,txcrc:0,rxcrc:0,crcNext:0,gen:0,srRead:0,sel:false});
+ const fresh=()=>({cr1:0,cr2:0,crcpr:7,txb:null,rxb:0,rxne:0,ovr:0,modf:0,crcerr:0,udr:0,sh:false,txcrc:0,rxcrc:0,crcNext:0,gen:0,srRead:0,sel:false,last:0});
  const S=c.base.map(fresh);T.spis=S;
  const on=k=>T.clkOn(c.apb[k],c.bit[k]);
  const diag=(key,m,n)=>{if(T.diag)T.diag(key,m,n)};
@@ -2042,6 +2102,9 @@ function SpiF1(T,c){
  const nssOk=(k,s)=>{if(s.cr1&0x200)return !!(s.cr1&0x100);if(s.cr2&4)return true;const pp=pins(k).nss;return pp&&pp[0]<T.gp.length?!!T.pinIn(pp[0],pp[1]):true};
  const modf=(k,s)=>{s.modf=1;s.cr1&=~0x44;diag('modf'+k,nm(k)+': mode fault (MODF): the master saw its NSS low (RM0008 25.3.10), so SPE and MSTR were cleared. With software NSS set SSM = 1 and SSI = 1 (CR1 bits 9 and 8), or SSOE = 1 with NSS as an output.');T.level()};
  const rxOnly=s=>(s.cr1&0x400)||((s.cr1&0x8000)&&!(s.cr1&0x4000));
+ const txOnly=s=>(s.cr1&0xC000)==0xC000;   // bidirectional, output enabled: the receiver is off
+ // slave select: SSI with software NSS, else the NSS pin (low = selected)
+ const slaveSel=(k,s)=>{if(s.cr1&0x200)return !(s.cr1&0x100);const pp=pins(k).nss;return !!(pp&&pp[0]<T.gp.length&&!T.pinIn(pp[0],pp[1]))};
  // start the next frame if the shift register is free
  const pump=k=>{const s=S[k];if(s.sh||!(s.cr1&0x40)||!master(s))return;
   if(!nssOk(k,s)){modf(k,s);return}
@@ -2050,17 +2113,24 @@ function SpiF1(T,c){
   if(s.cr1&0x2000&&s.crcNext!==2)s.txcrc=crcStep(s.txcrc,out,n,s.crcpr);
   let r;const okPins=pinOk(pp.sck)&&(rxOnly(s)||pinOk(pp.mosi));
   if(!okPins)diag('spipin'+k,nm(k)+' sends, but '+T.pinName(pp.sck)+' (SCK)'+(rxOnly(s)?'':' and '+T.pinName(pp.mosi)+' (MOSI)')+' must be alternate-function push-pull outputs (CRL/CRH nibble 0xB): nothing reaches the pins.');
-  else if(T.host.spiXfer)r=T.host.spiXfer(k,{cy:T.cy,cpol,cpha,frf:0,bits:n,bc,out:lsb?rev(out,n):out,cont:s.sel});
+  else if(T.host.spiXfer)r=T.host.spiXfer(k,{cy:T.cy,cpol,cpha,frf:0,bits:n,bc,out:lsb?rev(out,n):out,cont:s.sel,tx:!rxOnly(s),inPin:(s.cr1&0x8000)?'mosi':'miso'});
   s.sel=true;
   if(r===undefined){const mp=pp.miso;r=mp&&mp[0]<T.gp.length&&T.pinIn(mp[0],mp[1])?(1<<n)-1:0}else if(lsb)r=rev(r,n);
   s.sh=true;const g=s.gen,end=T.cy+Math.max(1,Math.round(n*bc)),wasCrc=s.crcNext===2;
   T.sched(end,()=>{if(s.gen!==g)return;s.sh=false;
    if(s.cr1&0x2000){if(wasCrc){if(r!==s.rxcrc)s.crcerr=1;s.crcNext=0;s.cr1&=~0x1000}else s.rxcrc=crcStep(s.rxcrc,r,n,s.crcpr)}
-   if(s.rxne){s.ovr=1;diag('spiovr'+k,nm(k)+': overrun (OVR): a frame came in before the last one was read from DR; it is lost. Read DR after every frame (also when only sending).',true)}else{s.rxb=r;s.rxne=1}
+   if(txOnly(s)){}else if(s.rxne){s.ovr=1;diag('spiovr'+k,nm(k)+': overrun (OVR): a frame came in before the last one was read from DR; it is lost. Read DR after every frame (also when only sending).',true)}else{s.rxb=r;s.rxne=1}
    if(s.txb==null&&!s.crcNext&&!(rxOnly(s)&&(s.cr1&0x40))){s.sel=false;if(T.host.spiEnd)T.host.spiEnd(k,{cy:T.cy})}
    T.level();if(T.dmaKick)T.dmaKick();pump(k)})};
- T.spiSlave=(k,w)=>{const s=S[k];if(!(s.cr1&0x40)||master(s))return undefined;const n=bits(s),out=s.txb==null?0:s.txb;if(s.txb==null)s.udr=1;s.txb=null;
-  if(s.rxne)s.ovr=1;else{s.rxb=w&((1<<n)-1);s.rxne=1}T.level();if(T.dmaKick)T.dmaKick();return out};
+ T.spiSlaveInfo=k=>{const s=S[k];if(!on(k)||!(s.cr1&0x40)||master(s)||!slaveSel(k,s))return null;const bidi=s.cr1&0x8000,oe=s.cr1&0x4000;
+  return{name:nm(k),inp:bidi?(oe?null:'miso'):'mosi',out:bidi?(oe?'miso':null):((s.cr1&0x400)?null:'miso'),cpol:(s.cr1>>1)&1,cpha:s.cr1&1,bits:bits(s),
+   maxHz:(c.apb[k]==2?T.pclk2():T.pclk1())/2}};
+ T.spiSlaveStart=(k,sends)=>{const s=S[k],n=bits(s);if(sends&&s.txb!=null){s.last=s.txb;s.txb=null}s.sh=true;T.level();if(T.dmaKick)T.dmaKick();
+  const out=(s.last||0)&((1<<n)-1);return{out:(s.cr1&0x80)?rev(out,n):out,g:s.gen}};
+ T.spiSlaveEnd=(k,w,rx,g)=>{const s=S[k];if(s.gen!==g)return;s.sh=false;
+  if(rx){const n=bits(s);w&=(1<<n)-1;if(s.cr1&0x80)w=rev(w,n);if(s.cr1&0x2000)s.rxcrc=crcStep(s.rxcrc,w,n,s.crcpr);
+   if(s.rxne){s.ovr=1;diag('spiovr'+k,nm(k)+': overrun (OVR): the master sent a frame before the last one was read from DR; it is lost. Read DR after every frame.',true)}else{s.rxb=w;s.rxne=1}}
+  T.level();if(T.dmaKick)T.dmaKick()};
  if(T.dmaLevel)S.forEach((s,k)=>{T.dmaLevel(nm(k)+'_TX',()=>on(k)&&(s.cr2&2)&&s.txb==null&&(s.cr1&0x40));T.dmaLevel(nm(k)+'_RX',()=>on(k)&&(s.cr2&1)&&s.rxne)});
  const kOf=a=>c.base.findIndex(b=>a>=b&&a<b+0x400);
  return{name:'spi',regions:c.base.map(b=>[b,b+0x400]),
@@ -2346,7 +2416,7 @@ function CM3(host){
  T.dpdWake=()=>T.f1Wake();
  // a peripheral whose RCC_APBxRSTR bit is set goes back to its reset state
  const gpioReset=p=>{const g=T.gp[p];Object.assign(g,{crl:0x44444444,crh:0x44444444,odr:0,lck:0,lckk:0,seq:0});T.shadow[p].fill(-1);T.gpioSync(p)};
- T.unitReset=(bus,b)=>{if(bus==2){if(b==0){T.afio.evcr=0;T.afio.mapr=0;T.afio.swj=0;T.afio.exticr=[0,0,0,0]}else if(b>=2&&b<=6)gpioReset(b-2);else if(b==9||b==10)adc.unitReset(b-9);
+ T.unitReset=(bus,b)=>{if(bus==2){if(b==0){T.afio.evcr=0;T.afio.mapr=0;T.afio.swj=0;T.afio.swjw=0;T.afio.exticr=[0,0,0,0]}else if(b>=2&&b<=6)gpioReset(b-2);else if(b==9||b==10)adc.unitReset(b-9);
    else if(b==11)tim.unitReset('TIM1');else if(b==12)spi.unitReset(0);else if(b==14&&T.usReset)T.usReset(0)}
   else{if(b<=2)tim.unitReset('TIM'+(b+2));else if(b==11)wdg.unitReset();else if(b==14)spi.unitReset(1);else if((b==17||b==18)&&T.usReset)T.usReset(b-16);else if(b==21||b==22)T.i2c[b-21].init()}
   T.fire('unitreset',bus,b)};
@@ -2428,7 +2498,7 @@ function RccF4(T,c){
  const clkChanged=()=>{T.fire('clock');const f=T.sysclk(),s=T.sysclkHz();
   if(s>100e6)diag('sysmax','RCC: SYSCLK is '+(s/1e6)+' MHz, above the STM32F411\'s 100 MHz maximum (data sheet DS10314). It may run on one board and fail on another.');
   else if(R.sws==2&&f>vosMax())diag('vos','RCC: HCLK is '+(f/1e6)+' MHz but the voltage scale (PWR_CR.VOS = '+((P.cr>>14)&3)+') allows only '+(vosMax()/1e6)+' MHz (scale 3: 64, scale 2: 84, scale 1: 100 MHz; RM0383 5.4.1). Set VOS to 11 (scale 1) with the PLL off, before switching to it.');
-  if(T.pclk1()>50e6)diag('pclk1','RCC: PCLK1 (APB1) is '+(T.pclk1()/1e6)+' MHz, above its 50 MHz maximum: set PPRE1 to divide HCLK by 2 or more (at 100 MHz: /2).');
+  if(T.pclk1()>50e6)after(20e-6,()=>{if(T.pclk1()>50e6)diag('pclk1','RCC: PCLK1 (APB1) is '+(T.pclk1()/1e6)+' MHz, above its 50 MHz maximum: set PPRE1 to divide HCLK by 2 or more (at 100 MHz: /2).')});   // 20 us later: a divider set right after the switch is fine
   if(T.pclk2()>100e6)diag('pclk2','RCC: PCLK2 (APB2) is '+(T.pclk2()/1e6)+' MHz, above its 100 MHz maximum.');
   mcoOut()};
  const usesHsi=()=>R.sws==0||(R.sws==2&&!psrc()),usesHse=()=>R.sws==1||(R.sws==2&&psrc());
@@ -2543,7 +2613,7 @@ function GpioF4(T,c){
  // e.g. pinsOf('usart2') -> {tx:[0,2], rx:null, ...}; pinsOf('tim1') -> {ch1, ch2, ch3, ch4, ch1n, ch2n, ch3n, etr, bkin}
  const KEYS={usart:['tx','rx','ck','cts','rts'],spi:['sck','miso','mosi','nss'],i2c:['scl','sda','smba'],tim:['ch1','ch2','ch3','ch4','ch1n','ch2n','ch3n','etr','bkin']};
  const sigName=(inst,k)=>inst.toUpperCase()+'_'+(k=='bkin'?'BKIN':k.toUpperCase());
- T.pinsOf=inst=>{const h=cache[inst];if(h&&h.v===ver)return h.r;const kind=/^[a-z]+/.exec(inst)[0],r={};
+ T.pinsOf=inst=>{const h=cache[inst];if(h&&h.v===ver)return h.r;const kind=inst.replace(/\d+$/,''),r={};   // 'i2c1' -> 'i2c' (a /^[a-z]+/ match stopped at the 2 of i2c)
   for(const k of KEYS[kind]||[]){const sn=sigName(inst,k);let hit=null;for(const[p,i,a]of SIG[sn]||[]){if(en(p)&&T.pinAFn(p,i)===a){hit=[p,i];break}}r[k]=hit}
   cache[inst]={v:ver,r};return r};
  // the pins a signal could use, for the messages: "PA2 (AF7)" or "PA9 or PB6 (AF7)"
@@ -2632,7 +2702,7 @@ function FlashF4(T,c){
  const crcOn=()=>T.clkOn('ahb1',12);
  const crc=(x,w)=>{x^=w;for(let i=0;i<32;i++)x=(x&0x80000000)?((x<<1)^0x04C11DB7):(x<<1);return x>>>0};
  T.attach({name:'crc',regions:[[0x40023000,0x40023400],[0xE0042000,0xE0042010]],
-  rd(a){if(a>=0xE0042000){const o=a-0xE0042000;return o==4?DB.cr:o==8?DB.apb1:o==12?DB.apb2:0}   // IDCODE reads 0 without a debugger
+  rd(a){if(a>=0xE0042000){const o=a-0xE0042000;return o==0?0x10006431:o==4?DB.cr:o==8?DB.apb1:o==12?DB.apb2:0}   // IDCODE: REV_ID 0x1000 (revision A), DEV_ID 0x431 (RM0383 23.6.1); unlike the F1 (errata ES096) software can read it
    if(!crcOn())return 0;const o=a-0x40023000;return o==0?CR.dr:o==4?CR.idr:0},
   wr(a,n,v){if(a>=0xE0042000){const o=a-0xE0042000;if(o==4)DB.cr=v&7;else if(o==8)DB.apb1=v&0x7E01C0F;else if(o==12)DB.apb2=v&0x70001;return}
    if(!crcOn()){diag('crcclk','The CRC unit was written while its clock is off: set RCC->AHB1ENR bit 12 (CRCEN) first. Until then it ignores writes and reads 0.');return}
@@ -2786,7 +2856,7 @@ function AdcF4(T,c){
    if(ch==17&&!ts||ch==18&&!vb&&!ts){diag('tsv'+ch,'ADC1: channel '+ch+' ('+(ch==17?'VREFINT':'the temperature sensor')+') needs ADC->CCR TSVREFE (bit 23): it reads 0.');return 0}
    if(ch==18&&vb){v=3.3/4/3.3*4095;r=1e3}
    else if(ch==18){const t=T.host&&T.host.dieTemp?T.host.dieTemp():25;v=(0.76+(t-25)*0.0025)/3.3*4095;r=10e3;
-    if(smp(ch)/T.adcclk()<10e-6)diag('tsmp','ADC1: the temperature sensor needs a sample time of at least 10 us (data sheet DS10314: TS_temp); with '+smp(ch)+' cycles at '+(T.adcclk()/1e6)+' MHz it reads too low.')}
+    if(smp(ch)/T.adcclk()<10e-6)diag('tsmp','ADC1: the temperature sensor needs a sample time of at least 10 us (data sheet DS10314: TS_temp); with '+smp(ch)+' cycles at '+(T.adcclk()/1e6)+' MHz it is shorter. A real chip can read too low then; the simulator does not model that error.')}
    else{v=1.21/3.3*4095;r=1e3}}
   else if(ch>15)return 0;
   else{v=T.host.analog?T.host.analog(ch):0;r=T.host.analogR?T.host.analogR(ch):0;const pp=PIN(ch);
@@ -2995,7 +3065,7 @@ const F411_AF={
    alternate-function selection (GPIOx_MODER / AFR) instead of AFIO remaps (gpio-f4.js: T.pinsOf).
    Internal resets (SYSRESETREQ, watchdogs) go through T.chipReset(bit, kind): RAM and the backup domain survive, RCC_CSR records the cause. */
 function STM32F411(host,opt){
- const T=new CortexM(host,{flashBase:0x08000000,flashSize:0x80000,flashAlias:0,ramBase:0x20000000,ramSize:0x20000,cpuid:0x410FC241,irqCount:86,
+ const T=new CortexM(host,{flashBase:0x08000000,flashSize:0x80000,flashAlias:0,ramBase:0x20000000,ramSize:0x20000,cpuid:0x410FC241,irqCount:86,mpu:true,
   periphRanges:[[0x1FFF7800,0x1FFF7A30],[0x1FFFC000,0x1FFFC010]],   // system memory: OTP, unique ID, flash size, option bytes (flash-f4.js)
   unmodelled:[[0x40012C00,0x40013000,'SDIO'],[0x40003400,0x40003800,'I2S2ext'],[0x40004000,0x40004400,'I2S3ext'],[0x50000000,0x50040000,'USB OTG FS']]});
  const hk={};T.hook=(n,f)=>{(hk[n]=hk[n]||[]).push(f)};T.fire=(n,...a)=>{const l=hk[n];if(l)for(const f of l)f(...a)};
@@ -3454,7 +3524,11 @@ function AdcLpc17(T,c){
    hang through host.i2cPhy, clock stretching, host.i2cLow (bus held low), host.i2cEv for the waveform and monitor.
    I2DATA_BUFFER (offset 0x2C) holds each byte that has been on the bus (address, sent or received data) once its 9th bit is done.
    Rates above 400 kHz need Fast-mode Plus, which only I2C0 has, and only with SDADRV0 and SCLDRV0 set in I2CPADCFG (UM10360 19.4.1).
-   Not modelled: slave mode (I2ADRn, general call), monitor mode.
+   Slave mode (UM10360 19.8.3 / 19.8.4), for a master that is another I2C of the chip wired to this one (the host calls I.slv): own addresses I2ADR0-3 with
+   I2MASK0-3 (bit 0 = general call), AA = 1 -> 0x60 / 0x70 (SLA+W, general call), 0x80 / 0x88 / 0x90 / 0x98 (data received, ACK / NACK returned),
+   0xA8 (SLA+R), 0xB8 / 0xC0 / 0xC8 (data sent: ACK, NACK, last byte with AA = 0), 0xA0 (STOP or repeated START while addressed). While SI is set
+   for a slave event the slave holds SCL low (I.held(), host.i2cHeld for the master); an event that comes while SI is still set waits for it.
+   Not modelled: arbitration lost into slave mode (0x68, 0x78, 0xB0), monitor mode.
    cfg: {base:[..], irq:[..], pbit:[..], div:k=>PCLK divider, on:(k,quiet)=>bool} */
 function I2cLpc17(T,c){
  const AA=4,SI=8,STO=16,STA=32,EN=64;
@@ -3466,6 +3540,8 @@ function I2cLpc17(T,c){
   const host=(op,x)=>T.host.i2c?T.host.i2c(k,op,x,T.sysclk()/tbc()):(op=='read'?0xFF:false);
   const phy=(bits,dir)=>(T.host.i2cPhy?T.host.i2cPhy(k,{hz:T.sysclk()/tbc(),bits,dir}):null)||{};
   const stretch=f=>{const x=T.host.i2cStretch?T.host.i2cStretch(k):0;if(x>0)at(x,f);else f()};
+  // a slave of this chip holds SCL low: wait one bit time and look again
+  const waitFree=f=>{if(T.host.i2cHeld&&T.host.i2cHeld(k))at(tbc(),()=>waitFree(f));else f()};
   const firstOne=b=>{for(let i=7;i>=0;i--)if((b>>i)&1)return 7-i;return -1};
   const done=st=>{I.busy=false;I.stat=st;I.con|=SI;T.level()};
   const check=()=>{if(!I.sclh||!I.scll){diag('scl'+k,'I2SCLH / I2SCLL are 0: no SCL clock can be generated');return false}
@@ -3490,17 +3566,29 @@ function I2cLpc17(T,c){
    at(rep?tb*1.5:tb/2,()=>{I.own=true;done(rep?0x10:0x08)})};
   const sendByte=(b,addr)=>{const tb=tbc(),c0=T.cy,p=phy(b,'tx');if(fail(p,b,c0,tb))return;I.busy=true;
    at(9*tb,()=>{const ack=p.f!='garble'&&host(addr?'addr':'write',b)!==false;
-    stretch(()=>{ev({ev:addr?'addr':'wr',c0,tb,a:b,b,ack});I.buf=b&255;done(addr?((b&1)?(ack?0x40:0x48):(ack?0x18:0x20)):(ack?0x28:0x30))})})};
+    waitFree(()=>stretch(()=>{ev({ev:addr?'addr':'wr',c0,tb,a:b,b,ack});I.buf=b&255;done(addr?((b&1)?(ack?0x40:0x48):(ack?0x18:0x20)):(ack?0x28:0x30))}))})};
   const recv=()=>{const tb=tbc(),c0=T.cy,p=phy(0xFF,'rx'),ackBit=(I.con&AA)?1:0;if(p.f=='hang'&&fail(p,0xFF,c0,tb))return;I.busy=true;
-   at(9*tb,()=>{const b=p.f=='garble'?0xFF:host('read',ackBit)&255;
-    stretch(()=>{ev({ev:'rd',c0,tb,b,ack:ackBit});I.dat=b;I.buf=b;done(ackBit?0x50:0x58)})})};
+   at(9*tb,()=>waitFree(()=>{const b=p.f=='garble'?0xFF:host('read',ackBit)&255;
+    stretch(()=>{ev({ev:'rd',c0,tb,b,ack:ackBit});I.dat=b;I.buf=b;done(ackBit?0x50:0x58)})}))};
+  // ---- slave side (the host calls it for a master of this chip on the same wires)
+  const sdone=st=>{if(I.con&SI){I.pend.push(st);return}I.sev=true;done(st)};   // an event while SI is still set waits for it
+  const own=a=>{for(let i=0;i<4;i++){const ad=I.adr[i]&0xFE,m=I.mask[i]&0xFE;if(!ad&&!m)continue;if(!(((a<<1)^ad)&~m&0xFE))return true}return false};   // an address register left at 0 is unused
+  const gcOn=()=>(I.adr[0]&1)||(I.adr[1]&1)||(I.adr[2]&1)||(I.adr[3]&1);
+  I.slv=(op,x)=>{if(!(I.con&EN))return op=='read'?0xFF:false;
+   if(op=='addr'){if(!(I.con&AA)||I.own)return false;const a=x>>1,gc=a==0&&gcOn();if(!gc&&(a==0||!own(a)))return false;
+    I.sl=(x&1)?'tx':'rx';I.gc=gc;sdone((x&1)?0xA8:gc?0x70:0x60);return true}
+   if(op=='write'){if(I.sl!='rx')return false;const ack=!!(I.con&AA);I.dat=x&255;I.buf=x&255;sdone(I.gc?(ack?0x90:0x98):(ack?0x80:0x88));if(!ack)I.sl='';return ack}
+   if(op=='read'){if(I.sl!='tx')return 0xFF;const b=I.dat&255,aa=!!(I.con&AA);I.buf=b;sdone(!x?0xC0:aa?0xB8:0xC8);if(!x||!aa)I.sl='';return b}
+   if(op=='stop'){if(!I.sl)return;I.sl='';sdone(0xA0)}};
+  I.held=()=>(I.sev&&!!(I.con&SI))||I.pend.length>0;
   // run the next step when SI is clear and nothing is in progress
   I.go=()=>{if(I.busy||!(I.con&EN)||(I.con&SI))return;
+   if(I.pend.length){I.sev=true;done(I.pend.shift());return}
    if(I.con&STO){stop();return}
    if(I.con&STA){start();return}
    const s=I.stat;
    if(s==0x08||s==0x10)sendByte(I.dat&255,true);else if(s==0x18||s==0x28)sendByte(I.dat&255,false);else if(s==0x40||s==0x50)recv()};
-  I.hw=()=>{I.ep++;I.busy=false;I.own=false;I.stat=0xF8};
+  I.hw=()=>{I.ep++;I.busy=false;I.own=false;I.stat=0xF8;I.sl='';I.gc=false;I.pend=[];I.sev=false};
   I.init=()=>{I.con=0;I.dat=0;I.buf=0;I.adr=[0,0,0,0];I.sclh=4;I.scll=4;I.mask=[0,0,0,0];I.mm=0;I.hw()};
   I.init();return I};
  T.i2c=c.base.map((_,k)=>mk(k));
@@ -3511,7 +3599,7 @@ function I2cLpc17(T,c){
    if(o>=0x20&&o<=0x28)return I.adr[1+((o-0x20)>>2)];if(o>=0x30&&o<=0x3C)return I.mask[(o-0x30)>>2];return 0},
   wr(a,n,v){const k=kOf(a);if(!c.on(k))return;const I=T.i2c[k],o=a-c.base[k];
    if(o==0){const was=I.con&EN;I.con|=v&0x74;if((I.con&EN)&&!was)I.hw();I.go()}
-   else if(o==0x18){I.con&=~(v&0x6C);if(!(I.con&EN))I.hw();I.go()}
+   else if(o==0x18){I.con&=~(v&0x6C);if(!(I.con&SI))I.sev=false;if(!(I.con&EN))I.hw();I.go()}
    else if(o==8)I.dat=v&255;else if(o==0xC)I.adr[0]=v&255;else if(o==0x10)I.sclh=v&0xFFFF;else if(o==0x14)I.scll=v&0xFFFF;else if(o==0x1C)I.mm=v&15;
    else if(o>=0x20&&o<=0x28)I.adr[1+((o-0x20)>>2)]=v&255;else if(o>=0x30&&o<=0x3C)I.mask[(o-0x30)>>2]=v&0xFE;
    T.level()},
@@ -3986,7 +4074,8 @@ function RtcLpc17(T,c){
 function LPC1768(host,opt){
  const XT=(opt&&opt.xtal)||12e6;
  const T=new CortexM(host,{flashBase:0,flashSize:0x80000,ramBase:0x10000000,ramSize:0x8000,ramBanks:[{base:0x2007C000,size:0x4000},{base:0x20080000,size:0x4000}],
-  periphRanges:[[0x2009C000,0x2009C0A0]],prioBits:5,irqCount:35,cpuid:0x412FC230,
+  periphRanges:[[0x2009C000,0x2009C0A0]],prioBits:5,irqCount:35,cpuid:0x412FC230,mpu:true,   // the LPC1768's Cortex-M3 has the 8-region MPU (UM10360 34.4.5)
+ 
   // an address in the peripheral space that no block answers is a bus error (a BusFault for the CPU); these blocks exist but are not simulated yet
   periphBusErr:true,unmodelled:[[0x40038000,0x4004C000,'CAN (CAN1, CAN2 and the acceptance filter)'],[0x400A8000,0x400AC000,'I2S'],
    [0x400B8000,0x400BC000,'MCPWM (motor control PWM)'],[0x400BC000,0x400C0000,'QEI (quadrature encoder)'],
@@ -4021,7 +4110,7 @@ function LPC1768(host,opt){
  const pdiv=(reg,sh)=>[4,1,2,8][((reg>>sh)&3)];
  const checkSpeed=()=>{const f=T.cclk(),tim=(sc.flashcfg>>12)&15,max=[20,40,60,80,100,120][Math.min(tim,5)]*1e6;
   if(f>100e6)T.diag('cclkmax','CCLK is '+(f/1e6)+' MHz: the LPC1768 is specified up to 100 MHz');
-  else if(f>max)T.diag('flashtim','CCLK is '+(f/1e6)+' MHz but FLASHCFG.FLASHTIM='+tim+' allows only '+(max/1e6)+' MHz: set FLASHTIM before raising the clock (4 for up to 100 MHz). Real silicon crashes or misbehaves here.')};
+  else if(f>max)T.diag('flashtim','CCLK is '+(f/1e6)+' MHz but FLASHCFG.FLASHTIM='+tim+' allows only '+(max/1e6)+' MHz: set FLASHTIM before raising the clock (4 for up to 100 MHz). Real silicon may misbehave, more often when warm.')};
  const apply=()=>{const wasOn=sc.con&1,oldCfg=sc.cfg,oldSrc=sc.clksrc;sc.con=sc.conW;sc.cfg=sc.cfgW;
   // lock is only lost when PLL0 is switched off or reconfigured; changing just the connect bit keeps it
   if(!(sc.con&1)){sc.lock=false;sc.gen++}else if(!wasOn||oldCfg!==sc.cfg){sc.lock=false;sc.gen++;sc.pend=true}else sc.pend=false;
@@ -4614,13 +4703,26 @@ function netf1(nr){let key=null;if(run&&M){key=netDyn();let c=nr?NETC.r:NETC.n;i
 function netMembers(f){if(f._mem)return f._mem;const m=new Map();for(const x of nodes()){const r=f(x);let l=m.get(r);if(!l)m.set(r,l=[]);l.push(x)}f._mem=m;return m}
 function netf0(nr){const p={};const f=x=>{p[x]=p[x]||x;while(p[x]!==x){p[x]=p[p[x]]||p[x];x=p[x]}return x},u=(a,b)=>{p[f(a)]=f(b)};
  wires.forEach(w=>u(w[0],w[1]));BN.forEach(b=>{if(['GND','3V3','5V'].includes(b.l)||(b.id!==b.l&&b.l!=='NC'))u(BID+':'+b.id,BID+':'+b.l)});   // a pin that is on two headers (NUCLEO: PA5 on CN10 and D13) is one net
- parts.forEach(t=>{if(t.type=='res'&&!nr)u(t.id+':1',t.id+':2');if(t.type=='btn'){u(t.id+':1.l',t.id+':1.r');u(t.id+':2.l',t.id+':2.r');if(btnClosed(t))u(t.id+':1.l',t.id+':2.l')}if(t.type=='kp')(t.kdown||[]).forEach(k=>u(t.id+':R'+(1+(k>>2)),t.id+':C'+(1+(k&3))));if(t.type=='sw')u(t.id+':2',t.id+':'+(t.pos?3:1));const L=typeof I2CD!='undefined'&&I2CD[t.type]&&I2CD[t.type].links;if(L)L(t).forEach(([x,y])=>u(t.id+':'+x,t.id+':'+y))});return f}   // links: contacts a part closes (relay)
+ const RS=[];parts.forEach(t=>{if(t.type=='res'&&!nr)RS.push(t);if(t.type=='btn'){u(t.id+':1.l',t.id+':1.r');u(t.id+':2.l',t.id+':2.r');if(btnClosed(t))u(t.id+':1.l',t.id+':2.l')}if(t.type=='kp')(t.kdown||[]).forEach(k=>u(t.id+':R'+(1+(k>>2)),t.id+':C'+(1+(k&3))));if(t.type=='sw')u(t.id+':2',t.id+':'+(t.pos?3:1));const L=typeof I2CD!='undefined'&&I2CD[t.type]&&I2CD[t.type].links;if(L)L(t).forEach(([x,y])=>u(t.id+':'+x,t.id+':'+y))});   // links: contacts a part closes (relay)
+ // resistors (25 Dec 2026): one between two signal nets (a series resistor, GPIO -> 220 R -> LED) joins them like a wire; one that ties a net to a
+ // supply (a pull-up or pull-down) is a weak pull of that net instead (f._wk), so a button that shorts the net to the other supply does not join
+ // GND to 3V3 (which made every net hanging on a supply read both high and low: a pull-down button read 0 when pressed)
+ if(RS.length){const rail=new Map();for(const [l,v] of [['GND',0],['3V3',3.3],['5V',5]])if(BN.some(b=>b.l===l))rail.set(f(BID+':'+l),v);
+  for(const t of RS){const a=f(t.id+':1'),b=f(t.id+':2'),va=rail.get(a),vb=rail.get(b),R=Math.max(1,+(t.attrs||{}).value||220);
+   if(va==null&&vb==null){u(t.id+':1',t.id+':2');continue}if(va!=null&&vb!=null)continue;(f._wk||(f._wk=[])).push({n:t.id+(va==null?':1':':2'),v:va==null?vb:va,r:R})}}
+ return f}
+// the weak pulls (resistors to a supply) of the net with root r in f: their Thevenin equivalent {v, r} (volts, ohms), or null
+function weakOf(f,r){if(!f._wk)return null;if(!f._wm){const m=new Map();for(const w of f._wk){const k=f(w.n);let l=m.get(k);if(!l)m.set(k,l=[]);l.push(w)}f._wm=m}
+ const l=f._wm.get(r);if(!l)return null;let g=0,i=0;for(const w of l){g+=1/w.r;i+=w.v/w.r}return{v:i/g,r:1/g}}
+// a net driven only through resistors: high or low past the logic thresholds, an analog level (a divider) in between
+const weakSet=(o,w)=>{if(w.v>=2.31){o.hi=1;o.lvl=Math.max(o.lvl||0,1)}else if(w.v<=0.99)o.lo=1;else o.an=Math.round(Math.min(3.3,w.v)/3.3*4095)};
 function sense(f,n){const r=f(n),o={hi:0,lo:0,an:null,lvl:0};
  (netMembers(f).get(r)||[]).forEach(m=>{
   if(m.startsWith(BID+':')){const l=base(m.slice(BID.length+1));if(l=='GND')o.lo=1;else if(l=='3V3'||l=='5V'){o.hi=1;o.lvl=1}else{const s=S[l],bd=BRD.pinDrv?BRD.pinDrv(l):null;if(bd===0)o.lo=1;else if(bd===1){o.hi=1;o.lvl=Math.max(o.lvl,1)}   // the board's own parts on a pin (NUCLEO B1 on PC13)
    if(s&&s.m=='OUTPUT'&&!s.od){const v=s.pw!=null?s.pw:s.o;if(v>0){o.hi=1;o.lvl=Math.max(o.lvl,v)}else o.lo=1}
    else{const q=/^P(\d)\.(\d+)$/.exec(l),an=q&&M&&M.pinAn?M.pinAn(+q[1],+q[2]):null;if(an!=null)o.an=an}}}
-  else if(anOf(m)!=null){o.an=anOf(m)}else{const dv=drvOf(m);if(dv===1){o.hi=1;o.lvl=Math.max(o.lvl,1)}else if(dv===0)o.lo=1}});return o}
+  else if(anOf(m)!=null){o.an=anOf(m)}else{const dv=drvOf(m);if(dv===1){o.hi=1;o.lvl=Math.max(o.lvl,1)}else if(dv===0)o.lo=1}});
+ if(!o.hi&&!o.lo&&o.an==null){const w=weakOf(f,r);if(w)weakSet(o,w)}return o}
 function aread(p){const o=sense(netf(),BID+':'+p);return o.an!=null?o.an:o.hi?4095:0}
 // Thevenin resistance (ohms) of what drives the net of board pin p: 0 for something stiff (a supply pin, a GPIO output, the DAC, a part without a
 // known value), the part's own value for a potentiometer (R x(1-x)) or a sensor module divider, Infinity when nothing drives the net (floating).
@@ -4631,6 +4733,7 @@ function ares(p){const f=netf(),r=f(BID+':'+p);let g=0;
    if(s&&s.m=='OUTPUT'&&!s.od)R=0;else if(q&&M&&M.pinAn&&M.pinAn(+q[1],+q[2])!=null)R=0}}
   else{const x=anROf(m);if(x!=null)R=x;else if(anOf(m)!=null)R=0;else{const dv=drvOf(m);if(dv===0||dv===1)R=0}}
   if(R!=null)g+=R<=0?Infinity:1/R});
+ {const w=weakOf(f,r);if(w)g+=1/w.r}   // pull-up / pull-down resistors load the source too
  return g?1/g:Infinity}
 function ledB(f,t){if(DV[t.id]&&DV[t.id].burnt)return 0;const a=sense(f,t.id+':A'),c=sense(f,t.id+':C');return a.hi&&c.lo?Math.max(.2,a.lvl):0}   // a burnt-out LED (damage.js) stays dark
 // ---------- drawing
@@ -6675,7 +6778,9 @@ function netNodes(f){if(f._ni)return f._ni;const L=[];for(const n of nodes()){co
 function netCache(){if(NCv===ver&&NC)return NC;const f=netf(),m={};
  for(const x of netNodes(f)){const o=m[x.r]||(m[x.r]={hi:0,lo:0,an:null});
   if(x.l!=null){const l=x.l;if(l=='GND')o.lo=1;else if(l=='3V3'||l=='5V')o.hi=1;else{const s=S[l];if(s&&s.m=='OUTPUT'&&!s.od){const v=(PWMON[l]&&s.pl!=null)?s.pl:s.pw!=null?(s.pw>0?1:0):s.o;v?o.hi=1:o.lo=1}}}
-  else{const a=x.an?anOf(x.n):null;if(a!=null){o.an=a}else if(x.dr){const dv=drvOf(x.n);dv===1?o.hi=1:dv===0?o.lo=1:0}}}NC={f,m};NCv=ver;return NC}
+  else{const a=x.an?anOf(x.n):null;if(a!=null){o.an=a}else if(x.dr){const dv=drvOf(x.n);dv===1?o.hi=1:dv===0?o.lo=1:0}}}
+ if(f._wk){weakOf(f,'');for(const r of f._wm.keys()){const o=m[r]||(m[r]={hi:0,lo:0,an:null});if(!o.hi&&!o.lo&&o.an==null)weakSet(o,weakOf(f,r))}}   // nets held only by pull resistors
+ NC={f,m};NCv=ver;return NC}
 function lvl(node){const c=netCache(),o=c.m[c.f(node)];if(!o)return null;if(o.hi&&!o.lo)return 1;if(o.lo&&!o.hi)return 0;if(o.an!=null)return o.an>2047?1:0;return null}
 const DV={},TAU=0.005,DEVT={};
 const devNow=()=>M?simNow():simT;
@@ -6849,11 +6954,18 @@ HOST.i2cPhy=function(k,o){const pins=i2cPins(k),b=busInfo(k);
  const lim=o.hz>100e3?300e-9:1000e-9;if(b.tr>lim*1.5){i2cDiag('slow'+k,'rise time '+(b.tr*1e9|0)+' ns is far beyond the '+(lim*1e9)+' ns allowed at '+(o.hz>100e3?'400':'100')+' kHz: pull-up resistors too weak for this bus capacitance, transfers are garbled');return{f:'garble'}}
  if(b.tr>lim)i2cDiag('slowm'+k,'rise time '+(b.tr*1e9|0)+' ns exceeds the '+(lim*1e9)+' ns limit: marginal, a real bus may work or may not');
  return{}};
+// the chip's own I2C peripherals that can answer as slaves on bus k: another I2C of the chip (with slave mode, M.i2c[k2].slv) whose SCL and SDA pins
+// are wired to this bus and switched to their I2C function (ST's "OneBoard" examples: I2C1 master to I2C2 slave; NXP's I2C master / slave example)
+function i2cChipSlaves(k){if(!M||!M.i2c)return[];const f=netf(),P=i2cPairs(k),out=[];
+ for(let k2=0;k2<M.i2c.length;k2++){if(k2===k||!M.i2c[k2].slv)continue;const p2=i2cPins(k2);if(!p2||!p2.every(n=>S[n]&&S[n].af))continue;
+  if(P.some(q=>f(BID+':'+p2[0])===q.c&&f(BID+':'+p2[1])===q.d))out.push(k2)}return out}
+// a slave of the chip holds SCL low (ADDR set, a received byte not read yet, nothing to send yet): the master waits
+HOST.i2cHeld=k=>{const l=I2CSEL[k];return !!(l&&M&&M.i2c&&l.some(s=>s.chip!=null&&M.i2c[s.chip].held()))};
 // slave side
 HOST.i2c=function(k,op,x,hz){
- const stopAll=()=>{const l=I2CSEL[k];I2CSEL[k]=null;if(l)l.forEach(s=>{const d=I2CD[s.p.type];if(d.stop)d.stop(s.p,devOf(s.p),simNow(),s.sub)})};
+ const stopAll=rs=>{const l=I2CSEL[k];I2CSEL[k]=null;if(l)l.forEach(s=>{if(s.chip!=null){M.i2c[s.chip].slv('stop',rs?1:0);return}const d=I2CD[s.p.type];if(d.stop)d.stop(s.p,devOf(s.p),simNow(),s.sub)})};
  if(op=='stop'){stopAll();return}
- if(op=='addr'){stopAll();if(!i2cPins(k).every(n=>S[n]&&S[n].af))return false;const b=busInfo(k),t=simNow(),hit=[];
+ if(op=='addr'){stopAll(true);if(!i2cPins(k).every(n=>S[n]&&S[n].af))return false;const b=busInfo(k),t=simNow(),hit=[];
   for(const p of b.devs){const d=I2CD[p.type],pw=devPower(p),st=devOf(p),vmax=d.vmaxOf?d.vmaxOf(p):d.vmax;
    // a part behind a bridge (level shifter, I2C mux) sees its own side's pull-ups, not the board's
    let bv=b.v,far=null;const pr=i2cPairOf(k,p);if(pr&&pr.via.length){const g=netf(true),fc=pullComb(pullsOn(g,g(p.id+':SCL'),'SCL')),fd=pullComb(pullsOn(g,g(p.id+':SDA'),'SDA'));far={fc,fd};bv=fc&&fd?Math.min(fc.v,fd.v):0}
@@ -6866,11 +6978,12 @@ HOST.i2c=function(k,op,x,hz){
    if(d.vih!==false&&bv&&bv<.7*pw.v){i2cDiag('vih'+p.id,p.id+' ('+d.name+') runs at '+pw.v+' V but the bus is pulled up to only '+bv.toFixed(1)+' V: that is below its 0.7xVDD input-high level, so it cannot see a 1');continue}
    if(hz>d.maxHz*1.02){i2cDiag('hz'+p.id,p.id+' ('+d.name+') supports at most '+d.maxHz/1e3+' kHz but SCL runs at '+(hz/1e3|0)+' kHz: it does not answer (real parts glitch or ignore the bus)');continue}
    if(d.start(p,st,x&1,t,sub)===false)continue;hit.push({p,sub})}
+  for(const k2 of i2cChipSlaves(k))if(M.i2c[k2].slv('addr',x))hit.push({chip:k2,p:{id:'I2C'+(k2+BRD.i2c0)}});
   if(hit.length>1)i2cDiag('dup'+(x>>1)+k,hit.map(h=>h.p.id).join(' and ')+' both answer at address 0x'+hex2(x>>1)+' on the same bus: on real hardware they answer together, writes reach both and reads are corrupted (wired-AND)');
   I2CSEL[k]=hit;return hit.length>0}
  const sel=I2CSEL[k];if(!sel||!sel.length)return op=='write'?false:0xFF;const t=simNow();
- if(op=='write'){let ack=false;sel.forEach(s=>{if(I2CD[s.p.type].write(s.p,devOf(s.p),x,t,s.sub)!==false)ack=true});return ack}
- let v=0xFF;sel.forEach(s=>{v&=I2CD[s.p.type].read(s.p,devOf(s.p),x,t,s.sub)});return v};
+ if(op=='write'){let ack=false;sel.forEach(s=>{if((s.chip!=null?M.i2c[s.chip].slv('write',x):I2CD[s.p.type].write(s.p,devOf(s.p),x,t,s.sub))!==false)ack=true});return ack}
+ let v=0xFF;sel.forEach(s=>{v&=s.chip!=null?M.i2c[s.chip].slv('read',x)&255:I2CD[s.p.type].read(s.p,devOf(s.p),x,t,s.sub)});return v};
 // waveform on SCL/SDA for the logic analyzer + transaction log for the monitor
 HOST.i2cEv=function(o){if(o.ev=='diag'){i2cDiag(o.key,'I2C'+(o.k+BRD.i2c0)+': '+o.msg);return}
  const k=o.k,[scl,sda]=i2cPins(k),cT=c=>simT+(c-tickC0)/tickClk,t0=cT(o.c0),tb=o.tb/tickClk,h=tb/2,hd=tb*.08,ls=I2CLS[k];
@@ -7350,12 +7463,33 @@ HOST.spiXfer=function(k,o){const pp=spiPinIds(k);if(!pp||!M)return undefined;
   const lim=s.maxHz?s.maxHz(p,pw.v):null;if(lim&&hz>lim*1.02){swarn(st,'hz',p.id+' ('+d.name+'): SCK runs at '+(hz/1e6).toFixed(2)+' MHz but the part allows at most '+(lim/1e6).toFixed(2)+' MHz at '+pw.v+' V: '+spiHint('slow')+'. A real part returns garbage');continue}
   hit.push(p);
   if(s.miso&&sigSame(f,f(BID+':'+pp.miso),f(p.id+':'+s.miso))&&d.reply){const r=d.reply(p,st,o);if(r!=null){const w=r&((1<<o.bits)-1);rx=rx===null?w:(rx&w);n++}}}
+ // another SPI of the same chip in slave mode on the same wires (ST's SPI_OneBoard examples): it gets the frame and may answer
+ if(asw)for(const r of chipSpiSlaves(k,o,pp,f,end)){rx=rx===null?r:(rx&r);n++}
+ // a wire from the chip's own MOSI to its MISO (the usual first SPI test): with no part driving MISO the chip reads back what it sends
+ if(rx===null&&asw&&o.tx!==false&&pp.miso&&pp.mosi&&sigSame(f,f(BID+':'+pp.mosi),f(BID+':'+pp.miso)))rx=o.out&((1<<o.bits)-1);
  if(n>1)swarn(devOf({id:'spi'+k}),'mult',spiNm(k)+': '+n+' selected parts drive MISO at the same time; on real hardware this is bus contention (each chip select must be unique and only one part may be selected)');
  if(asw)spiWave(k,o,pp,rx===null?(spiPull(pp.miso)?(1<<o.bits)-1:0):rx);
  // the parts get the frame when its last bit has been clocked; deselecting before that cuts the frame
  hit.forEach(p=>{const d=I2CD[p.type],st=devOf(p);st.fr={end,cut:false};
   if(d.recv)(M.schedExt||M.sched)(end,()=>{const fr=st.fr;if(!fr||fr.end!==end)return;st.fr=null;if(fr.cut)return;d.recv(p,st,o.out&((1<<o.bits)-1),o);if(d.drives)spiTouch();else spiShow()})});
  return rx===null?undefined:rx};
+// slaves on the chip itself: SPI k2 (SPE = 1, MSTR = 0, selected) whose SCK is wired to the master's SCK. The slave reads the master's MOSI
+// (on its MOSI, or on MISO in bidirectional mode); what it sends goes back to the master if its output pin is wired to the master's input.
+// Returns the frames the slaves put on the master's input.
+function chipSpiSlaves(k,o,pp,f,end){const out=[];if(!M||!M.spiSlaveInfo||!M.spis)return out;const ws=devOf({id:'spi'+k}),mnm=spiNm(k),n=o.bits,all=(1<<n)-1;
+ for(let k2=0;k2<M.spis.length;k2++){if(k2===k)continue;const q=spiPinIds(k2),sl=q&&M.spiSlaveInfo(k2);if(!sl||!q.sck||!sigSame(f,f(BID+':'+pp.sck),f(BID+':'+q.sck)))continue;
+  const inOk=sl.inp&&q[sl.inp]&&o.tx!==false&&sigSame(f,f(BID+':'+pp.mosi),f(BID+':'+q[sl.inp]));
+  const mIn=pp[o.inPin||'miso'],drv=sl.out&&q[sl.out]&&S[q[sl.out]]&&S[q[sl.out]].af&&mIn&&sigSame(f,f(BID+':'+q[sl.out]),f(BID+':'+mIn));
+  let bad=false;
+  if(sl.cpol!==o.cpol||sl.cpha!==o.cpha){bad=true;swarn(ws,'smode'+k2,mnm+' and '+sl.name+' use different SPI modes (master CPOL = '+o.cpol+', CPHA = '+o.cpha+'; slave CPOL = '+sl.cpol+', CPHA = '+sl.cpha+'): the slave samples on the wrong edge and reads shifted bits. Set CPOL and CPHA the same on both.')}
+  if(sl.bits!==n)swarn(ws,'sbits'+k2,mnm+' sends '+n+'-bit frames but '+sl.name+' expects '+sl.bits+'-bit frames (DFF): set DFF the same on both.');
+  if(o.hz>sl.maxHz*1.02){bad=true;swarn(ws,'shz'+k2,mnm+' clocks at '+(o.hz/1e6).toFixed(2)+' MHz but '+sl.name+' as a slave follows at most f_PCLK / 2 = '+(sl.maxHz/1e6).toFixed(2)+' MHz: it reads wrong bits. Raise BR on the master.')}
+  if(sl.inp&&!inOk&&o.tx!==false)swarn(ws,'sdat'+k2,sl.name+' (slave) shares SCK with '+mnm+' but its '+(sl.inp==='miso'?'MISO (its data line in bidirectional mode)':'MOSI')+' pin '+q[sl.inp]+' is not wired to '+mnm+' MOSI ('+pp.mosi+'): it receives nothing useful.');
+  const st=M.spiSlaveStart(k2,!!sl.out);
+  let w=inOk?o.out&all:(spiPull(q[sl.inp]||q.mosi)?all:0);if(bad)w=(w>>>1)&all;
+  (M.schedExt||M.sched)(end,()=>M.spiSlaveEnd(k2,w,!!sl.inp,st.g));
+  if(drv)out.push(bad?(st.out>>>1)&all:st.out&all)}
+ return out}
 // level the chip sees on MISO when no part drives it (pull-up from PINMODE, or the circuit)
 const spiPull=n=>{const pi=BRD.parse(n);return pi?(HOST.readPin(pi[0],pi[1],2,1)?1:0):0};
 // ===== SPI parts (see spi-bus.js for the framework): 74HC595 =====

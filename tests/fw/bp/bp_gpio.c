@@ -23,7 +23,7 @@ int main(void) {
   gpio_cfg(GPIOC, 13, GPIO_IN_FLOATING); res[5] = (GPIOC->CRH >> 20) & 0xF;   /* still 2 */
   gpio_cfg(GPIOC, 14, GPIO_OUT_PP_2MHZ); res[6] = (GPIOC->CRH >> 24) & 0xF;   /* PC14 is not locked: 2 */
   gpio_cfg(GPIOB, 3, GPIO_OUT_PP_2MHZ); GPIOB->BSRR = 1u << 3; res[31] = 1;   /* PB3 still belongs to JTAG */
-  AFIO->MAPR = AFIO_MAPR_SWJ_CFG_JTAGDISABLE; res[7] = AFIO->MAPR; res[31] = 2; /* now PB3 is a GPIO; SWJ_CFG reads 0 */
+  AFIO->MAPR = AFIO_MAPR_SWJ_CFG_JTAGDISABLE; res[7] = AFIO->MAPR; res[31] = 2; /* now PB3 is a GPIO; SWJ_CFG reads back 010 */
   AFIO->EXTICR[1] = AFIO_EXTICR2_EXTI5_PB; res[8] = AFIO->EXTICR[1];
   gpio_cfg(GPIOB, 5, GPIO_OUT_PP_2MHZ);
   EXTI->RTSR = 1u << 5; EXTI->IMR = 1u << 5; NVIC_EnableIRQ(EXTI9_5_IRQn);

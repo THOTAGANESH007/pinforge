@@ -62,7 +62,7 @@ A level-sensitive interrupt is no longer re-pended while its own handler is runn
 
 ## Not done
 - Timer and PWM1 capture inputs, RTC, WDT, USB, Ethernet, CAN, I2S, QEI, RIT, UART modem lines / error flags / auto-baud. (SSP/SPI, DAC and the GPDMA are done, see the sections below.)
-- I2C slave mode, monitor mode and the data buffer register are not modelled.
+- I2C monitor mode and the data buffer register are not modelled. Slave mode works since 25 Dec 2026 (another I2C of the chip as the master; `tests/e2e_onchip.js`).
 - RESET and ISP switches are drawn but not simulated; the UART0 and JTAG/SWD headers are artwork only (not wirable).
 - The alternate-function table is informational except GPIO, UART TXD/RXD, ADC and EINT.
 - Cycle counts are an approximation of silicon; peripheral timing is exact in CPU cycles, instruction timing is not.

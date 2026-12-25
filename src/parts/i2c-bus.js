@@ -69,11 +69,18 @@ HOST.i2cPhy=function(k,o){const pins=i2cPins(k),b=busInfo(k);
  const lim=o.hz>100e3?300e-9:1000e-9;if(b.tr>lim*1.5){i2cDiag('slow'+k,'rise time '+(b.tr*1e9|0)+' ns is far beyond the '+(lim*1e9)+' ns allowed at '+(o.hz>100e3?'400':'100')+' kHz: pull-up resistors too weak for this bus capacitance, transfers are garbled');return{f:'garble'}}
  if(b.tr>lim)i2cDiag('slowm'+k,'rise time '+(b.tr*1e9|0)+' ns exceeds the '+(lim*1e9)+' ns limit: marginal, a real bus may work or may not');
  return{}};
+// the chip's own I2C peripherals that can answer as slaves on bus k: another I2C of the chip (with slave mode, M.i2c[k2].slv) whose SCL and SDA pins
+// are wired to this bus and switched to their I2C function (ST's "OneBoard" examples: I2C1 master to I2C2 slave; NXP's I2C master / slave example)
+function i2cChipSlaves(k){if(!M||!M.i2c)return[];const f=netf(),P=i2cPairs(k),out=[];
+ for(let k2=0;k2<M.i2c.length;k2++){if(k2===k||!M.i2c[k2].slv)continue;const p2=i2cPins(k2);if(!p2||!p2.every(n=>S[n]&&S[n].af))continue;
+  if(P.some(q=>f(BID+':'+p2[0])===q.c&&f(BID+':'+p2[1])===q.d))out.push(k2)}return out}
+// a slave of the chip holds SCL low (ADDR set, a received byte not read yet, nothing to send yet): the master waits
+HOST.i2cHeld=k=>{const l=I2CSEL[k];return !!(l&&M&&M.i2c&&l.some(s=>s.chip!=null&&M.i2c[s.chip].held()))};
 // slave side
 HOST.i2c=function(k,op,x,hz){
- const stopAll=()=>{const l=I2CSEL[k];I2CSEL[k]=null;if(l)l.forEach(s=>{const d=I2CD[s.p.type];if(d.stop)d.stop(s.p,devOf(s.p),simNow(),s.sub)})};
+ const stopAll=rs=>{const l=I2CSEL[k];I2CSEL[k]=null;if(l)l.forEach(s=>{if(s.chip!=null){M.i2c[s.chip].slv('stop',rs?1:0);return}const d=I2CD[s.p.type];if(d.stop)d.stop(s.p,devOf(s.p),simNow(),s.sub)})};
  if(op=='stop'){stopAll();return}
- if(op=='addr'){stopAll();if(!i2cPins(k).every(n=>S[n]&&S[n].af))return false;const b=busInfo(k),t=simNow(),hit=[];
+ if(op=='addr'){stopAll(true);if(!i2cPins(k).every(n=>S[n]&&S[n].af))return false;const b=busInfo(k),t=simNow(),hit=[];
   for(const p of b.devs){const d=I2CD[p.type],pw=devPower(p),st=devOf(p),vmax=d.vmaxOf?d.vmaxOf(p):d.vmax;
    // a part behind a bridge (level shifter, I2C mux) sees its own side's pull-ups, not the board's
    let bv=b.v,far=null;const pr=i2cPairOf(k,p);if(pr&&pr.via.length){const g=netf(true),fc=pullComb(pullsOn(g,g(p.id+':SCL'),'SCL')),fd=pullComb(pullsOn(g,g(p.id+':SDA'),'SDA'));far={fc,fd};bv=fc&&fd?Math.min(fc.v,fd.v):0}
@@ -86,11 +93,12 @@ HOST.i2c=function(k,op,x,hz){
    if(d.vih!==false&&bv&&bv<.7*pw.v){i2cDiag('vih'+p.id,p.id+' ('+d.name+') runs at '+pw.v+' V but the bus is pulled up to only '+bv.toFixed(1)+' V: that is below its 0.7xVDD input-high level, so it cannot see a 1');continue}
    if(hz>d.maxHz*1.02){i2cDiag('hz'+p.id,p.id+' ('+d.name+') supports at most '+d.maxHz/1e3+' kHz but SCL runs at '+(hz/1e3|0)+' kHz: it does not answer (real parts glitch or ignore the bus)');continue}
    if(d.start(p,st,x&1,t,sub)===false)continue;hit.push({p,sub})}
+  for(const k2 of i2cChipSlaves(k))if(M.i2c[k2].slv('addr',x))hit.push({chip:k2,p:{id:'I2C'+(k2+BRD.i2c0)}});
   if(hit.length>1)i2cDiag('dup'+(x>>1)+k,hit.map(h=>h.p.id).join(' and ')+' both answer at address 0x'+hex2(x>>1)+' on the same bus: on real hardware they answer together, writes reach both and reads are corrupted (wired-AND)');
   I2CSEL[k]=hit;return hit.length>0}
  const sel=I2CSEL[k];if(!sel||!sel.length)return op=='write'?false:0xFF;const t=simNow();
- if(op=='write'){let ack=false;sel.forEach(s=>{if(I2CD[s.p.type].write(s.p,devOf(s.p),x,t,s.sub)!==false)ack=true});return ack}
- let v=0xFF;sel.forEach(s=>{v&=I2CD[s.p.type].read(s.p,devOf(s.p),x,t,s.sub)});return v};
+ if(op=='write'){let ack=false;sel.forEach(s=>{if((s.chip!=null?M.i2c[s.chip].slv('write',x):I2CD[s.p.type].write(s.p,devOf(s.p),x,t,s.sub))!==false)ack=true});return ack}
+ let v=0xFF;sel.forEach(s=>{v&=s.chip!=null?M.i2c[s.chip].slv('read',x)&255:I2CD[s.p.type].read(s.p,devOf(s.p),x,t,s.sub)});return v};
 // waveform on SCL/SDA for the logic analyzer + transaction log for the monitor
 HOST.i2cEv=function(o){if(o.ev=='diag'){i2cDiag(o.key,'I2C'+(o.k+BRD.i2c0)+': '+o.msg);return}
  const k=o.k,[scl,sda]=i2cPins(k),cT=c=>simT+(c-tickC0)/tickClk,t0=cT(o.c0),tb=o.tb/tickClk,h=tb/2,hd=tb*.08,ls=I2CLS[k];

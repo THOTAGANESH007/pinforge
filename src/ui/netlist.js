@@ -25,13 +25,26 @@ function netf1(nr){let key=null;if(run&&M){key=netDyn();let c=nr?NETC.r:NETC.n;i
 function netMembers(f){if(f._mem)return f._mem;const m=new Map();for(const x of nodes()){const r=f(x);let l=m.get(r);if(!l)m.set(r,l=[]);l.push(x)}f._mem=m;return m}
 function netf0(nr){const p={};const f=x=>{p[x]=p[x]||x;while(p[x]!==x){p[x]=p[p[x]]||p[x];x=p[x]}return x},u=(a,b)=>{p[f(a)]=f(b)};
  wires.forEach(w=>u(w[0],w[1]));BN.forEach(b=>{if(['GND','3V3','5V'].includes(b.l)||(b.id!==b.l&&b.l!=='NC'))u(BID+':'+b.id,BID+':'+b.l)});   // a pin that is on two headers (NUCLEO: PA5 on CN10 and D13) is one net
- parts.forEach(t=>{if(t.type=='res'&&!nr)u(t.id+':1',t.id+':2');if(t.type=='btn'){u(t.id+':1.l',t.id+':1.r');u(t.id+':2.l',t.id+':2.r');if(btnClosed(t))u(t.id+':1.l',t.id+':2.l')}if(t.type=='kp')(t.kdown||[]).forEach(k=>u(t.id+':R'+(1+(k>>2)),t.id+':C'+(1+(k&3))));if(t.type=='sw')u(t.id+':2',t.id+':'+(t.pos?3:1));const L=typeof I2CD!='undefined'&&I2CD[t.type]&&I2CD[t.type].links;if(L)L(t).forEach(([x,y])=>u(t.id+':'+x,t.id+':'+y))});return f}   // links: contacts a part closes (relay)
+ const RS=[];parts.forEach(t=>{if(t.type=='res'&&!nr)RS.push(t);if(t.type=='btn'){u(t.id+':1.l',t.id+':1.r');u(t.id+':2.l',t.id+':2.r');if(btnClosed(t))u(t.id+':1.l',t.id+':2.l')}if(t.type=='kp')(t.kdown||[]).forEach(k=>u(t.id+':R'+(1+(k>>2)),t.id+':C'+(1+(k&3))));if(t.type=='sw')u(t.id+':2',t.id+':'+(t.pos?3:1));const L=typeof I2CD!='undefined'&&I2CD[t.type]&&I2CD[t.type].links;if(L)L(t).forEach(([x,y])=>u(t.id+':'+x,t.id+':'+y))});   // links: contacts a part closes (relay)
+ // resistors (25 Dec 2026): one between two signal nets (a series resistor, GPIO -> 220 R -> LED) joins them like a wire; one that ties a net to a
+ // supply (a pull-up or pull-down) is a weak pull of that net instead (f._wk), so a button that shorts the net to the other supply does not join
+ // GND to 3V3 (which made every net hanging on a supply read both high and low: a pull-down button read 0 when pressed)
+ if(RS.length){const rail=new Map();for(const [l,v] of [['GND',0],['3V3',3.3],['5V',5]])if(BN.some(b=>b.l===l))rail.set(f(BID+':'+l),v);
+  for(const t of RS){const a=f(t.id+':1'),b=f(t.id+':2'),va=rail.get(a),vb=rail.get(b),R=Math.max(1,+(t.attrs||{}).value||220);
+   if(va==null&&vb==null){u(t.id+':1',t.id+':2');continue}if(va!=null&&vb!=null)continue;(f._wk||(f._wk=[])).push({n:t.id+(va==null?':1':':2'),v:va==null?vb:va,r:R})}}
+ return f}
+// the weak pulls (resistors to a supply) of the net with root r in f: their Thevenin equivalent {v, r} (volts, ohms), or null
+function weakOf(f,r){if(!f._wk)return null;if(!f._wm){const m=new Map();for(const w of f._wk){const k=f(w.n);let l=m.get(k);if(!l)m.set(k,l=[]);l.push(w)}f._wm=m}
+ const l=f._wm.get(r);if(!l)return null;let g=0,i=0;for(const w of l){g+=1/w.r;i+=w.v/w.r}return{v:i/g,r:1/g}}
+// a net driven only through resistors: high or low past the logic thresholds, an analog level (a divider) in between
+const weakSet=(o,w)=>{if(w.v>=2.31){o.hi=1;o.lvl=Math.max(o.lvl||0,1)}else if(w.v<=0.99)o.lo=1;else o.an=Math.round(Math.min(3.3,w.v)/3.3*4095)};
 function sense(f,n){const r=f(n),o={hi:0,lo:0,an:null,lvl:0};
  (netMembers(f).get(r)||[]).forEach(m=>{
   if(m.startsWith(BID+':')){const l=base(m.slice(BID.length+1));if(l=='GND')o.lo=1;else if(l=='3V3'||l=='5V'){o.hi=1;o.lvl=1}else{const s=S[l],bd=BRD.pinDrv?BRD.pinDrv(l):null;if(bd===0)o.lo=1;else if(bd===1){o.hi=1;o.lvl=Math.max(o.lvl,1)}   // the board's own parts on a pin (NUCLEO B1 on PC13)
    if(s&&s.m=='OUTPUT'&&!s.od){const v=s.pw!=null?s.pw:s.o;if(v>0){o.hi=1;o.lvl=Math.max(o.lvl,v)}else o.lo=1}
    else{const q=/^P(\d)\.(\d+)$/.exec(l),an=q&&M&&M.pinAn?M.pinAn(+q[1],+q[2]):null;if(an!=null)o.an=an}}}
-  else if(anOf(m)!=null){o.an=anOf(m)}else{const dv=drvOf(m);if(dv===1){o.hi=1;o.lvl=Math.max(o.lvl,1)}else if(dv===0)o.lo=1}});return o}
+  else if(anOf(m)!=null){o.an=anOf(m)}else{const dv=drvOf(m);if(dv===1){o.hi=1;o.lvl=Math.max(o.lvl,1)}else if(dv===0)o.lo=1}});
+ if(!o.hi&&!o.lo&&o.an==null){const w=weakOf(f,r);if(w)weakSet(o,w)}return o}
 function aread(p){const o=sense(netf(),BID+':'+p);return o.an!=null?o.an:o.hi?4095:0}
 // Thevenin resistance (ohms) of what drives the net of board pin p: 0 for something stiff (a supply pin, a GPIO output, the DAC, a part without a
 // known value), the part's own value for a potentiometer (R x(1-x)) or a sensor module divider, Infinity when nothing drives the net (floating).
@@ -42,5 +55,6 @@ function ares(p){const f=netf(),r=f(BID+':'+p);let g=0;
    if(s&&s.m=='OUTPUT'&&!s.od)R=0;else if(q&&M&&M.pinAn&&M.pinAn(+q[1],+q[2])!=null)R=0}}
   else{const x=anROf(m);if(x!=null)R=x;else if(anOf(m)!=null)R=0;else{const dv=drvOf(m);if(dv===0||dv===1)R=0}}
   if(R!=null)g+=R<=0?Infinity:1/R});
+ {const w=weakOf(f,r);if(w)g+=1/w.r}   // pull-up / pull-down resistors load the source too
  return g?1/g:Infinity}
 function ledB(f,t){if(DV[t.id]&&DV[t.id].burnt)return 0;const a=sense(f,t.id+':A'),c=sense(f,t.id+':C');return a.hi&&c.lo?Math.max(.2,a.lvl):0}   // a burnt-out LED (damage.js) stays dark

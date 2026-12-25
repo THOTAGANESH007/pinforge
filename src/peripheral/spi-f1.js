@@ -8,11 +8,15 @@
    BIDIMODE with BIDIOE = 0) clocks continuously while SPE = 1. Hardware CRC (CRCEN, CRCPR, CRCNEXT: the TX CRC goes out after the next
    frame; the received CRC is compared: CRCERR). The frame reaches the bus only if SCK and MOSI are alternate-function outputs (AFIO remap
    aware); otherwise the chip says so. The bus side is the page's SPI bus (host.spiXfer / host.spiEnd, the same as the LPC1768's SSP), with
-   k = 0 / 1 for SPI1 / SPI2. DMA requests: TXE with TXDMAEN, RXNE with RXDMAEN (T.dmaLevel). Slave mode: T.spiSlave(k, word) lets an outside
-   master clock a frame in (it returns the frame the chip sends). */
+   k = 0 / 1 for SPI1 / SPI2. DMA requests: TXE with TXDMAEN, RXNE with RXDMAEN (T.dmaLevel). Bidirectional mode (BIDIMODE, 25.3.4): one data line,
+   MOSI on the master and MISO on the slave; with BIDIOE = 1 the SPI only sends (nothing is received, so no RXNE / OVR).
+   Slave mode (SPE = 1, MSTR = 0): the slave is selected by SSI = 0 with SSM = 1, or by its NSS pin low with SSM = 0 (25.3.2). A master on the
+   page bus clocks it: T.spiSlaveInfo(k) says which pin the slave reads and which it drives (null: not a selected slave), T.spiSlaveStart(k)
+   hands over the frame the slave sends (its TX buffer, or the last frame again when nothing was written; UDR is an I2S flag, not set
+   here), and T.spiSlaveEnd(k, word, rx, g) puts the received frame in the RX buffer (RXNE, or OVR when RXNE is still set). */
 function SpiF1(T,c){
  const N=c.base.length;
- const fresh=()=>({cr1:0,cr2:0,crcpr:7,txb:null,rxb:0,rxne:0,ovr:0,modf:0,crcerr:0,udr:0,sh:false,txcrc:0,rxcrc:0,crcNext:0,gen:0,srRead:0,sel:false});
+ const fresh=()=>({cr1:0,cr2:0,crcpr:7,txb:null,rxb:0,rxne:0,ovr:0,modf:0,crcerr:0,udr:0,sh:false,txcrc:0,rxcrc:0,crcNext:0,gen:0,srRead:0,sel:false,last:0});
  const S=c.base.map(fresh);T.spis=S;
  const on=k=>T.clkOn(c.apb[k],c.bit[k]);
  const diag=(key,m,n)=>{if(T.diag)T.diag(key,m,n)};
@@ -27,6 +31,9 @@ function SpiF1(T,c){
  const nssOk=(k,s)=>{if(s.cr1&0x200)return !!(s.cr1&0x100);if(s.cr2&4)return true;const pp=pins(k).nss;return pp&&pp[0]<T.gp.length?!!T.pinIn(pp[0],pp[1]):true};
  const modf=(k,s)=>{s.modf=1;s.cr1&=~0x44;diag('modf'+k,nm(k)+': mode fault (MODF): the master saw its NSS low (RM0008 25.3.10), so SPE and MSTR were cleared. With software NSS set SSM = 1 and SSI = 1 (CR1 bits 9 and 8), or SSOE = 1 with NSS as an output.');T.level()};
  const rxOnly=s=>(s.cr1&0x400)||((s.cr1&0x8000)&&!(s.cr1&0x4000));
+ const txOnly=s=>(s.cr1&0xC000)==0xC000;   // bidirectional, output enabled: the receiver is off
+ // slave select: SSI with software NSS, else the NSS pin (low = selected)
+ const slaveSel=(k,s)=>{if(s.cr1&0x200)return !(s.cr1&0x100);const pp=pins(k).nss;return !!(pp&&pp[0]<T.gp.length&&!T.pinIn(pp[0],pp[1]))};
  // start the next frame if the shift register is free
  const pump=k=>{const s=S[k];if(s.sh||!(s.cr1&0x40)||!master(s))return;
   if(!nssOk(k,s)){modf(k,s);return}
@@ -35,17 +42,24 @@ function SpiF1(T,c){
   if(s.cr1&0x2000&&s.crcNext!==2)s.txcrc=crcStep(s.txcrc,out,n,s.crcpr);
   let r;const okPins=pinOk(pp.sck)&&(rxOnly(s)||pinOk(pp.mosi));
   if(!okPins)diag('spipin'+k,nm(k)+' sends, but '+T.pinName(pp.sck)+' (SCK)'+(rxOnly(s)?'':' and '+T.pinName(pp.mosi)+' (MOSI)')+' must be alternate-function push-pull outputs (CRL/CRH nibble 0xB): nothing reaches the pins.');
-  else if(T.host.spiXfer)r=T.host.spiXfer(k,{cy:T.cy,cpol,cpha,frf:0,bits:n,bc,out:lsb?rev(out,n):out,cont:s.sel});
+  else if(T.host.spiXfer)r=T.host.spiXfer(k,{cy:T.cy,cpol,cpha,frf:0,bits:n,bc,out:lsb?rev(out,n):out,cont:s.sel,tx:!rxOnly(s),inPin:(s.cr1&0x8000)?'mosi':'miso'});
   s.sel=true;
   if(r===undefined){const mp=pp.miso;r=mp&&mp[0]<T.gp.length&&T.pinIn(mp[0],mp[1])?(1<<n)-1:0}else if(lsb)r=rev(r,n);
   s.sh=true;const g=s.gen,end=T.cy+Math.max(1,Math.round(n*bc)),wasCrc=s.crcNext===2;
   T.sched(end,()=>{if(s.gen!==g)return;s.sh=false;
    if(s.cr1&0x2000){if(wasCrc){if(r!==s.rxcrc)s.crcerr=1;s.crcNext=0;s.cr1&=~0x1000}else s.rxcrc=crcStep(s.rxcrc,r,n,s.crcpr)}
-   if(s.rxne){s.ovr=1;diag('spiovr'+k,nm(k)+': overrun (OVR): a frame came in before the last one was read from DR; it is lost. Read DR after every frame (also when only sending).',true)}else{s.rxb=r;s.rxne=1}
+   if(txOnly(s)){}else if(s.rxne){s.ovr=1;diag('spiovr'+k,nm(k)+': overrun (OVR): a frame came in before the last one was read from DR; it is lost. Read DR after every frame (also when only sending).',true)}else{s.rxb=r;s.rxne=1}
    if(s.txb==null&&!s.crcNext&&!(rxOnly(s)&&(s.cr1&0x40))){s.sel=false;if(T.host.spiEnd)T.host.spiEnd(k,{cy:T.cy})}
    T.level();if(T.dmaKick)T.dmaKick();pump(k)})};
- T.spiSlave=(k,w)=>{const s=S[k];if(!(s.cr1&0x40)||master(s))return undefined;const n=bits(s),out=s.txb==null?0:s.txb;if(s.txb==null)s.udr=1;s.txb=null;
-  if(s.rxne)s.ovr=1;else{s.rxb=w&((1<<n)-1);s.rxne=1}T.level();if(T.dmaKick)T.dmaKick();return out};
+ T.spiSlaveInfo=k=>{const s=S[k];if(!on(k)||!(s.cr1&0x40)||master(s)||!slaveSel(k,s))return null;const bidi=s.cr1&0x8000,oe=s.cr1&0x4000;
+  return{name:nm(k),inp:bidi?(oe?null:'miso'):'mosi',out:bidi?(oe?'miso':null):((s.cr1&0x400)?null:'miso'),cpol:(s.cr1>>1)&1,cpha:s.cr1&1,bits:bits(s),
+   maxHz:(c.apb[k]==2?T.pclk2():T.pclk1())/2}};
+ T.spiSlaveStart=(k,sends)=>{const s=S[k],n=bits(s);if(sends&&s.txb!=null){s.last=s.txb;s.txb=null}s.sh=true;T.level();if(T.dmaKick)T.dmaKick();
+  const out=(s.last||0)&((1<<n)-1);return{out:(s.cr1&0x80)?rev(out,n):out,g:s.gen}};
+ T.spiSlaveEnd=(k,w,rx,g)=>{const s=S[k];if(s.gen!==g)return;s.sh=false;
+  if(rx){const n=bits(s);w&=(1<<n)-1;if(s.cr1&0x80)w=rev(w,n);if(s.cr1&0x2000)s.rxcrc=crcStep(s.rxcrc,w,n,s.crcpr);
+   if(s.rxne){s.ovr=1;diag('spiovr'+k,nm(k)+': overrun (OVR): the master sent a frame before the last one was read from DR; it is lost. Read DR after every frame.',true)}else{s.rxb=w;s.rxne=1}}
+  T.level();if(T.dmaKick)T.dmaKick()};
  if(T.dmaLevel)S.forEach((s,k)=>{T.dmaLevel(nm(k)+'_TX',()=>on(k)&&(s.cr2&2)&&s.txb==null&&(s.cr1&0x40));T.dmaLevel(nm(k)+'_RX',()=>on(k)&&(s.cr2&1)&&s.rxne)});
  const kOf=a=>c.base.findIndex(b=>a>=b&&a<b+0x400);
  return{name:'spi',regions:c.base.map(b=>[b,b+0x400]),
