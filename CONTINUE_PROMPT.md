@@ -210,7 +210,7 @@ Order the user asked for: 1) diagrams, 2) Practice tab + 20 problems on any boar
     STM32F411RE board: their measured numbers (checklist rows 5-7) are still to come.
 
 
-## Vendor-code check and fixes (25 Dec 2026, NOT pushed; the user: "first only modify, push later")
+## Vendor-code check and fixes (25 Dec 2026, pushed in cb94499)
 - The user asked to run the chip makers' own example code (STM32CubeF1 / CubeF4 for the NUCLEO-F103RB / F411RE, NXP's LPC17xx CMSIS
   driver library v3.1) unchanged in the simulator and compare with the expected behaviour, plus fault tests. Workspace outside the repo:
   /home/claude/vcheck (suite.js = the cases with their oracles, vlib.js = headless runner, build-st.sh / build-nxp.sh), vendor sources in
@@ -237,3 +237,15 @@ Order the user asked for: 1) diagrams, 2) Practice tab + 20 problems on any boar
 - Known and left as is: ST's own F411 LL examples run 100 MHz at VOS scale 2 (the warning is right); "STOP set while a byte waits in DR"
   shows on ST's DMA examples (data still arrives).
 - Not done (new UI, waits for the user's OK): a "strict mode" / red badge for real-board problems.
+
+## Projects, sharing, Reference, About / Contact (25 Dec 2026 evening; pushed after the full suite, see git log)
+- From the audit the user asked to fix "one after another" (payments excluded): students' own simulator projects saved to the account
+  (src/ui/my-projects.js, /api/account/projects), Community sharing with Run / Remix (/api/community; made-up sample cards removed),
+  admin Students and Messages pages, Reference rebuilt (139 articles in content/reference, every doc link checked live in Chrome),
+  part bar "Datasheet" link, /about/, /contact/ (CONTACT_EMAIL, default akashreddy7778@gmail.com: the user's address for questions
+  for now, later team mailboxes), home page dead links fixed, privacy policy updated (projects, sharing, messages).
+- Tests: t_accounts (projects, community, contact), t_reference, b_projects (41: projects, sharing, admin, home, about, contact).
+- Still to do (the user: "LPC pages and Electronics we'll see later"): text for the 10 LPC1768 module-test labs (lpc1768-5-7, 6-9,
+  7-7, 8-7, 9-8, 10-9, 11-8, 12-7, 13-7, 14-6), the Electronics course (24 lessons), coming-soon parts, contests / ratings.
+- Open questions for the user: author shown as "Asha R." ok? shared projects live at once (team can hide) or review first? 100
+  projects a student? generic parts link a typical datasheet or a guide? team names on About?

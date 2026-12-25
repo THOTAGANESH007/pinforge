@@ -46,7 +46,7 @@ function req(method, p, body, jar, headers) {
   }).listen(GPORT);
 
   const dataFile = path.join(os.tmpdir(), 'pf-acc-' + PORT + '.json');
-  const env = Object.assign({}, process.env, { PORT: String(PORT), PF_DATA_FILE: dataFile, PF_MAIL_LOG: '1', ADMIN_EMAIL: 'owner@example.com', ADMIN_PASSWORD: '', PF_CONTENT_SKIP: '*',
+  const env = Object.assign({}, process.env, { PORT: String(PORT), PF_DATA_FILE: dataFile, PF_MAIL_LOG: '1', ADMIN_EMAIL: 'owner@example.com', CONTACT_EMAIL: 'team@example.com', ADMIN_PASSWORD: '', PF_CONTENT_SKIP: '*',
     GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'secret', GOOGLE_AUTH_URL: 'http://localhost:' + GPORT + '/auth', GOOGLE_TOKEN_URL: 'http://localhost:' + GPORT + '/token' });
   delete env.DATABASE_URL; delete env.PF_OPEN_COMPILE; delete env.BREVO_API_KEY;
   let log = '';
@@ -149,6 +149,85 @@ function req(method, p, body, jar, headers) {
     const st5 = new URL(r.h.location).searchParams.get('state'), d5 = { c: r.h['set-cookie'][0].split(';')[0] };
     r = await req('GET', '/api/account/google/callback?state=' + st5 + '&code=' + encodeURIComponent('meena.s@gmail.com|yes'), undefined, d5);
     ok('Google: a "next" pointing at another site is replaced by the home page', r.s === 302 && r.h.location === '/', r.h.location);
+    // ---------- a student's own projects, and sharing one on the Community page (25 Dec 2026) ----------
+    const gsign = async (email, name) => { const j = {}; let x = await req('GET', '/api/account/google/start?next=/', undefined, j);
+      const st = new URL(x.h.location).searchParams.get('state'); await req('GET', '/api/account/google/callback?state=' + st + '&code=' + encodeURIComponent(email + '|yes'), undefined, j); return j; };
+    const s1 = await gsign('suma.rao@gmail.com'), s2 = await gsign('kiran@gmail.com');
+    r = await req('GET', '/api/account/projects', undefined, {});
+    ok('projects: a guest has none to list (401)', r.s === 401);
+    r = await req('GET', '/api/account/projects', undefined, s1);
+    ok('projects: a new student has an empty list', r.s === 200 && Array.isArray(r.j.projects) && r.j.projects.length === 0, r.d);
+    const circ = { parts: [{ id: 'led1', type: 'led', x: 500, y: 200, rot: 0, attrs: { color: 'red' } }], wires: [['bluepill:PA5', 'led1:A', 'green', [[520, 210]]]] };
+    r = await req('PUT', '/api/account/projects/abc12345', { name: 'Blinky', board: 'lpc1768', code: 'int main(void){for(;;);}', circuit: circ, baud: 115200 }, s1);
+    ok('projects: saving one returns its summary', r.s === 200 && r.j.project.id === 'abc12345' && r.j.project.name === 'Blinky' && r.j.project.board === 'lpc1768' && r.j.project.parts === 1, r.d);
+    r = await req('GET', '/api/account/projects/abc12345', undefined, s1);
+    ok('projects: it comes back whole: code, circuit with wire bends, board, baud', r.s === 200 && r.j.project.code === 'int main(void){for(;;);}' && JSON.stringify(r.j.project.circuit) === JSON.stringify(circ) && r.j.project.baud === 115200, r.d);
+    r = await req('GET', '/api/account/projects/abc12345', undefined, s2);
+    ok('projects: another student cannot open it (404)', r.s === 404);
+    r = await req('PUT', '/api/account/projects/abc12345', { name: 'Blinky 2', board: 'nucleo', code: 'x', circuit: circ }, s1);
+    r = await req('GET', '/api/account/projects', undefined, s1);
+    ok('projects: saving again updates it, no second copy', r.j.projects.length === 1 && r.j.projects[0].name === 'Blinky 2' && r.j.projects[0].board === 'nucleo', r.d);
+    r = await req('PUT', '/api/account/projects/abc12345', { name: 'Blinky', board: 'bluepill', code: 'y'.repeat(60001), circuit: circ }, s1);
+    ok('projects: code over 60000 characters is refused (413)', r.s === 413, r.d);
+    r = await req('PUT', '/api/account/projects/abc12345', { name: 'Blinky', board: 'bluepill', code: 'int main(void){for(;;);}', circuit: circ }, s1, { 'X-PF': '' });
+    ok('projects: a save without the X-PF header is refused', r.s === 403);
+    r = await req('PUT', '/api/account/projects/BAD!', { name: 'x' }, s1);
+    ok('projects: a bad project id is not found', r.s === 404);
+    r = await req('PUT', '/api/account/projects/abc12345', { name: 'Blinky', board: 'bluepill', code: 'int main(void){for(;;);}', circuit: circ }, s1);
+    // sharing
+    r = await req('GET', '/api/community', undefined, {});
+    ok('community: nothing shared yet', r.s === 200 && r.j.projects.length === 0, r.d);
+    r = await req('POST', '/api/account/projects/abc12345/share', { title: 'My first blinky', about: 'An LED on PA5.' }, s1);
+    const sid = r.j && r.j.shared;
+    ok('community: sharing gives a share id', r.s === 200 && /^[a-f0-9]{12}$/.test(sid || ''), r.d);
+    r = await req('GET', '/api/community', undefined, {});
+    ok('community: a guest sees it, with a short author name and no email', r.j.projects.length === 1 && r.j.projects[0].title === 'My first blinky' && r.j.projects[0].author === 'G U.' && !/suma/.test(r.d) && r.j.projects[0].parts[0] === 'led', r.d);
+    r = await req('GET', '/api/community/' + sid, undefined, {});
+    ok('community: anyone can open it (code and circuit), without the owner', r.s === 200 && r.j.project.code === 'int main(void){for(;;);}' && r.j.project.circuit.parts.length === 1 && !('owner' in r.j.project), r.d);
+    r = await req('POST', '/api/community/' + sid + '/remix', {}, s1);
+    ok('community: the owner opening a copy does not count as a remix', r.j.remixes === 0, r.d);
+    r = await req('POST', '/api/community/' + sid + '/remix', {}, s2);
+    ok('community: another student\'s remix counts', r.j.remixes === 1, r.d);
+    r = await req('PUT', '/api/account/projects/zz998877', { name: 'Second', board: 'bluepill', code: 'int main(void){return 0;}', circuit: { parts: [], wires: [] } }, s2);
+    r = await req('POST', '/api/account/projects/zz998877/share', { title: 'Kiran\'s project' }, s2);
+    r = await req('GET', '/api/community?sort=remix', undefined, {});
+    ok('community: Most remixed puts the remixed one first; Newest the newest', r.j.projects[0].id === sid && r.j.projects.length === 2, r.d);
+    r = await req('GET', '/api/community', undefined, {});
+    ok('community: Newest first', r.j.projects[0].title === 'Kiran\'s project', r.d);
+    r = await req('PUT', '/api/account/projects/abc12345', { name: 'Blinky', board: 'bluepill', code: 'int main(void){/* changed */for(;;);}', circuit: circ }, s1);
+    r = await req('GET', '/api/community/' + sid, undefined, {});
+    ok('community: editing the project does not change the shared copy until it is shared again', r.j.project.code === 'int main(void){for(;;);}', r.d);
+    r = await req('POST', '/api/account/projects/abc12345/share', { title: 'My first blinky' }, s1);
+    r = await req('GET', '/api/community/' + sid, undefined, {});
+    ok('community: sharing again updates the same share (same id, remixes kept)', r.j.project.code.includes('changed') && r.j.project.remixes === 1, r.d);
+    r = await req('DELETE', '/api/account/projects/abc12345/share', undefined, s1);
+    r = await req('GET', '/api/community/' + sid, undefined, {});
+    ok('community: unsharing takes it off the page', r.s === 404);
+    r = await req('DELETE', '/api/account/projects/zz998877', undefined, s2);
+    r = await req('GET', '/api/community', undefined, {});
+    ok('community: deleting a shared project takes it off the page too', r.j.projects.length === 0, r.d);
+    r = await req('GET', '/api/account/projects', undefined, s2);
+    ok('projects: the deleted one is gone from the list', r.j.projects.length === 0, r.d);
+    // the Contact page's form: a message to the team, kept for the admin's Messages page, and mailed to ADMIN_EMAIL
+    r = await req('POST', '/api/contact', { name: 'Meena', email: 'meena@college.edu', message: 'We have 60 students in the lab.' }, {}, { 'X-PF': '' });
+    ok('contact: a POST without the X-PF header is refused', r.s === 403, r.d);
+    r = await req('GET', '/api/contact', undefined, {});
+    ok('contact: GET is not allowed', r.s === 405, r.d);
+    r = await req('POST', '/api/contact', { name: '', email: 'meena@college.edu', message: 'We have 60 students in the lab.' }, {});
+    ok('contact: a missing name is refused', r.s === 400 && /name/.test(r.j.error), r.d);
+    r = await req('POST', '/api/contact', { name: 'Meena', email: 'not an email', message: 'We have 60 students in the lab.' }, {});
+    ok('contact: a bad email address is refused', r.s === 400 && /email/.test(r.j.error), r.d);
+    r = await req('POST', '/api/contact', { name: 'Meena', email: 'meena@college.edu', message: 'hi' }, {});
+    ok('contact: a too short message is refused', r.s === 400 && /more/.test(r.j.error), r.d);
+    r = await req('POST', '/api/contact', { name: 'Robot', email: 'bot@spam.example', message: 'Buy cheap things here now', website: 'http://spam.example' }, {});
+    ok('contact: a robot that fills the hidden field gets "ok", but nothing is kept', r.s === 200 && r.j.ok && !/bot@spam/.test(fs.readFileSync(dataFile, 'utf8')), r.d);
+    r = await req('POST', '/api/contact', { name: 'Meena', email: 'Meena@College.edu', role: 'teacher', topic: 'classroom', org: 'GITAM', size: '60', message: 'We have 60 students in the lab. Can we use PinForge?' }, {});
+    await sleep(300);
+    ok('contact: a good message is kept (name, email, topic, college, size)', r.s === 200 && r.j.ok && (() => { const d = JSON.parse(fs.readFileSync(dataFile, 'utf8')); const all = JSON.stringify(d); return /meena@college\.edu/.test(all) && /GITAM/.test(all) && /"topic":"classroom"/.test(all); })(), r.d);
+    ok('contact: the team gets a mail about it (at CONTACT_EMAIL)', /mail to team@example\.com: PinForge: a message from Meena \(classroom\)/.test(log), log.slice(-300));
+    for (let i = 0; i < 4; i++) r = await req('POST', '/api/contact', { name: 'Meena', email: 'meena@college.edu', message: 'One more message, number ' + i }, {});
+    const r6 = await req('POST', '/api/contact', { name: 'Meena', email: 'meena@college.edu', message: 'The sixth message in an hour' }, {});
+    ok('contact: five messages an hour from one place, the sixth is refused', r.s === 200 && r6.s === 429, r6.d);
     ok('store: only hashes of passwords, sessions and codes are kept', (() => { const d = fs.readFileSync(dataFile, 'utf8'); return !/blue pill rocks|a new long password/.test(d) && /scrypt\$/.test(d); })());
     // a server with neither Google nor email codes set up: nobody could make an account, so nothing is locked
     srv.kill(); await sleep(300);

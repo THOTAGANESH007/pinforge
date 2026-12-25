@@ -108,6 +108,7 @@
     "ui/site-link.js",
     "ui/problems-data.js",
     "ui/practice-data.js",
-    "ui/problem-mode.js"
+    "ui/problem-mode.js",
+    "ui/my-projects.js"
   ]
 }

@@ -125,7 +125,7 @@ async function startAdmin() {
     process.once('SIGTERM', bye); process.once('SIGINT', bye);
     const ex = BS.examplesIndex().filter(e => e.id !== 'blank').map(e => ({ id: e.id, title: e.title, board: e.board, parts: ((e.circuit || {}).parts || []).length }));
     accounts = require('./admin/accounts.js').createAccounts({ store, env: process.env, log: m => console.log('[accounts] ' + m) });
-    admin = require('./admin/api.js').createAdmin({ store, site: live, compile: (code, opt, target) => compile(code, opt, target), examples: () => ex, log: m => console.log('[admin] ' + m) });
+    admin = require('./admin/api.js').createAdmin({ store, site: live, compile: (code, opt, target) => compile(code, opt, target), examples: () => ex, shared: { list: () => accounts.sharedList(), hide: (id, h) => accounts.sharedHide(id, h) }, log: m => console.log('[admin] ' + m) });
     await live.render();
     console.log('[admin] ready, data in ' + (store.kind === 'postgres' ? 'PostgreSQL' : 'a file that is lost on every redeploy (set DATABASE_URL to keep it)'));
     console.log('[accounts] Google sign-in ' + (accounts.google ? 'on' : 'off (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)') + ', email codes ' + (accounts.mail.on ? 'on' : 'off (set BREVO_API_KEY and MAIL_FROM)') + ', building code ' + (OPEN_COMPILE ? 'open to everyone (PF_OPEN_COMPILE=1)' : !accounts.canSignIn ? 'open to everyone (no way to sign in is set up yet)' : 'for signed-in students'));
@@ -166,6 +166,16 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/account/')) {
       if (!accounts) return send(res, 503, { ok: false, error: adminError ? 'Accounts are not available right now.' : 'Starting up. Try again in a few seconds.' });
       return accounts.handle(req, res, url);
+    }
+    // the Contact page's form (admin/accounts.js): a message to the team
+    if (url.pathname === '/api/contact') {
+      if (!accounts) return send(res, 503, { ok: false, error: adminError ? 'Messages are not available right now.' : 'Starting up. Try again in a few seconds.' });
+      return accounts.contact(req, res);
+    }
+    // projects students shared on the Community page (admin/accounts.js): public and read-only
+    if (url.pathname === '/api/community' || url.pathname.startsWith('/api/community/')) {
+      if (!accounts) return send(res, 503, { ok: false, error: adminError ? 'Community projects are not available right now.' : 'Starting up. Try again in a few seconds.' });
+      return accounts.community(req, res, url);
     }
     // protected videos: passes, playlists, locked pieces and their keys
     if (url.pathname.startsWith('/api/video/')) {

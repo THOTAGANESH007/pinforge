@@ -269,8 +269,8 @@ function simulate(bin, script, circuit, board = 'lpc1768') {
 }
 
 (async () => {
-  const dir = path.join(root, 'content'), only = process.argv[2];
-  const files = fs.existsSync(dir) ? fs.readdirSync(dir).flatMap(c => fs.statSync(path.join(dir, c)).isDirectory() ? fs.readdirSync(path.join(dir, c)).filter(f => f.endsWith('.md')).map(f => path.join(dir, c, f)) : []) : [];
+  const dir = path.join(root, 'content'), only = process.argv[2];   // content/reference holds the Reference articles (tests/t_reference.js), not lessons
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(c => c !== 'reference').flatMap(c => fs.statSync(path.join(dir, c)).isDirectory() ? fs.readdirSync(path.join(dir, c)).filter(f => f.endsWith('.md')).map(f => path.join(dir, c, f)) : []) : [];
   if (!files.length) { console.log('PASS lessons: no lesson files yet'); process.exit(0); }
   const srv = cp.spawn('node', ['server.js'], { cwd: root, env: { ...process.env, PORT: String(PORT), RATE: '100000', PF_ADMIN: 'off' }, stdio: 'ignore' });
   try {

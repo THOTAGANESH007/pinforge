@@ -1,0 +1,31 @@
+/* the Reference pages (tools/reference-site.js): a side list of boards and parts, and the article */
+.rf-page{width:100%;min-height:100vh;background:var(--vffffff);color:var(--v10201a);font-family:Inter,system-ui,sans-serif;font-size:15px}
+.rf-wrap{display:flex;flex-direction:row-reverse;flex-wrap:wrap;max-width:1440px;margin:0 auto;align-items:flex-start}
+.rf-side{flex:1 1 240px;box-sizing:border-box;padding:24px 16px 40px 24px;border-right:1px solid var(--ve6ece9);display:flex;flex-direction:column;gap:4px;position:sticky;top:0;max-height:100vh;overflow:auto;font-size:14px}
+.rf-side details{margin:0}.rf-side summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(--v4b5b55);letter-spacing:.3px;text-transform:uppercase;padding:10px 8px 6px;list-style-position:outside}
+.rf-side a{display:block;padding:5px 10px;border-radius:7px;color:var(--v33453e);text-decoration:none;line-height:1.35}
+.rf-side a:hover{background:var(--vf2f4f3);color:var(--v10201a)}.rf-side a[aria-current="page"]{background:var(--ve3f1eb);color:var(--v0a4f3b);font-weight:600}
+.rf-search{display:block;margin-bottom:6px}.rf-search input{width:100%;box-sizing:border-box;height:38px;padding:0 12px;border:1px solid var(--vc5d3cc);border-radius:9px;background:var(--vf6f8f7);font:inherit;color:inherit}
+.pf-sr{position:absolute;left:-9999px}
+.rf-main{flex:999 1 560px;min-width:0;box-sizing:border-box;padding:24px clamp(16px,4vw,48px) 64px}
+.rf-crumbs{max-width:860px;margin:0 auto 10px;color:var(--v4b5b55);font-size:13.5px}.rf-crumbs a{color:var(--v4b5b55)}
+.rf-art{max-width:860px;margin:0 auto;line-height:1.7;font-size:16px}
+.rf-art h1{font-family:Archivo,sans-serif;font-weight:800;font-size:36px;line-height:1.15;letter-spacing:-.6px;margin:6px 0 10px}
+.rf-art h2{font-family:Archivo,sans-serif;font-size:23px;letter-spacing:-.3px;margin:34px 0 10px;scroll-margin-top:16px}
+.rf-art h3{font-size:18px;margin:22px 0 8px}
+.rf-art table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.5}.rf-art th,.rf-art td{padding:8px 12px;border-bottom:1px solid var(--ve6ece9);text-align:left;vertical-align:top}.rf-art th{background:var(--vf6f8f7);font-size:13px;color:var(--v4b5b55)}
+.rf-art code{font-family:'JetBrains Mono',monospace;font-size:.88em;background:var(--vf2f4f3);padding:1px 5px;border-radius:5px}
+.rf-art pre{background:var(--v0f1a16,#0f1a16);color:#e8eee9;padding:14px 16px;border-radius:10px;overflow:auto;font-size:13.5px;line-height:1.55}.rf-art pre code{background:none;padding:0;color:inherit}
+.rf-lead{font-size:18px;color:var(--v33453e);margin:0 0 14px}
+.rf-facts{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px}.rf-facts div{padding:8px 12px;border:1px solid var(--ve6ece9);border-radius:10px;background:var(--vf6f8f7)}
+.rf-facts dt{font-size:12px;color:var(--v4b5b55);font-weight:600}.rf-facts dd{margin:0;font-weight:600;font-size:14.5px}
+.rf-docs{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 10px}
+.rf-doc{display:inline-flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--vc5d3cc);border-radius:10px;text-decoration:none;color:var(--v10201a);line-height:1.3;max-width:100%}
+.rf-doc small{font-size:11.5px;font-weight:700;color:var(--v0e6b4f);text-transform:uppercase;letter-spacing:.3px}.rf-doc span{font-weight:600;font-size:14px}.rf-doc:hover{border-color:var(--v0e6b4f)}
+.rf-b{display:inline-block;font-size:12px;padding:0 7px;border-radius:5px;background:var(--vf2f4f3);color:var(--v4b5b55)}
+.rf-try{margin-top:30px}.rf-try .btn{display:inline-flex;align-items:center;height:42px;padding:0 18px;border-radius:9px;background:var(--v0e6b4f);color:var(--vffffff);font-weight:600;text-decoration:none}
+.rf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px}
+.rf-card{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border:1px solid var(--ve6ece9);border-radius:12px;text-decoration:none;color:var(--v10201a);line-height:1.4;background:var(--vffffff)}
+.rf-card:hover{border-color:var(--v0e6b4f)}.rf-card span{color:var(--v4b5b55);font-size:14px}.rf-card small{color:var(--v0e6b4f);font-size:12.5px;font-weight:600}
+.rf-index{max-width:1100px}.rf-none{color:var(--v4b5b55)}
+@container (max-width:0px){.rf-x{display:none}}

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact · PinForge</title>
+<script>(function(){var t;try{t=localStorage.getItem('pf-theme')}catch(e){}if(t!=='light'&&t!=='dark')t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-pf-theme',t)})()</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<style>.pf-body{margin:0}
+a{color:var(--v0e6b4f)}a:hover{color:var(--v0a4f3b)}
+button,input{font:inherit;color:inherit}
+.nl{display:flex;align-items:center;padding:0 14px;color:var(--v33453e);text-decoration:none;font-weight:500;font-size:15px}
+.btn{height:42px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 18px;border-radius:9px;font-weight:600;text-decoration:none;font-size:14.5px;box-sizing:border-box;white-space:nowrap}
+.chip{height:24px;display:inline-flex;align-items:center;gap:5px;padding:0 9px;border-radius:6px;font-size:12.5px;font-weight:600}
+.tag{height:24px;display:inline-flex;align-items:center;padding:0 9px;border-radius:6px;background:var(--veef3f0);color:var(--v33453e);font-size:12.5px}
+.seg{height:34px;padding:0 14px;border:0;border-radius:7px;background:transparent;color:var(--v33453e);font-size:14px;cursor:pointer}
+.th{height:176px;background-color:var(--veef3f0);background-image:radial-gradient(var(--vcbd8d1) 1px,transparent 1.2px);background-size:16px 16px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--vdce4e0)}
+.hd{margin:0;font-family:Archivo,sans-serif;font-weight:800;letter-spacing:-.3px}
+.crumb{display:flex;flex-wrap:wrap;gap:6px;font-size:14px;color:var(--v4b5b55)}.crumb a{color:var(--v4b5b55);text-decoration:none}.crumb a:hover{color:var(--v0e6b4f)}
+.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+.kick{display:flex;align-items:center;gap:12px;font-size:12.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--v0e6b4f)}
+.meta{font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--v4b5b55)}
+.card{position:relative;overflow:hidden;background:var(--vffffff);border:1px solid var(--vb9dccb);border-radius:16px;box-shadow:0 6px 18px rgba(var(--shrgb),.06)}
+.dtri{position:absolute;right:0;bottom:0;width:96px;height:86px;background:var(--ve3f1eb);clip-path:polygon(100% 0,100% 100%,0 100%);pointer-events:none}
+.dcir{position:absolute;left:-36px;bottom:-34px;width:112px;height:62px;border-radius:50%;background:var(--ve3f1eb);pointer-events:none}
+
+
+[hidden]{display:none!important}
+.pf-tab[aria-pressed="true"]{background:var(--vffffff);color:var(--v10201a);font-weight:600;box-shadow:0 1px 2px rgba(var(--shrgb),.1)}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--v0e6b4f);outline-offset:2px}
+/* sizes that follow the width of the window (no rules for particular screens) */
+.accp{margin-left:clamp(22px,7vw,88px)!important;margin-right:clamp(12px,2vw,22px)!important}
+.lside{max-width:none!important}
+.lsin{position:sticky;top:0}
+.stick{position:sticky;top:20px}
+.bits{gap:clamp(1px,.35vw,3px)!important}
+.bits span,.vhide[style*="repeat(32"]>*{font-size:clamp(7px,1.8vw,12px)!important}
+/* the lesson video frame: 16:9 at least, taller when its text needs the room */
+.vbox{display:grid}.vbox::before{content:"";grid-area:1/1;padding-top:56.25%}.vbox>.vf{position:relative!important;inset:auto!important;grid-area:1/1;padding-bottom:4.5rem!important}   /* 72px, in rem so the fluid sizing leaves it alone: the bar is 54px */
+/* lesson content: as wide as the window allows, up to a comfortable reading width, centred beside the lesson list */
+.lmain>*{width:100%;max-width:max(880px,min(70vw,1280px));margin-left:auto;margin-right:auto;box-sizing:border-box}
+
+/* the privacy policy (/privacy/): one readable column of text */
+.lg-wrap{max-width:46rem;margin:0 auto;box-sizing:border-box;padding:clamp(clamp(14px, 1.522vw + 8.52px, 28px),6vh,clamp(28px, 3.043vw + 17.04px, 56px)) clamp(16px,4vw,clamp(16px, 1.739vw + 9.74px, 32px)) clamp(32px, 3.478vw + 19.48px, 64px);color:var(--v10201a);font-family:Inter,system-ui,sans-serif}
+.lg-wrap h1{margin:0 0 8px;font-family:Archivo,sans-serif;font-size:clamp(1.9rem,4vw,2.5rem);letter-spacing:-.5px;line-height:1.15}
+.lg-date{margin:0 0 28px;color:var(--v4b5b55);font-size:.92rem}
+.lg-wrap h2{margin:36px 0 10px;font-family:Archivo,sans-serif;font-size:1.3rem;letter-spacing:-.2px;line-height:1.25}
+.lg-wrap h3{margin:20px 0 6px;font-size:1.02rem}
+.lg-wrap p,.lg-wrap li{color:var(--v33453e);font-size:1rem;line-height:1.7}
+.lg-wrap p{margin:0 0 12px}
+.lg-wrap ul{margin:0 0 12px;padding-left:1.25rem}
+.lg-wrap li{margin:0 0 6px}
+.lg-wrap a{color:var(--v0e6b4f);text-decoration:underline;text-underline-offset:2px}
+.lg-wrap code{font-family:"JetBrains Mono",monospace;font-size:.9em;padding:1px 5px;border-radius:5px;background:var(--vf1f5f3);border:1px solid var(--vdce4e0)}
+.lg-sum{margin:0 0 8px;padding:18px 20px;border:1px solid var(--vdce4e0);border-radius:14px;background:var(--vffffff)}
+.lg-sum h2{margin:0 0 8px;font-size:1.05rem}
+.lg-sum ul{margin:0}
+/* the Contact page's form (site/pages/contact.html, site.js contactForm) */
+.ct-form{display:flex;flex-direction:column;gap:14px;margin:22px 0 18px;padding:20px;border:1px solid var(--vdce4e0);border-radius:14px;background:var(--vffffff)}
+.ct-row{display:flex;flex-wrap:wrap;gap:14px}.ct-row[hidden]{display:none}.ct-row>.ct-f{flex:1 1 200px}
+.ct-f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:.95rem;color:var(--v10201a)}
+.ct-f input,.ct-f select,.ct-f textarea{font:inherit;font-weight:400;font-size:1rem;color:var(--v10201a);background:var(--vffffff);border:1px solid var(--vc5d3cc);border-radius:9px;padding:10px 12px;box-sizing:border-box;width:100%}
+.ct-f textarea{resize:vertical;min-height:140px}
+.ct-f input:focus,.ct-f select:focus,.ct-f textarea:focus{outline:2px solid var(--v0e6b4f);outline-offset:1px}
+.ct-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.ct-msg{margin:0;font-size:.95rem}.ct-msg:empty{display:none}.ct-msg.bad{color:var(--v9a3412)}.ct-msg.ok{color:var(--v0e6b4f);font-weight:600}
+.ct-go{align-self:flex-start;background:var(--v0e6b4f);color:var(--vffffff);border:0;cursor:pointer;font:inherit;font-weight:600}.ct-go:disabled{opacity:.55;cursor:default}
+.ct-alt{font-size:.95rem}
+
+html,body{background:var(--vf6f8f7)}</style>
+</head>
+<body>
+<div class="pf-body">
+<header data-pf-header>
+<a href="/" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--v10201a); margin-right: 24px"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7" style="fill: var(--v0e6b4f)"></rect><rect x="10" y="10" width="12" height="12" rx="2" fill="none" stroke-width="2" style="stroke: var(--vffffff)"></rect><path d="M13 5v4M19 5v4M13 23v4M19 23v4M5 13h4M5 19h4M23 13h4M23 19h4" stroke-width="1.8" stroke-linecap="round" style="stroke: var(--vffffff)"></path><circle cx="16" cy="16" r="2.2" style="fill: var(--ve08a4a)"></circle></svg><span style="font-family: Archivo, sans-serif; font-weight: 800; font-size: 21px; letter-spacing: -.3px">PinForge</span></a>
+<nav data-pf-nav aria-label="Main">
+<a class="nl" href="/courses/">Courses</a>
+<a class="nl" href="/simulator/new/">Simulator</a>
+<a class="nl" href="/practice/">Practice</a>
+<a class="nl" href="/community/">Community</a>
+<a class="nl" href="/reference/">Reference</a>
+</nav>
+<div style="flex: 1"></div>
+<button type="button" data-pf-toggle="" aria-label="Switch theme" style="width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--bd); border-radius: 8px; background: var(--sf); color: var(--tx); box-sizing: border-box; cursor: pointer; padding: 0"><svg class="pf-moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M13.2 9.6A5.5 5.5 0 0 1 6.4 2.8 5.5 5.5 0 1 0 13.2 9.6z"></path></svg><svg class="pf-sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3"></circle><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M3.4 12.6l1.3-1.3M11.3 4.7l1.3-1.3"></path></svg></button>
+<a class="pf-hx" href="/signin/" style="color: var(--v33453e); text-decoration: none; font-weight: 500; padding: 0 12px; white-space: nowrap">Log in</a>
+<a class="pf-hx pf-start" href="/simulator/new/">Start free</a>
+<button type="button" class="pf-menu" data-pf-menu aria-expanded="false" aria-controls="pf-panel" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5h12M3 9h12M3 13h12"/></svg></button>
+<nav class="pf-panel" id="pf-panel" aria-label="Menu"><a href="/courses/">Courses</a><a href="/simulator/new/">Simulator</a><a href="/practice/">Practice</a><a href="/community/">Community</a><a href="/reference/">Reference</a><a href="/signin/">Log in</a><a class="pf-cta" href="/simulator/new/">Start free</a></nav>
+</header>
+<script>(function(){function fit(){var hs=document.querySelectorAll('[data-pf-header]');for(var i=0;i<hs.length;i++){var h=hs[i],n=h.querySelector('[data-pf-nav]');h.classList.remove('pf-compact');if(h.scrollWidth>h.clientWidth+1||n.scrollWidth>n.clientWidth+1)h.classList.add('pf-compact');else h.classList.remove('pf-open')}}window.pfHeaderFit=fit;fit();var t;addEventListener('resize',function(){cancelAnimationFrame(t);t=requestAnimationFrame(fit)});addEventListener('load',fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit)})()</script>
+<main class="lg-wrap">
+<h1>Contact us</h1>
+<p class="lg-date">We answer by email.</p>
+
+<p>A question, something that doesn't work, or a class you want to run on PinForge: write to us here. If you teach a lab, tell us your college, the board you use and how many students you have.</p>
+
+<form class="ct-form" data-contact novalidate>
+<label class="ct-f">Your name<input name="name" autocomplete="name" maxlength="80" required></label>
+<label class="ct-f">Your email<input name="email" type="email" autocomplete="email" maxlength="120" required></label>
+<div class="ct-row">
+<label class="ct-f">I am a<select name="role"><option value="student">Student</option><option value="teacher">Teacher</option><option value="college">College or school</option><option value="other">Other</option></select></label>
+<label class="ct-f">About<select name="topic"><option value="question">A question</option><option value="classroom">A class or lab</option><option value="problem">Something doesn't work</option><option value="other">Something else</option></select></label>
+</div>
+<div class="ct-row" data-classroom hidden>
+<label class="ct-f">College or school<input name="org" maxlength="120" autocomplete="organization"></label>
+<label class="ct-f">Number of students<input name="size" inputmode="numeric" maxlength="20"></label>
+</div>
+<label class="ct-f">Message<textarea name="message" rows="7" maxlength="3000" required></textarea></label>
+<label class="ct-hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+<p class="ct-msg" data-ctmsg role="status" aria-live="polite"></p>
+<button class="btn ct-go" type="submit">Send message</button>
+</form>
+
+<p class="ct-alt">You can also email <a href="mailto:akashreddy7778@gmail.com">akashreddy7778@gmail.com</a>. To delete your account or your data, see the <a href="/privacy/#choices">privacy policy</a>.</p>
+</main>
+<footer style="background: var(--vffffff); border-top: 1px solid var(--vdce4e0)"><div class="pf-pad" style="max-width: clamp(1312px, 86vw, 1758px); margin: 0 auto; padding: clamp(12px, 1.304vw + 7.3px, 24px) clamp(16px, 1.739vw + 9.74px, 32px); display: flex; flex-wrap: wrap; gap: clamp(12px, 1.304vw + 7.3px, 24px); color: var(--v4b5b55); font-size: 14px"><span style="font-family: Archivo, sans-serif; font-weight: 800; color: var(--v10201a)">PinForge</span><a href="/courses/" style="color: var(--v4b5b55); text-decoration: none">Courses</a><a href="/simulator/new/" style="color: var(--v4b5b55); text-decoration: none">Simulator</a><a href="/practice/" style="color: var(--v4b5b55); text-decoration: none">Practice</a><a href="/community/" style="color: var(--v4b5b55); text-decoration: none">Community</a><a href="/reference/" style="color: var(--v4b5b55); text-decoration: none">Reference</a><a href="/about/" style="color: var(--v4b5b55); text-decoration: none">About</a><a href="/contact/" style="color: var(--v4b5b55); text-decoration: none">Contact</a><a href="/privacy/" style="color: var(--v4b5b55); text-decoration: none">Privacy</a><span style="margin-left: auto">© 2026 PinForge</span></div></footer>
+
+
+</div>
+<script src="/assets/site.js" defer></script>
+<script src="/assets/account.js" defer></script>
+</body>
+</html>

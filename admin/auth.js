@@ -36,7 +36,7 @@ const ROLES = ['admin', 'editor', 'writer'];
 const CAN = {
   'article.write': ['admin', 'editor', 'writer'], 'article.publish': ['admin', 'editor'], 'article.delete': ['admin'],
   'course.edit': ['admin', 'editor'], 'course.delete': ['admin'], 'project.review': ['admin', 'editor'],
-  'team.manage': ['admin'], 'settings': ['admin'],
+  'team.manage': ['admin'], 'settings': ['admin'], 'students.view': ['admin'], 'messages.view': ['admin'],
 };
 const can = (role, what) => (CAN[what] || []).includes(role);
 module.exports = { hashPassword, checkPassword, newToken, tokenId, passwordProblem, Limiter, ROLES, CAN, can };

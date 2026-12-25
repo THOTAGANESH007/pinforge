@@ -18,6 +18,7 @@ In Render, open the pinforge service, then **Environment**, and add:
 | `DATABASE_URL` | the Neon connection string |
 | `ADMIN_PASSWORD` | the first password for the admin account (at least 10 characters) |
 | `ADMIN_EMAIL` | `akashrommala@gmail.com` (already the default) |
+| `CONTACT_EMAIL` | optional: where Contact page messages are mailed (default `akashreddy7778@gmail.com`; needs email sending set up). Every message is also in the admin, under **Messages** |
 
 Save. Render redeploys by itself.
 

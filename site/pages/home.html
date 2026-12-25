@@ -88,18 +88,18 @@
 </section>
 
 <section style="max-width: 1312px; margin: 0 auto; padding: 56px 32px 72px; display: flex; flex-direction: column; gap: 24px" aria-labelledby="cm">
-<div style="display: flex; align-items: baseline; justify-content: space-between"><h2 id="cm" style="margin: 0; font-family: Archivo, sans-serif; font-size: 30px; letter-spacing: -.4px">Made by students</h2><a href="/community/" style="font-weight: 600">Explore projects →</a></div>
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px">
-<a href="/community/" class="card"><div class="th" style="height: 170px"><img src="/assets/img/ex-hcsr04-distance.svg" alt="HC-SR04 sensor on a Blue Pill" style="max-height: 156px"></div><div style="padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 6px"><b style="font-size: 16px">Parking distance alarm</b><span style="color: var(--v4b5b55); font-size: 13.5px">by arjun.dev · Blue Pill · TIM2, USART1</span></div></a>
-<a href="/community/" class="card"><div class="th" style="height: 170px"><img src="/assets/img/ex-lpc-spi-tft.png" alt="LPC1768 driving a TFT with colour bars and the word PINFORGE" style="max-height: 156px"></div><div style="padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 6px"><b style="font-size: 16px">TFT test pattern over SPI</b><span style="color: var(--v4b5b55); font-size: 13.5px">by meera_k · LPC1768 · SSP0, ST7735</span></div></a>
-<a href="/community/" class="card"><div class="th" style="height: 170px"><img src="/assets/img/ex-ds3231-lcd-clock.svg" alt="DS3231 clock on an I2C LCD" style="max-height: 156px; max-width: 92%"></div><div style="padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 6px"><b style="font-size: 16px">Desk clock with a DS3231</b><span style="color: var(--v4b5b55); font-size: 13.5px">by lab-ece-3 · Blue Pill · I2C1, PCF8574</span></div></a>
+<div style="display: flex; align-items: baseline; justify-content: space-between"><h2 id="cm" data-homeh style="margin: 0; font-family: Archivo, sans-serif; font-size: 30px; letter-spacing: -.4px">Try a project</h2><a href="/community/" style="font-weight: 600">Explore projects →</a></div>
+<div data-homeshared style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px">
+<a href="/simulator/?example=hcsr04_distance" class="card"><div class="th" style="height: 170px"><img src="/assets/img/ex-hcsr04-distance.svg" alt="HC-SR04 sensor on a Blue Pill" style="max-height: 156px"></div><div style="padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 6px"><b style="font-size: 16px">Ultrasonic distance meter</b><span style="color: var(--v4b5b55); font-size: 13.5px">Example · Blue Pill · TIM2, USART1</span></div></a>
+<a href="/simulator/?example=lpc_spi_tft" class="card"><div class="th" style="height: 170px"><img src="/assets/img/ex-lpc-spi-tft.png" alt="LPC1768 driving a TFT with colour bars and the word PINFORGE" style="max-height: 156px"></div><div style="padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 6px"><b style="font-size: 16px">TFT test pattern over SPI</b><span style="color: var(--v4b5b55); font-size: 13.5px">Example · LPC1768 · SSP0, ST7735</span></div></a>
+<a href="/simulator/?example=ds3231_lcd_clock" class="card"><div class="th" style="height: 170px"><img src="/assets/img/ex-ds3231-lcd-clock.svg" alt="DS3231 clock on an I2C LCD" style="max-height: 156px; max-width: 92%"></div><div style="padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 6px"><b style="font-size: 16px">Desk clock with a DS3231</b><span style="color: var(--v4b5b55); font-size: 13.5px">Example · Blue Pill · I2C1, PCF8574</span></div></a>
 </div>
 </section>
 
 <section style="background: var(--bandbg); color: var(--bandtx)">
 <div style="max-width: 1312px; margin: 0 auto; padding: 56px 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 24px">
 <div style="flex: 1 1 520px; display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-family: Archivo, sans-serif; font-size: 30px; letter-spacing: -.4px">Teaching a microcontroller lab?</h2><p style="margin: 0; color: var(--bandmu); font-size: 17px; line-height: 1.6; max-width: 640px">Give every student the same board, the same wiring and the same results, with no kits to hand out and no drivers to install.</p></div>
-<a class="btn" href="#" style="background: var(--bandbtn); color: var(--bandbtnt)">Talk to us about classrooms</a>
+<a class="btn" href="/contact/?topic=classroom" style="background: var(--bandbtn); color: var(--bandbtnt)">Talk to us about classrooms</a>
 </div>
 </section>
 
@@ -108,9 +108,10 @@
 <div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 12px"><span style="font-family: Archivo, sans-serif; font-weight: 800; font-size: 19px">PinForge</span><span style="color: var(--v4b5b55); font-size: 14px; line-height: 1.6; max-width: 280px">A browser lab for microcontrollers: real firmware, simulated boards, guided courses.</span></div>
 <div style="flex: 0 1 160px"><div class="fh">Learn</div><a class="fl" href="/courses/">Courses</a><a class="fl" href="/courses/">Free tutorials</a><a class="fl" href="/practice/">Practice problems</a><a class="fl" href="/reference/">Reference</a></div>
 <div style="flex: 0 1 160px"><div class="fh">Build</div><a class="fl" href="/simulator/new/">Simulator</a><a class="fl" href="/community/">Community</a><a class="fl" href="/reference/">Parts list</a></div>
-<div style="flex: 0 1 160px"><div class="fh">Boards</div><a class="fl" href="/reference/">STM32 Blue Pill</a><a class="fl" href="/reference/">NXP LPC1768</a><a class="fl" href="/simulator/new/">NUCLEO-F411RE</a></div>
-<div style="flex: 0 1 160px"><div class="fh">PinForge</div><a class="fl" href="#">About</a><a class="fl" href="#">Contact</a><a class="fl" href="/privacy/">Privacy</a></div>
+<div style="flex: 0 1 160px"><div class="fh">Boards</div><a class="fl" href="/reference/boards/bluepill/">STM32 Blue Pill</a><a class="fl" href="/reference/boards/lpc1768/">NXP LPC1768</a><a class="fl" href="/reference/boards/nucleo/">NUCLEO-F411RE</a></div>
+<div style="flex: 0 1 160px"><div class="fh">PinForge</div><a class="fl" href="/about/">About</a><a class="fl" href="/contact/">Contact</a><a class="fl" href="/privacy/">Privacy</a></div>
 </div>
 <div style="max-width: 1312px; margin: 0 auto; padding: 18px 32px 28px; border-top: 1px solid var(--veef3f0); color: var(--v4b5b55); font-size: 13px">© 2026 PinForge</div>
 </footer>
+{{partnames}}
 </div>

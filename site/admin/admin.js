@@ -6,7 +6,7 @@
   var app = document.getElementById('app');
   var S = { user: null, store: '', dirty: false, pending: null, lastHash: location.hash };
   var CAN = { 'article.write': ['admin', 'editor', 'writer'], 'article.publish': ['admin', 'editor'], 'article.delete': ['admin'], 'course.edit': ['admin', 'editor'],
-    'course.delete': ['admin'], 'project.review': ['admin', 'editor'], 'team.manage': ['admin'], settings: ['admin'] };
+    'course.delete': ['admin'], 'project.review': ['admin', 'editor'], 'team.manage': ['admin'], settings: ['admin'], 'students.view': ['admin'], 'messages.view': ['admin'] };
   var can = function (a) { return !!S.user && (CAN[a] || []).indexOf(S.user.role) >= 0; };
   var SECTIONS = [
     { key: 'build', title: 'What you will build', hint: 'One line and a picture of the result', rows: 3 },
@@ -57,6 +57,7 @@
     plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
     paste: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',
     moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/>',
     out: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/>', up: '<path d="M6 15l6-6 6 6"/>', down: '<path d="M6 9l6 6 6-6"/>',
   };
   function icon(n, size) {   // the icons are the constants above, never page data
@@ -105,12 +106,12 @@
   }
 
   // ---------- the frame: side bar and page ----------
-  var NAV = [['#/', 'Dashboard', 'dash'], ['#/articles', 'Articles', 'art'], ['#/courses', 'Courses', 'course'], ['#/projects', 'Community projects', 'proj'], ['#/team', 'Team and roles', 'team']];
+  var NAV = [['#/', 'Dashboard', 'dash'], ['#/articles', 'Articles', 'art'], ['#/courses', 'Courses', 'course'], ['#/projects', 'Community projects', 'proj'], ['#/students', 'Students', 'team', 'students.view'], ['#/messages', 'Messages', 'mail', 'messages.view'], ['#/team', 'Team and roles', 'team']];
   function initials(u) { var n = (u.name || u.email).trim().split(/[\s@._-]+/).filter(Boolean); return ((n[0] || '?')[0] + (n[1] ? n[1][0] : '')).toUpperCase(); }
   function shell(active, kids) {
     var nav = h('nav', { class: 'ad-nav', 'aria-label': 'Admin sections' },
       h('a', { class: 'ad-brand', href: '#/' }, h('span', { class: 'ad-logo' }, icon('chip', 22)), h('span', null, h('b', { text: 'PinForge' }), h('small', { text: 'Admin' }))),
-      h('div', { class: 'ad-links' }, NAV.map(function (n) { return h('a', { href: n[0], 'aria-current': n[0] === active ? 'page' : null }, icon(n[2]), h('span', { text: n[1] })); })),
+      h('div', { class: 'ad-links' }, NAV.filter(function (n) { return !n[3] || can(n[3]); }).map(function (n) { return h('a', { href: n[0], 'aria-current': n[0] === active ? 'page' : null }, icon(n[2]), h('span', { text: n[1] })); })),
       h('div', { class: 'ad-me' },
         h('a', { class: 'who', href: '#/me', title: 'My account' }, h('span', { class: 'ad-av', text: initials(S.user) }), h('span', null, h('b', { text: S.user.name || S.user.email }), h('small', { text: ROLE[S.user.role] }))),
         h('div', { class: 'row' },
@@ -529,8 +530,8 @@
   function pageProjects() {
     shell('#/projects', [loading()]);
     api('GET', '/projects').then(function (d) {
-      var q = '', board = '', body = h('tbody');
-      var B = { bluepill: 'Blue Pill', lpc1768: 'LPC1768' };
+      var q = '', board = '', body = h('tbody'), sharedBox = h('div', null, h('p', { class: 'ad-small', text: 'Loading…' }));
+      var B = { bluepill: 'Blue Pill', lpc1768: 'LPC1768', nucleo: 'NUCLEO-F411RE' };
       var draw = function () {
         body.replaceChildren();
         d.projects.filter(function (p) { return (!board || p.board === board) && (!q || p.title.toLowerCase().indexOf(q) >= 0); }).forEach(function (p) {
@@ -547,9 +548,79 @@
         h('div', { class: 'ad-acts' }, h('input', { class: 'ad-in', type: 'search', placeholder: 'Search projects', 'aria-label': 'Search projects', style: 'flex: 1 1 220px; width: auto', oninput: function () { q = this.value.toLowerCase(); draw(); } }),
           h('select', { class: 'ad-sel', style: 'width: auto', 'aria-label': 'Board', onchange: function () { board = this.value; draw(); } }, h('option', { value: '', text: 'All boards' }), h('option', { value: 'bluepill', text: 'Blue Pill' }), h('option', { value: 'lpc1768', text: 'LPC1768' }))),
         h('div', { class: 'ad-tw' }, h('table', { class: 'ad-t' }, h('thead', null, h('tr', null, ['Project', 'Board', 'Parts', 'On the website', 'Top of the page'].map(function (t, i) { return h('th', { scope: 'col', class: i === 2 ? 'num' : null, text: t }); }))), body)),
-        h('p', { class: 'ad-small', style: 'margin: 0', text: 'Projects that users share will be reviewed here too, once sharing is switched on.' })]);
+        h('h2', { style: 'margin: 18px 0 0; font-size: 20px', text: 'Shared by students' }),
+        h('p', { class: 'ad-small', style: 'margin: 0', text: 'Projects students shared from the simulator. They show on the Community page at once; untick Shown to take one off.' }),
+        sharedBox]);
       draw();
+      api('GET', '/shared').then(function (sd) {
+        var list = sd.projects || [];
+        if (!list.length) { sharedBox.replaceChildren(h('p', { class: 'ad-small', text: 'No student has shared a project yet.' })); return; }
+        var tb = h('tbody');
+        list.forEach(function (p) {
+          tb.appendChild(h('tr', null, h('th', { scope: 'row' }, h('a', { href: '/simulator/?shared=' + encodeURIComponent(p.id), target: '_blank', rel: 'noopener', text: p.title })),
+            h('td', { text: p.author }), h('td', { text: B[p.board] || p.board }), h('td', { text: (p.created || '').slice(0, 10) }), h('td', { class: 'num', text: String(p.remixes || 0) }),
+            h('td', null, h('label', { class: 'ad-check' }, h('input', { type: 'checkbox', checked: !p.hidden, disabled: !can('project.review'), onchange: function () {
+              var box = this; box.disabled = true;
+              api('PUT', '/shared/' + encodeURIComponent(p.id), { hidden: !box.checked }).then(function (j) { p.hidden = j.project.hidden; toast(p.hidden ? 'Taken off the Community page.' : 'Shown on the Community page again.'); box.disabled = false; }, function (e) { box.checked = !box.checked; box.disabled = false; fail(e); });
+            } }), 'Shown'))));
+        });
+        sharedBox.replaceChildren(h('div', { class: 'ad-tw' }, h('table', { class: 'ad-t' }, h('thead', null, h('tr', null, ['Project', 'By', 'Board', 'Shared on', 'Remixes', 'On the website'].map(function (t, i) { return h('th', { scope: 'col', class: i === 4 ? 'num' : null, text: t }); }))), tb)));
+      }, function (e) { sharedBox.replaceChildren(h('p', { class: 'ad-err', text: e.message })); });
     }, function (e) { fail(e); shell('#/projects', [top('Community projects'), h('p', { class: 'ad-err', text: e.message })]); });
+  }
+
+  // ---------- students (admins only: the list shows email addresses) ----------
+  function pageStudents() {
+    shell('#/students', [loading()]);
+    api('GET', '/students').then(function (d) {
+      var q = '', body = h('tbody'), list = d.students || [];
+      var day = function (iso) { return String(iso || '').slice(0, 10); };
+      var draw = function () {
+        body.replaceChildren();
+        list.filter(function (s) { return !q || (s.name + ' ' + s.email).toLowerCase().indexOf(q) >= 0; }).forEach(function (s) {
+          body.appendChild(h('tr', null, h('th', { scope: 'row', text: s.name || '(no name)' }), h('td', { text: s.email }), h('td', { text: s.google && s.password ? 'Google and password' : s.google ? 'Google' : 'Password' }),
+            h('td', { text: day(s.created) }), h('td', { text: day(s.lastActive) }), h('td', { class: 'num', text: String(s.lessons) }), h('td', { class: 'num', text: String(s.labs) }),
+            h('td', { class: 'num', text: String(s.practice) }), h('td', { class: 'num', text: s.projects + (s.shared ? ' (' + s.shared + ' shared)' : '') })));
+        });
+      };
+      shell('#/students', [top('Students', list.length + (list.length === 1 ? ' student has' : ' students have') + ' an account. Most recently active first.'),
+        h('div', { class: 'ad-acts' }, h('input', { class: 'ad-in', type: 'search', placeholder: 'Search by name or email', 'aria-label': 'Search students', style: 'flex: 1 1 220px; width: auto', oninput: function () { q = this.value.toLowerCase(); draw(); } })),
+        h('div', { class: 'ad-tw' }, h('table', { class: 'ad-t' }, h('thead', null, h('tr', null, ['Name', 'Email', 'Signs in with', 'Joined', 'Last active', 'Lessons done', 'Labs solved', 'Practice solved', 'Projects'].map(function (t, i) { return h('th', { scope: 'col', class: i >= 5 ? 'num' : null, text: t }); }))), body))]);
+      draw();
+    }, function (e) { fail(e); shell('#/students', [top('Students'), h('p', { class: 'ad-err', text: e.message })]); });
+  }
+
+  // ---------- messages from the Contact page (admins only: they hold email addresses) ----------
+  function pageMessages() {
+    shell('#/messages', [loading()]);
+    api('GET', '/messages').then(function (d) {
+      var list = d.messages || [], show = 'open', box = h('div');
+      var TOPIC = { classroom: 'Classroom', question: 'Question', problem: 'Something broken', other: 'Other' };
+      var ROLEC = { student: 'Student', teacher: 'Teacher', college: 'College or school', other: 'Other' };
+      var draw = function () {
+        var rows = list.filter(function (m) { return show === 'all' || !m.done; });
+        if (!rows.length) return box.replaceChildren(h('p', { class: 'ad-small', text: show === 'all' ? 'No messages yet.' : 'No open messages. Everything is answered.' }));
+        box.replaceChildren.apply(box, rows.map(function (m) {
+          var del = btn('Delete', { sm: true, bad: true, on: function () {
+            if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.querySelector('span').textContent = 'Delete for good?'; return; }
+            api('DELETE', '/messages/' + m.id).then(function () { list = list.filter(function (x) { return x !== m; }); draw(); }, fail);
+          } });
+          return h('div', { class: 'ad-card', 'data-msg': m.id, style: 'display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px' + (m.done ? '; opacity: .65' : '') },
+            h('div', { style: 'display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline' }, h('b', { text: m.name }), h('a', { href: 'mailto:' + m.email, text: m.email }),
+              chip(m.topic === 'classroom' ? 'review' : 'draft', TOPIC[m.topic] || m.topic), h('span', { class: 'ad-small', text: (ROLEC[m.role] || m.role) + (m.org ? ' · ' + m.org : '') + (m.size ? ' · ' + m.size + ' students' : '') + ' · ' + when(m.created) })),
+            h('p', { style: 'margin: 0; white-space: pre-wrap', text: m.message }),
+            h('div', { class: 'ad-acts' }, btn(m.done ? 'Mark as open' : 'Mark as answered', { sm: true, icon: m.done ? null : 'check', on: function () {
+              api('PUT', '/messages/' + m.id, { done: !m.done }).then(function (r) { m.done = r.message.done; draw(); }, fail);
+            } }), del));
+        }));
+      };
+      var tabs = h('div', { class: 'ad-acts' }, [['open', 'Open'], ['all', 'All']].map(function (t) {
+        return btn(t[1], { sm: true, pri: show === t[0], on: function () { show = t[0]; tabs.querySelectorAll('.ad-btn').forEach(function (b, i) { b.classList.toggle('pri', ['open', 'all'][i] === show); }); draw(); } });
+      }));
+      var open = list.filter(function (m) { return !m.done; }).length;
+      shell('#/messages', [top('Messages', 'From the Contact page. ' + open + (open === 1 ? ' message is' : ' messages are') + ' open. Answer by email, then mark it answered.'), tabs, box]);
+      draw();
+    }, function (e) { fail(e); shell('#/messages', [top('Messages'), h('p', { class: 'ad-err', text: e.message })]); });
   }
 
   // ---------- team ----------
@@ -637,6 +708,8 @@
     if (path === '/courses') return pageCourses();
     if ((m = path.match(/^\/course\/([\w-]+)$/))) return pageCourse(m[1]);
     if (path === '/projects') return pageProjects();
+    if (path === '/students') return pageStudents();
+    if (path === '/messages') return pageMessages();
     if (path === '/team') return pageTeam();
     if (path === '/activity') return pageActivity();
     if (path === '/me') return pageMe();

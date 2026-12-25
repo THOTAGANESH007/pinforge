@@ -24,7 +24,7 @@ const BATCHES = {   // the writing plan of the LPC1768 course (curriculum doc): 
   ],
 };
 
-function createAdmin({ store, site, compile, examples, log = console.log }) {
+function createAdmin({ store, site, compile, examples, shared, log = console.log }) {
   const signins = new AUTH.Limiter(8, 15 * 60 * 1000), invites = new AUTH.Limiter(30, 60 * 60 * 1000);
   const now = () => new Date().toISOString();
   const lower = s => String(s || '').trim().toLowerCase();
@@ -344,6 +344,44 @@ function createAdmin({ store, site, compile, examples, log = console.log }) {
     await audit(u.email, f.hidden ? 'hid a Community project' : 'changed a Community project', e.title, f.featured ? 'featured' : '');
     scheduleSite();
     send(res, 200, { ok: true, project: Object.assign({}, e, f) });
+  });
+
+  // ---------- projects students shared on the Community page (admin/accounts.js keeps them): the team can hide one ----------
+  route('GET', /^\/shared$/, 'any', async (req, res) => send(res, 200, { ok: true, projects: shared ? await shared.list() : [] }));
+  route('PUT', /^\/shared\/([a-f0-9]{12})$/, 'project.review', async (req, res, u, b, m) => {
+    if (!shared) return fail(res, 404, 'No such project.');
+    const p = await shared.hide(m[1], !!b.hidden); if (!p) return fail(res, 404, 'No such project.');
+    await audit(u.email, p.hidden ? 'hid a shared student project' : 'showed a shared student project again', p.title, p.author);
+    send(res, 200, { ok: true, project: p });
+  });
+
+  // ---------- students: who has an account, and how far they got (admins only: it shows email addresses) ----------
+  route('GET', /^\/students$/, 'students.view', async (req, res) => {
+    const prog = Object.fromEntries((await store.list('progress')).map(r => [r.id, r.data || {}]));
+    const projs = Object.fromEntries((await store.list('sprojs')).map(r => [r.id, r.data || {}]));
+    const list = (await store.list('student')).map(({ id, data: s }) => {
+      const d = (prog[id] || {}).doc || {}, lessons = Object.values(d.lessons || {}).reduce((a, x) => a + (Array.isArray(x) ? x.length : 0), 0);
+      const pl = (projs[id] || {}).list || [];
+      return { name: s.name || '', email: s.email, google: !!s.google, password: !!s.pass, created: s.created, lastActive: s.lastActive || s.created,
+        lessons, labs: (d.solved || []).length, practice: Object.keys((d.practice || {}).solved || {}).length, projects: pl.length, shared: pl.filter(x => x.shared).length };
+    }).sort((a, b) => String(b.lastActive).localeCompare(String(a.lastActive)));
+    send(res, 200, { ok: true, students: list });
+  });
+
+  // ---------- messages from the Contact page (admin/accounts.js keeps them as kind 'msg'; admins only: they hold email addresses) ----------
+  route('GET', /^\/messages$/, 'messages.view', async (req, res) => {
+    const list = (await store.list('msg')).map(({ id, data: m }) => Object.assign({ id }, m)).sort((a, b) => String(b.created).localeCompare(String(a.created)));
+    send(res, 200, { ok: true, messages: list.slice(0, 1000) });
+  });
+  route('PUT', /^\/messages\/([a-z0-9]{6,20})$/, 'messages.view', async (req, res, u, b, m) => {
+    const msg = await store.get('msg', m[1]); if (!msg) return fail(res, 404, 'No such message.');
+    msg.done = !!b.done; await store.put('msg', m[1], msg);
+    send(res, 200, { ok: true, message: Object.assign({ id: m[1] }, msg) });
+  });
+  route('DELETE', /^\/messages\/([a-z0-9]{6,20})$/, 'messages.view', async (req, res, u, b, m) => {
+    if (!(await store.get('msg', m[1]))) return fail(res, 404, 'No such message.');
+    await store.del('msg', m[1]); await audit(u.email, 'deleted a contact message', m[1], '');
+    send(res, 200, { ok: true });
   });
 
   // ---------- team ----------

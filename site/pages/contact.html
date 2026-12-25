@@ -1,0 +1,30 @@
+<!-- title: Contact · PinForge -->
+<!-- css: courses,legal -->
+<!-- bg: var(--vf6f8f7) -->
+{{header::site}}
+<main class="lg-wrap">
+<h1>Contact us</h1>
+<p class="lg-date">We answer by email.</p>
+
+<p>A question, something that doesn't work, or a class you want to run on PinForge: write to us here. If you teach a lab, tell us your college, the board you use and how many students you have.</p>
+
+<form class="ct-form" data-contact novalidate>
+<label class="ct-f">Your name<input name="name" autocomplete="name" maxlength="80" required></label>
+<label class="ct-f">Your email<input name="email" type="email" autocomplete="email" maxlength="120" required></label>
+<div class="ct-row">
+<label class="ct-f">I am a<select name="role"><option value="student">Student</option><option value="teacher">Teacher</option><option value="college">College or school</option><option value="other">Other</option></select></label>
+<label class="ct-f">About<select name="topic"><option value="question">A question</option><option value="classroom">A class or lab</option><option value="problem">Something doesn't work</option><option value="other">Something else</option></select></label>
+</div>
+<div class="ct-row" data-classroom hidden>
+<label class="ct-f">College or school<input name="org" maxlength="120" autocomplete="organization"></label>
+<label class="ct-f">Number of students<input name="size" inputmode="numeric" maxlength="20"></label>
+</div>
+<label class="ct-f">Message<textarea name="message" rows="7" maxlength="3000" required></textarea></label>
+<label class="ct-hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+<p class="ct-msg" data-ctmsg role="status" aria-live="polite"></p>
+<button class="btn ct-go" type="submit">Send message</button>
+</form>
+
+<p class="ct-alt">You can also email <a href="mailto:akashreddy7778@gmail.com">akashreddy7778@gmail.com</a>. To delete your account or your data, see the <a href="/privacy/#choices">privacy policy</a>.</p>
+</main>
+{{footer}}

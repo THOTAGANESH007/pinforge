@@ -490,7 +490,7 @@ function homeCourseCards() {
   }).join('\n');
 }
 function staticPage(name, out) {
-  const src = read('pages/' + name + '.html').replace('{{homeCourses}}', () => homeCourseCards()).replace('{{examples}}', () => exampleCards()).replace(/\{\{header:(\w*):(\w+)\}\}/, (m, a, v) => siteHeader(a, v)).replace('{{footer}}', () => FOOTER);
+  const src = read('pages/' + name + '.html').replace('{{homeCourses}}', () => homeCourseCards()).replace('{{examples}}', () => exampleCards()).replace('{{partnames}}', () => `<script type="application/json" id="pf-partnames">${JSON.stringify(partNames()).replace(/</g, '\\u003c')}</script>`).replace(/\{\{header:(\w*):(\w+)\}\}/, (m, a, v) => siteHeader(a, v)).replace('{{footer}}', () => FOOTER);
   const meta = k => (src.match(new RegExp(`<!-- ${k}: (.*?) -->`)) || [])[1];
   const body = src.replace(/<!--.*?-->\n/g, '');
   page(out, { title: meta('title'), css: meta('css').split(',').map(x => x.trim()), bg: meta('bg'), body, data: null });
@@ -581,14 +581,16 @@ function accountCss() {
 function build() {
   staticPage('home', 'index.html');
   staticPage('community', 'community/index.html');
-  staticPage('reference', 'reference/index.html');
   staticPage('new', 'simulator/new/index.html');
   staticPage('debugger', 'debugger/index.html');   // the debugger is in the simulator now: this page only sends people there
   staticPage('signin', 'signin/index.html');
   staticPage('privacy', 'privacy/index.html');
+  staticPage('about', 'about/index.html');
+  staticPage('contact', 'contact/index.html');
   staticPage('video-demo', 'videos/demo/index.html');   // the protected video player (site/video-player.js, admin/video.js)
   coursesPage();
   require('./practice-site.js')({ page, siteHeader, wrap, esc, FOOTER });
+  require('./reference-site.js')({ page, siteHeader, esc, FOOTER, partNames, examplesIndex });
   for (const c of COURSES) {
     coursePage(c);
     for (const m of c.modules) { modulePage(c, m); for (const L of m.lessons) lessonPage(c, m, L); }
@@ -599,6 +601,7 @@ function build() {
   fs.writeFileSync(path.join(A, 'site.js'), read('site.js'));
   fs.writeFileSync(path.join(A, 'practice.js'), read('practice.js')); written.push('assets/practice.js');
   fs.writeFileSync(path.join(A, 'video-player.js'), read('video-player.js')); written.push('assets/video-player.js');
+  fs.writeFileSync(path.join(A, 'reference.js'), read('reference.js')); written.push('assets/reference.js');
   for (const f of fs.readdirSync(path.join(SITE, 'vendor'))) { fs.copyFileSync(path.join(SITE, 'vendor', f), path.join(A, f)); written.push('assets/' + f); }
   fs.writeFileSync(path.join(A, 'account.js'), read('account.js')); fs.writeFileSync(path.join(A, 'account.css'), accountCss()); written.push('assets/account.js', 'assets/account.css');
   for (const f of fs.readdirSync(path.join(SITE, 'img'))) fs.copyFileSync(path.join(SITE, 'img', f), path.join(A, 'img', f));

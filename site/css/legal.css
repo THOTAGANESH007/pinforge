@@ -13,3 +13,14 @@
 .lg-sum{margin:0 0 8px;padding:18px 20px;border:1px solid var(--vdce4e0);border-radius:14px;background:var(--vffffff)}
 .lg-sum h2{margin:0 0 8px;font-size:1.05rem}
 .lg-sum ul{margin:0}
+/* the Contact page's form (site/pages/contact.html, site.js contactForm) */
+.ct-form{display:flex;flex-direction:column;gap:14px;margin:22px 0 18px;padding:20px;border:1px solid var(--vdce4e0);border-radius:14px;background:var(--vffffff)}
+.ct-row{display:flex;flex-wrap:wrap;gap:14px}.ct-row[hidden]{display:none}.ct-row>.ct-f{flex:1 1 200px}
+.ct-f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:.95rem;color:var(--v10201a)}
+.ct-f input,.ct-f select,.ct-f textarea{font:inherit;font-weight:400;font-size:1rem;color:var(--v10201a);background:var(--vffffff);border:1px solid var(--vc5d3cc);border-radius:9px;padding:10px 12px;box-sizing:border-box;width:100%}
+.ct-f textarea{resize:vertical;min-height:140px}
+.ct-f input:focus,.ct-f select:focus,.ct-f textarea:focus{outline:2px solid var(--v0e6b4f);outline-offset:1px}
+.ct-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.ct-msg{margin:0;font-size:.95rem}.ct-msg:empty{display:none}.ct-msg.bad{color:var(--v9a3412)}.ct-msg.ok{color:var(--v0e6b4f);font-weight:600}
+.ct-go{align-self:flex-start;background:var(--v0e6b4f);color:var(--vffffff);border:0;cursor:pointer;font:inherit;font-weight:600}.ct-go:disabled{opacity:.55;cursor:default}
+.ct-alt{font-size:.95rem}

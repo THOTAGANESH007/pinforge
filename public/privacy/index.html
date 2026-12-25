@@ -58,6 +58,17 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 .lg-sum{margin:0 0 8px;padding:18px 20px;border:1px solid var(--vdce4e0);border-radius:14px;background:var(--vffffff)}
 .lg-sum h2{margin:0 0 8px;font-size:1.05rem}
 .lg-sum ul{margin:0}
+/* the Contact page's form (site/pages/contact.html, site.js contactForm) */
+.ct-form{display:flex;flex-direction:column;gap:14px;margin:22px 0 18px;padding:20px;border:1px solid var(--vdce4e0);border-radius:14px;background:var(--vffffff)}
+.ct-row{display:flex;flex-wrap:wrap;gap:14px}.ct-row[hidden]{display:none}.ct-row>.ct-f{flex:1 1 200px}
+.ct-f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:.95rem;color:var(--v10201a)}
+.ct-f input,.ct-f select,.ct-f textarea{font:inherit;font-weight:400;font-size:1rem;color:var(--v10201a);background:var(--vffffff);border:1px solid var(--vc5d3cc);border-radius:9px;padding:10px 12px;box-sizing:border-box;width:100%}
+.ct-f textarea{resize:vertical;min-height:140px}
+.ct-f input:focus,.ct-f select:focus,.ct-f textarea:focus{outline:2px solid var(--v0e6b4f);outline-offset:1px}
+.ct-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.ct-msg{margin:0;font-size:.95rem}.ct-msg:empty{display:none}.ct-msg.bad{color:var(--v9a3412)}.ct-msg.ok{color:var(--v0e6b4f);font-weight:600}
+.ct-go{align-self:flex-start;background:var(--v0e6b4f);color:var(--vffffff);border:0;cursor:pointer;font:inherit;font-weight:600}.ct-go:disabled{opacity:.55;cursor:default}
+.ct-alt{font-size:.95rem}
 
 html,body{background:var(--vf6f8f7)}</style>
 </head>
@@ -82,7 +93,7 @@ html,body{background:var(--vf6f8f7)}</style>
 <script>(function(){function fit(){var hs=document.querySelectorAll('[data-pf-header]');for(var i=0;i<hs.length;i++){var h=hs[i],n=h.querySelector('[data-pf-nav]');h.classList.remove('pf-compact');if(h.scrollWidth>h.clientWidth+1||n.scrollWidth>n.clientWidth+1)h.classList.add('pf-compact');else h.classList.remove('pf-open')}}window.pfHeaderFit=fit;fit();var t;addEventListener('resize',function(){cancelAnimationFrame(t);t=requestAnimationFrame(fit)});addEventListener('load',fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit)})()</script>
 <main class="lg-wrap">
 <h1>Privacy policy</h1>
-<p class="lg-date">Last updated: 17 December 2026</p>
+<p class="lg-date">Last updated: 25 December 2026</p>
 
 <p>PinForge is a browser lab for microcontrollers, with courses, a simulator and practice problems. This page explains what information PinForge collects, why it needs it, where it is kept and what you can do about it.</p>
 
@@ -106,6 +117,12 @@ html,body{background:var(--vf6f8f7)}</style>
 <p>When you sign in, we set a cookie that keeps you signed in for 30 days. On our side we keep a scrambled copy of it, when it was made, and the browser name your device reports, so a session can be recognised and ended.</p>
 <h3>Code you build</h3>
 <p>When you build a program in the simulator, your code is sent to our server, compiled in a temporary folder, and the folder is deleted straight after. We only keep your code if you save it to your account.</p>
+<h3>Your projects</h3>
+<p>When you're signed in, the simulator saves your projects to your account: the name, the board, the code and the circuit. Only you can see them.</p>
+<h3>Projects you share</h3>
+<p>If you press Share on a project, it shows on the Community page for everyone: its title, what you wrote about it, the code, the circuit and how many people remixed it. It shows your first name and the first letter of your last name, never your email address. Press "Stop sharing" to take it off the page. The PinForge team can also hide a shared project.</p>
+<h3>Messages you send us</h3>
+<p>When you use the contact page, we keep your name, email address, message and what you chose in the form, and we use them only to answer you.</p>
 <h3>Technical information</h3>
 <p>Like any website, our server sees your IP address with each request. We use it for a short time to stop abuse, for example too many sign-in attempts, and we don't store it in our database. Our hosting provider keeps standard server logs (such as IP address, page and time) for a limited period, and our own server log notes the email address when a new account is made.</p>
 <h3>On your own device</h3>
@@ -114,7 +131,9 @@ html,body{background:var(--vf6f8f7)}</style>
 <h2 id="use">How we use it</h2>
 <ul>
 <li>To sign you in and keep you signed in.</li>
-<li>To save your progress and code and show them on any device you use.</li>
+<li>To save your progress, code and projects and show them on any device you use.</li>
+<li>To show the projects you choose to share on the Community page.</li>
+<li>To answer messages you send us.</li>
 <li>To build your programs and run the simulator.</li>
 <li>To keep the site working and secure.</li>
 </ul>
@@ -131,7 +150,7 @@ html,body{background:var(--vf6f8f7)}</style>
 <li><b>Neon</b> runs the database where accounts and progress are stored.</li>
 <li><b>Google</b> handles "Continue with Google". Pages also load fonts from Google Fonts, so your browser contacts Google's servers when a page opens.</li>
 <li><b>YouTube</b> shows the videos in lessons that have one. Videos load from youtube-nocookie.com, and YouTube may set its own cookies once you play one.</li>
-<li><b>Brevo</b> sends the 6-digit email codes, only if email sign-in is used.</li>
+<li><b>Brevo</b> sends the 6-digit email codes, only if email sign-in is used, and tells the team about new contact messages.</li>
 </ul>
 <p>We don't share your information with anyone else, unless the law requires it.</p>
 
@@ -143,7 +162,7 @@ html,body{background:var(--vf6f8f7)}</style>
 <p>Members of the PinForge team who use the admin pages get one more sign-in cookie there. There are no advertising or tracking cookies.</p>
 
 <h2 id="keep">How long we keep it</h2>
-<p>We keep your account and progress for as long as your account exists. Sign-in sessions end after 30 days or when you sign out, and email codes expire after 15 minutes. When you ask us to delete your account, we delete it with its saved progress, code and sessions within 30 days.</p>
+<p>We keep your account and progress for as long as your account exists. Sign-in sessions end after 30 days or when you sign out, and email codes expire after 15 minutes. When you ask us to delete your account, we delete it with its saved progress, code, projects (shared ones too) and sessions within 30 days.</p>
 
 <h2 id="choices">Your choices</h2>
 <ul>
@@ -160,9 +179,9 @@ html,body{background:var(--vf6f8f7)}</style>
 <p>If we change this policy, we'll update this page and the date at the top. If a change affects how we use your account information, we'll say so on the site before it takes effect.</p>
 
 <h2 id="contact">Contact</h2>
-<p>Questions, or want your data deleted? Email <a href="mailto:akashrommala@gmail.com">akashrommala@gmail.com</a>.</p>
+<p>Questions, or want your data deleted? Email <a href="mailto:akashreddy7778@gmail.com">akashreddy7778@gmail.com</a>, or use the <a href="/contact/">contact page</a>.</p>
 </main>
-<footer style="background: var(--vffffff); border-top: 1px solid var(--vdce4e0)"><div class="pf-pad" style="max-width: clamp(1312px, 86vw, 1758px); margin: 0 auto; padding: clamp(12px, 1.304vw + 7.3px, 24px) clamp(16px, 1.739vw + 9.74px, 32px); display: flex; flex-wrap: wrap; gap: clamp(12px, 1.304vw + 7.3px, 24px); color: var(--v4b5b55); font-size: 14px"><span style="font-family: Archivo, sans-serif; font-weight: 800; color: var(--v10201a)">PinForge</span><a href="/courses/" style="color: var(--v4b5b55); text-decoration: none">Courses</a><a href="/simulator/new/" style="color: var(--v4b5b55); text-decoration: none">Simulator</a><a href="/practice/" style="color: var(--v4b5b55); text-decoration: none">Practice</a><a href="/community/" style="color: var(--v4b5b55); text-decoration: none">Community</a><a href="/reference/" style="color: var(--v4b5b55); text-decoration: none">Reference</a><a href="/privacy/" style="color: var(--v4b5b55); text-decoration: none">Privacy</a><span style="margin-left: auto">© 2026 PinForge</span></div></footer>
+<footer style="background: var(--vffffff); border-top: 1px solid var(--vdce4e0)"><div class="pf-pad" style="max-width: clamp(1312px, 86vw, 1758px); margin: 0 auto; padding: clamp(12px, 1.304vw + 7.3px, 24px) clamp(16px, 1.739vw + 9.74px, 32px); display: flex; flex-wrap: wrap; gap: clamp(12px, 1.304vw + 7.3px, 24px); color: var(--v4b5b55); font-size: 14px"><span style="font-family: Archivo, sans-serif; font-weight: 800; color: var(--v10201a)">PinForge</span><a href="/courses/" style="color: var(--v4b5b55); text-decoration: none">Courses</a><a href="/simulator/new/" style="color: var(--v4b5b55); text-decoration: none">Simulator</a><a href="/practice/" style="color: var(--v4b5b55); text-decoration: none">Practice</a><a href="/community/" style="color: var(--v4b5b55); text-decoration: none">Community</a><a href="/reference/" style="color: var(--v4b5b55); text-decoration: none">Reference</a><a href="/about/" style="color: var(--v4b5b55); text-decoration: none">About</a><a href="/contact/" style="color: var(--v4b5b55); text-decoration: none">Contact</a><a href="/privacy/" style="color: var(--v4b5b55); text-decoration: none">Privacy</a><span style="margin-left: auto">© 2026 PinForge</span></div></footer>
 
 
 </div>

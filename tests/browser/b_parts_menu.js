@@ -44,7 +44,7 @@ let pass=0,fail=0;const ck=(n,c,d)=>{if(c){pass++;console.log('PASS',n)}else{fai
   // pick and add
   await pg.click('#addp [data-cat=sensors]');await pg.click('#apList .ap-cd[data-key=hcsr04]');await pg.waitForTimeout(60);
   const sd=await pg.evaluate(()=>({h:document.querySelector('#apSide h2').textContent,pr:document.querySelector('#apList .ap-cd[data-key=hcsr04]').getAttribute('aria-pressed'),dl:document.querySelector('#apSide .ap-dl').textContent,img:!!document.querySelector('#apSide .ap-big img')}));
-  ck('a click on a card shows the part on the right: picture, connects by, supply, boards, status',sd.h=='HC-SR04'&&sd.pr=='true'&&/GPIO/.test(sd.dl)&&/5 V/.test(sd.dl)&&/Blue Pill and LPC1768/.test(sd.dl)&&/Ready to use/.test(sd.dl)&&sd.img,sd);
+  ck('a click on a card shows the part on the right: picture, connects by, supply, boards, status',sd.h=='HC-SR04'&&sd.pr=='true'&&/GPIO/.test(sd.dl)&&/5 V/.test(sd.dl)&&/Blue Pill, LPC1768 and NUCLEO-F411RE/.test(sd.dl)&&/Ready to use/.test(sd.dl)&&sd.img,sd);
   let n0=await pg.evaluate(()=>parts.length);await pg.click('#apSide [data-add]');await pg.waitForTimeout(60);
   let a=await pg.evaluate(()=>({n:parts.length,ty:parts[parts.length-1].type,sel:sel&&sel.id==parts[parts.length-1].id,open:!$('addp').hidden,ok:$('apOk').textContent}));
   ck('Add to circuit adds it and selects it; the dialog stays open and says so',a.n==n0+1&&a.ty=='hcsr04'&&a.sel&&a.open&&/HC-SR04 added to the circuit/.test(a.ok),a);
@@ -96,7 +96,7 @@ let pass=0,fail=0;const ck=(n,c,d)=>{if(c){pass++;console.log('PASS',n)}else{fai
   const lk=await pg.evaluate(()=>{run=true;apDraw();const b=document.querySelector('#apSide [data-add]'),r={dis:b&&b.disabled,note:document.querySelector('#apSide .ap-note').textContent,add:apAdd(AP.sel)};apClose();apOpen();r.reopen=!$('addp').hidden;run=false;return r});
   ck('while the simulation runs: Add is disabled, nothing can be added and + does not open the library',lk.dis&&/Stop the simulation/.test(lk.note)&&lk.add===null&&!lk.reopen,lk);
   const nb=await pg.evaluate(()=>{apOpen();BRD.noParts.add('oled');AP.cat='displays';AP.sel='oled';apDraw();const r={box:document.querySelector('#apSide .ap-sbox').textContent,add:apAdd('oled'),wo:document.querySelector('#apSide .ap-dl').textContent};BRD.noParts.delete('oled');apClose();return r});
-  ck('a part this board cannot use: "Not on this board", it cannot be added, "Works on" names the other board',nb.box=='Not on this board'&&nb.add===null&&/Works on(Blue Pill|LPC1768) only/.test(nb.wo),nb);
+  ck('a part this board cannot use: "Not on this board", it cannot be added, "Works on" names the other board',nb.box=='Not on this board'&&nb.add===null&&/Works on(Blue Pill|LPC1768|NUCLEO-F411RE)(, (Blue Pill|LPC1768|NUCLEO-F411RE))? only/.test(nb.wo),nb);
   ck('no page errors',errs.length===0,errs);await ctx.close()}
  // ================= parts per row: 3 below 1280 px, 4 on small monitors (1280 px and up), 5 on big ones (1600 px and up); the details list the pins
  for(const [W,H,want] of [[1180,720,3],[1280,720,4],[1366,768,4],[1536,864,4],[1600,900,5],[1920,1080,5],[2560,1440,5]]){

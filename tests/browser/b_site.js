@@ -93,8 +93,8 @@ let pass = 0, fail = 0; const ck = (n, c, d) => { if (c) { pass++; console.log('
     await pg.click('[data-board="lpc1768"]');
     await pg.fill('#pn', 'my blinky');
     await pg.click('[data-create]'); await pg.waitForURL(/simulator\/\?/);
-    const q = new URL(pg.url()).searchParams;
-    ck('new: Create opens /simulator/?board=lpc1768&start=blank&name=my blinky', q.get('board') === 'lpc1768' && q.get('start') === 'blank' && !q.get('example') && q.get('name') === 'my blinky', pg.url());
+    await pg.waitForURL(/simulator\/\?project=[a-z0-9]{10}$/, { timeout: 12000 }).catch(() => {});
+    ck('new: Create opens the simulator with the new project, whose address becomes ?project=<id> (since 25 Dec 2026: projects are saved)', /\/simulator\/\?project=[a-z0-9]{10}$/.test(pg.url()), pg.url());
     await pg.waitForTimeout(700);
     const sim = await pg.evaluate(() => ({ board: BRD.id, ex: EXCUR, name: $('pname').textContent, theme: document.documentElement.getAttribute('data-pf-theme'), menu: !!document.getElementById('ex'), src: FW && FW.src }));
     ck('simulator: opens a blank LPC1768 project named "my blinky", in the theme picked on the website, with no examples menu', sim.board === 'lpc1768' && sim.ex === -1 && /your code here/.test(sim.src || '') && sim.name === 'my blinky' && sim.theme === 'light' && !sim.menu, sim);
@@ -116,7 +116,7 @@ let pass = 0, fail = 0; const ck = (n, c, d) => { if (c) { pass++; console.log('
     let lclicks = 0; while (await moreTxt() && lclicks < 20) { await pg.click('[data-exmore]'); lclicks++; }   // 25 more a click (52 LPC examples: two clicks)
     ck(`community: after Show more (${Math.ceil(Math.max(0, NL - 25) / 25)} clicks) all ${NL} LPC1768 examples show`, (await shown()).length === NL && lclicks === Math.ceil(Math.max(0, NL - 25) / 25) && (await shown()).includes('lpc_start'), { shown: (await shown()).length, lclicks });
     await pg.click('[data-exf=""]'); await pg.fill('#ps', 'relay');
-    ck('community: searching "relay" finds the relay examples on both boards (the relay module, and the solid-state relay of the energy monitor)', JSON.stringify((await shown()).sort()) === JSON.stringify(['energy_meter', 'lpc_energy_meter', 'lpc_relay', 'relay_module']), await shown());
+    ck('community: searching "relay" finds the relay examples on both boards (the relay module, the solid-state relay of the energy monitor, the 4-channel relay of the furnace panel)', JSON.stringify((await shown()).sort()) === JSON.stringify(['energy_meter', 'furnace_panel', 'lpc_energy_meter', 'lpc_furnace_panel', 'lpc_relay', 'relay_module']), await shown());
     await pg.fill('#ps', 'no such part xyz');
     ck('community: no match says so', (await shown()).length === 0 && await pg.$eval('[data-exnone]', x => !x.hidden));
     await pg.fill('#ps', 'relay');

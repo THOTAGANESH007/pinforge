@@ -8,6 +8,9 @@
    Progress (lessons done, practice, solved labs, saved code) is one JSON document per account with a revision number, so two
    devices never silently undo each other: a save based on an older revision is merged instead of replacing.
    Store documents: student (id = account key), ssession (id = token hash), scode (id = purpose:key), progress (id = key).
+   A student's own simulator projects (25 Dec 2026): sproj (id = key/projectId: name, board, code, circuit) with one index per
+   student, sprojs (id = key: the list without code). Sharing one on the Community page copies it to shared (id = share id),
+   listed newest first in sharedidx (id = 'all'); the team can hide a shared project from the admin (hidden = true).
    Settings (environment): GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET switch Google on; BREVO_API_KEY + MAIL_FROM (+ MAIL_NAME)
    switch the codes by email on (Brevo's HTTPS API: Render's free plan blocks the SMTP ports); PF_MAIL_LOG=1 prints the codes
    in the server log instead (only for a computer of your own). */
@@ -15,7 +18,7 @@ const crypto = require('crypto');
 const AUTH = require('./auth.js');
 
 const COOKIE = 'pf_s', DAYS30 = 30 * 24 * 3600 * 1000, CODE_MIN = 15;
-const LIMITS = { codeChars: 20000, codeFiles: 200, logLen: 500, body: 700 * 1024 };
+const LIMITS = { codeChars: 20000, codeFiles: 200, logLen: 500, body: 700 * 1024, projects: 100, projCode: 60000, projCircuit: 200 * 1024, shared: 3000 };
 
 // ---------- the account key: one per real mailbox ----------
 function accountKey(email) {
@@ -66,6 +69,21 @@ function mergeDocs(a, b) {   // everything from both; b (the newer side) wins wh
   for (const [k, v] of Object.entries(a.code)) if (!(k in m.code)) m.code[k] = v;
   return cleanDoc(m);
 }
+
+// ---------- a student's own project: what the simulator sends, checked and capped ----------
+const CONTACT_EMAIL = 'akashreddy7778@gmail.com';   // contact messages are mailed here; set CONTACT_EMAIL on Render to change it
+const BOARDS = ['bluepill', 'lpc1768', 'nucleo'];
+const projId = s => typeof s === 'string' && /^[a-z0-9]{6,16}$/.test(s);
+function cleanProject(b) {
+  b = obj(b);
+  const c = obj(b.circuit), parts = arr(c.parts).slice(0, 300).filter(x => x && typeof x === 'object'), wires = arr(c.wires).slice(0, 2000).filter(Array.isArray);
+  const circuit = { parts, wires };
+  if (JSON.stringify(circuit).length > LIMITS.projCircuit) throw new Error('too big');
+  if (typeof b.code === 'string' && b.code.length > LIMITS.projCode) throw new Error('too big');
+  return { name: str(b.name, 60).trim() || 'My project', board: BOARDS.includes(b.board) ? b.board : 'bluepill', code: typeof b.code === 'string' ? b.code : '',
+    circuit, baud: Math.max(0, Math.min(4000000, +b.baud || 0)) || undefined };
+}
+const shortName = n => { const w = String(n || '').trim().split(/\s+/).filter(Boolean); return w.length ? (w[0] + (w[1] ? ' ' + w[w.length - 1][0].toUpperCase() + '.' : '')).slice(0, 40) : 'A student'; };
 
 // ---------- email (Brevo's HTTPS API), or the server log on a computer of your own ----------
 function makeMailer(env, log) {
@@ -246,6 +264,56 @@ function createAccounts({ store, env = process.env, log = console.log }) {
         await store.put('progress', u.key, next);
         return send(res, 200, { ok: true, rev: next.rev, doc, merged: +b.base !== cur.rev });
       }
+      // ---------- the student's own projects ----------
+      let m;
+      if ((m = p.match(/^\/projects(?:\/([a-z0-9]{6,16}))?(\/share)?$/))) {
+        const u = await user(req); if (!u) return fail(res, 401, 'Sign in first.', { signin: true });
+        if (req.method !== 'GET' && req.headers['x-pf'] !== '1') return fail(res, 403, 'Refused.');
+        const idx = (await store.get('sprojs', u.key)) || { list: [] }, pid = m[1], share = !!m[2];
+        const saveIdx = () => store.put('sprojs', u.key, idx);
+        if (!pid) {
+          if (req.method !== 'GET') return fail(res, 404, 'Not found.');
+          return send(res, 200, { ok: true, projects: idx.list.slice().sort((a, b) => a.updated < b.updated ? 1 : -1) });
+        }
+        const at = idx.list.findIndex(x => x.id === pid), cur = await store.get('sproj', u.key + '/' + pid);
+        if (!share && req.method === 'GET') return cur ? send(res, 200, { ok: true, project: Object.assign({ id: pid }, cur) }) : fail(res, 404, 'No such project.');
+        if (!share && req.method === 'PUT') {
+          if (!cur && idx.list.length >= LIMITS.projects) return fail(res, 409, 'You have ' + LIMITS.projects + ' projects. Delete one to save a new one.');
+          const pr = cleanProject(await readBody(req)), t = now();
+          const doc = Object.assign({}, pr, { created: (cur && cur.created) || t, updated: t, shared: (cur && cur.shared) || null });
+          await store.put('sproj', u.key + '/' + pid, doc);
+          const sum = { id: pid, name: doc.name, board: doc.board, parts: doc.circuit.parts.length, created: doc.created, updated: t, shared: doc.shared };
+          if (at >= 0) idx.list[at] = sum; else idx.list.push(sum);
+          await saveIdx();
+          return send(res, 200, { ok: true, project: sum });
+        }
+        if (!share && req.method === 'DELETE') {
+          if (cur && cur.shared) await unshare(cur.shared);
+          await store.del('sproj', u.key + '/' + pid);
+          if (at >= 0) { idx.list.splice(at, 1); await saveIdx(); }
+          return send(res, 200, { ok: true });
+        }
+        if (share && (req.method === 'POST' || req.method === 'DELETE')) {
+          if (!cur) return fail(res, 404, 'Save the project first.');
+          if (req.method === 'DELETE') {
+            if (cur.shared) await unshare(cur.shared);
+            cur.shared = null; await store.put('sproj', u.key + '/' + pid, cur);
+            if (at >= 0) { idx.list[at].shared = null; await saveIdx(); }
+            return send(res, 200, { ok: true, shared: null });
+          }
+          const b = obj(await readBody(req)), title = str(b.title, 80).trim() || cur.name, about = str(b.about, 400).trim();
+          if (!cur.code.trim() && !cur.circuit.parts.length) return fail(res, 400, 'This project is empty: add code or parts first.');
+          const sid = cur.shared || crypto.randomBytes(6).toString('hex'), old = await store.get('shared', sid), t = now();
+          const sh = { title, about, board: cur.board, code: cur.code, circuit: cur.circuit, baud: cur.baud, author: shortName(u.name), owner: u.key, pid,
+            created: (old && old.created) || t, updated: t, remixes: (old && old.remixes) || 0, hidden: !!(old && old.hidden) };
+          await store.put('shared', sid, sh);
+          await indexShared(sid, sh);
+          cur.shared = sid; await store.put('sproj', u.key + '/' + pid, cur);
+          if (at >= 0) { idx.list[at].shared = sid; await saveIdx(); }
+          return send(res, 200, { ok: true, shared: sid });
+        }
+        return fail(res, 404, 'Not found.');
+      }
       return fail(res, 404, 'Not found.');
     } catch (e) {
       if (e.message === 'too big') return fail(res, 413, 'That is too much to save at once.');
@@ -254,7 +322,80 @@ function createAccounts({ store, env = process.env, log = console.log }) {
       return fail(res, 500, 'Something went wrong. Try again.');
     }
   }
-  return { handle, user, mail, google, canSignIn, accountKey };
+  // ---------- Community: projects students shared (public, read-only) ----------
+  const sumOf = (sid, sh) => ({ id: sid, title: sh.title, about: sh.about, board: sh.board, author: sh.author, parts: [...new Set(arr(obj(sh.circuit).parts).map(x => x.type))].slice(0, 12),
+    created: sh.created, updated: sh.updated, remixes: sh.remixes || 0, hidden: !!sh.hidden });
+  async function indexShared(sid, sh) {
+    const ix = (await store.get('sharedidx', 'all')) || { list: [] };
+    ix.list = ix.list.filter(x => x.id !== sid);
+    if (sh) ix.list.unshift(sumOf(sid, sh));
+    ix.list = ix.list.slice(0, LIMITS.shared);
+    await store.put('sharedidx', 'all', ix);
+  }
+  async function unshare(sid) { await store.del('shared', sid); await indexShared(sid, null); }
+  const remixed = new AUTH.Limiter(30, 60 * 60 * 1000);
+  async function community(req, res, url) {
+    const p = url.pathname.slice('/api/community'.length) || '/';
+    try {
+      if (req.method === 'GET' && (p === '/' || p === '')) {
+        const ix = (await store.get('sharedidx', 'all')) || { list: [] };
+        let list = ix.list.filter(x => !x.hidden);
+        if (url.searchParams.get('sort') === 'remix') list = list.slice().sort((a, b) => (b.remixes || 0) - (a.remixes || 0) || (a.created < b.created ? 1 : -1));
+        return send(res, 200, { ok: true, projects: list.slice(0, 300).map(x => { const y = Object.assign({}, x); delete y.hidden; return y; }) });
+      }
+      let m;
+      if ((m = p.match(/^\/([a-f0-9]{12})$/)) && req.method === 'GET') {
+        const sh = await store.get('shared', m[1]); if (!sh || sh.hidden) return fail(res, 404, 'This project is not shared any more.');
+        return send(res, 200, { ok: true, project: { id: m[1], title: sh.title, about: sh.about, board: sh.board, author: sh.author, code: sh.code, circuit: sh.circuit, baud: sh.baud, created: sh.created, updated: sh.updated, remixes: sh.remixes || 0 } });
+      }
+      if ((m = p.match(/^\/([a-f0-9]{12})\/remix$/)) && req.method === 'POST') {
+        if (req.headers['x-pf'] !== '1') return fail(res, 403, 'Refused.');
+        const sh = await store.get('shared', m[1]); if (!sh || sh.hidden) return fail(res, 404, 'Not found.');
+        const u = await user(req);
+        if (remixed.blocked(ipOf(req)) || (u && u.key === sh.owner)) return send(res, 200, { ok: true, remixes: sh.remixes || 0 });
+        remixed.hit(ipOf(req));
+        sh.remixes = (sh.remixes || 0) + 1; await store.put('shared', m[1], sh);
+        const ix = (await store.get('sharedidx', 'all')) || { list: [] }, e = ix.list.find(x => x.id === m[1]); if (e) { e.remixes = sh.remixes; await store.put('sharedidx', 'all', ix); }
+        return send(res, 200, { ok: true, remixes: sh.remixes });
+      }
+      return fail(res, 404, 'Not found.');
+    } catch (e) {
+      log('community error: ' + (e.stack || e.message));
+      return fail(res, 500, 'Something went wrong. Try again.');
+    }
+  }
+  // the team's view (admin/api.js): every shared project, hidden ones too, and hiding one
+  async function sharedList() { return ((await store.get('sharedidx', 'all')) || { list: [] }).list; }
+  async function sharedHide(sid, hidden) {
+    const sh = await store.get('shared', sid); if (!sh) return null;
+    sh.hidden = !!hidden; await store.put('shared', sid, sh); await indexShared(sid, sh);
+    return sumOf(sid, sh);
+  }
+  // ---------- the Contact page (/contact/): a message to the team, kept as store kind 'msg' and listed in the admin's Messages page ----------
+  const ROLES_C = ['student', 'teacher', 'college', 'other'], TOPICS = ['classroom', 'question', 'problem', 'other'];
+  const contacts = new AUTH.Limiter(5, 60 * 60 * 1000);
+  async function contact(req, res) {
+    if (req.method !== 'POST') return fail(res, 405, 'Use POST.');
+    if (req.headers['x-pf'] !== '1') return fail(res, 403, 'Refused.');
+    let b; try { b = obj(await readBody(req)); } catch (e) { return fail(res, 400, 'Your message could not be read.'); }
+    if (b.website) return send(res, 200, { ok: true });   // a robot filled the hidden field: pretend it worked, keep nothing
+    const name = str(b.name, 80).trim(), email = str(b.email, 120).trim().toLowerCase(), message = str(b.message, 3000).trim();
+    if (!name) return fail(res, 400, 'Write your name.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(res, 400, 'Write an email address we can answer.');
+    if (message.length < 10) return fail(res, 400, 'Write a little more in the message.');
+    if (contacts.blocked(ipOf(req))) return fail(res, 429, 'Too many messages from here. Try again in an hour.');
+    contacts.hit(ipOf(req));
+    const u = await user(req).catch(() => null);
+    const id = Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
+    const m = { name, email, role: ROLES_C.includes(b.role) ? b.role : 'other', topic: TOPICS.includes(b.topic) ? b.topic : 'other',
+      org: str(b.org, 120).trim(), size: str(b.size, 20).trim(), message, created: now(), done: false, account: u ? u.key : '' };
+    await store.put('msg', id, m);
+    const to = env.CONTACT_EMAIL || CONTACT_EMAIL;   // the address the website gives for questions (the user, 25 Dec 2026)
+    if (mail.on && to) mail.send(to, 'PinForge: a message from ' + name + (m.topic === 'classroom' ? ' (classroom)' : ''),
+      `${name} <${email}>, ${m.role}${m.org ? ', ' + m.org : ''}${m.size ? ', ' + m.size + ' students' : ''}\n\n${message}\n\nAnswer by email. The message is also in the admin, under Messages.`).catch(e => log('contact mail failed: ' + e.message));
+    return send(res, 200, { ok: true });
+  }
+  return { handle, community, contact, sharedList, sharedHide, user, mail, google, canSignIn, accountKey };
 }
 
 module.exports = { createAccounts, accountKey, mergeDocs, cleanDoc };
