@@ -78,9 +78,9 @@ html,body{background:var(--vf6f8f7)}</style>
 <article class="md">
 <h2 id="build">What you will build</h2>
 <p>A program in which the main loop and the SysTick interrupt both add 1 to the same counter, as fast as they can, for half a second. Then it checks whether the counter equals the number of additions. First without protection, then with:</p>
-<pre class="md-code"><code>plain:     expected 90320, got 90229, lost 91
+<pre class="md-code"><code>plain:     expected 52319, got 52275, lost 44
 plain: some updates were lost
-protected: expected 104486, got 104486, lost 0
+protected: expected 55229, got 55229, lost 0
 protected: nothing was lost</code></pre>
 <p>(Your exact numbers depend on how fast the loop runs; the verdicts do not.) Out of 500 interrupts, 91 of their additions vanish, with no error and no warning. Then two instructions fix it.</p>
 <h4>What you will learn</h4>
@@ -106,6 +106,7 @@ str  r3, [total]     ; 3. store it back</code></pre>
 <h4>The lost update</h4>
 <figure class="dg dg-flow"><div class="dg-scroll"><svg viewBox="0 0 243.8 334" width="243.8" style="--dgw:243.8px" role="img" aria-label="An interrupt between load and store" xmlns="http://www.w3.org/2000/svg"><defs><marker id="dgA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="dg-ah"></path></marker><pattern id="dgX" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" class="dg-hatch"></line></pattern></defs><path d="M121.9 41V73" class="dg-edge" marker-end="url(#dgA)"></path><rect x="124.9" y="56" width="66.5" height="16" class="dg-bg"></rect><text x="127.9" y="68" class="dg-txm dg-sm" text-anchor="start">interrupt</text><path d="M121.9 108V140" class="dg-edge" marker-end="url(#dgA)"></path><rect x="124.9" y="123" width="46.3" height="16" class="dg-bg"></rect><text x="127.9" y="135" class="dg-txm dg-sm" text-anchor="start">return</text><path d="M121.9 175V207" class="dg-edge" marker-end="url(#dgA)"></path><path d="M121.9 242V274" class="dg-edge" marker-end="url(#dgA)"></path><rect x="29.8" y="8" width="184.2" height="33" rx="7" class="dg-node"></rect><text x="121.9" y="29" class="dg-tx" text-anchor="middle">main: load total = 100</text><rect x="37.1" y="75" width="169.6" height="33" rx="7" class="dg-node"></rect><text x="121.9" y="96" class="dg-tx" text-anchor="middle">SysTick: total = 101</text><rect x="8" y="142" width="227.8" height="33" rx="7" class="dg-node"></rect><text x="121.9" y="163" class="dg-tx" text-anchor="middle">main: add 1 to its copy: 101</text><rect x="55.3" y="209" width="133.2" height="33" rx="7" class="dg-node"></rect><text x="121.9" y="230" class="dg-tx" text-anchor="middle">main: store 101</text><rect x="15.3" y="276" width="213.3" height="50" rx="25" class="dg-node dg-term"></rect><text x="121.9" y="297" class="dg-tx" text-anchor="middle"><tspan x="121.9" dy="0">total is 101,</tspan><tspan x="121.9" dy="17">but two additions happened</tspan></text></svg></div><figcaption>An interrupt between load and store</figcaption></figure>
 <p>The interrupt's addition is overwritten by main's stale copy. It happens only when the interrupt lands in the two-instruction gap, which is why such bugs pass most tests and appear &quot;randomly&quot; in the field.</p>
+<p>The main loop also does a little other work on each pass, a different amount each time (the short <code>for</code> loop with <code>by_main &amp; 3</code>), as a real program does. Without it, the loop and the 1 ms tick can fall into step: the tick then always arrives at the same instruction, and if that instruction is outside the load, add and store, nothing is ever lost. The bug is still there, only hidden, and it comes back the day the timing changes. (The first version of this lesson showed exactly that after the simulator's instruction timing was made more exact.)</p>
 <h4>The fix: a critical section</h4>
 <pre class="md-code"><code><span class="c-fn">__disable_irq</span>();     <span class="c-cm">/* cpsid i: interrupts wait */</span>
 total++;
@@ -161,6 +162,7 @@ total++;
             total++;                <span class="c-cm">/* load, add, store: an interrupt can land in between */</span>
         }
         by_main++;
+        <span class="c-kw">for</span> (<span class="c-kw">volatile</span> <span class="c-kw">uint32_t</span> w = <span class="c-nu">0</span>; w &lt; (by_main &amp; <span class="c-nu">3</span>); w++) { }   <span class="c-cm">/* other work: 0 to 3 rounds, a little different every pass */</span>
     }
 
     <span class="c-fn">__disable_irq</span>();                <span class="c-cm">/* read both counters at the same moment */</span>
@@ -189,7 +191,7 @@ total++;
 <h2 id="try">Try it</h2>
 <p><a href="/simulator/?lesson=embedded-c-6-1" class="btn md-sim">Open in simulator</a></p>
 <h4>Your task, step by step</h4>
-<ol><li>Run the plain trial alone. Note how many updates are lost.</li><li>Run it again for 2 seconds instead of 0.5. About four times as many are lost (364 in the simulator): roughly the same share of interrupts each time.</li><li>Add the critical section. Lost: 0.</li></ol>
+<ol><li>Run the plain trial alone. Note how many updates are lost.</li><li>Run it again for 2 seconds instead of 0.5. About four times as many are lost (180 in the simulator): roughly the same share of interrupts each time.</li><li>Add the critical section. Lost: 0.</li></ol>
 <h4>Experiments</h4>
 <ul><li><strong>Protect the wrong thing.</strong> Put the critical section around <code>by_main++</code> instead of <code>total++</code>. Updates are lost again.</li><li><strong>A long critical section.</strong> Inside the protected branch, add a busy loop that lasts 2 ms. Count the SysTick interrupts: some are now lost, because a pending interrupt is only remembered once.</li><li><strong>Read 64 bits.</strong> Make <code>total</code> a <code>uint64_t</code> written only by the interrupt, and read it in <code>main()</code> without protection. Why can the read still be wrong?</li></ul>
 

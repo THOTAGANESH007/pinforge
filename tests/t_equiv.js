@@ -13,6 +13,9 @@ const fs=require('fs'),path=require('path');
 //  7. (19 Dec 2026) a pending interrupt now stays in the NVIC (ISPR shows it) until it is taken; the frozen reference moves it at once into its
 //     own queue (T.pend). Both are the same interrupt waiting, so the comparison uses the set of waiting interrupts from both places. It shows
 //     when two interrupts arrive together and one has to wait for the other's handler (motor_bench: EXTI1 and EXTI9_5 on the same edge).
+//  9. (27 Dec 2026) instruction timing was corrected from LPC1768 board measurements (branches, load / store pipelining, LDM / STM, MLA,
+//     UDIV, flash wait states: tests/hw-validation parts 3 and 4); the new emulator runs here with its old timing (M.legacyTiming, no flash
+//     timing model) so that this test keeps proving that nothing else changed. The new timing has its own tests (t_timing.js).
 //  8. (19 Dec 2026) the frozen reference has no UMLAL / SMLAL (64-bit multiply-accumulate, which gcc uses for uint64_t sums; gate_monitor's sum of
 //     squares). The new core has them, their results checked against Unicorn by tools/core-diff, at 4 cycles. They are added to the reference
 //     below (written separately, same 4 cycles), so the comparison runs through such programs.
@@ -39,7 +42,7 @@ function mk(C){const log=[],B=mockBus(),h=B.host;let lvl=0;
  // The one intentional behaviour change since the frozen reference: a level-sensitive interrupt is not re-pended while its own handler runs (it re-pends on exception return).
  // The oracle gets the same guard so that this test keeps proving that nothing else changed.
  if(C===REF){const oi=M.irq;M.irq=function(n){if(M.act.indexOf(16+n)>=0)return;return oi.call(M,n)}}
- if(C===NEW){M.ramZero=true;M.sleep=function(){}}
+ if(C===NEW){M.ramZero=true;M.sleep=function(){};M.legacyTiming=true;M.ifl=null}   // note 9
  return{M,log}}
 // note 7: the interrupts waiting, whether in the NVIC's pending bits or already in the core's queue
 function waiting(M){const w=M.nvPend.slice();for(const e of M.pend||[])if(e>=16)w[(e-16)>>5]|=1<<((e-16)&31);return w.map(x=>x>>>0).join()}

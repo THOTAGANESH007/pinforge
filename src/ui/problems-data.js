@@ -513,7 +513,8 @@ int main(void) {
  {t:'Each press of COUNT adds one',f:H=>{const a=H.serAt('count 1\n'),b=H.serAt('count 2\n');return (a&&a>0.6&&a<0.75&&b&&b>1.0&&b<1.15)||'Presses at 0.6 s and 1.0 s should print "count 1" and "count 2".'}},
  {t:'The watchdog resets the hung program after 0.5 s',f:H=>{const h=H.serAt('fault: hanging\n'),r=H.diag(/watchdog timed out/),mod=H.reg(0x40000000),w=H.reg(0x40000004);
    if(!h)return r?'The watchdog reset the chip before the fault, while the program was working: WDTC is '+w+'; for 0.5 s it should be 499999.':'The FAULT press at 1.5 s did not make the program hang: keep the starter\'s fault line.';
-   if(!r){if(!(mod&1))return 'The program hung at 1.5 s and nothing reset it: start the watchdog (WDTC, WDMOD = 3, then a feed).';
+   if(!r){if((mod&4)&&!(mod&2))return 'The watchdog timed out but only set its flags and stopped (interrupt mode): set WDMOD bit 1 (WDRESET) so that a time-out resets the chip.';
+    if(!(mod&1))return 'The program hung at 1.5 s and nothing reset it: start the watchdog (WDTC, WDMOD = 3, then a feed).';
     if(!(mod&2))return 'The watchdog timed out but only set its flags: set WDMOD bit 1 (WDRESET) so that a time-out resets the chip.';
     return 'The program hung at 1.5 s and the watchdog never reset it: something still feeds it. Feed only in the main loop, never in an interrupt handler.'}
    return Math.abs(w-499999)<=1000||'WDTC is '+w+': for 0.5 s with the 4 MHz internal RC it should be 499999 ((WDTC + 1) x 4 / 4 MHz).'}},

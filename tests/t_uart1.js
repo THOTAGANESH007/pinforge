@@ -25,13 +25,13 @@ ok('UART1 reset values: U1MSR 0, U1MCR 0, U1RS485CTRL / ADRMATCH / RS485DLY 0',r
 ok('loopback: "ABC" comes back to the receiver; nothing reaches the TXD1 pin',r(4)==65&&r(5)==66&&r(6)==67&&!tx.some(e=>e.c>=0x40&&e.c<0x51||e.c<0x44),[4,5,6].map(i=>hex(r(i))).join());
 ok('FIFOLVL with 3 bytes received: 0x003; reading it is reported (removed from the manual)',r(7)==3&&dg.some(d=>/UART1 FIFOLVL was read\. NXP removed this register/.test(d)),hex(r(7)));
 ok('loopback with U1MCR = 0x10: U1MSR 0',r(8)==0,hex(r(8)));
-ok('U1MCR = 0x1F in loopback reads 0x1C (DTR / RTS read 0 in loopback)',r(9)==0x1C,hex(r(9)));
+ok('U1MCR = 0x1F in loopback reads 0x10 (DTR / RTS read 0 in loopback, the reserved bits 3:2 read 0: an LPC1768 board, L5)',r(9)==0x10,hex(r(9)));
 ok('  U1MSR = 0xFB: CTS, DSR, RI, DCD from U1MCR bits 1, 0, 2, 3; deltas for CTS, DSR, DCD, none for RI going active',r(10)==0xFB,hex(r(10)));
 ok('  read again: the deltas are cleared, 0xF0',r(11)==0xF0,hex(r(11)));
 ok('  U1MCR back to 0x10: 0x0F (three deltas and the trailing edge of RI)',r(12)==0x0F,hex(r(12)));
 ok('modem status interrupt from DTR -> DSR in loopback: one interrupt, IIR = 0xC0 (id 0), U1MSR 0x22',r(13)==1&&r(14)==0xC0&&r(15)==0x22,[13,14,15].map(i=>hex(r(i))).join());
-ok('FIFOLVL after writing 17 bytes: TX level 0xF (bits 11:8), RX 0',r(16)==0xF00,hex(r(16)));
-ok('  after all were received in loopback: RX level 0xF, the 17th byte overran: LSR bits seen = 0x63 (OE among them)',r(17)==0x00F&&r(18)==0x63,hex(r(17))+' '+hex(r(18)));
+ok('FIFOLVL after writing 17 bytes: TX level 16 (0x10 from bit 8: the field is wider than 4 bits, an LPC1768 board, L8), RX 0',r(16)==0x1000,hex(r(16)));
+ok('  after all were received in loopback: RX level 16 (0x10, board L9), the 17th byte overran: LSR bits seen = 0x63 (OE among them)',r(17)==0x010&&r(18)==0x63,hex(r(17))+' '+hex(r(18)));
 ok('  FCR resets both FIFOs: 0',r(19)==0,hex(r(19)));
 ok('auto-CTS: with CTS1 (P0.17) high the byte is not sent: LSR = 0x00, TXD1 silent',r(20)==0&&!tx.some(e=>e.c==88),hex(r(20)));
 {const c0=M.cy;pin('0.17',0);cont(1);
@@ -48,9 +48,9 @@ ok('U1MCR = 3: both low; FIOPIN shows the pin levels (0)',lv('0.20')===0&&lv('0.
 cont(5);until(6);
 ok('U1MCR = 0: both high again (FIOPIN 3)',lv('0.20')===1&&lv('0.22')===1&&r(26)==3,r(26));
 {const i0=pw.length;cont(6);until(7);const e=edges('0.22',i0),b=tx.filter(t=>t.c==0x55||t.c==0xAA);
- ok('RS-485 direction control on RTS: low when the bytes are written, high again 2 frames + 5 bit times later (1600 cycles)',e.length==2&&e[0].v===0&&e[1].v===1&&Math.abs(e[1].cy-e[0].cy-1600)<=20&&b.length==2,e.map(x=>x.v+'@'+x.cy).join(' '));}
+ ok('RS-485 direction control on RTS: low when the bytes are written, high again 2 frames + 5 bit times later (1600 cycles, plus up to a bit until the first start bit: the transmitter starts on its bit clock)',e.length==2&&e[0].v===0&&e[1].v===1&&e[1].cy-e[0].cy>=1590&&e[1].cy-e[0].cy<=1600+64+10&&b.length==2,e.map(x=>x.v+'@'+x.cy).join(' '));}
 {const i0=pw.length;cont(7);until(8);const e0=edges('0.22',i0);cont(8);until(9);const e=edges('0.22',i0);
- ok('  OINV = 1: idle low, high while sending, low right after the stop bit (RS485DLY 0)',e0.length&&e0[e0.length-1].v===0&&e.length>=3&&e[e.length-2].v===1&&e[e.length-1].v===0&&Math.abs(e[e.length-1].cy-e[e.length-2].cy-640)<=20,e.map(x=>x.v+'@'+x.cy).join(' '));}
+ ok('  OINV = 1: idle low, high from the THR write until right after the stop bit (RS485DLY 0)',e0.length&&e0[e0.length-1].v===0&&e.length>=3&&e[e.length-2].v===1&&e[e.length-1].v===0&&(()=>{const w=e[e.length-1].cy-e[e.length-2].cy;return w>=620&&w<=640+64+20})(),e.map(x=>x.v+'@'+x.cy).join(' '));}   // the frame starts on the next edge of the bit clock (up to one bit after the THR write; LPC1768 board, M91)
 {const i0=pw.length;cont(9);until(10);const r0=lv('0.22');cont(10);until(11);const e=edges('0.20',i0);
  ok('  SEL = 1: DTR is the direction pin (low then high), RTS back to U1MCR (high)',r0===1&&e.length>=2&&e[e.length-2].v===0&&e[e.length-1].v===1,e.map(x=>x.v+'@'+x.cy).join(' ')+' rts '+r0);}
 cont(11);until(12);send([[0x11,0],[0x42,1],[0x22,0]]);cont(12);until(13);

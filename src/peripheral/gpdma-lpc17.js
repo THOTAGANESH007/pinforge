@@ -16,8 +16,8 @@
    (8 / 16 / 32 bit on both sides, packed and unpacked little endian as in Table 543); SI / DI address increment; linked list items (SrcAddr, DestAddr, LLI, Control, loaded when TransferSize reaches 0; Config is not
    part of an item); terminal count (per item when Control.I = 1) and error interrupts with the ITC / IE masks, IRQ 26; bus errors (an address nothing answers, the System Control Space, a write to flash) set the error
    flag and disable the channel; Halt, Active; enabling and disabling while running; software requests; PCONP.PCGPDMA gating (the block is off after reset); DMACConfig.E; diagnostics for the mistakes the manual warns about.
-   Timing: a unit (burst or single) takes 2 cycles of arbitration plus, per transfer, the access cost of source and destination (RAM / flash 1, fast GPIO and AHB peripherals 2, APB peripherals 4 cycles) = an ESTIMATE,
-   to be calibrated with tests/hw-validation (E lines). The data of a unit is moved at its start and the completion (terminal count, next list item) happens at its end. The CPU is not slowed down by DMA traffic.
+   Timing: a unit takes 4 cycles (single transfer) or 1 per 4 transfers (burst) plus, per transfer, the access cost of source and destination (RAM 1,
+   fast GPIO and AHB peripherals 2, APB peripherals 4 cycles; a flash read that needs a new 16-byte line FLASHTIM + 2), fitted to an LPC1768 board (E and N lines of tests/hw-validation). The data of a unit is moved at its start and the completion (terminal count, next list item) happens at its end. The CPU is not slowed down by DMA traffic.
    Open questions for the board (the manual does not settle them): TransferSize read back while running ("the number of transfers completed on the destination bus" in Table 564, although it counts down to 0),
    whether a DMACSoftBReq / SoftSReq read also shows hardware requests (31.5.9: "Reading the register indicates which sources are requesting"), the cost constants.
    Simplified: on the chip a higher priority channel can take over after at most 4 words of a long burst (31.4.1.8), here only after the whole burst (timing only); peripheral to peripheral needs both requests at the same
@@ -25,7 +25,7 @@
    re-enabling a channel without re-programming it is "unpredictable" on the chip (Table 565), here it continues from the registers and the page warns. Not modelled: big endian mode (M is stored), the Sync logic
    delay (DMACSync is stored), Prot and L (stored, not used on the LPC17xx), burst splitting at address boundaries (31.6.4, timing only), I2S. */
 function GpdmaLpc17(T,c){
- const NCH=8,WID=[1,2,4,4],BURST=[1,4,8,16,32,64,128,256],ARB=2,COST_MEM=1,COST_AHB=2,COST_APB=4;
+ const NCH=8,WID=[1,2,4,4],BURST=[1,4,8,16,32,64,128,256],COST_MEM=1,COST_AHB=2,COST_APB=4;
  const mkch=()=>({stale:false,size0:0,src:0,dst:0,lli:0,ctl:0,cfg:0,en:false,halt:false,lock:false,rem:0,fifo:[],act:false,gen:0,units:0,beats:0,since:0,total:0,lastReq:''});
  const g=T.dma={en:false,m1:false,sync:0,rawTC:0,rawErr:0,softB:0,softS:0,softLB:0,softLS:0,busy:-1,ch:Array.from({length:NCH},mkch),log:[],selfKick:false};
  if(!T.dmaSrc){T.dmaSrc=Array.from({length:16},(_,i)=>i<8?null:[null,null]);T.dmaPut=(line,src,alt)=>{if(line<8)T.dmaSrc[line]=src;else T.dmaSrc[line][alt||0]=src}}
@@ -38,7 +38,7 @@ function GpdmaLpc17(T,c){
  const pctl=h=>fc(h)>=4;                       // flow control by a peripheral: the transfer length is not known to the DMAC
  const bsz=h=>BURST[((kind(h)=='mp'?h.ctl>>15:h.ctl>>12)&7)];
  const sw=h=>WID[(h.ctl>>18)&3],dw=h=>WID[(h.ctl>>21)&3];
- const cost=a=>a>=0x40000000&&a<0x50000000?COST_APB:(a>=0x50000000||(a>=0x2009C000&&a<0x2009C0A0))?COST_AHB:COST_MEM;
+ const cost=a=>T.ifl&&T.ifl.has(a)?T.ifl.dma(a):a>=0x40000000&&a<0x50000000?COST_APB:(a>=0x50000000||(a>=0x2009C000&&a<0x2009C0A0))?COST_AHB:COST_MEM;
  const hx=v=>'0x'+(v>>>0).toString(16).toUpperCase();
  const diag=(key,msg,note)=>T.diag(key,msg,note);
  const intTC=()=>{let v=0;for(let i=0;i<NCH;i++)if((g.ch[i].cfg>>15)&1)v|=1<<i;return g.rawTC&v};
@@ -60,25 +60,27 @@ function GpdmaLpc17(T,c){
  const kick=()=>{if(kickPend||g.busy>=0||!g.en||!anyEn())return;kickPend=true;T.sched(T.cy+1,()=>{kickPend=false;run()})};
  T.dmaKick=kick;
  // ---- the engine: pick the highest priority channel that can move something, move one burst (or single), come back when its time is up
- const run=()=>{if(g.busy>=0||!g.en||!c.on(true))return;
-  for(let i=0;i<NCH;i++){const n=ready(g.ch[i]);if(n){exec(i,n);return}}};
- const exec=(i,n)=>{const h=g.ch[i],s=sw(h),d=dw(h),sp=spOf(h),dp=dpOf(h);g.busy=i;h.act=true;h.units++;let cy=ARB;
+ // at: when the engine became free (the end of the previous unit); units follow each other at exact times, not at the CPU's instruction boundaries
+ const run=at=>{if(g.busy>=0||!g.en||!c.on(true))return;
+  for(let i=0;i<NCH;i++){const n=ready(g.ch[i]);if(n){exec(i,n,at);return}}};
+ // unit overhead measured on an LPC1768 board (25 Dec 2026 E1-E11 and 27 Dec 2026 N600-N611, with the CPU polling the controller): 4 cycles for a single transfer, 1 per 4 transfers for a burst; a burst of more than 16 transfers is moved in units of 16
+const exec=(i,n,at)=>{n=Math.min(n,16);const t0=at!==undefined&&at<=T.cy?at:T.cy;const h=g.ch[i],s=sw(h),d=dw(h),sp=spOf(h),dp=dpOf(h);g.busy=i;h.act=true;h.units++;let cy=n==1?4:n>>2;
   h.lastReq=sp>=0||dp>=0?'line '+(sp>=0?sp:dp):'memory';
   g.inExec=true;try{for(let k=0;k<n;k++){
-   const v=T.mrd(h.src,s);cy+=cost(h.src);if(T.merr){fail(i,'read from '+hx(h.src));g.busy=-1;h.act=false;return}
+   T.dmaAcc=true;const v=T.mrd(h.src,s);T.dmaAcc=false;cy+=cost(h.src);if(T.merr){fail(i,'read from '+hx(h.src));g.busy=-1;h.act=false;return}
    for(let b=0;b<s;b++)h.fifo.push((v>>>(8*b))&255);
    if((h.ctl>>26)&1)h.src=(h.src+s)>>>0;
    if(!pctl(h))h.rem--;h.beats++;h.total++;
    while(h.fifo.length>=d){let w=0;for(let b=0;b<d;b++)w|=h.fifo[b]<<(8*b);h.fifo.splice(0,d);
-    T.mwr(h.dst,d,w>>>0);cy+=cost(h.dst);if(T.merr){fail(i,'write to '+hx(h.dst));g.busy=-1;h.act=false;return}
+    T.dmaAcc=true;T.mwr(h.dst,d,w>>>0);T.dmaAcc=false;cy+=cost(h.dst);if(T.merr){fail(i,'write to '+hx(h.dst));g.busy=-1;h.act=false;return}
     if((h.ctl>>27)&1)h.dst=(h.dst+d)>>>0}}}finally{g.inExec=false}
   if(!pctl(h))h.ctl=((h.ctl&~0xFFF)|(h.rem&0xFFF))>>>0;
   // serving a request: the software request is used up, a hardware source is told (a timer match is a pulse that stays until acknowledged)
   for(const p of [sp,dp]){if(p<0)continue;const sr=L(p);g.softB&=~(1<<p);g.softS&=~(1<<p);if(sr&&sr.ack)sr.ack(n>1?'b':'s',n)}
-  const gen=h.gen;T.sched(T.cy+cy,()=>done(i,gen))};
- const done=(i,gen)=>{const h=g.ch[i];if(g.busy===i)g.busy=-1;h.act=false;if(h.gen!==gen){run();return}
+  const gen=h.gen,end=t0+cy;T.sched(Math.max(end,T.cy),()=>done(i,gen,end))};
+ const done=(i,gen,end)=>{const h=g.ch[i];if(g.busy===i)g.busy=-1;h.act=false;if(h.gen!==gen){run();return}
   if(!pctl(h)&&h.rem<=0)finishItem(i);
-  T.level();run()};
+  T.level();run(end)};
  // transfer size reached 0: terminal count interrupt (when Control.I), then the next list item or the end of the channel
  const finishItem=i=>{const h=g.ch[i];
   if(h.fifo.length){diag('dmaleft'+i,'DMA channel '+i+': '+h.fifo.length+' byte(s) are left over because TransferSize x SWidth is not a multiple of DWidth: they cannot form a destination transfer and are dropped.');h.fifo.length=0}
@@ -115,24 +117,31 @@ function GpdmaLpc17(T,c){
  let irqNote=false;
  const wide=(a,n,what)=>'Bus fault: '+(n*8)+' bit '+what+' of the GPDMA register at '+hx(a)+'. The GPDMA registers only accept 32 bit (word) accesses (UM10360 31.4.1.1: 8 and 16 bit accesses "will result in an exception"). Use a uint32_t access.';
  return{name:'gpdma',regions:[[c.base,c.base+0x1000]],
-  rd(a,n){if(n!=4&&n!=null){if(g.inExec){T.merr=true;return 0}T.fault(wide(a,n,'read'));return 0}if(!c.on())return 0;const o=a-c.base;
+  rd(a,n){if(g.inExec&&T.dmaAcc){T.merr=true;return 0}   // a DMA channel reading the DMA controller's own registers gets an error response (board D46)
+   if(n!=4&&n!=null){if(g.inExec){T.merr=true;return 0}T.fault(wide(a,n,'read'));return 0}if(!c.on())return 0;const o=a-c.base;
    switch(o){case 0x000:return(intTC()|intErr())>>>0;case 0x004:return intTC();case 0x00C:return intErr();case 0x014:return g.rawTC;case 0x018:return g.rawErr;case 0x01C:return enabled();
-    case 0x020:return g.softB;case 0x024:return g.softS;case 0x028:return g.softLB;case 0x02C:return g.softLS;
-    case 0x030:return(g.en?1:0)|(g.m1?2:0);case 0x034:return g.sync}
+    case 0x020:{let v=g.softB;if(g.en)for(let l=0;l<16;l++){const x=L(l);try{if(x&&x.b())v|=1<<l}catch(e){}}return v}   // (only while DMACConfig.E = 1: board D8 reads 0 right after power-up)   // reading shows the hardware burst requests too (board D75: 0x1D01)
+    case 0x024:{let v=g.softS;if(g.en)for(let l=0;l<16;l++){const x=L(l);try{if(x&&x.s())v|=1<<l}catch(e){}}return v}case 0x028:return g.softLB;case 0x02C:return g.softLS;
+    case 0x030:return(g.en?1:0)|(g.m1?2:0)|(g.cfgb2?4:0);case 0x034:return g.sync}
    if(o>=0x100&&o<0x100+0x20*NCH){const i=(o-0x100)>>5,h=g.ch[i];
-    switch(o&0x1F){case 0:return h.src>>>0;case 4:return h.dst>>>0;case 8:return h.lli>>>0;case 0xC:return h.ctl>>>0;
-     case 0x10:return((h.cfg&0x5FFFE)|(h.en?1:0)|((h.act||(h.en&&h.fifo.length))?0x20000:0))>>>0}}
+    const fin=!h.en&&h.total>0&&h.rem<=0&&!pctl(h);
+    switch(o&0x1F){case 0:{const si=(h.ctl>>26)&1;
+      // memory to peripheral: the channel reads up to 16 bytes (its FIFO) ahead of what the peripheral has taken, and SrcAddr shows it (board 26 Dec 2026, M82-M88:
+      // 16 bytes in the UART, SrcAddr +32; 20 asked: +19, the last byte fetched)
+      if(h.en&&si&&((h.cfg>>11)&7)==1&&h.rem>0){const pre=Math.min((16/sw(h))|0,h.rem);return(h.src+pre*sw(h)-(pre>=h.rem?sw(h):0))>>>0}
+      return(fin&&si?h.src-sw(h):h.src)>>>0}case 4:return(fin&&((h.ctl>>27)&1)?h.dst-dw(h):h.dst)>>>0;case 8:return h.lli>>>0;case 0xC:return((h.ctl&~0xFFF)|(h.rem&0xFFF))>>>0;
+     case 0x10:return((h.cfg&0x5FFFE)|(h.en?1:0)|((h.en&&h.fifo.length)?0x20000:0))>>>0}}
    return 0},
   wr(a,n,v){if(n!=4&&n!=null){if(g.inExec){T.merr=true;return}T.fault(wide(a,n,'write'));return}if(!c.on())return;const o=a-c.base;v>>>=0;
    switch(o){
     case 0x008:g.rawTC&=~v;T.level();return;case 0x010:g.rawErr&=~v;T.level();return;
     case 0x020:g.softB|=v&0xFFFF;kick();return;case 0x024:g.softS|=v&0xFFFF;kick();return;case 0x028:g.softLB|=v&0xFFFF;return;case 0x02C:g.softLS|=v&0xFFFF;return;
-    case 0x030:{const was=g.en;g.en=!!(v&1);g.m1=!!(v&2);if(g.en&&!was)kick();return}
+    case 0x030:{const was=g.en;g.en=!!(v&1);g.m1=!!(v&2);g.cfgb2=!!(v&4);if(g.en&&!was)kick();return}
     case 0x034:g.sync=v&0xFFFF;return}
    if(o>=0x100&&o<0x100+0x20*NCH){const i=(o-0x100)>>5,h=g.ch[i],r=o&0x1F;
     if(r<=0xC&&h.en&&r!=0xC)diag('dmawrite'+i,'DMA channel '+i+': a channel register was written while the channel is enabled: the new value is used by the next list item or the next enable, not by the running transfer. Disable the channel first.');
     if(r<=0xC)h.stale=false;
-    switch(r){case 0:h.src=v;break;case 4:h.dst=v;break;case 8:h.lli=v;break;case 0xC:h.ctl=v;break;
+    switch(r){case 0:h.src=v;h.total=0;break;case 4:h.dst=v;h.total=0;break;case 8:h.lli=(v&~2)>>>0;break;case 0xC:h.ctl=v;break;
      case 0x10:{const was=h.en;h.cfg=(v&0x5FFFF)>>>0;h.halt=!!((v>>18)&1);h.lock=!!((v>>16)&1);
       if((v&1)&&!was)enable(i);else if(!(v&1)&&was)disable(i);else if(h.en)kick();break}}
     T.level()}},

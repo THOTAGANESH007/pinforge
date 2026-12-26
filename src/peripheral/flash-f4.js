@@ -13,7 +13,10 @@
    - CRC (0x40023000, RCC_AHB1ENR bit 12): CRC-32, polynomial 0x04C11DB7, initial value 0xFFFFFFFF, 32-bit words, no reflection; IDR; CR.RESET. */
 function FlashF4(T,c){
  const K1=0x45670123,K2=0xCDEF89AB,F={};
- const fresh=()=>Object.assign(F,{acr:0,lock:1,kstep:0,klock:0,olock:1,ostep:0,cr:0,sr:0,busyTo:0,optcr:0x0FFFAAED});
+ const fresh=()=>{if(T.ifl)T.ifl.reset();return Object.assign(F,{acr:0,lock:1,kstep:0,klock:0,olock:1,ostep:0,cr:0,sr:0,busyTo:0,optcr:0x0FFFAAED})};
+ // flash timing (RM0383 3.4 and the ART accelerator): 128-bit reads taking LATENCY + 1 clocks; the instruction cache (ICEN) keeps 64 lines, the
+ // data cache (DCEN) 8, the prefetch (PRFTEN) reads the next line ahead; all three are off after reset. From the manual, not yet checked on a board.
+ T.flashTiming({line:16,bufs:()=>(F.acr&0x200?64:2)+(F.acr&0x400?8:0),ahead:2,waits:()=>(F.acr&15)+1,prefetch:()=>!!(F.acr&0x100)});
  fresh();
  const diag=(k,m,n)=>{if(T.diag)T.diag(k,m,n)};
  const need=()=>{const f=T.sysclk();return f>90e6?3:f>64e6?2:f>30e6?1:0};

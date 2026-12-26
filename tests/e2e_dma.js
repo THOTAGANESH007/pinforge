@@ -50,7 +50,8 @@ const sample=(T,tEnd)=>{for(let i=0;i<400000&&T.ev('simT')<tEnd&&!T.ev('M.halted
  t=tab();
  ck('DMA tab: the pattern channel waits for the Timer0 match request, shows the GPIO address (not the request line) as its destination, and a list item that points at itself',/waiting for Timer0 match MR0/.test(t)&&/0x2009C054 FIO \(GPIO\)  \[Timer0 match MR0 request\]/.test(t)&&/next list item 0x1000/.test(t),t.slice(0,600));
  ck('gpio example: no page warnings',!/⚠/.test(con()),con());
- ck('gpio example: the CPU only sleeps (WFI): switching DMAREQSEL back to the UART stops the pattern (the timer no longer paces it)',(()=>{T.ev('M.wr(0x400FC1C4,4,0)');const a=T.ev('M.rd(0x2009C054,4)&0x3FF');sample(T,T.ev('simT')+0.3);return T.ev('M.rd(0x2009C054,4)&0x3FF')===a})());
+ // switching DMAREQSEL back to the UART: UART0 TX asks all the time (its FIFO has room; an LPC1768 board makes this request even without FCR bit 3: D58, D75), so the timer no longer sets the pace
+ ck('gpio example: switching DMAREQSEL back to the UART: UART0 TX asks all the time, so the pattern runs as fast as the DMA can go (many steps in 1 ms instead of one per 60 ms)',(()=>{T.ev('M.wr(0x400FC1C4,4,0)');const u0=T.ev('M.dma.ch[0].units');sample(T,T.ev('simT')+0.001);return T.ev('M.dma.ch[0].units')-u0>50})());
  // ---- DAC sine on the scope, read back by the ADC
  start('lpc_dma_dac');sample(T,0.12);c=con();
  const mm=/ADC min (\d+) max (\d+)/.exec(c);

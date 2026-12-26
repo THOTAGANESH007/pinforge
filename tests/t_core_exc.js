@@ -63,7 +63,7 @@ function boot(name){const h={diag:[],pin:{}};
 // ---------------- t_sysrst / t_lockup: SYSRESETREQ and lockup
 {const h=boot('t_sysrst'),r=h.r,M=h.M;let kinds=[];const r0=M.reset;M.reset=function(k){kinds.push(k);return r0.call(M,k)};h.run(2e6,()=>r(15)==0xC0DE);
  ok('NVIC_SystemReset (AIRCR.SYSRESETREQ): the chip restarts (boot count 2)',r(0)==2&&kinds.includes('sys'),r(0)+' '+kinds);
- ok('  RSID gains no bit for it (UM10360 has none for SYSRESETREQ); RAM kept; VTOR and SHCSR back to 0',r(1)==0&&r(2)==1&&r(3)==0&&r(4)==0,[1,2,3,4].map(i=>hex(r(i))).join());}
+ ok('  RSID gains bit 4 (SYSRESET: an LPC1768 board reads 16 here, B33; UM10360 rev 2 does not list it); RAM kept; VTOR and SHCSR back to 0',r(1)==0x10&&r(2)==1&&r(3)==0&&r(4)==0,[1,2,3,4].map(i=>hex(r(i))).join());}
 {const h=boot('t_lockup'),r=h.r,M=h.M;let kinds=[];const r0=M.reset;M.reset=function(k){kinds.push(k);return r0.call(M,k)};
  h.run(4e6,()=>M.locked);ok('a fault inside HardFault_Handler locks the core up (it stops executing)',M.locked&&r(5)==1&&h.diag.some(d=>/locked up/.test(d)),M.locked+' '+r(5));
  const pc=M.r[15]>>>0,cy=M.cy;h.run(1e4);ok('  locked: the PC reads 0xFFFFFFFE and nothing runs, but time and the peripherals go on',pc==0xFFFFFFFE&&M.cy>cy&&M.locked,hex(pc));

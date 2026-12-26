@@ -9,10 +9,13 @@
    Pins (PINSEL function 3): SCK P0.15, SSEL P0.16, MISO P0.17, MOSI P0.18; SSP0 uses the same pins with function 2, so only one of them works at a time.
    The bus: host.spiXfer(2, ...), the same as SSP0 / SSP1 (k = 0, 1); the legacy SPI is "SPI port 2" there. It does not drive SSEL (an input).
    Not modelled: slave mode (it needs an SPI master part on the bus; reported), the test registers SPTCR / SPTSR.
-   NOT YET CHECKED ON A REAL BOARD: when exactly SPIF sets relative to the last SCK edge, what S0SPDR reads before the first transfer, the ROVR rule
-   in master mode (the manual describes ROVR for the slave), and what an odd or too small S0SPCCR does ("unpredictable": the model warns and runs). */
+   Checked on an LPC1768 board (25 Dec 2026, J lines): SPIF about 7 PCLK + 8 bits after the write (with register reads 5 PCLK slower, as for the SSP); a write to S0SPDR
+   while SPIF from the last transfer is still set is a write collision (WCOL), not a read overrun. Not settled: MODF (P0.16 pulled down as SSEL gave no mode fault on that
+   board), and what an odd or too small S0SPCCR does ("unpredictable": the model warns and runs). */
 function SpiLpc17(T,c){
  const s={cr:0,sr:0,dr:0,ccr:0,int:0,busy:false,gen:0,srRead:false,modfRead:false};
+ // APB timing measured on an LPC1768 board (25 Dec 2026, J11, as for the SSP: Z1-Z7): a CPU read of an SPI register takes RDC PCLK cycles more, a transfer starts SYNC PCLK cycles after the S0SPDR write
+ const SYNC=7;   // (the slower register reads: the chip's APB timing, T.busRd in lpc1768.js)
  const K=2,pinOk=(p,i)=>T.pinFn(p,i)===3;
  const bits=()=>(s.cr&4)?(((s.cr>>8)&15)||16):8;
  const rev=(v,n)=>{let o=0;for(let i=0;i<n;i++)o|=((v>>i)&1)<<(n-1-i);return o};
@@ -33,7 +36,7 @@ function SpiLpc17(T,c){
   let r;if(pinOk(0,15)&&pinOk(0,18)&&T.host.spiXfer)r=T.host.spiXfer(K,{cy:T.cy,cpol,cpha,frf:0,bits:n,bc,out,cont:false});
   let inw=r===undefined||r===null?(pinOk(0,17)&&T.host.readPin&&T.pinIn(0,17)?mask:0):r&mask;if(lsb)inw=rev(inw,n);
   s.busy=true;const g=++s.gen;
-  T.sched(T.cy+n*bc,()=>{if(s.gen!==g)return;s.busy=false;if(s.sr&0x80)s.sr|=0x20;s.dr=inw;flag(0x80)})};
+  T.sched(T.cy+SYNC*c.div()+n*bc,()=>{if(s.gen!==g)return;s.busy=false;if(s.sr&0x80)s.sr|=0x20;s.dr=inw;flag(0x80)})};
  return{name:'spi',regions:[[c.base,c.base+0x1000]],
   rd(a){if(!c.on())return 0;const o=a-c.base;
    switch(o){
@@ -46,7 +49,7 @@ function SpiLpc17(T,c){
    switch(o){
     case 0x00:{s.cr=v&0xFFC;if(s.modfRead){s.sr&=~0x10;s.modfRead=false}setDirs();modfCheck();break}
     case 0x08:{const sr0=s.srRead;if(sr0){s.sr&=~0xC0;s.srRead=false}
-     if(s.busy){s.sr|=0x40;T.diag('spiwcol','SPI write collision (WCOL): S0SPDR was written while a transfer was still running, the new data is ignored. Wait for S0SPSR.SPIF (bit 7) before the next write.');break}
+     if(s.busy||(s.sr&0x80)){s.sr|=0x40;T.diag('spiwcol','SPI write collision (WCOL): S0SPDR was written while a transfer was still running, or before SPIF from the last one was cleared (read S0SPSR, then S0SPDR): the new data is ignored. Wait for S0SPSR.SPIF (bit 7), read S0SPDR, then write the next byte.');break}
      start(v&0xFFFF);break}
     case 0x0C:s.ccr=v&255;break;
     case 0x1C:if(v&1)s.int=0;break}

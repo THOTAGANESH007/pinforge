@@ -1,0 +1,129 @@
+
+PINFORGE-LPC1768-VALIDATION 3
+4 MHz (internal RC):
+N100 two SysTick reads alone = 1
+N101 256 16-bit ALU inó
+PINFORGE-LPC1768-VALIDATION 3
+4 MHz (internal RC):
+N100 two SysTick reads alone = 1
+N101 256 16-bit ALU instructions = 258
+N102 128 32-bit ALU instructions = 131
+N103 a 2-instruction loop, 100 times = 301
+N104 64 word loads from flash, in order = 130
+N105 32 loads from flash 16 bytes apart = 65
+N106 32 taken branches to the next 16-byte line = 66
+N110 two SysTick reads alone = 1
+N111 256 16-bit ALU instructions = 258
+N112 128 32-bit ALU instructions = 131
+N113 a 2-instruction loop, 100 times = 301
+N114 64 word loads from flash, in order = 145
+N115 32 loads from flash 16 bytes apart = 99
+N116 32 taken branches to the next 16-byte line = 66
+N120 two SysTick reads alone = 1
+N121 256 16-bit ALU instructions = 258
+N122 128 32-bit ALU instructions = 131
+N123 a 2-instruction loop, 100 times = 301
+N124 64 word loads from flash, in order = 160
+N125 32 loads from flash 16 bytes apart = 140
+N126 32 taken branches to the next 16-byte line = 94
+N130 two SysTick reads alone = 1
+N131 256 16-bit ALU instructions = 258
+N132 128 32-bit ALU instructions = 131
+N133 a 2-instruction loop, 100 times = 301
+N134 64 word loads from flash, in order = 189
+N135 32 loads from flash 16 bytes apart = 178
+N136 32 taken branches to the next 16-byte line = 124
+N140 two SysTick reads alone = 1
+N141 256 16-bit ALU instructions = 258
+N142 128 32-bit ALU instructions = 160
+N143 a 2-instruction loop, 100 times = 301
+N144 64 word loads from flash, in order = 219
+N145 32 loads from flash 16 bytes apart = 216
+N146 32 taken branches to the next 16-byte line = 154
+N150 two SysTick reads alone = 1
+N151 256 16-bit ALU instructions = 258
+N152 128 32-bit ALU instructions = 189
+N153 a 2-instruction loop, 100 times = 301
+N154 64 word loads from flash, in order = 249
+N155 32 loads from flash 16 bytes apart = 254
+N156 32 taken branches to the next 16-byte line = 184
+N200 two SysTick reads alone = 1
+N201 256 16-bit ALU instructions = 258
+N202 128 32-bit ALU instructions = 131
+N203 a 2-instruction loop, 100 times = 301
+N300 two SysTick reads alone = 1
+N301 16 loads from SRAM = 19
+N302 16 stores to SRAM = 19
+N303 8 load + store pairs, SRAM = 26
+N304 16 dependent loads (pointer chase) = 34
+N305 4 LDM of 4 words = 22
+N306 4 STM of 4 words = 22
+N307 16 loads from AHB SRAM 0x2007C000 = 19
+N308 16 loads of FIO0PIN = 19
+N309 16 loads of Timer0 TC (PCLK = CCLK/4) = 387
+N310 two SysTick reads alone = 1
+N311 16 loads from SRAM = 19
+N312 16 stores to SRAM = 19
+N313 8 load + store pairs, SRAM = 26
+N314 16 dependent loads (pointer chase) = 34
+N315 4 LDM of 4 words = 22
+N316 4 STM of 4 words = 22
+N317 16 loads from AHB SRAM 0x2007C000 = 19
+N318 16 loads of FIO0PIN = 19
+N319 16 loads of Timer0 TC (PCLK = CCLK/4) = 388
+N400 interrupt latency, FLASHTIM 0 [cycles] = 16
+N401 interrupt latency, FLASHTIM 3 [cycles] = 23
+N402 interrupt latency, FLASHTIM 5 [cycles] = 31
+N600 GPDMA 64 words SRAM to SRAM, single transfers: cycles to the TC flag = 397
+N601   the same, bursts of 4 = 159
+N701 PLL0 M = 50 start: PLOCK first reads 1 [cycles after enable] = 212
+N711   PLOCK reads 0 again [cycles, 0 = never in 3000] = 0
+N702 PLL0 M = 50 start: PLOCK first reads 1 [cycles after enable] = 248
+N712   PLOCK reads 0 again [cycles, 0 = never in 3000] = 0
+N703 PLL0 M = 50 start: PLOCK first reads 1 [cycles after enable] = 248
+N713   PLOCK reads 0 again [cycles, 0 = never in 3000] = 0
+N704 PLL0 M = 50 start: PLOCK first reads 1 [cycles after enable] = 208
+N714   PLOCK reads 0 again [cycles, 0 = never in 3000] = 0
+switching to 100 MHz
+
+100 MHz:
+N800 PLL0STAT after the switch (0x07000031 = M 50, N 1, enabled, connected, locked) = 0x07000031
+N801 CCLKCFG = 0x00000003
+N802 FLASHCFG = 0x0000403A
+N160 two SysTick reads alone = 1
+N161 256 16-bit ALU instructions = 258
+N162 128 32-bit ALU instructions = 160
+N163 a 2-instruction loop, 100 times = 301
+N164 64 word loads from flash, in order = 219
+N165 32 loads from flash 16 bytes apart = 216
+N166 32 taken branches to the next 16-byte line = 154
+N170 two SysTick reads alone = 1
+N171 256 16-bit ALU instructions = 258
+N172 128 32-bit ALU instructions = 189
+N173 a 2-instruction loop, 100 times = 301
+N174 64 word loads from flash, in order = 249
+N175 32 loads from flash 16 bytes apart = 254
+N176 32 taken branches to the next 16-byte line = 184
+N210 two SysTick reads alone = 1
+N211 256 16-bit ALU instructions = 258
+N212 128 32-bit ALU instructions = 131
+N213 a 2-instruction loop, 100 times = 301
+N320 two SysTick reads alone = 1
+N321 16 loads from SRAM = 19
+N322 16 stores to SRAM = 19
+N323 8 load + store pairs, SRAM = 26
+N324 16 dependent loads (pointer chase) = 34
+N325 4 LDM of 4 words = 22
+N326 4 STM of 4 words = 22
+N327 16 loads from AHB SRAM 0x2007C000 = 19
+N328 16 loads of FIO0PIN = 19
+N329 16 loads of Timer0 TC (PCLK = CCLK/4) = 387
+N410 100 MHz: interrupt latency, FLASHTIM 4 [cycles] = 27
+N411 100 MHz: interrupt latency, FLASHTIM 5 [cycles] = 31
+N501 16 loads of Timer0 TC, PCLK = CCLK = 163
+N502 the same, PCLK = CCLK/2 = 227
+N503 the same, PCLK = CCLK/4 = 387
+N504 the same, PCLK = CCLK/8 = 647
+N610 GPDMA 64 words SRAM to SRAM, single transfers: cycles to the TC flag = 399
+N611   the same, bursts of 4 = 161
+END

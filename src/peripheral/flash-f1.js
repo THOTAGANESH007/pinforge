@@ -12,7 +12,11 @@
    - Option bytes (OPTPG / OPTER) are read-only here: reported. OBR / WRPR read the factory values (no read protection, no write protection). */
 function FlashF1(T,c){
  const PG=c.page||1024,K1=0x45670123,K2=0xCDEF89AB;
- const F={};const fresh=()=>Object.assign(F,{acr:0x30,lock:1,kstep:0,klock:0,optwre:0,ostep:0,cr:0,sr:0,ar:0,busyTo:0});
+ const F={};const fresh=()=>{if(T.ifl)T.ifl.reset();return Object.assign(F,{acr:0x30,lock:1,kstep:0,klock:0,optwre:0,ostep:0,cr:0,sr:0,ar:0,busyTo:0})};
+ // flash timing (RM0008 "Reading the Flash memory"): 64-bit reads taking LATENCY + 1 clocks; with the prefetch buffer on (PRFTBE, on after reset)
+ // two 64-bit blocks are kept and the next block is read while the current one runs; no cache, so a jump to another block waits. From the manual,
+ // not yet checked on a board.
+ T.flashTiming({line:8,bufs:()=>F.acr&0x10?2:1,ahead:2,waits:()=>(F.acr&7)+1,prefetch:()=>!!(F.acr&0x10)});
  fresh();
  const diag=(k,m,n)=>{if(T.diag)T.diag(k,m,n)};
  const need=()=>{const f=T.sysclkHz();return f>48e6?2:f>24e6?1:0};

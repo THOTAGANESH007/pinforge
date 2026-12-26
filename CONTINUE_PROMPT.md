@@ -249,3 +249,46 @@ Order the user asked for: 1) diagrams, 2) Practice tab + 20 problems on any boar
   7-7, 8-7, 9-8, 10-9, 11-8, 12-7, 13-7, 14-6), the Electronics course (24 lessons), coming-soon parts, contests / ratings.
 - Open questions for the user: author shown as "Asha R." ok? shared projects live at once (team can hide) or review first? 100
   projects a student? generic parts link a typical datasheet or a guide? team names on About?
+
+## LPC1768 board run (25-26 Dec 2026; the user now has an LPC1768 board and a NUCLEO-F411RE, the Nucleo not set up for programming yet)
+- The user ran tests/hw-validation/hw_validate.bin on their LPC1768 board: tests/hw-validation/board10.txt (whole run up to END). About 340 of
+  420 lines matched; after the corrections below 39 differ, and BOARD_CHECKLIST.md says which are this board (RTC crystal not running, LEDs /
+  buttons on P2.x and P1.28, one garbled line), which vary on the chip (PLOCK dip), and which are still open.
+- Corrections (board is right): SSP (ssp-lpc17.js: SYNC 7 PCLK before a frame can start, start on a half-bit tick of a bit clock running from
+  SSE = 1, CPU register reads 5 PCLK slower (T.adv, CPU accesses only: T.inExec && !T.dmaAcc), SSEL high half a bit between CPHA = 0 words,
+  empty RX read returns the ring slot, MS writable while enabled + warning); SPI0 (same bus timing, write while SPIF set = WCOL); watchdog
+  (6-count start after a feed, a feed before WDEN counts, interrupt-mode time-out clears WDEN and stops it, the watchdog's own reset clears
+  WDTOF); PLL0 lock 45 us and PLOCK reads 0 from 21 to 34 us after lock (sc.dip, PLL stays locked); GPDMA (units chain at exact times, single
+  4 + bus, burst 2 + n/8 + bus, bursts split in 16s; LLI bit 1 reads 0; TransferSize reads the live counter, 0 before start; DMACConfig 3 bits;
+  finished channel shows the last address; DMA reading the GPDMA's own registers is an error; Active only while the FIFO holds data;
+  DMACSoftBReq / SoftSReq show hardware requests while DMACConfig.E = 1); UART (TX FIFO 16 bytes even with FCR bit 0 = 0; DMA requests
+  without FCR bit 3; FIFOLVL shows 16; MCR bits 3:2 read 0); core ID_MMFR0 / ID_MMFR2 / ID_ISAR4 per chip (cfg.ids); RSID bit 4 after
+  SYSRESETREQ; IRCTRIM 0x97. Lessons 12-1, 12-2 (UART DMA without bit 3), 13-3, 13-4 (WDTOF, WDEN, RSID bit 4) and the 13-7 check hint updated.
+- Still open: D57 / D60, F1, J16, timing lines E14 / E15 / E17 / D52 / J3 / F4 / F5. A second board run after these changes would confirm.
+
+## LPC1768 board, second round (26 Dec 2026)
+- tests/hw-validation/hw_validate2.c (lines M; `node tests/hw-validation/run-sim.js hw_validate2.c` writes hw_validate2.bin/.hex and expected_sim2.txt;
+  compare with `compare.js board2_1.txt expected_sim2.txt`). Board outputs: board11.txt (first firmware, second run), board2_1.txt (part 2).
+- Model changes: APB read latency for every LPC1768 peripheral (T.busRd in lpc1768.js, called from T.prd in the core for CPU reads only;
+  extra cycles by PCLK divider {1:8, 2:12, 4:22, 8:42}, advanced in 4-cycle steps so timers / PWM stay exact); SSP and SPI0 keep only their
+  write SYNC; UART idle transmitter starts on the next bit-clock edge (u.bt0 = last divisor write); UART TX DMA request: DMA mode = FIFO not
+  full, otherwise FIFO empty; GPDMA SrcAddr shows the 16-byte prefetch for memory to peripheral; watchdog 6-count delay only on the first feed
+  after a reset or a WDCLK change; DACCNTVAL write restarts the counter and clears INT_DMA_REQ; PLL dip shown on every lock (the chip: 5 of 10).
+- Lessons updated for the new timings: lpc1768 5-2, 10-3, 10-7, 10-8, 11-3, 11-7, 12-1, 12-2, 12-5, 13-1; e2e_problems 6-9 fault is now "no wait".
+- Open: UART THRE delay after a write (0.7-1.3 bit on the board, phase in the model), DAC first-request timing, PLL dip randomness, F4/F5.
+
+## LPC1768 board, rounds 3 and 4: core timing and flash (27 Dec 2026)
+- tests/hw-validation/hw_validate3.c (lines N100-N802: flash wait states at FLASHTIM 0-5, 4 and 100 MHz, RAM code, load / store pipelining,
+  interrupt latency, APB at 100 MHz, GPDMA, PLL M = 50) and hw_validate4.c (N901-N952: calls, branches, divide, plain C). Board runs:
+  board3_1.txt, board3_2.txt (same firmware twice), board4_1.txt. tests/t_timing.js runs both binaries and checks them against the board.
+- Model changes (details in tests/hw-validation/BOARD_CHECKLIST.md, "What changed in the model from parts 3 and 4"): core instruction timing
+  (taken branch 2, CBZ 3, BL 2, POP {PC} 1 + N + 3, load / store pipelining with the board's rules, loads read in their last cycle, MLA 2,
+  UDIV 4 + quotient bits / 4, RAM-code contention) for all three boards; T.flashTiming in the core (LPC1768 measured; STM32F103 and STM32F411
+  from their reference manuals, NOT yet checked on boards); GPDMA burst overhead; APB PCLK/8. M.legacyTiming switches the old timing back on
+  (only t_equiv uses it, against the frozen reference core).
+- The part 2 firmware left WDTOF set, which blocks ISP entry (Flash Magic "Failed to autobaud") until a power cycle with ISP held: tests 1 and 2
+  now clear it after END; lesson lpc1768-13-4 explains it.
+- Lessons whose printed numbers changed: lpc1768 5-2, 10-3, 10-8, 11-3 (incl. Try-it numbers: mode 3 662 us, 2 MHz 114 / 57 us), 11-7, 12-1,
+  12-2, 12-5; embedded-c 3-3 (277 ms), 6-1 (loop now does 0-3 rounds of other work so the tick cannot fall into step with it; lost 44);
+  stm32-blue-pill 0-6 (12 cycles a round, 300 ms period), 3-4 (the simulator now slows the CPU for wait states), 3-6 (bar reads 8), 12-3.
+- Next (the user's order): sensors validated against proven open-source libraries (tests only), then the NUCLEO-F411RE and Blue Pill board runs.

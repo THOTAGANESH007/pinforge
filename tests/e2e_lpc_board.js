@@ -81,7 +81,7 @@ const con=T=>T.ev('$("con").textContent');
  ck('lpc_rtc: a power-on finds the RTC not valid (RTC_OSCF) and sets the time',/RTC time set/.test(con(T))&&!/⚠/.test(con(T)),con(T).slice(0,120));
  upto(T,1.1);ck('  one line per second: Thu 2026-12-31 23:59:51 after the first second',/Thu 2026-12-31 23:59:51\n/.test(con(T))&&!/23:59:52/.test(con(T)),con(T).slice(-80));
  upto(T,10.2);const rl=con(T).split('\n').filter(l=>/^\w{3} \d{4}-/.test(l));
- ck('  ten lines later: Fri 2027-01-01 00:00:00, then the midnight alarm',/Fri 2027-01-01 00:00:00\n\*\*\* ALARM: midnight/.test(con(T))&&rl.length==10,rl.length+' '+con(T).slice(-120));
+ ck('  ten lines later: Fri 2027-01-01 00:00:00 and the midnight alarm (either first: the alarm interrupt and the main loop race)',/Fri 2027-01-01 00:00:00\n\*\*\* ALARM: midnight|\*\*\* ALARM: midnight[^\n]*\nFri 2027-01-01 00:00:00/.test(con(T))&&rl.length==10,rl.length+' '+con(T).slice(-120));
  const led1=T.ev('S["P2.0"].o');upto(T,11.2);ck('  the LED on P2.0 toggles every second',T.ev('S["P2.0"].o')!==led1);
  T.ev('stopSim()');
  // ---- watchdog: feeding keeps it alive; the button makes the program hang and the watchdog resets the chip

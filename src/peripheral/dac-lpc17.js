@@ -33,7 +33,7 @@ function DacLpc17(T,c){
    if(o==0){const w=v&0x1FFC0;d.req=false;
     if(T.pinMode(0,26)!==2)T.diag('dacpull','P0.26 is the DAC output but its pull resistor (about 50 kOhm) is enabled: it loads the output a little. The manual\'s advice: PINMODE bits 10 (neither pull-up nor pull-down).',true);   // a note: NXP\'s examples leave it on
     const o=d.out;if((d.ctrl&6)==6)d.pre=w;else{d.out=w;d.pre=w}changed(o);T.level()}
-   else if(o==4){const was=d.ctrl;d.ctrl=v&0xE;if((d.ctrl&4)&&!(was&4)){d.val=d.cnt;d.acc=0}T.level()}
-   else if(o==8){d.cnt=v&0xFFFF}},
+   else if(o==4){const was=d.ctrl;d.ctrl=v&0xE;if((d.ctrl&4)&&!(was&4)){d.val=d.cnt;d.acc=0;d.req=false}T.level()}
+   else if(o==8){d.cnt=v&0xFFFF;d.val=d.cnt;d.acc=0;d.req=false;T.level()}},   // a DACCNTVAL write restarts the count and clears INT_DMA_REQ (LPC1768 board, 26 Dec 2026: M97 = one full period)
   reset(){Object.assign(d,{ctrl:0,cnt:0,val:0,pre:0,out:0,req:false,acc:0})},
   tick(cy){if(!(d.ctrl&4)||!d.cnt)return;d.acc+=cy;const dv=c.div();while(d.acc>=dv){d.acc-=dv;if(--d.val<=0){d.val=d.cnt;timeout()}}}}}

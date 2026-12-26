@@ -16,8 +16,8 @@ const until=n=>{for(let i=0;i<3e6&&!M.halted&&(M.rd(PH,4)>>>0)!==n;i++)M.step();
 const cont=n=>M.wr(GO,4,n);
 const lv=k=>{const l=pw.filter(e=>e.pin==k);return l.length?l[l.length-1].v:undefined};
 ok('phase 1 reached',until(1),M.rd(PH,4));
-ok('reset values: CANSLEEPCLR 0, CANWAKEFLAGS 0, IRCTRIM 0xA0 (assumed), USBIntSt 0x80000000, CLKOUTCFG 0, I2CPADCFG 0',
- r(1)==0&&r(2)==0&&r(3)==0xA0&&r(4)==0x80000000&&r(5)==0&&r(6)==0,[1,2,3,4,5,6].map(i=>hex(r(i))).join());
+ok('reset values: CANSLEEPCLR 0, CANWAKEFLAGS 0, IRCTRIM 0x97 (one LPC1768 board, N2: each chip has its own factory trim), USBIntSt 0x80000000, CLKOUTCFG 0, I2CPADCFG 0',
+ r(1)==0&&r(2)==0&&r(3)==0x97&&r(4)==0x80000000&&r(5)==0&&r(6)==0,[1,2,3,4,5,6].map(i=>hex(r(i))).join());
 ok('USBIntSt: only EN_USB_INTS (bit 31) is writable',r(7)==0&&r(8)==0x80000000,hex(r(7))+' '+hex(r(8)));
 ok('CANSLEEPCLR / CANWAKEFLAGS: writing 1 clears; nothing sets them without CAN',r(9)==0,hex(r(9)));
 ok('IRCTRIM stores the value and the write is reported (not in the manual)',r(10)==0x55&&dg.some(d=>/IRCTRIM \(0x400FC1A4\) was written/.test(d)),hex(r(10)));

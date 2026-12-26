@@ -1,0 +1,31 @@
+
+PINFORGE-LPC1768-VALIDATION 4
+N901 two SysTick reads alone = 1
+N902 16 BL + BX LR = 82
+N903 16 BL + PUSH {LR} / POP {PC} = 162
+N904 16 B to a 32-bit instruction mid-word (+ it + a NOP) = 82
+N905 16 B to a word-aligned 32-bit instruction (+ it) = 51
+N906 16 LDR then ADDS = 50
+N907 16 STR then ADDS = 43
+N908 16 LDRB in a row = 26
+N909 16 LDR [Rn, Rm] in a row = 26
+N910 16 STR [Rn, Rm] in a row = 42
+N911 16 LDR [Rn], #4 in a row = 34
+N912 8 UDIV 0xFFFFFFFF / 3 = 98
+N913 8 UDIV 7 / 3 = 42
+N914 8 skipped IT instructions (IT EQ; ADDEQ) = 18
+N915 8 CBZ taken (over a NOP) = 26
+N931 from flash, FLASHTIM 3: 16 BL + BX LR = 82
+N932 from flash, FLASHTIM 3: 16 BL + PUSH {LR} / POP {PC} = 162
+N941 C: empty for loop, 200 turns, volatile counter = 2411
+N942 C: copy 64 bytes flash -> RAM, byte by byte = 537
+N943 C: weighted sum of 64 words in RAM = 521
+N951 interrupt latency, handler in SRAM, FLASHTIM 0 [cycles] = 17
+N952 interrupt latency, handler in SRAM, FLASHTIM 5 [cycles] = 17
+switching to 100 MHz
+
+100 MHz:
+N946 C: empty for loop, 200 turns, volatile counter = 2411
+N947 C: copy 64 bytes flash -> RAM, byte by byte = 542
+N948 C: weighted sum of 64 words in RAM = 521
+END

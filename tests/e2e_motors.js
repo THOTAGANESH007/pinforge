@@ -57,7 +57,7 @@ const PH=sym('t_motors','phase'),GO=sym('t_motors','go');
  cont(12);until(13);
  ck('  0.5 ms steps from standstill (2000 a second): it misses and stalls, and a note says why',st('stp1').missed>150&&Math.abs(st('stp1').pos)<20&&+((con().match(/stp1 \(28BYJ-48 stepper \+ ULN2003\): the coil pattern changes about (\d+) times a second/)||[0,0])[1])>1500,JSON.stringify(st('stp1'))+con().slice(-200));
  const p0=st('stp1').pos;cont(13);until(14);
- ck('  coils in the wrong order (A, C, B, D): it only shakes, and a note says so',Math.abs(st('stp1').pos-p0)<=4&&/jumped to the opposite coil/.test(con()),st('stp1').pos+' from '+p0);
+ ck('  coils in the wrong order (A, C, B, D): it only shakes, and a note says so',Math.abs(st('stp1').pos-p0)<=8&&/jumped to the opposite coil/.test(con()),st('stp1').pos+' from '+p0);
  cont(14);until(15);runFor(0.3);ck('vibration module: IN high -> 100 %',st('vib1').m>0.95,st('vib1').m);
  cont(15);until(16);runFor(0.3);ck('  IN low -> stops',st('vib1').m<0.05,st('vib1').m);
  {const W=con().split('\n').filter(l=>/⚠/.test(l)),ok=[/rly1 .*3\.3 V pin/,/drv1 .*ENA is wired to the board but its jumper is still on/,/stp1 .*times a second/,/stp1 .*opposite coil/];

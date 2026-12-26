@@ -103,7 +103,7 @@ HLFCYA makes each flash access use half a cycle, to save power. It is meant only
 
 ### A note on the simulator
 
-The simulator checks FLASH_ACR and warns about every wrong setting, but it does not slow the CPU for the wait states. On a real board, code at 72 MHz with 2 wait states runs a little slower than "9 times 8 MHz", most of all in code full of jumps. Timing done with SysTick or timers is not affected; only busy-wait loops that count instructions are.
+The simulator checks FLASH_ACR and warns about every wrong setting, and it also slows the CPU for the wait states, as the chip does: code at 72 MHz with 2 wait states runs a little slower than "9 times 8 MHz", most of all in code full of jumps (the prefetch buffer keeps straight code fed, but a jump to another 8-byte block waits for the flash). Timing done with SysTick or timers is not affected; only busy-wait loops that count instructions are.
 
 ### Changing the PLL while running
 

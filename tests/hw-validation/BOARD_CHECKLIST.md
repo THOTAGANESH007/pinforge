@@ -1,8 +1,24 @@
 # LPC1768 board checklist
 
-Everything below is still to be checked on a real LPC1768 board. Nothing is ticked yet: the board is not available, so every item stays
-unticked until it has been run on the board with the current firmware. Tick an item only after its board run matched the simulator, or after
-the simulator was corrected to match the board. (Rule: when the board and the simulator disagree, the board is right.)
+Tick an item only after its board run matched the simulator, or after the simulator was corrected to match the board. (Rule: when the board
+and the simulator disagree, the board is right.)
+
+**Board run of 25 Dec 2026** (the user's LPC1768 board, `board10.txt`, the whole run up to END): about 340 of 420 lines matched at once. The simulator
+was then corrected (SSP, watchdog, PLL lock bit, GPDMA, UART, SPI0, core ID registers, RSID, IRCTRIM) and 39 lines still differ. Of those:
+- **This board, not the chip:** the RTC crystal does not run (A2-A19, H27); P2.0-P2.13 and P1.28 have LEDs / buttons on them (G1, G4, G7-G13, C0);
+  the H28 line arrived garbled during the restart (its value, 0x5A5A1234, matches). To check these, use a board with a running 32.768 kHz crystal and
+  free pins (or change `VP_PIN` at the top of `hw_validate.c`).
+- **The chip varies from run to run:** right after PLL0 locks, PLOCK sometimes reads 0 for a moment (Q lines: every time, about 21 us after lock, for
+  13 us; P3-P5, P10, P14: not every time). The model has the dip of the Q lines.
+**Second run and part 2 (26 Dec 2026):** the same board ran the first firmware again (`board11.txt`: only 16 of 420 lines changed, all of them
+PLL timing, RTC, ADC open pin and one UART flag race) and the new `hw_validate2.c` (`board2_1.txt`, lines M). Part 2 showed: every read of an APB
+register waits for that peripheral's clock (16 reads take 168 / 232 / 392 cycles at PCLK = CCLK / 2 / 4, against 19 for RAM; now modelled for
+all peripherals, T.busRd in lpc1768.js); the watchdog's 6-count start delay comes only after a reset or a clock change; WDTOF survives
+NVIC_SystemReset (lesson 13.4 is right); an idle UART starts on the next edge of its bit clock (THRE reads 0 right after a write); the UART's
+TX DMA request without FCR bit 3 is only "FIFO empty", with it "FIFO not full", and the GPDMA reads 16 bytes ahead of a peripheral, which is
+what SrcAddr shows; a DACCNTVAL write restarts the DAC counter; the RIT period is exact; PLOCK dropped after lock in 5 of 10 starts.
+- **Still open (not explained yet):** D57 / D60 (UART TX DMA in DMA mode moves 32 bytes), D72 / D75 bit 11, F1 (THRE right after the first write),
+  F4 / F5 and E14 / E15 / E17 / D52 / J3 (timing), J16 (no mode fault with P0.16 pulled down on this board).
 
 Earlier rounds (27-29 Nov 2026) ran older versions of some groups (R, U, T, P, Q, G, W, X, V, Y). The firmware has changed since, so they are
 run again too.
@@ -18,25 +34,25 @@ against its own data sheet). The examples in section 2 are only a last smoke tes
 Flash `hw_validate.hex`, open a terminal at 9600 baud on UART0, save everything up to `END` as `board.txt`, then run
 `node tests/hw-validation/compare.js board.txt`. Line meanings are in `README.md`.
 
-- [ ] R1-R14: state the boot ROM leaves behind (PCONP, FLASHCFG, PLL, PCLKSEL, RSID), NVIC priority bits
-- [ ] U1-U5: UART0 reset values, LSR / IIR
-- [ ] T1-T5: timer periods, prescaler, PCLK divider
-- [ ] P1-P14, Q11-Q46: PLL0 status bits, lock time, connect behaviour, PLOCK edges
-- [ ] G1-G13: GPIO floating levels, pulls, FIOSET / FIOMASK / FIOCLR, read-after-write delay
-- [ ] W1-W13, X11-X46, V11-V46, Y1-Y4: PWM1 shadow registers, LER, first edges
-- [ ] S1-S34, Z1-Z10: SSP0 (SPI) reset values, loopback, overrun, interrupts, SSEL timing
-- [ ] C0-C11: timer capture and counter mode (C0 = 21 means pins P1.26-P1.28 are free)
-- [ ] A0-A19: RTC (needs the 32.768 kHz crystal), incl. A19 from NXP's alarm example
-- [ ] H1-H14: watchdog in interrupt mode
-- [ ] H20-H28: a real watchdog reset (the board restarts by itself and prints these lines and END)
-- [ ] D1-D99, E1-E17: GPDMA, DAC, the ADC and UART2 as DMA request sources
-- [ ] D90: DAC byte / halfword writes (question from NXP's DAC example)
-- [ ] F1-F5: UART2 with its FIFOs off (FCR bit 0 = 0; the simulator now warns)
-- [ ] K1-K4: ADC input AD0.0 (P0.23) with pull-up / pull-down / no pull (note what is wired to P0.23 on the board)
-- [ ] B1-B34: the Cortex-M3 core: ID registers, FAULTMASK, faults (CFSR / BFAR), STIR, Sleep and Deep-sleep (PCON flags, PLL off), NVIC_SystemReset
-- [ ] J1-J16: RIT (period, RIMASK, RITENCLR) and the legacy SPI0 (timing, SPIF / WCOL / ROVR / MODF; nothing wired to P0.15-P0.18)
-- [ ] L1-L21: UART1 modem registers, loopback, FIFOLVL, auto-CTS / auto-RTS, RS-485 address modes and direction control (nothing wired to P0.20 / P0.22)
-- [ ] N1-N8: CAN sleep / wake flags, IRCTRIM (read only), USBIntSt, CLKOUTCFG, I2CPADCFG, I2DATA_BUFFER
+- [x] R1-R14 (R7 / R9 are what the boot ROM and the reset button leave: reported): state the boot ROM leaves behind (PCONP, FLASHCFG, PLL, PCLKSEL, RSID), NVIC priority bits
+- [x] U1-U5: UART0 reset values, LSR / IIR
+- [x] T1-T5: timer periods, prescaler, PCLK divider
+- [x] P1-P14, Q11-Q46 (lock about 45 us, the PLOCK dip modelled; P3-P5, P10, P14 vary on the chip): PLL0 status bits, lock time, connect behaviour, PLOCK edges
+- [ ] G1-G13 (G2, G3, G5, G6 match; P2.7 and most of port 2 are wired to LEDs / buttons on this board): GPIO floating levels, pulls, FIOSET / FIOMASK / FIOCLR, read-after-write delay
+- [x] W1-W13, X11-X46, V11-V46, Y1-Y4: PWM1 shadow registers, LER, first edges
+- [x] S1-S34, Z1-Z10 (corrected: SSEL high for half a bit between CPHA = 0 words, start on a half-bit tick 7 PCLK after the DR write, SSP register reads 5 PCLK slower, an empty RX FIFO reads the old slot, MS writable while SSE = 1): SSP0 (SPI) reset values, loopback, overrun, interrupts, SSEL timing
+- [ ] C0-C11 (C1-C10 match; P1.28 is driven on this board, so C11 needs a board where it is free): timer capture and counter mode (C0 = 21 means pins P1.26-P1.28 are free)
+- [ ] A0-A19 (the RTC crystal does not run on this board): RTC (needs the 32.768 kHz crystal), incl. A19 from NXP's alarm example
+- [x] H1-H14 (corrected: starts 6 counts after the feed, an interrupt-mode time-out clears WDEN and stops it): watchdog in interrupt mode
+- [x] H20-H28 (corrected: the watchdog reset clears WDTOF; H27 needs the RTC crystal): a real watchdog reset (the board restarts by itself and prints these lines and END)
+- [ ] D1-D99, E1-E17 (most corrected: register read-backs, addresses after a transfer, UART requests without FCR bit 3, request bits in DMACSoftBReq / SoftSReq, unit timing; open: D52, D57, D60, D72 / D75 bit 11, E14, E15, E17): GPDMA, DAC, the ADC and UART2 as DMA request sources
+- [x] D90: DAC byte / halfword writes (question from NXP's DAC example)
+- [ ] F1-F5 (corrected: FIFOs off still buffer 16 bytes; open: F1, F4 / F5 timing): UART2 with its FIFOs off (FCR bit 0 = 0; the simulator now warns)
+- [x] K1-K4 (reported: an open pin reads 1600-2000): ADC input AD0.0 (P0.23) with pull-up / pull-down / no pull (note what is wired to P0.23 on the board)
+- [x] B1-B34 (corrected: ID_MMFR0 / ID_MMFR2 / ID_ISAR4, RSID bit 4 after NVIC_SystemReset): the Cortex-M3 core: ID registers, FAULTMASK, faults (CFSR / BFAR), STIR, Sleep and Deep-sleep (PCON flags, PLL off), NVIC_SystemReset
+- [ ] J1-J16 (corrected: SPI0 timing, a write while SPIF is set is a collision; open: J3, J16): RIT (period, RIMASK, RITENCLR) and the legacy SPI0 (timing, SPIF / WCOL / ROVR / MODF; nothing wired to P0.15-P0.18)
+- [x] L1-L21 (corrected: MCR bits 3:2 read 0, FIFOLVL shows 16): UART1 modem registers, loopback, FIFOLVL, auto-CTS / auto-RTS, RS-485 address modes and direction control (nothing wired to P0.20 / P0.22)
+- [x] N1-N8 (IRCTRIM = 0x97 on this chip): CAN sleep / wake flags, IRCTRIM (read only), USBIntSt, CLKOUTCFG, I2CPADCFG, I2DATA_BUFFER
 
 ## 2. The 29 LPC1768 examples (last: a smoke test only)
 
@@ -159,3 +175,36 @@ Values the model had to guess are marked (estimate). Same rule as above: when th
 - [ ] A4988 VDD on 3.3 V with 3.3 V STEP / DIR / EN (the model's note says 5 V VDD needs 3.5 V highs)
 - [ ] RC522 with RST left unconnected: does the module start (the model treats a floating RST as not running)?
 - [ ] HC-05 VCC on 3.3 V: does the real module run below its printed 3.6 V (the model says no)?
+
+## Part 3: code timing and 100 MHz (hw_validate3.c, 27 Dec 2026)
+- `node tests/hw-validation/run-sim.js hw_validate3.c` writes hw_validate3.bin/.hex and expected_sim3.txt (125 lines, N100-N802).
+- Same flashing and terminal as before (9600 8N1, nothing wired). The firmware switches to 100 MHz half way; UART0 stays at 9600.
+- What it asks: flash wait states (FLASHTIM 0-5 at 4 MHz, 4-5 at 100 MHz) for straight code, 32-bit code, loops, flash data loads and
+  branches; the same code from SRAM; back-to-back loads / stores / LDM / STM (the model costs 2 cycles a load; part 2 suggests N + 1);
+  interrupt latency at each flash setting; APB reads at 100 MHz; GPDMA memory to memory at 4 and 100 MHz; PLL0 lock with M = 50.
+- Before the board run the model has no flash wait-state timing at all (every N1sb setting gives the same count).
+- Board runs: board3_1.txt and board3_2.txt (the same firmware twice: only N501-N503 and the PLL lock times differ between runs).
+  Before: 67 lines differed. After the changes below: 21 (board3_1) / 18 (board3_2), all within about 6 %.
+
+## Part 4: checks of the part 3 rules and plain C (hw_validate4.c, 27 Dec 2026)
+- Lines N901-N952, the same 9600 terminal; no watchdog. Board run: board4_1.txt. 15 lines differed before the part 4 changes, 5 after
+  (N903 / N907 code in RAM, N931 calls from flash at FLASHTIM 3: 8-9 % slower on the board; N942 / N947 within 2 %).
+- WARNING found on the way: part 2 (hw_validate2.c) left WDMOD.WDTOF set. While WDTOF is set the boot ROM ignores P2.10, so Flash Magic
+  "Failed to autobaud - step 1" on every later attempt, even with ISP + RESET. Fix on the board: hold ISP while plugging in USB (power-on
+  clears WDTOF before the program runs). hw_validate.c and hw_validate2.c now clear WDTOF after END. Lesson lpc1768-13-4 says so.
+
+## What changed in the model from parts 3 and 4 (core: all three boards; flash: per chip)
+- Core (src/core/cortex-m.js): taken branch 2 cycles (1 + P, P = 1), 3 when the target is a 32-bit instruction mid-word outside flash;
+  CBZ / CBNZ taken 3; BX 3; BL 2; POP {PC} / LDM with PC 1 + N + 3; load into PC + 3.
+  Loads read in their last cycle. Neighbouring single loads pipeline (1 cycle) to fast memory on the same side (PPB or not); a load after
+  a store, or using a base the previous load wrote, 2; a load from the word just stored 3 (write buffer); stores 1, 2 with a register offset,
+  to flash / peripherals, or right after a load from the other side; LDM / STM 1 + N (+1 when popping what was just pushed); MLA / MLS 2 on
+  the M3; UDIV / SDIV 4 + 1 per 4 bits of quotient length (2 when the divisor is 0 or larger). Code running from RAM: every other store or
+  single-cycle load to that RAM + 1.
+- Flash timing (T.flashTiming in the core): LPC1768 16-byte lines, FLASHTIM + 1 clocks a read, one read at a time, 8 lines kept, next line
+  read 2 cycles before it is needed; loads from flash 2 or until the line arrives; exception entry reads the vector then the handler line;
+  DMA reads FLASHTIM + 2 per new line. STM32F103 (8-byte lines, 2 kept with PRFTBE) and STM32F411 (16-byte lines, ART cache 64 + 8 with
+  ICEN / DCEN, prefetch with PRFTEN) use the same model from their reference manuals, NOT yet checked on boards.
+- GPDMA: burst overhead 1 per 4 transfers (was 2 + n/8). APB reads: PCLK/8 costs 38 extra (measured at 100 MHz).
+- Phase-dependent lines that flipped (not model errors): test 1 W13 (the PWM pin level frozen by TCR = 2) and L8 (FIFOLVL a cycle before
+  the first byte leaves the FIFO).

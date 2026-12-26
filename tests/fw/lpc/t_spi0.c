@@ -20,7 +20,7 @@ int main(void) {
   res[4] = S0SPSR;                                                                   /* SPIF cleared by SR read + DR access: 0 */
   /* write collision: a second write while the first transfer runs */
   S0SPDR = 0x11; S0SPDR = 0x22; while (!(S0SPSR & 0x80)) { } res[5] = S0SPSR; res[6] = S0SPDR; res[7] = S0SPSR;   /* SR = SPIF | WCOL read before DR */
-  /* read overrun: a transfer completes while SPIF is still set (the last data was never read) */
+  /* a second write while SPIF is still set (S0SPSR not read since): a write collision on the chip (board J14), not a read overrun */
   S0SPDR = 0x33; for (volatile int i = 0; i < 200; i++) { } S0SPDR = 0x44; for (volatile int i = 0; i < 200; i++) { } res[8] = S0SPSR; (void)S0SPDR;
   /* 16 bits (BitEnable, BITS = 0), LSB first, CPOL = 1 CPHA = 1 */
   S0SPCR = 0x20 | 4; res[9] = xfer(0x1234);

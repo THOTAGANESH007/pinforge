@@ -4,7 +4,7 @@ course: stm32-blue-pill
 status: published
 writer: PinForge team
 circuit: bar PA0 8; dso PA8
-test: run 60ms; run 100ms; expect cclk 72MHz; expect bits PA0 8 = 0x09; mark; run 4200ms; expect period PC13 1000ms 2%
+test: run 60ms; run 100ms; expect cclk 72MHz; expect bits PA0 8 = 0x08; mark; run 4200ms; expect period PC13 1000ms 2%
 tested: 2026-12-15
 seo_title: STM32 Blue Pill lab: run at 72 MHz with a crystal fallback and a CPU speedometer
 description: Lab for Module 3. A reusable clock set-up for the Blue Pill: 72 MHz from the crystal, 64 MHz from the HSI if the crystal fails, one variable that holds the clock, and a speedometer that measures how much faster the CPU really became.
@@ -18,7 +18,7 @@ The clock set-up you will copy into every program from now on, and a way to prov
 1. Measures how fast the CPU is at reset: how many times a small loop runs in 50 ms at 8 MHz.
 2. Sets the clock to **72 MHz** from the crystal. If the crystal does not start, it falls back to **64 MHz** from the internal HSI, the fastest the chip can go without a crystal.
 3. Keeps the result in one variable, `system_hz`, and sets SysTick from it.
-4. Measures the loop again, and shows the speed-up on an 8-LED bar on PA0 to PA7, in binary. At 72 MHz the bar reads 9: 0000 1001.
+4. Measures the loop again, and shows the speed-up on an 8-LED bar on PA0 to PA7, in binary. At 72 MHz the bar reads 8: 0000 1000. The clock is 9 times faster; the flash wait states take the rest.
 5. Shows the PLL on PA8 (MCO, PLL / 2) for the oscilloscope.
 6. Flashes the board's LED once a second at 72 MHz, or twice a second as a warning when it had to use the fallback.
 
@@ -42,7 +42,7 @@ In lessons 3.3 to 3.5 the numbers 72 000 and 7 200 were typed by hand. That work
 
 The cure is one variable. The clock function decides the speed and writes it into `system_hz`. SysTick, the timers, the UARTs and the I2C all compute their settings from `system_hz`. ST's own code does the same with a variable called `SystemCoreClock`.
 
-The speedometer then answers a question you should always ask after changing a clock: **did it really work?** The status bar says 72 MHz, but a measurement is better than a label. If the loop runs 9 times as often in the same 50 ms, the CPU is 9 times faster.
+The speedometer then answers a question you should always ask after changing a clock: **did it really work?** The status bar says 72 MHz, but a measurement is better than a label. If the loop runs about 9 times as often in the same 50 ms (8 here, because of the flash wait states), the switch worked.
 
 ### Words to know
 
@@ -103,17 +103,18 @@ The loop's body is always the same few instructions. SysTick measures real time 
 speed-up = (loops at 72 MHz + loops at 8 MHz / 2) / loops at 8 MHz
 ```
 
-Adding half the divisor before dividing makes integer division round instead of cutting off: 8.97 becomes 9, not 8.
+Adding half the divisor before dividing makes integer division round instead of cutting off: 7.6 becomes 8, not 7.
 
 ### What a real board shows
 
-In the simulator the bar reads exactly 9. On a real Blue Pill it reads less, often 6, 7 or 8. The simulator checks the flash wait states but does not slow the CPU for them (lesson 3.4); on the chip, a tight loop that jumps back every few instructions waits for the flash at each jump. The CPU's clock really is 9 times faster; the code runs a bit less than 9 times faster. Both numbers are worth knowing.
+The bar reads 8, not 9. At 72 MHz the flash needs 2 wait states (lesson 3.4), and a tight loop that jumps back every few instructions waits for the flash at each jump, in the simulator as on the chip. On a real Blue Pill the number can come out a little different (7 or 8), depending on where the loop sits in the flash. The CPU's clock really is 9 times faster; the code runs a bit less than 9 times faster. Both numbers are worth knowing.
 
 ### Showing a number in binary
 
 | LED | PA7 | PA6 | PA5 | PA4 | PA3 | PA2 | PA1 | PA0 |
 |---|---|---|---|---|---|---|---|---|
 | Bit value | 128 | 64 | 32 | 16 | 8 | 4 | 2 | 1 |
+| 8 | off | off | off | off | **on** | off | off | off |
 | 9 = 8 + 1 | off | off | off | off | **on** | off | off | **on** |
 
 Writing the number to `GPIOA->ODR` puts bit 0 on PA0, bit 1 on PA1, and so on.
@@ -225,7 +226,7 @@ int main(void) {
 
 ### Step by step
 
-1. Build and Run. After about 0.1 s the LED bar shows 0000 1001: PA3 and PA0 lit, 9.
+1. Build and Run. After about 0.1 s the LED bar shows 0000 1000: PA3 lit, 8.
 2. The status bar shows 72 MHz; the board's LED flashes once a second.
 3. The oscilloscope on PA8 measures 36 MHz: the PLL's 72 MHz halved by MCO.
 4. CPU Registers: the RCC line shows PCLK1 36 MHz and SysTick `load 71999`.
@@ -239,7 +240,7 @@ int main(void) {
 
 ## Mistakes the simulator catches
 
-- **SysTick not updated after the switch.** What you see: the bar shows 1 instead of 9, because the second measurement's "50 ms" is really 5.6 ms. Why: the reload is still 7 999 at 72 MHz. Fix: call `systick_1ms()` after `clock_init()`.
+- **SysTick not updated after the switch.** What you see: the bar shows 1 instead of 8, because the second measurement's "50 ms" is really 5.6 ms. Why: the reload is still 7 999 at 72 MHz. Fix: call `systick_1ms()` after `clock_init()`.
 - **`system_hz` written before the switch.** What you see: nothing wrong, until the fallback path or a failed lock: then every setting built on it is wrong. Fix: write it only once SWS confirms.
 - **Wait states or APB1 forgotten in one path.** What you see: the warnings of lessons 3.3 to 3.5, only on that path. Fix: put the shared settings before the choice, as here.
 - **Dividing by zero.** If `slow` were 0 the division would fault. It cannot be here (the loop always runs), but it is why measuring code should check its inputs.

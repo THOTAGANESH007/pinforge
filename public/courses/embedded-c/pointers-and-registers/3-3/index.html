@@ -105,8 +105,8 @@ the compiler removed the plain loop</code></pre>
 <pre class="md-code"><code><span class="c-kw">static</span> <span class="c-kw">void</span> <span class="c-fn">wait_volatile</span>(<span class="c-kw">uint32_t</span> n) {
     <span class="c-kw">for</span> (<span class="c-kw">volatile</span> <span class="c-kw">uint32_t</span> i = <span class="c-nu">0</span>; i &lt; n; i++) { }
 }</code></pre>
-<p>Now each read and each write of <code>i</code> must really happen, in order, in memory. The loop survives: about fourteen CPU cycles per pass (two loads and a store of <code>i</code> on the stack, the add, the compare and the branch), so 100 000 passes at 4 MHz take about 350 ms.</p>
-<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Loop</th><th>What the compiler made</th><th>Time for 100 000</th></tr></thead><tbody><tr><td>plain <code>uint32_t i</code></td><td>nothing</td><td>0 ms</td></tr><tr><td><code>volatile uint32_t i</code></td><td>load, add, store, compare, every pass</td><td>about 350 ms</td></tr></tbody></table></div></div>
+<p>Now each read and each write of <code>i</code> must really happen, in order, in memory. The loop survives: about eleven CPU cycles per pass (two loads and a store of <code>i</code> on the stack, the add, the compare and the branches, as a real LPC1768 runs them), so 100 000 passes at 4 MHz take about 280 ms.</p>
+<div class="md-table"><div class="pf-tw"><table><thead><tr><th>Loop</th><th>What the compiler made</th><th>Time for 100 000</th></tr></thead><tbody><tr><td>plain <code>uint32_t i</code></td><td>nothing</td><td>0 ms</td></tr><tr><td><code>volatile uint32_t i</code></td><td>load, add, store, compare, every pass</td><td>about 280 ms</td></tr></tbody></table></div></div>
 <h4>The three places you need volatile</h4>
 <p><strong>1. Registers.</strong> <code>REG32()</code> and every header use <code>volatile</code> (lesson 3.2). Without it, <code>while (!(LSR &amp; THRE));</code> could read the register once, keep the value in a CPU register, and spin forever even after the UART is ready.</p>
 <p><strong>2. Variables shared with an interrupt.</strong> The millisecond counter:</p>
@@ -178,7 +178,7 @@ the compiler removed the plain loop</code></pre>
 <h2 id="try">Try it</h2>
 <p><a href="/simulator/?lesson=embedded-c-3-3" class="btn md-sim">Open in simulator</a></p>
 <h4>Step by step</h4>
-<ol><li>Build and Run. Read the three lines: 0 ms against about 350 ms.</li><li>Open the debugger (Debug) and choose <strong>Build: All variables</strong>, which turns optimisation off. Continue (F5): now the plain loop takes time too. Switch back to <strong>Like Run</strong>: 0 ms again. &quot;Works in debug, breaks in release&quot;, live.</li><li>The LED blinks with a 500 ms period.</li></ol>
+<ol><li>Build and Run. Read the three lines: 0 ms against about 280 ms.</li><li>Open the debugger (Debug) and choose <strong>Build: All variables</strong>, which turns optimisation off. Continue (F5): now the plain loop takes time too. Switch back to <strong>Like Run</strong>: 0 ms again. &quot;Works in debug, breaks in release&quot;, live.</li><li>The LED blinks with a 500 ms period.</li></ol>
 <h4>Experiments</h4>
 <ul><li><strong>Remove volatile from ms.</strong> Make it <code>static uint32_t ms;</code> and Run. The LED switches on and stays on: <code>delay_ms()</code> now waits on a copy that never changes. Put it back.</li><li><strong>Use the result.</strong> Make <code>wait_plain()</code> return <code>i</code> and print what it returns. Now the loop's result is used, and depending on the compiler it may calculate it without looping at all: measure it.</li><li><strong>Double the count.</strong> <code>wait_volatile(200000)</code> takes about twice as long. Change the clock (the LPC1768 course's Module 4) and it would change again: this is why timers beat loops.</li></ul>
 

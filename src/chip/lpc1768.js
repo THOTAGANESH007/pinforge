@@ -6,7 +6,7 @@
 function LPC1768(host,opt){
  const XT=(opt&&opt.xtal)||12e6;
  const T=new CortexM(host,{flashBase:0,flashSize:0x80000,ramBase:0x10000000,ramSize:0x8000,ramBanks:[{base:0x2007C000,size:0x4000},{base:0x20080000,size:0x4000}],
-  periphRanges:[[0x2009C000,0x2009C0A0]],prioBits:5,irqCount:35,cpuid:0x412FC230,mpu:true,   // the LPC1768's Cortex-M3 has the 8-region MPU (UM10360 34.4.5)
+  periphRanges:[[0x2009C000,0x2009C0A0]],prioBits:5,irqCount:35,cpuid:0x412FC230,ids:{0xE000ED50:0x30,0xE000ED58:0,0xE000ED70:0x01310102},mpu:true,   /* ID_MMFR0 / ID_MMFR2 / ID_ISAR4 as an LPC1768 board reads them (25 Dec 2026, B9, B11, B17) */   // the LPC1768's Cortex-M3 has the 8-region MPU (UM10360 34.4.5)
  
   // an address in the peripheral space that no block answers is a bus error (a BusFault for the CPU); these blocks exist but are not simulated yet
   periphBusErr:true,unmodelled:[[0x40038000,0x4004C000,'CAN (CAN1, CAN2 and the acceptance filter)'],[0x400A8000,0x400AC000,'I2S'],
@@ -27,7 +27,7 @@ function LPC1768(host,opt){
  T.dpdWake=()=>!!(T.rtcAlarm&&T.rtcAlarm());
  // note = true: a hint that is often fine on purpose (lab checks and tests see it, the page shows only real mistakes)
  const dg={};T.diag=(key,msg,note)=>{if(dg[key])return;dg[key]=1;if(T.host.diag)T.host.diag(msg,!!note)};
- const sc={};const scInit=()=>{for(const k in dg)delete dg[k];Object.assign(sc,{oscGen:0,flashcfg:0x303A,conW:0,cfgW:0,con:0,cfg:0,lock:false,gen:0,feed:0,pcon:0,pconp:0x042887DE,cclkcfg:0,usbclk:0,clksrc:0,scs:0,osc:false,pcsel0:0,pcsel1:0,rsid:1,dmareqsel:0,p1conW:0,p1cfgW:0,p1con:0,p1cfg:0,p1lock:false,p1gen:0,p1feed:0,cansleep:0,canwake:0,irctrim:0xA0,usbint:0x80000000,clkout:0})};
+ const sc={};const scInit=()=>{for(const k in dg)delete dg[k];if(T.ifl)T.ifl.reset();Object.assign(sc,{oscGen:0,flashcfg:0x303A,conW:0,cfgW:0,con:0,cfg:0,lock:false,gen:0,feed:0,pcon:0,pconp:0x042887DE,cclkcfg:0,usbclk:0,clksrc:0,scs:0,osc:false,pcsel0:0,pcsel1:0,rsid:1,dmareqsel:0,p1conW:0,p1cfgW:0,p1con:0,p1cfg:0,p1lock:false,p1gen:0,p1feed:0,cansleep:0,canwake:0,irctrim:0x97,usbint:0x80000000,clkout:0})};
  const clkUpd=()=>{if(T.clkoutUpd)T.clkoutUpd()};
  scInit();T.sc=sc;
  // ---- clocks
@@ -40,6 +40,23 @@ function LPC1768(host,opt){
  T.pconp=()=>sc.pconp;
  T.pconpOn=(bit,name)=>{if((sc.pconp>>bit)&1)return true;T.diag('pcon'+bit,name+' was accessed while its power bit PCONP['+bit+'] is 0: the block ignores reads and writes. Set the bit in LPC_SC->PCONP first.');return false};
  const pdiv=(reg,sh)=>[4,1,2,8][((reg>>sh)&3)];
+ // A CPU read of an APB register (0x40000000-0x400FFFFF) waits for the peripheral's clock: measured on an LPC1768 board (26 Dec 2026, tests/hw-validation
+ // board2_1.txt M1-M25): 16 reads of Timer0 TC or SSP0 SR took 168 / 232 / 392 cycles with PCLK = CCLK / CCLK/2 / CCLK/4, against 19 for RAM and 26 for the
+ // AHB GPIO. APB_EXTRA is what a read costs on top of a plain load, by PCLK divider. Writes are buffered and cost nothing extra here (not measured).
+ // At CCLK = 100 MHz (27 Dec 2026, two runs: board3_1.txt / board3_2.txt N501-N504) 163-168 / 163-227 / 375-387 / 647: the same within the
+ // run-to-run spread (the phase of PCLK against the reads), and PCLK = CCLK/8 costs 38 more.
+ const APB_EXTRA={1:8,2:12,4:22,8:38};
+ const APB_SEL=(()=>{const t={},P0=0,P1=32;   // 16 KB slot -> PCLKSEL register (0 or 1) * 32 + bit position
+  Object.assign(t,{0:P0+0,1:P0+2,2:P0+4,3:P0+6,4:P0+8,6:P0+12,7:P0+14,8:P0+16,9:P0+18,10:P1+2,11:P1+0,12:P0+20,13:P0+24,14:P0+30,15:P0+30,16:P0+26,17:P0+26,18:P0+28,23:P1+6,
+   34:P1+10,35:P0+22,36:P1+12,37:P1+14,38:P1+16,39:P1+18,40:P1+20,42:P1+22,44:P1+26,46:P1+30,47:P1+0,63:P1+28});return t})();
+ T.busRd=a=>{if(a<0x40000000||a>=0x40100000)return;const f=APB_SEL[(a-0x40000000)>>>14];const d=f===undefined?4:pdiv(f>=32?sc.pcsel1:sc.pcsel0,f&31);for(let r=APB_EXTRA[d];r>0;r-=4)T.adv(r<4?r:4)};   // in steps of 4 cycles, so that timers and PWM see the time pass as finely as with short instructions
+ // ---- flash accelerator timing (UM10360 chapter 5; measured on an LPC1768 board, 27 Dec 2026: tests/hw-validation/board3_1.txt N100-N176, N400-N411).
+ // A flash line is 16 bytes; reading one takes FLASHTIM + 1 CPU clocks and the flash reads one line at a time. The accelerator keeps eight 128-bit
+ // lines (instructions and data, the most recently used). Entering a line starts reading the next one (prefetch), so straight code of 16-bit
+ // instructions never waits, 32-bit code waits when a line takes longer than its 4 instructions, a jump to a line that is not kept waits for it,
+ // and a loop inside the kept lines runs at full speed. A load from flash takes 2 cycles, or until its line arrives. An interrupt reads its vector
+ // from flash and then the handler's first line. The model is the core's T.flashTiming (cortex-m.js).
+ T.flashTiming({line:16,bufs:()=>8,ahead:2,waits:()=>((sc.flashcfg>>>12)&15)+1,prefetch:()=>true});
  const checkSpeed=()=>{const f=T.cclk(),tim=(sc.flashcfg>>12)&15,max=[20,40,60,80,100,120][Math.min(tim,5)]*1e6;
   if(f>100e6)T.diag('cclkmax','CCLK is '+(f/1e6)+' MHz: the LPC1768 is specified up to 100 MHz');
   else if(f>max)T.diag('flashtim','CCLK is '+(f/1e6)+' MHz but FLASHCFG.FLASHTIM='+tim+' allows only '+(max/1e6)+' MHz: set FLASHTIM before raising the clock (4 for up to 100 MHz). Real silicon may misbehave, more often when warm.')};
@@ -48,7 +65,11 @@ function LPC1768(host,opt){
   if(!(sc.con&1)){sc.lock=false;sc.gen++}else if(!wasOn||oldCfg!==sc.cfg){sc.lock=false;sc.gen++;sc.pend=true}else sc.pend=false;
   const g=sc.gen;
   if((sc.con&1)&&sc.pend){if(!fccoOk()){T.diag('pllrange','PLL0 is configured for Fcco = '+(fcco()/1e6)+' MHz from '+(src()/1e6)+' MHz: it must be 275-550 MHz (and the input 32 kHz-50 MHz), so PLL0 never locks');}
-   else T.sched(T.cy+Math.round(T.cclk()*50e-6),()=>{if(sc.gen===g&&(sc.con&1)){sc.lock=true;checkSpeed();clkUpd()}})}
+   // lock about 45 us after enabling; then PLOCK reads 0 again for about 13 us, starting 21 us after it was first set, and stays 1 from then on (an LPC1768 board,
+   // 25 Dec 2026, Q11-Q46: the edges at 4 MHz were 172-208 / 256-292 / 307-343 cycles, the same in all four starts). The PLL itself stays locked: connecting during the dip works (P4).
+   // On the chip the dip does not come every time (board 26 Dec 2026, M51-M80: 5 of 10 starts, 13 us after lock for 11 us); the model always shows it, so code that waits for PLOCK is tested against it.
+   else{const hz=T.cclk();T.sched(T.cy+Math.round(hz*45e-6),()=>{if(sc.gen===g&&(sc.con&1)){sc.lock=true;sc.dip=false;checkSpeed();clkUpd();
+    T.sched(T.cy+Math.round(T.cclk()*21e-6),()=>{if(sc.gen===g)sc.dip=true});T.sched(T.cy+Math.round(T.cclk()*34e-6),()=>{if(sc.gen===g)sc.dip=false})}})}}
   if((sc.con&2)&&!(sc.con&1))T.diag('pllconn','PLL0 connect was set without enabling PLL0 (PLL0CON bit 0)');
   checkSpeed()};
  // PLL1 (the USB clock PLL, UM10360 4.6): only its registers and lock bit matter here (USB is not modelled), but the standard CMSIS SystemInit()
@@ -64,7 +85,7 @@ function LPC1768(host,opt){
  T.attach({name:'sc',regions:[[0x400FC000,0x400FD000]],
   rd(a){const o=a-0x400FC000;
    switch(o){case 0x000:return sc.flashcfg;case 0x080:return sc.con;case 0x084:return sc.cfg;
-    case 0x088:return(sc.cfg&0x7FFF)|((sc.cfg&0xFF0000))|((sc.con&1)<<24)|((sc.con&3)==3?1<<25:0)|(sc.lock?1<<26:0);
+    case 0x088:return(sc.cfg&0x7FFF)|((sc.cfg&0xFF0000))|((sc.con&1)<<24)|((sc.con&3)==3?1<<25:0)|(sc.lock&&!sc.dip?1<<26:0);
     case 0x0A0:return sc.p1con;case 0x0A4:return sc.p1cfg;case 0x0A8:return(sc.p1cfg&0x7F)|((sc.p1con&1)<<8)|((sc.p1con&3)==3?1<<9:0)|(sc.p1lock?1<<10:0);
     case 0x0C0:return sc.pcon;case 0x0C4:return sc.pconp;case 0x104:return sc.cclkcfg;case 0x108:return sc.usbclk;case 0x10C:return sc.clksrc;
     case 0x140:case 0x148:case 0x14C:return T.eintRd(o);case 0x180:return sc.rsid;case 0x1A0:return(sc.scs&0x3F)|(sc.osc?0x40:0);
@@ -96,8 +117,8 @@ function LPC1768(host,opt){
       if(!f)T.diag('clkoutoff','CLKOUT is enabled but its source ('+['','the main oscillator','','the USB clock'][sel]+') is not running, so the pin stays low.')}
      clkUpd();break}}},
   reset(kind){const rs=sc.rsid;scInit();if(kind=='dpd')sc.pcon|=1<<11;   // woken from Deep power-down: PCON.DPDFLAG
-   if(kind!='por'){sc.rsid=(rs|T.rsidPend)&0xF;   // RSID keeps its bits through a chip reset and gains the cause
-   if(kind=='wdt'&&!wdtNoted){wdtNoted=true;if(T.host.diag)T.host.diag('The watchdog timed out and reset the chip (RSID bit 2 = WDTR, WDMOD.WDTOF = 1): the program starts again from the beginning; RAM and the RTC keep their contents.')}}
+   if(kind!='por'){sc.rsid=(rs|T.rsidPend|(kind=='sys'?16:0))&0x1F;   // RSID keeps its bits through a chip reset and gains the cause; a system reset (SYSRESETREQ) sets bit 4 (LPC1768 board, 25 Dec 2026: RSID = 16, B33; not in UM10360 rev 2)
+   if(kind=='wdt'&&!wdtNoted){wdtNoted=true;if(T.host.diag)T.host.diag('The watchdog timed out and reset the chip (RSID bit 2 = WDTR; WDMOD reads 0 again, WDTOF too): the program starts again from the beginning; RAM and the RTC keep their contents.')}}
    else wdtNoted=false;T.rsidPend=0},
   post(){}});
  // a reset from inside the chip (watchdog): done between instructions; bit = the RSID bit of the cause

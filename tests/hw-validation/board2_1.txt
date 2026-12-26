@@ -1,0 +1,79 @@
+
+PINFORGE-LPC1768-VALIDATION 2
+PCLK = CCLK:
+M1 16 reads of SSP0 SR in a row [cycles] = 163
+M2 16 reads of Timer0 TC in a row (another APB register) [cycles] = 168
+M3 16 reads of FIO0PIN in a row (GPIO, AHB) [cycles] = 26
+M4 16 reads of a RAM word in a row (baseline) [cycles] = 19
+M5 from the DR write until RNE reads 1, one 8-bit frame at SCK = PCLK / 2 (loopback) [cycles] = 59
+PCLK = CCLK/2:
+M11 16 reads of SSP0 SR in a row [cycles] = 228
+M12 16 reads of Timer0 TC in a row (another APB register) [cycles] = 232
+M13 16 reads of FIO0PIN in a row (GPIO, AHB) [cycles] = 26
+M14 16 reads of a RAM word in a row (baseline) [cycles] = 19
+M15 from the DR write until RNE reads 1, one 8-bit frame at SCK = PCLK / 2 (loopback) [cycles] = 92
+PCLK = CCLK/4:
+M21 16 reads of SSP0 SR in a row [cycles] = 388
+M22 16 reads of Timer0 TC in a row (another APB register) [cycles] = 392
+M23 16 reads of FIO0PIN in a row (GPIO, AHB) [cycles] = 26
+M24 16 reads of a RAM word in a row (baseline) [cycles] = 19
+M25 from the DR write until RNE reads 1, one 8-bit frame at SCK = PCLK / 2 (loopback) [cycles] = 152
+M31 watchdog, WDCLK = CCLK: cycles from the feed to WDTOF (WDTC = 1000; model (1001 + 6) x 4 x 1 = 4028) = 4046
+M32 watchdog, WDCLK = CCLK/2: the same (model (1001 + 6) x 4 x 2 = 8056) = 8080
+M33 watchdog, WDCLK = CCLK/4: the same (model 16112) = 16134
+M34 WDTV right after the feed = 999
+M35 WDTV about 100 cycles later = 994
+M36 WDTV about 300 cycles after the feed, then M36 + 2000 later (packed: first * 10000 + second) = 9810851
+M51 PLL start: PLOCK first reads 1 [cycles after enable] = 224
+M61   PLOCK reads 0 again [cycles, 0 = never in 3000] = 0
+M71   PLOCK 1 again [cycles, 0 = not seen] = 0
+M52 PLL start: PLOCK first reads 1 [cycles after enable] = 216
+M62   PLOCK reads 0 again [cycles, 0 = never in 3000] = 0
+M72   PLOCK 1 again [cycles, 0 = not seen] = 0
+M53 PLL start: PLOCK first reads 1 [cycles after enable] = 216
+M63   PLOCK reads 0 again [cycles, 0 = never in 3000] = 268
+M73   PLOCK 1 again [cycles, 0 = not seen] = 312
+M54 PLL start: PLOCK first reads 1 [cycles after enable] = 216
+M64   PLOCK reads 0 again [cycles, 0 = never in 3000] = 268
+M74   PLOCK 1 again [cycles, 0 = not seen] = 312
+M55 PLL start: PLOCK first reads 1 [cycles after enable] = 216
+M65   PLOCK reads 0 again [cycles, 0 = never in 3000] = 0
+M75   PLOCK 1 again [cycles, 0 = not seen] = 0
+M56 PLL start: PLOCK first reads 1 [cycles after enable] = 216
+M66   PLOCK reads 0 again [cycles, 0 = never in 3000] = 268
+M76   PLOCK 1 again [cycles, 0 = not seen] = 312
+M57 PLL start: PLOCK first reads 1 [cycles after enable] = 216
+M67   PLOCK reads 0 again [cycles, 0 = never in 3000] = 268
+M77   PLOCK 1 again [cycles, 0 = not seen] = 312
+M58 PLL start: PLOCK first reads 1 [cycles after enable] = 216
+M68   PLOCK reads 0 again [cycles, 0 = never in 3000] = 268
+M78   PLOCK 1 again [cycles, 0 = not seen] = 312
+M59 PLL start: PLOCK first reads 1 [cycles after enable] = 216
+M69   PLOCK reads 0 again [cycles, 0 = never in 3000] = 0
+M79   PLOCK 1 again [cycles, 0 = not seen] = 0
+M60 PLL start: PLOCK first reads 1 [cycles after enable] = 216
+M70   PLOCK reads 0 again [cycles, 0 = never in 3000] = 0
+M80   PLOCK 1 again [cycles, 0 = not seen] = 0
+M81 UART2 TX DMA, FCR = 0x09 (DMA mode), 20 bytes asked: bytes the channel moved (TransferSize counted down) = 16
+M82   SrcAddr minus the start (low 16 bits) | UART2 FIFOLVL << 16 = 0x10000013
+M83 the same, 40 bytes asked = 16
+M84   SrcAddr minus the start (low 16 bits) | UART2 FIFOLVL << 16 = 0x10000020
+M85 the same, 64 bytes asked = 16
+M86   SrcAddr minus the start (low 16 bits) | UART2 FIFOLVL << 16 = 0x10000020
+M87 FCR = 0x01 (no DMA mode bit), 40 bytes asked = 1
+M88   SrcAddr minus the start (low 16 bits) | UART2 FIFOLVL << 16 = 0x01000011
+M90 UART2, FIFOs on: LSR right after one THR write = 0x00000000
+M91   cycles from the write until THRE reads 1 = 479
+M92 UART2, FIFOs off: LSR right after one THR write = 0x00000000
+M93   cycles from the write until THRE reads 1 = 283
+M95 DAC: DACCNTVAL = 99 written, then CNT_ENA: cycles to the first INT_DMA_REQ (model 396) = 458
+M96   from clearing it by a DACR write to the next request (one period) = 374
+M97 DAC: CNT_ENA first, then DACCNTVAL = 99: cycles to the first request = 371
+M98 RIT, RICOMPVAL = 999: CPU cycles for 10 periods (model 10 x 1000 x 4 = 40000) = 39996
+M99 RIT, RICOMPVAL = 99: CPU cycles for 10 periods (model 4000) = 3988
+M39 WDMOD after an interrupt-mode time-out, before the system reset (board run 1: 0x0C) = 0x0000000C
+(system reset now; the board starts again and prints the last lines)
+
+M40 WDMOD after NVIC_SystemReset (4 = WDTOF kept, as lesson 13.4 says; 0 = cleared) = 0x00000004
+M41 RSID after it (16 = SYSRESET, board run 1: B33) = 0x00000010
+END

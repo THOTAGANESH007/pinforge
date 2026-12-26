@@ -26,7 +26,8 @@ let fails = 0; const ck = (n, c, x) => { console.log((c ? 'PASS ' : 'FAIL ') + n
     await pg.keyboard.press('Escape'); ck('Esc closes the menu', await pg.evaluate(() => $('sgMenu').hidden));
     await pg.click('#sgBtn'); await pg.click('#sgMenu button[data-sgk=dso]'); await pg.waitForTimeout(700);
     const big = await pg.evaluate(() => ({ tab: dockT, h: $('dock').getBoundingClientRect().height, vh: innerHeight, cards: [...document.querySelectorAll('#scCards .scc[data-ch]')].map(c => c.querySelector('.big').textContent) }));
-    ck('the oscilloscope opens big (more than half the window) with a card per channel and its reading', big.tab == 'scope' && big.h > big.vh * 0.55 && big.cards[0] == '1.000 kHz' && big.cards[1] == '2.500 kHz' && /baud$/.test(big.cards[2]) && /^500\.\d\d Hz$/.test(big.cards[3]), JSON.stringify(big));
+    // channel 4 is a software toggle: its edges jitter by the interrupt latency (a read of an APB register can hold an interrupt off for up to 22 cycles, as on a real LPC1768)
+    ck('the oscilloscope opens big (more than half the window) with a card per channel and its reading', big.tab == 'scope' && big.h > big.vh * 0.55 && big.cards[0] == '1.000 kHz' && big.cards[1] == '2.500 kHz' && /baud$/.test(big.cards[2]) && /^(500\.\d\d|499\.9\d) Hz$/.test(big.cards[3]), JSON.stringify(big));
     await pg.screenshot({ path: '/tmp/shots/signals-run-scope.png' });
     // Freeze and Live
     await pg.click('#scFrz'); const f0 = await pg.evaluate(() => scFrame(part('osc1')).t0); await pg.waitForTimeout(600);

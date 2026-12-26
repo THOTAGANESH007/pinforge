@@ -15,9 +15,9 @@ description: Why a variable changed by both main() and an interrupt handler lose
 A program in which the main loop and the SysTick interrupt both add 1 to the same counter, as fast as they can, for half a second. Then it checks whether the counter equals the number of additions. First without protection, then with:
 
 ```text
-plain:     expected 90320, got 90229, lost 91
+plain:     expected 52319, got 52275, lost 44
 plain: some updates were lost
-protected: expected 104486, got 104486, lost 0
+protected: expected 55229, got 55229, lost 0
 protected: nothing was lost
 ```
 
@@ -80,6 +80,8 @@ m2 -> m3[main: store 101] -> x(total is 101,\nbut two additions happened)
 ```
 
 The interrupt's addition is overwritten by main's stale copy. It happens only when the interrupt lands in the two-instruction gap, which is why such bugs pass most tests and appear "randomly" in the field.
+
+The main loop also does a little other work on each pass, a different amount each time (the short `for` loop with `by_main & 3`), as a real program does. Without it, the loop and the 1 ms tick can fall into step: the tick then always arrives at the same instruction, and if that instruction is outside the load, add and store, nothing is ever lost. The bug is still there, only hidden, and it comes back the day the timing changes. (The first version of this lesson showed exactly that after the simulator's instruction timing was made more exact.)
 
 ### The fix: a critical section
 
@@ -163,6 +165,7 @@ static void trial(const char *name, int protect) {
             total++;                /* load, add, store: an interrupt can land in between */
         }
         by_main++;
+        for (volatile uint32_t w = 0; w < (by_main & 3); w++) { }   /* other work: 0 to 3 rounds, a little different every pass */
     }
 
     __disable_irq();                /* read both counters at the same moment */
@@ -202,7 +205,7 @@ int main(void) {
 ### Your task, step by step
 
 1. Run the plain trial alone. Note how many updates are lost.
-2. Run it again for 2 seconds instead of 0.5. About four times as many are lost (364 in the simulator): roughly the same share of interrupts each time.
+2. Run it again for 2 seconds instead of 0.5. About four times as many are lost (180 in the simulator): roughly the same share of interrupts each time.
 3. Add the critical section. Lost: 0.
 
 ### Experiments

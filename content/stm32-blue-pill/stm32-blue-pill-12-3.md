@@ -3,7 +3,7 @@ id: stm32-blue-pill-12-3
 course: stm32-blue-pill
 status: published
 writer: PinForge team
-test: run 5ms; run 60ms; expect serial "CPU, byte by byte:     8192 cycles"; expect serial "DMA, 8-bit items:"; expect serial "DMA, 32-bit items:"; expect serial "DMA fill, 32-bit:"; expect serial "us  ok\r\nDMA fill"
+test: run 5ms; run 60ms; expect serial "CPU, byte by byte:     7169 cycles"; expect serial "DMA, 8-bit items:"; expect serial "DMA, 32-bit items:"; expect serial "DMA fill, 32-bit:"; expect serial "us  ok\r\nDMA fill"
 tested: 2026-12-15
 seo_title: STM32F103 DMA memory to memory: MEM2MEM, copying and filling buffers, item sizes, CNDTR in items, and DMA against a CPU copy loop, measured
 description: Using DMA1 to copy memory on the STM32 Blue Pill. The MEM2MEM bit (no request, full speed), which side is the source, CNDTR counted in items, 8-, 16- and 32-bit transfers, filling a buffer from a fixed source address, the transfer-complete interrupt, and measured timings against CPU byte and word loops: when a DMA copy pays off and when it does not.
@@ -16,10 +16,10 @@ A benchmark that copies the same 1 024 bytes five ways and checks every result:
 
 ```text
 copying 1024 bytes at 8 MHz
-CPU, byte by byte:     8192 cycles,  1024 us  ok
-CPU, word by word:     2310 cycles,   288 us  ok
-DMA, 8-bit items:      6198 cycles,   774 us  ok
-DMA, 32-bit items:     1592 cycles,   199 us  ok
+CPU, byte by byte:     7169 cycles,   896 us  ok
+CPU, word by word:     2054 cycles,   256 us  ok
+DMA, 8-bit items:      6197 cycles,   774 us  ok
+DMA, 32-bit items:     1591 cycles,   198 us  ok
 DMA fill, 32-bit:      1593 cycles,   199 us  ok
 ```
 

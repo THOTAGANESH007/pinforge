@@ -74,12 +74,12 @@ static void wait_volatile(uint32_t n) {
 }
 ```
 
-Now each read and each write of `i` must really happen, in order, in memory. The loop survives: about fourteen CPU cycles per pass (two loads and a store of `i` on the stack, the add, the compare and the branch), so 100 000 passes at 4 MHz take about 350 ms.
+Now each read and each write of `i` must really happen, in order, in memory. The loop survives: about eleven CPU cycles per pass (two loads and a store of `i` on the stack, the add, the compare and the branches, as a real LPC1768 runs them), so 100 000 passes at 4 MHz take about 280 ms.
 
 | Loop | What the compiler made | Time for 100 000 |
 |---|---|---|
 | plain `uint32_t i` | nothing | 0 ms |
-| `volatile uint32_t i` | load, add, store, compare, every pass | about 350 ms |
+| `volatile uint32_t i` | load, add, store, compare, every pass | about 280 ms |
 
 ### The three places you need volatile
 
@@ -187,7 +187,7 @@ int main(void) {
 
 ### Step by step
 
-1. Build and Run. Read the three lines: 0 ms against about 350 ms.
+1. Build and Run. Read the three lines: 0 ms against about 280 ms.
 2. Open the debugger (Debug) and choose **Build: All variables**, which turns optimisation off. Continue (F5): now the plain loop takes time too. Switch back to **Like Run**: 0 ms again. "Works in debug, breaks in release", live.
 3. The LED blinks with a 500 ms period.
 

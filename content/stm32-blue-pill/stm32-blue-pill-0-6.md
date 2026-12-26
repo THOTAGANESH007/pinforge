@@ -3,7 +3,7 @@ id: stm32-blue-pill-0-6
 course: stm32-blue-pill
 status: published
 writer: PinForge team
-test: run 10ms; mark; run 2000ms; expect toggles PC13 >= 8; expect period PC13 350ms 10%
+test: run 10ms; mark; run 2000ms; expect toggles PC13 >= 8; expect period PC13 300ms 10%
 tested: 2026-12-15
 seo_title: Using the PinForge simulator with the STM32 Blue Pill
 description: A tour of PinForge for the Blue Pill: choose the board, build with arm-none-eabi-gcc, run, watch pins in the Logic Analyzer, read the CPU Registers tab, use the Serial Monitor and wire parts, with a first blinking program.
@@ -77,7 +77,7 @@ A Blue Pill has 64 KB of flash. A blink program takes a few hundred bytes.
 
 ### Run: the chip comes alive
 
-Run resets the simulated chip and starts it: it reads the vector table, runs the reset handler, then your `main()`. The time in the top bar is **simulated time**: how long the program would have run on a real chip. On a fast computer it keeps up with real time; on a slow phone it may run slower, but every measurement uses simulated time, so 175 ms on the Logic Analyzer is 175 ms on a real board.
+Run resets the simulated chip and starts it: it reads the vector table, runs the reset handler, then your `main()`. The time in the top bar is **simulated time**: how long the program would have run on a real chip. On a fast computer it keeps up with real time; on a slow phone it may run slower, but every measurement uses simulated time, so 150 ms on the Logic Analyzer is 150 ms on a real board.
 
 ### A first blink with a counting loop
 
@@ -87,11 +87,11 @@ To blink, the program must wait between on and off. We have no timer yet (that i
 static void pause(void) { for (volatile uint32_t i = 0; i < 100000; i++) { } }
 ```
 
-The CPU counts to 100 000 and does nothing else. Each round of the loop takes 14 clock cycles in this build (load `i`, compare, add one, store, branch, with the memory accesses that `volatile` forces), so the pause lasts:
+The CPU counts to 100 000 and does nothing else. Each round of the loop takes 12 clock cycles in this build (load `i`, compare, add one, store, branch, with the memory accesses that `volatile` forces), so the pause lasts:
 
-`100 000 × 14 cycles / 8 000 000 cycles per second = 0.175 s`
+`100 000 × 12 cycles / 8 000 000 cycles per second = 0.15 s`
 
-On and off make one period of 350 ms: a bit less than three blinks per second.
+On and off make one period of 300 ms: a bit more than three blinks per second.
 
 Why `volatile` on `i`? Without it, the compiler sees a loop that changes nothing anyone reads, and removes it entirely: no pause at all. With `volatile`, every count must really happen.
 
@@ -103,10 +103,10 @@ The Logic Analyzer records every change of the pins you choose. For PC13 it show
 
 | Measurement | Expected here |
 |---|---|
-| Width of a LOW part (LED on) | about 175 ms |
-| Width of a HIGH part (LED off) | about 175 ms |
-| Period | about 350 ms |
-| Frequency | about 2.86 Hz |
+| Width of a LOW part (LED on) | about 150 ms |
+| Width of a HIGH part (LED off) | about 150 ms |
+| Period | about 300 ms |
+| Frequency | about 3.33 Hz |
 | Duty cycle | about 50 % |
 
 ### The CPU Registers tab
@@ -157,7 +157,7 @@ BSRR has two halves: the lower 16 bits drive pins HIGH, the upper 16 drive them 
 #include <stdint.h>
 #include "stm32f1.h"
 
-/* a rough wait: count to 100 000 (about 175 ms at 8 MHz in this build) */
+/* a rough wait: count to 100 000 (about 150 ms at 8 MHz in this build) */
 static void pause(void) { for (volatile uint32_t i = 0; i < 100000; i++) { } }
 
 int main(void) {
@@ -185,8 +185,8 @@ int main(void) {
 ### Step by step
 
 1. Press **Build**. The Build Log ends with `Build OK` and the sizes.
-2. Press **Run**. The LED blinks, a little less than three times a second.
-3. Open the **Logic Analyzer**, add PC13, and measure: 175 ms LOW, 175 ms HIGH.
+2. Press **Run**. The LED blinks, a little more than three times a second.
+3. Open the **Logic Analyzer**, add PC13, and measure: 150 ms LOW, 150 ms HIGH.
 4. Open **CPU Registers** while it runs: PC jumps around a small range of flash addresses, mostly inside `pause()`.
 5. Press **Stop**, change 100000 to 50000, Build and Run again: twice as fast.
 
@@ -206,7 +206,7 @@ int main(void) {
 ## Check yourself
 
 1. What does the Build button do, and with which compiler?
-2. Each round of `pause()` takes 14 cycles at 8 MHz. How long does counting to 40 000 take?
+2. Each round of `pause()` takes 12 cycles at 8 MHz. How long does counting to 40 000 take?
 3. Why does `i` need `volatile`?
 4. Where do you look first when a program does nothing?
 5. Is the time shown by the simulator real time or simulated time?
@@ -215,7 +215,7 @@ int main(void) {
 ### Answers
 
 1. It compiles `main.c` with arm-none-eabi-gcc (at `-Os`), the same compiler used for real STM32 projects, and loads the machine code into the simulated chip.
-2. 40 000 × 14 / 8 000 000 = 0.07 s = 70 ms.
+2. 40 000 × 12 / 8 000 000 = 0.06 s = 60 ms.
 3. Without it, the compiler removes a loop whose result nobody uses.
 4. The CPU Registers tab (is the port's clock on? is the pin's nibble an output setting?), and the chip model's warnings.
 5. Simulated time: what a real chip would take, whatever the speed of your computer.

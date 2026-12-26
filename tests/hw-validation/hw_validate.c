@@ -602,6 +602,7 @@ static void __attribute__((noinline)) after_sys_reset(uint32_t rsid, uint32_t ra
   ld("B33", "RSID after NVIC_SystemReset (the causes were cleared before; UM10360 has no bit for it: model 0)", rsid);
   lh("B34", "AHB SRAM kept through the system reset (model 0x5A5A5678)", ram);
   puts_("END\r\n");
+  LPC_WDT->WDMOD = 0;   /* clear WDTOF: while it is set, the boot ROM ignores P2.10 and the board cannot enter ISP (Flash Magic fails to autobaud) */
   for (;;) { }
 }
 /* ---- Questions raised by running NXP's LPC17xx driver-library examples in the simulator (lines A19, D90). */

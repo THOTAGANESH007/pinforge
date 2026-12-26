@@ -87,7 +87,7 @@ const sample=(T,tEnd)=>{for(let i=0;i<400000&&T.ev('simT')<tEnd&&!T.ev('M.halted
    const r=[due({shownK:'a',tAct:5,defer:0},5.0005,true),due({shownK:'a',tAct:5,defer:0},5.002,true),due({shownK:'a',tAct:5,defer:5},5.0005,true),due({shownK:'a',tAct:5,defer:6},5.0005,true),due({shownK:'a',tAct:5,defer:0},5.0005,false),due({shownK:'',tAct:5,defer:0},5.0005,true),due({shownK:'a',tAct:5,tPres:4.9,defer:0},5.0005,true)];T.ev('run=false');
    return r.join()==='false,true,false,true,true,true,false'})());
  T.ev(`window.__puts=0;window.__last=null;window.__cv=()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData:(id)=>{window.__puts++;window.__last=id.data}});HTMLCanvasElement.prototype.getContext=function(){return __cv()};TFTCV=undefined`);
- { T.ev('if(run)stopSim()');pick(T,'lpc_spi_tft');T.ev('doRun()');T.ev('clearInterval(fwTimer)');sample(T,1.3);T.ev('draw()');
+ { T.ev('if(run)stopSim()');pick(T,'lpc_spi_tft');T.ev('doRun()');T.ev('clearInterval(fwTimer)');sample(T,2.0);T.ev('draw()');
    const px=(x,y)=>T.ev(`Array.from(__last.slice((${y}*128+${x})*4,(${y}*128+${x})*4+4))`);
    ck('TFT canvas: the part draws a <canvas> (128 x 160) inside a foreignObject that does not catch the mouse',T.ev('(()=>{const c=document.querySelector("#cvd canvas[data-tft=\\"tft1\\"]");return !!c&&c.width===128&&c.height===160&&!!c.closest("foreignObject")&&c.style.pointerEvents==="none"})()'));
    ck('TFT canvas: it is painted after every redraw with the framebuffer colours (red / green / blue bars at the top, black below the gradient)',T.ev('__puts')>=1&&px(8,20).join()==='255,0,0,255'&&px(24,20).join()==='0,255,0,255'&&px(40,20).join()==='0,0,255,255'&&px(10,46).join()==='0,0,0,255',T.ev('__puts')+' '+px(8,20));

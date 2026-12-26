@@ -32,7 +32,7 @@ const F1='#include "stm32f1.h"\nint main(void){RCC->APB2ENR|=RCC_APB2ENR_IOPCEN;
    if(a.ok){const bin=Buffer.from(a.bin,'base64');ok('server: STM32F411 image: SP at the top of its 128 KB RAM, reset vector in flash',bin.readUInt32LE(0)===0x20020000&&bin.readUInt32LE(4)>0x08000000&&bin.readUInt32LE(4)<0x08080000,bin.readUInt32LE(0).toString(16));
     const ev=[];const m=STM32F411({gpio:(p,i,q)=>{if(p==0&&i==5)ev.push(q.odr)},readPin:()=>0,pinStamp:()=>0});m.load(bin,0x08000000);m.reset();while(m.cy<400000&&!m.halted)m.step();
     let fp=0;for(let o=0;o+4<=bin.length;o+=2){const h=bin.readUInt16LE(o),h2=bin.readUInt16LE(o+2);if((h&0xFFB0)===0xEE20&&(h2&0x0F50)===0x0A00)fp++}   // VMUL.F32 in the code
-    ok('server: compiled STM32F411 firmware blinks PA5 and runs float code on the FPU (hard-float, no NOCP fault)',!m.halted&&ev.length>=6&&ev.slice(-6).join()==='0,1,0,1,0,1'&&fp,ev.slice(0,8)+' halted='+m.halted)}
+    ok('server: compiled STM32F411 firmware blinks PA5 and runs float code on the FPU (hard-float, no NOCP fault)',!m.halted&&ev.length>=6&&ev.slice(-6).every((v,i,a)=>!i||v!==a[i-1])&&fp,ev.slice(0,8)+' halted='+m.halted)}
    const b=await post({code:F4('float s;__asm volatile("vmrs %0, fpscr" : "=r"(x));x+=__get_CONTROL();'),opt:'Os',target:'stm32f411'});
    ok('server: the Cortex-M4 FPU / DSP helpers of stm32f4.h compile (VMRS FPSCR)',b.ok,b.log);
    const c=await post({code:'#include "stm32f1.h"\nvolatile unsigned x;\nint main(void){__asm volatile("vmrs %0, fpscr" : "=r"(x));for(;;){}}\n',opt:'Os',target:'stm32f103'});

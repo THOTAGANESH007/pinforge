@@ -14,12 +14,14 @@
    SPI master frame as drawn in the manual (figures 77-80): SSEL falls at the start, the first capture edge is one SCK period later, the last bit is captured n SCK periods after the start and SSEL rises one more SCK period later.
    CPHA = 0 pulses SSEL high between back-to-back words (so every word takes n + 1 periods); CPHA = 1 holds SSEL low between words (n periods per word, one extra period at the end of the burst).
    Microwire: 8-bit control word, one wait clock, then the 4-16 bit response (13-25 clocks), CS released one clock after the last bit. TI: one clock of frame sync, then the data.
-   NOT YET CHECKED ON A REAL BOARD (the manual does not say; do not read as measured): the delay from the DR write to SSEL falling, when exactly the received frame appears in the RX FIFO and BSY clears relative to the last capture, what DR returns when the RX FIFO is empty,
-   which frame is lost on a receive overrun (the manual only says the ARM spec "implies" the old frame is overwritten; this model drops the new one), FIOPIN of the SSP pins, MISO level when its pin is not selected, TI frame details.
+   CHECKED ON AN LPC1768 BOARD (25 Dec 2026, tests/hw-validation/board10.txt, S and Z lines): a DMA-free DR write reaches the SSP 7 PCLK later and the frame starts on the next
+   half-bit tick of the bit clock (which runs from SSE = 1); CPU reads of SSP registers take 5 PCLK more; with CPHA = 0, SSEL is high for half a bit between words (so a word takes
+   9.5 bit times); a read of an empty RX FIFO returns the slot the read pointer is on (the FIFO is a ring of 8); on an overrun the ninth frame is the one lost; MS can be written while
+   SSE = 1 (the manual forbids it; the simulator warns). Not checked yet: TI and Microwire frame details, MISO level when its pin is not selected.
    DMA requests: see below (DMACR.TXDMAE / RXDMAE). Not modelled: the slave clock limit (needs a bus master part), MOSI / SCK tri-state timing. */
 function SspLpc17(T,c){
  const NK=c.base.length;
- const mk=()=>({cr0:0,cr1:0,cpsr:0,imsc:0,ror:false,rt:false,dmacr:0,tx:[],rx:[],busy:false,sel:false,gen:0,rdGen:0});
+ const mk=()=>({cr0:0,cr1:0,cpsr:0,imsc:0,ror:false,rt:false,dmacr:0,tx:[],rx:[],busy:false,sel:false,gen:0,rdGen:0,t0:0,wDone:0,pend:false,rxb:[0,0,0,0,0,0,0,0],rxw:0,rxr:0});
  T.ssp=c.base.map(mk);
  const kOf=a=>c.base.findIndex(b=>a>=b&&a<b+0x1000);
  // DMA request lines (GPDMA): TX asks while the TX FIFO has room (single: not full, burst: half empty or less = at most 4 frames), RX asks while frames wait (single: not empty, burst: half full or more); they need DMACR.TXDMAE / RXDMAE
@@ -51,15 +53,20 @@ const pull=(p,i)=>{const m=T.pinMode(p,i);return T.host.readPin?T.host.readPin(p
  const fmt=s=>(s.cr0>>4)&3;
  // the last bit has been captured: the frame goes into the RX FIFO; CPHA = 1 SPI and Microwire keep SSEL low for a following word, otherwise SSEL is released one bit time later
  const cap=(k,s,g,w)=>{if(s.gen!==g)return;
-  if(s.rx.length>=8)s.ror=true;else s.rx.push(w&mask(s));
+  if(s.rx.length>=8)s.ror=true;else rxPush(s,w&mask(s));
   rtArm(k,s);const f=fmt(s),hold=ssE(s)&&!ms(s)&&s.tx.length&&((f==0&&((s.cr0>>7)&1))||f==2);
   T.level();
   if(f==1){rel(k,s,g);return}
   if(hold){s.busy=false;pump(k,s,true);return}
   T.sched(T.cy+(bitCycles(k,s)||1),()=>rel(k,s,g))};
  const rel=(k,s,g)=>{if(s.gen!==g)return;s.sel=false;s.busy=false;if(T.host.spiEnd)T.host.spiEnd(k,{cy:T.cy});pump(k,s,false);T.level()};
- const pump=(k,s,cont)=>{if(s.busy||!ssE(s)||ms(s)||!s.tx.length)return;
+ // a new SPI frame starts on the next half-bit tick of the bit clock, which runs from the moment SSE was set (LPC1768 board 25 Dec 2026: SSEL falls about half a bit after the DR write,
+ // and between two CPHA = 0 words SSEL stays high for half a bit: Z4, Z8-Z10)
+ const tick=(k,s,t)=>{const hb=bitCycles(k,s)/2;if(!(hb>0))return t;const n=Math.ceil((t-s.t0)/hb);return s.t0+Math.max(n,0)*hb};
+ const rxPush=(s,w)=>{s.rx.push(w);s.rxb[s.rxw]=w;s.rxw=(s.rxw+1)&7};
+ const pump=(k,s,cont,now)=>{if(s.busy||s.pend||!ssE(s)||ms(s)||!s.tx.length)return;
   const bc=bitCycles(k,s);
+  if(!cont&&!now&&bc&&fmt(s)==0){const at=tick(k,s,Math.max(T.cy+1,s.wDone)),g=s.gen;s.pend=true;T.sched(at,()=>{if(s.gen!==g)return;s.pend=false;pump(k,s,false,true)});return}
   if(!bc){T.diag('sspclk'+k,'SSP'+k+' has CPSR.CPSDVSR = 0 (or 1, which reads as 0): the bit clock is stopped and nothing is sent. Write an even value from 2 to 254 to CPSR.');return}
   if((s.cr0&15)<3)T.diag('sspdss'+k,'SSP'+k+' CR0.DSS = '+(s.cr0&15)+' is not supported: use 3 (4-bit frames) to 15 (16-bit frames).');
   const frf=fmt(s);if(frf==3)T.diag('sspfrf'+k,'SSP'+k+' CR0.FRF = 3 is not supported: 0 = SPI, 1 = TI, 2 = Microwire.');
@@ -79,21 +86,24 @@ const pull=(p,i)=>{const m=T.pinMode(p,i);return T.host.readPin?T.host.readPin(p
   s.busy=true;s.sel=true;const g=s.gen,len=(frf==1?bits+1:frf==2?8+1+bits:bits)*bc;
   T.sched(T.cy+len,()=>cap(k,s,g,inw));T.level()};
  T.sspSlave=function(k,w){const s=T.ssp[k];if(!c.on(k,true)||!ssE(s)||!ms(s))return 0;
-  const o=s.tx.length?s.tx.shift():0;if(s.rx.length>=8)s.ror=true;else s.rx.push(w&mask(s));rtArm(k,s);T.level();return o&mask(s)};
+  const o=s.tx.length?s.tx.shift():0;if(s.rx.length>=8)s.ror=true;else rxPush(s,w&mask(s));rtArm(k,s);T.level();return o&mask(s)};
  const clearRt=s=>{s.rt=false;s.rdGen++};
+ // bus timing measured on an LPC1768 board (25 Dec 2026, PCLK = CCLK/4, Z1-Z7): a DR write takes SYNC PCLK cycles to reach the SSP: the frame cannot start before, and the next
+ // SSP access waits for it. (The slower register reads are the chip's APB timing for every peripheral: T.busRd in lpc1768.js.)
+ const SYNC=7,cpu=()=>T.inExec&&!T.dmaAcc&&!T.peeking,wait=s=>{if(cpu()&&T.cy<s.wDone)T.adv(s.wDone-T.cy)};
  return{name:'ssp',regions:c.base.map(b=>[b,b+0x1000]),
-  rd(a){const k=kOf(a);if(!c.on(k))return 0;const s=T.ssp[k],o=a-c.base[k];
+  rd(a){const k=kOf(a);if(!c.on(k))return 0;const s=T.ssp[k],o=a-c.base[k];wait(s);
    switch(o){
     case 0x00:return s.cr0;case 0x04:return s.cr1;
-    case 0x08:{if(!s.rx.length)return 0;if(T.peeking)return s.rx[0];const v=s.rx.shift();if(!s.rx.length)clearRt(s);else rtArm(k,s);T.level();return v}
-    case 0x0C:return(s.tx.length==0?1:0)|(s.tx.length<8?2:0)|(s.rx.length?4:0)|(s.rx.length>=8?8:0)|((s.busy||s.tx.length)?0x10:0);
+    case 0x08:{if(!s.rx.length)return s.rxb[s.rxr];if(T.peeking)return s.rx[0];const v=s.rx.shift();s.rxr=(s.rxr+1)&7;if(!s.rx.length)clearRt(s);else rtArm(k,s);T.level();return v}
+    case 0x0C:return(s.tx.length==0?1:0)|(s.tx.length<8?2:0)|(s.rx.length?4:0)|(s.rx.length>=8?8:0)|((s.busy||s.pend||s.tx.length)?0x10:0);
     case 0x10:return s.cpsr;case 0x14:return s.imsc;case 0x18:return rise(s);case 0x1C:return rise(s)&s.imsc;case 0x24:return s.dmacr}
    return 0},
-  wr(a,n,v){const k=kOf(a);if(!c.on(k))return;const s=T.ssp[k],o=a-c.base[k];
+  wr(a,n,v){const k=kOf(a);if(!c.on(k))return;const s=T.ssp[k],o=a-c.base[k];wait(s);
    switch(o){
     case 0x00:s.cr0=v&0xFFFF;break;
-    case 0x04:{const was=s.cr1;let nv=v&15;if((was&2)&&((nv^was)&4)){nv=(nv&~4)|(was&4);T.diag('sspms'+k,'SSP'+k+' CR1.MS can only be changed while SSE = 0: the write to MS was ignored. Clear SSE first, then set MS (and SSE again).')}s.cr1=nv;if((s.cr1^was)&12)setDirs(k);if(!(was&2)&&(s.cr1&2))pump(k,s);break}
-    case 0x08:if(s.tx.length<8){s.tx.push(v&0xFFFF);pump(k,s)}break;
+    case 0x04:{const was=s.cr1;let nv=v&15;if((was&2)&&((nv^was)&4))T.diag('sspms'+k,'SSP'+k+' CR1.MS was changed while SSE = 1. The manual says MS may only be written while SSE = 0 (the chip takes the write, but a frame in progress is undefined): clear SSE first, then change MS, then set SSE again.');s.cr1=nv;if((s.cr1^was)&12)setDirs(k);if(!(was&2)&&(s.cr1&2)){s.t0=T.cy;pump(k,s)}break}
+    case 0x08:if(s.tx.length<8){s.wDone=T.cy+SYNC*c.div(k);s.tx.push(v&0xFFFF);pump(k,s)}break;
     case 0x10:s.cpsr=v&254;pump(k,s);break;
     case 0x14:s.imsc=v&15;break;
     case 0x20:if(v&1)s.ror=false;if(v&2)clearRt(s);break;

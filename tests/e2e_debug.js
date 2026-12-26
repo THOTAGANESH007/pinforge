@@ -25,7 +25,9 @@ let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '
  ck('A breakpoint in the SysTick interrupt handler: stops in Handler mode (IPSR 15)',s.p&&s.pc===tv&&s.ipsr===15&&/Handler/.test(ev('$("regsDbg").textContent')),JSON.stringify(s));
  ev(`dbgBpToggle(${tv})`);ev('dbgStepOut()');s=until();
  ck('Step out of the handler: back in the main program (Thread mode, IPSR 0)',s.p&&s.ipsr===0&&/Step out/.test(s.why)&&s.pc>=mainA,JSON.stringify(s));
- const here=s.pc,next=J(`(()=>{let a=${here},it=M.it;for(let i=0;i<3;i++){const d=DIS.one(dbgPeek16,a,it);it=d.it;a+=d.size}return a})()`);
+ // the cursor on the SysTick handler's first instruction: surely reached within 1 ms (three instructions ahead in main may lie past a loop that
+ // the program does not leave in time: it depends on where Step out stopped)
+ const next=tv;
  ev('DBG.sel='+next);ev('dbgRunTo(DBG.sel)');s=until();
  ck('Run to cursor stops at the selected instruction',s.p&&s.pc===next&&/Run to cursor/.test(s.why),JSON.stringify(s));
  ev('DBG.bps.forEach(b=>b.on=false);dbgBpIndex()');ev('dbgCont()');for(let i=0;i<20;i++)ev('fwTick()');s=st();

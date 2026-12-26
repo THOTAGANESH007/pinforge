@@ -32,7 +32,7 @@ const A=0x10002000,B=0x10003000,C=0x10004000;
  ok('GPDMA is off after reset (PCONP bit 29 = 0): registers read 0, writes are ignored, and the page says so',(()=>{wr(M,DMA+R.Cfg,1);return dr(M,R.Cfg)===0&&h.diag.some(m=>/GPDMA was accessed while its power bit PCONP\[29\]/.test(m))})(),h.diag.join('|'));
  wr(M,PCONP,rd(M,PCONP)|1<<29);
  ok('reset values: every controller register and every channel register reads 0',[0,4,0xC,0x14,0x18,0x1C,0x20,0x24,0x28,0x2C,0x30,0x34].every(o=>dr(M,o)===0)&&Array.from({length:8},(_,n)=>[0,4,8,0xC,0x10].every(o=>rd(M,CH(n)+o)===0)).every(Boolean));
- wr(M,DMA+R.Cfg,7);ok('DMACConfig: only E (bit 0) and M (bit 1) exist, bit 2 is reserved (UM10360 Table 558: 0x7 reads 0x3)',dr(M,R.Cfg)===3,hex(dr(M,R.Cfg)));wr(M,DMA+R.Cfg,1);
+ wr(M,DMA+R.Cfg,7);ok('DMACConfig: E (bit 0), M (bit 1) and the reserved bit 2 read back (an LPC1768 board reads 0x7, D19; UM10360 Table 558 lists only E and M)',dr(M,R.Cfg)===7,hex(dr(M,R.Cfg)));wr(M,DMA+R.Cfg,1);
  ok('an 8 bit read of a GPDMA register is a bus fault (UM10360 31.4.1.1: only 32 bit accesses, others "will result in an exception")',(()=>{const g=boot();wr(g.M,PCONP,rd(g.M,PCONP)|1<<29);g.M.rd(DMA+R.Cfg,1);return/only accept 32 bit/.test(g.M.halted||'')})());
  ok('a 16 bit write of a GPDMA register is a bus fault too',(()=>{const g=boot();wr(g.M,PCONP,rd(g.M,PCONP)|1<<29);g.M.wr(DMA+R.Cfg,2,1);return/16 bit write of the GPDMA register/.test(g.M.halted||'')&&dr(g.M,R.Cfg)===0})());
  wr(M,DMA+R.Sync,0xFFFFF);ok('DMACSync keeps 16 bits',dr(M,R.Sync)===0xFFFF);wr(M,DMA+R.Sync,0);
@@ -47,7 +47,7 @@ const A=0x10002000,B=0x10003000,C=0x10004000;
  let sawA=false;idle(M,100000);const n=M.cy-c0;
  ok('memory to memory, 16 words, bursts of 4: the data arrives intact',words(M,B,16).join()===words(M,A,16).join()&&words(M,B,16)[15]===(0xA5000000+15*0x111)>>>0);
  ok('timing estimate: 4 units x (2 arbitration + 4 beats x (1 + 1)) = 40 cycles (+ start-up): between 36 and 60',n>=36&&n<=60,n);
- ok('terminal count: RawIntTCStat, IntTCStat and IntStat bit 0, channel disabled (E = 0, EnbldChns = 0), TransferSize reads 0, addresses advanced by 64 bytes',dr(M,R.RawTC)===1&&dr(M,R.TC)===1&&dr(M,R.IntStat)===1&&dr(M,R.Enbld)===0&&(rd(M,CH(0)+0x10)&1)===0&&(rd(M,CH(0)+0xC)&0xFFF)===0&&rd(M,CH(0))===A+64&&rd(M,CH(0)+4)===B+64);
+ ok('terminal count: RawIntTCStat, IntTCStat and IntStat bit 0, channel disabled (E = 0, EnbldChns = 0), TransferSize reads 0, the addresses show the last word moved (+60 bytes, as an LPC1768 board: D23, D24)',dr(M,R.RawTC)===1&&dr(M,R.TC)===1&&dr(M,R.IntStat)===1&&dr(M,R.Enbld)===0&&(rd(M,CH(0)+0x10)&1)===0&&(rd(M,CH(0)+0xC)&0xFFF)===0&&rd(M,CH(0))===A+60&&rd(M,CH(0)+4)===B+60);
  ok('the DMA interrupt (IRQ 26) is requested',h.irq.includes(26),h.irq.join());
  wr(M,DMA+R.TCClr,1);ok('IntTCClear clears the flags',dr(M,R.RawTC)===0&&dr(M,R.TC)===0&&dr(M,R.IntStat)===0);}
 
@@ -97,7 +97,7 @@ const A=0x10002000,B=0x10003000,C=0x10004000;
  let tc=0,seen=0;run(M,M.cy+50000,()=>{const t=dr(M,R.RawTC)&1;if(t){tc++;wr(M,DMA+R.TCClr,1)}return dr(M,R.Enbld)===0});
  ok('linked list: three items are chained (registers, then two list items) and the data of all three arrives',words(M,B,4).join()===words(M,A,4).join()&&words(M,B+0x100,2).join()===words(M,A+0x100,2).join()&&words(M,B+0x200,3).join()===words(M,A+0x200,3).join()&&M.rd(B+0x20C,4)===0&&M.rd(B+0x108,4)===0);
  ok('linked list: a terminal count only for the items with Control.I (the first item has none: 2 terminal counts)',tc===2,tc);
- ok('linked list: the channel registers hold the last item (LLI = 0, TransferSize 0)',rd(M,CH(0)+8)===0&&(rd(M,CH(0)+0xC)&0xFFF)===0&&rd(M,CH(0))===A+0x200+12&&dr(M,R.Enbld)===0);
+ ok('linked list: the channel registers hold the last item (LLI = 0, TransferSize 0)',rd(M,CH(0)+8)===0&&(rd(M,CH(0)+0xC)&0xFFF)===0&&rd(M,CH(0))===A+0x200+8&&dr(M,R.Enbld)===0);
  // a list that points at itself loops until the channel is disabled
  const h2=setup(),M2=h2.M;fill(M2,A,4,i=>0x70+i);fill(M2,L1,4,i=>[A,B,L1,ctl({size:2})][i]);prog(M2,0,{src:A,dst:B,size:2,lli:L1});go(M2,0,{});run(M2,M2.cy+3000);
  ok('a list that points at itself keeps the channel running; clearing E stops it',dr(M2,R.Enbld)===1&&(()=>{wr(M2,CH(0)+0x10,0);run(M2,M2.cy+200);return dr(M2,R.Enbld)===0})());}
@@ -112,7 +112,7 @@ const A=0x10002000,B=0x10003000,C=0x10004000;
  g=mk({src:0xE000E100,dst:B,size:1});ok('the System Control Space (NVIC, SysTick: the core private bus) is not reachable by DMA',dr(g.M,R.RawErr)===1);
  g=mk({src:A,dst:0x60000000,size:4},{ie:0});ok('IE = 0: the raw error flag is set but not the masked status or the interrupt',dr(g.M,R.RawErr)===1&&dr(g.M,R.Err)===0&&!g.irq.includes(26));
  g=mk({src:A,dst:B,size:4,lli:0x60000000},{ie:1});ok('a linked list pointer to an unmapped address is an error at the end of the item (the first item itself was transferred)',dr(g.M,R.RawErr)===1&&words(g.M,B,4).join()==='1,2,3,4');
- g=mk({src:0x50004100,dst:B,size:2},{ie:1});ok('the DMA controller registers are reachable as a source (AHB peripherals work)',dr(g.M,R.RawErr)===0);
+ g=mk({src:0x50004100,dst:B,size:2},{ie:1});ok('the DMA controller registers are not reachable as a source: an error (an LPC1768 board, D46)',dr(g.M,R.RawErr)===1);
  g=mk({src:0x50004100,dst:B,size:2,sw:0,dw:0},{ie:1});ok('the DMA reading its own registers 8 bits at a time gets an error response (32 bit only), the CPU does not fault',dr(g.M,R.RawErr)===1&&!g.M.halted,g.M.halted);}
 
 // ---------------- halt, disable and re-enable
@@ -121,7 +121,7 @@ const A=0x10002000,B=0x10003000,C=0x10004000;
  wr(M,CH(0)+0x10,cfg({e:1,itc:1}));idle(M);ok('clearing H lets the transfer run to the end',words(M,B,64).join()===words(M,A,64).join()&&dr(M,R.RawTC)===1);}
 {const h=setup(),M=h.M;fill(M,A,512,i=>i+1);prog(M,0,{src:A,dst:B,size:512,i:1});go(M,0,{itc:1});run(M,M.cy+200);
  const rem=rd(M,CH(0)+0xC)&0xFFF,s1=rd(M,CH(0));ok('TransferSize and SrcAddr read back the live progress of a running channel',rem>0&&rem<512&&s1===A+4*(512-rem),rem+' '+hex(s1));
- ok('Active (A, bit 17) is set while memory to memory data is moving (the next burst follows at once) and clear when the channel is done',(()=>{let all=true;for(let i=0;i<30;i++){run(M,M.cy+3);if(!((rd(M,CH(0)+0x10)>>17)&1))all=false}return all})());
+ ok('Active (A, bit 17) reads 0 for memory to memory: the channel FIFO empties at once (an LPC1768 board, D51)',(()=>{let any=false;for(let i=0;i<30;i++){run(M,M.cy+3);if((rd(M,CH(0)+0x10)>>17)&1)any=true}return !any})());
  wr(M,CH(0)+0x10,0);run(M,M.cy+100);const rem2=rd(M,CH(0)+0xC)&0xFFF;run(M,M.cy+500);
  ok('clearing E stops the channel: the registers keep the position and the transfer does not go on',dr(M,R.Enbld)===0&&(rd(M,CH(0)+0xC)&0xFFF)===rem2&&dr(M,R.RawTC)===0&&rem2>0&&rem2<512);
  wr(M,CH(0)+0x10,cfg({e:1,itc:1}));idle(M);
@@ -146,7 +146,7 @@ const fake=(M,line,o)=>{const s=Object.assign({name:'fake'+line,b:()=>false,s:()
  ok('a channel that waits 50 ms for a request that never comes is reported with the name of the line and a hint',g3.diag.some(m=>/waits for a request on line 5 \(fake5\)/.test(m)),g3.diag.join('|'));
  const g4=setup(),S=g4.M;fill(S,A,16,i=>i+1);fake(S,5,{});prog(S,0,{src:A,dst:B,size:16,db:1,di:0});go(S,0,{dstp:5,flow:1});
  wr(S,DMA+R.SoftB,1<<5);run(S,S.cy+500);
- ok('software burst request (DMACSoftBReq): one burst of 4 is served, the request bit is used up, then the channel waits again',(rd(S,CH(0)+0xC)&0xFFF)===12&&dr(S,R.SoftB)===0&&dr(S,R.Enbld)===1,(rd(S,CH(0)+0xC)&0xFFF)+' '+dr(S,R.SoftB));
+ ok('software burst request (DMACSoftBReq): one burst of 4 is served, the request bit is used up, then the channel waits again',(rd(S,CH(0)+0xC)&0xFFF)===12&&(dr(S,R.SoftB)&(1<<5))===0&&dr(S,R.Enbld)===1,(rd(S,CH(0)+0xC)&0xFFF)+' '+dr(S,R.SoftB));
  wr(S,DMA+R.SoftS,1<<5);run(S,S.cy+500);ok('software single request: one more transfer',(rd(S,CH(0)+0xC)&0xFFF)===11&&dr(S,R.SoftS)===0);}
 {const h=setup(),M=h.M;fill(M,A,8,i=>0x80+i);const fp=fake(M,5,{b:()=>true,s:()=>true}),fq=fake(M,6,{b:()=>true,s:()=>true});
  prog(M,0,{src:A,dst:B,size:8,si:0,di:0});go(M,0,{srcp:5,dstp:6,flow:3});idle(M,5000);
@@ -195,8 +195,8 @@ const mem8=(M,a,n)=>Array.from({length:n},(_,i)=>M.rd(a+i,1));
  ok('UART0 TX by DMA with bursts of 4: the UART asks whenever its FIFO is not full (UM10360 14.4.6.1), so a burst of 4 overfills it: characters are lost and the page says to use DBSize = 1',h.ser.length<19&&h.diag.some(m=>/transmit FIFO was full/.test(m)&&/burst size of 1/.test(m)),h.ser.map(x=>String.fromCharCode(x[1])).join('')+' | '+h.diag.join('|'));
  ok('the UART TX request is a burst request only (UM10360 Table 544: no single request on lines 8-15)',M.dmaSrc[8][0].s()===false&&M.dmaSrc[9][0].s()===false);
  h=mkU('NO DMA MODE',0,0x01);M=h.M;run(M,M.cy+Math.round(M.cclk()*0.06));
- ok('FCR without bit 3 (DMA mode): the UART makes no request; the channel waits, nothing is sent, and the page names FCR bit 3',h.ser.length===0&&h.diag.some(m=>/UART0 TX/.test(m)&&/bit 3 DMA mode/.test(m)),h.diag.join('|'));
- h=mkU('FIFO OFF',0,0x08);M=h.M;run(M,M.cy+Math.round(M.cclk()*0.06));ok('FCR bit 3 without the FIFO enable (bit 0) is not DMA mode either',h.ser.length===0&&dr(M,R.Enbld)===4);
+ ok('FCR without bit 3 (DMA mode): the UART still asks (an LPC1768 board does: D58, D75), so the text is sent',h.ser.length>0,h.ser.length+' '+h.diag.join('|'));
+ h=mkU('FIFO OFF',0,0x08);M=h.M;run(M,M.cy+Math.round(M.cclk()*0.06));ok('FCR bit 3 without the FIFO enable (bit 0): the UART asks too (board D59: FIFOs off)',h.ser.length>0);
  h=mkU('TIMER SELECTED',0);M=h.M;wr(M,REQSEL,1);M.level();run(M,M.cy+Math.round(M.cclk()*0.06));
  ok('DMAREQSEL bit 0 = 1 hands line 8 to timer 0: the UART request is not seen any more (nothing is sent) and the page names the line source',h.ser.length===0&&h.diag.some(m=>/Timer0 match MR0/.test(m)),h.diag.join('|'));}
 {// UART0 receive by DMA

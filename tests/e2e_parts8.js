@@ -90,7 +90,7 @@ let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '
   ck('  no warnings',noWarn().length===0,JSON.stringify(noWarn()));
   act('part("nrf1").attrs.horn="on"');runTo(2.0);
   ck('  the remote\'s horn: the buzzer sounds at 500 Hz (SysTick toggling the pin)',Math.abs(J('devOf(part("bz1")).freq')-500)<20,J('devOf(part("bz1")).freq'));
-  act('part("nrf1").attrs.peer="none"');runTo(3.0);
+  act('part("nrf1").attrs.peer="none"');runTo(3.3);   // the program prints every 500 ms; "lost" needs more than 500 ms without a packet
   ck('  the remote goes quiet: after 0.5 s both motors brake (no remote: stopped)',/no remote: stopped/.test(con().slice(-200))&&Math.abs(J('devOf(part("m1")).rpm'))<5,J('devOf(part("m1")).rpm'));}
  exampleWith('radio_cart','part("nrf1").attrs.fch="100"');runTo(1.2);
  ck('wrong: the remote on channel 100, the program on 76: nothing arrives and the cart stays stopped',/\(0 packets\)|no remote/.test(con())&&J('devOf(part("m1")).rpm')===0,con().slice(-200));
@@ -136,8 +136,9 @@ let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '
  // ================= the level shifter on its own: a 5 V HC-SR04 through it =================
  {const sh='parts.push({id:"ls1",type:"bss138",x:500,y:300,attrs:{}});wires=wires.filter(w=>!/hc1:(TRIG|ECHO)/.test(w[0])).concat([["ls1:LV","bluepill:3V3.2","red"],["ls1:HV","bluepill:5V","red"],["ls1:GND.2","bluepill:GND.2","black"],["ls1:LV1","bluepill:PB0","green"],["ls1:HV1","hc1:TRIG","green"],["hc1:ECHO","ls1:HV2","blue"],["ls1:LV2","bluepill:PB11","blue"]])';
   exampleWith('hcsr04_distance',sh);runTo(0.6);
-  // (at power-up PB0 is still an input: the shifter's 10 k pulls TRIG high until the program drives it low, 8.6 us later; the sensor notes that short pulse, as a real one would see it)
-  ck('BSS138 level shifter: the HC-SR04 (5 V) through it: TRIG goes up, ECHO comes down at 3.3 V with its timing intact: 99.9 cm as without it',/distance = 99\.9 cm/.test(con())&&noWarn().every(([id,k])=>id=='hc1'&&k.join()=='short'),con().slice(0,300)+JSON.stringify(noWarn()));
+  // (at power-up PB0 is still an input: the shifter's 10 k pulls TRIG high until the program drives it low, 8.6 us later; the sensor notes that short pulse, as a real one would see it,
+  //  and the program's first TRIG may come while that phantom measurement still runs: 'busy', and the first reading is off; the next ones are 99.9 cm)
+  ck('BSS138 level shifter: the HC-SR04 (5 V) through it: TRIG goes up, ECHO comes down at 3.3 V with its timing intact: 99.9 cm as without it',/distance = 99\.9 cm/.test(con())&&noWarn().every(([id,k])=>id=='hc1'&&k.every(x=>x=='short'||x=='busy')),con().slice(0,300)+JSON.stringify(noWarn()));
   exampleWith('hcsr04_distance',sh.replace('["ls1:LV","bluepill:3V3.2","red"],["ls1:HV","bluepill:5V","red"]','["ls1:LV","bluepill:5V","red"],["ls1:HV","bluepill:3V3.2","red"]'));runTo(0.6);
   ck('wrong: LV and HV swapped: the board says it is wired the wrong way round, nothing gets across',warned('ls1','swap')&&!/distance = 99/.test(con()),con().slice(0,200));}
 
