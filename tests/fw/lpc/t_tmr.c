@@ -9,7 +9,7 @@ void TIMER0_IRQHandler(void){
   res[0]++;
 }
 #ifdef MR0ZERO
-/* MR0 = 0 with reset + flag: a real board gives no periodic flags (the counter keeps counting) */
+/* MR0 = 0 with reset + flag: a real board gives no match flags and the counter stays at 0 (hw-validation T3, N2101-N2103) */
 int main(void){
   LPC_TIM0->MR0 = 0; LPC_TIM0->MCR = 3; LPC_TIM0->IR = 0xFF; LPC_TIM0->TCR = 1;
   uint32_t n = 0; for (volatile int i = 0; i < 20000; i++) { if (LPC_TIM0->IR & 1) { LPC_TIM0->IR = 1; n++; } }

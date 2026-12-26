@@ -4,7 +4,8 @@
      master transmit: 0x18 SLA+W acked, 0x20 SLA+W nacked, 0x28 data acked, 0x30 data nacked, 0x38 arbitration lost
      master receive:  0x40 SLA+R acked, 0x48 SLA+R nacked, 0x50 data received + ACK returned (AA = 1), 0x58 data received + NACK returned (AA = 0)
    Clearing SI starts the next step: STO = stop (then STA = start again), STA = (repeated) start, otherwise the byte in I2DAT is sent / the next byte is received.
-   Bit period = (I2SCLH + I2SCLL) x PCLK divider CPU cycles (plus rise time); START takes half a period, repeated START 1.5, a byte + ACK 9, STOP 1.
+   Bit period = (I2SCLH + I2SCLL) x PCLK divider CPU cycles (plus rise time); START takes one period, repeated START 1.5, a byte + ACK 9, STOP 2
+   (START and STOP measured on an LPC1768 board, 27 Dec 2026: tests/hw-validation/board5_1.txt N2201-N2206).
    Same host interface and physical-layer behaviour as the STM32F1 I2C (see i2c-v1.js): slaves through host.i2c(k, addr | write | read | stop, x, hz), pull-ups / arbitration /
    hang through host.i2cPhy, clock stretching, host.i2cLow (bus held low), host.i2cEv for the waveform and monitor.
    I2DATA_BUFFER (offset 0x2C) holds each byte that has been on the bus (address, sent or received data) once its 9th bit is done.
@@ -44,11 +45,11 @@ function I2cLpc17(T,c){
   const stop=()=>{
    if(!I.own){I.con&=~STO;I.go();return}
    const tb=tbc();I.busy=true;ev({ev:'P',c0:T.cy,tb});
-   at(tb,()=>{I.busy=false;I.own=false;I.con&=~STO;I.stat=0xF8;host('stop');T.level();I.go()})};
+   at(2*tb,()=>{I.busy=false;I.own=false;I.con&=~STO;I.stat=0xF8;host('stop');T.level();I.go()})};
   const start=()=>{if(!check())return;
    if(!I.own&&T.host.i2cLow&&T.host.i2cLow(k)){diag('busy'+k,'START waits: the bus is busy because SCL or SDA is held low (shorted to GND, or driven low by another pin)');at(tbc(),()=>I.go());return}   // as the chip: it waits until the bus is free (a STOP), then sends the START by itself
    const rep=I.own,tb=tbc();I.busy=true;ev({ev:rep?'Sr':'S',c0:T.cy,tb});
-   at(rep?tb*1.5:tb/2,()=>{I.own=true;done(rep?0x10:0x08)})};
+   at(rep?tb*1.5:tb,()=>{I.own=true;done(rep?0x10:0x08)})};
   const sendByte=(b,addr)=>{const tb=tbc(),c0=T.cy,p=phy(b,'tx');if(fail(p,b,c0,tb))return;I.busy=true;
    at(9*tb,()=>{const ack=p.f!='garble'&&host(addr?'addr':'write',b)!==false;
     waitFree(()=>stretch(()=>{ev({ev:addr?'addr':'wr',c0,tb,a:b,b,ack});I.buf=b&255;done(addr?((b&1)?(ack?0x40:0x48):(ack?0x18:0x20)):(ack?0x28:0x30))}))})};

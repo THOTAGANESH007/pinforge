@@ -292,3 +292,6 @@ Order the user asked for: 1) diagrams, 2) Practice tab + 20 problems on any boar
   12-2, 12-5; embedded-c 3-3 (277 ms), 6-1 (loop now does 0-3 rounds of other work so the tick cannot fall into step with it; lost 44);
   stm32-blue-pill 0-6 (12 cycles a round, 300 ms period), 3-4 (the simulator now slows the CPU for wait states), 3-6 (bar reads 8), 12-3.
 - Next (the user's order): sensors validated against proven open-source libraries (tests only), then the NUCLEO-F411RE and Blue Pill board runs.
+- Round 5 (the last LPC1768 run): hw_validate5.c / board5_1.txt. ADC hardware start implemented (MAT0.1/0.3/1.0/1.1 and the EINT0 / CAP0.1 pins,
+  EDGE), single ADC conversion + 8 PCLK, Timer MR0 = 0 with reset holds TC at 0 (no match), I2C START = 1 bit, STOP = 2 bits. tests/t_timing.js
+  also checks part 5. The user asked to close LPC with this run: do not ask for more LPC board runs.

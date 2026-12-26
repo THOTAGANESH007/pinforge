@@ -1,0 +1,35 @@
+
+PINFORGE-LPC1768-VALIDATION 5
+N2001 ADC software start, CLKDIV 0 (ADC clock 1 MHz): cycles from the AD0CR write to DONE (65 ADC clocks = 260) = 310
+N2002 the same, CLKDIV 1 (500 kHz): cycles (model 520) = 571
+N2003 burst, AD0.0 only: cycles for 10 results = 2666
+N2004 burst, AD0.0 and AD0.1: cycles for 10 results of AD0.0 = 5011
+N2005 burst left running for 7 conversions without reading: AD0DR0 bits 31:30 (DONE, OVERRUN; model 0xC0000000) = 0xC0000000
+N2006 hardware start on MAT0.1, rising edge (match at 1000 counts, PCLK = CCLK): cycles from the timer start to DONE (model 1000 + 260) = 1326
+N2007 MAT0.1, falling edge (rising at 1000 ignored, falling at 2000): cycles to DONE (model 2000 + 260) = 2305
+N2008 MAT0.3, rising: cycles to DONE (model 1260) = 1326
+N2009 MAT1.0, rising: cycles to DONE (model 1260) = 1326
+N2010 MAT1.1, rising: cycles to DONE (model 1260) = 1326
+N2011 MAT0.1 with EMR doing nothing on the match (EMC = 00): cycles to DONE (0 = never started) = 0
+N2019 wire P0.26 -> P0.23 seen (1 = the readings follow the DAC) = 0
+N2020 DAC value 0 read by AD0.0 (12-bit) = 2062
+N2021   the next DAC value (256, 512, 768, 1023) read by AD0.0 = 1102
+N2022   the next DAC value (256, 512, 768, 1023) read by AD0.0 = 2266
+N2023   the next DAC value (256, 512, 768, 1023) read by AD0.0 = 414
+N2024   the next DAC value (256, 512, 768, 1023) read by AD0.0 = 2257
+N2201 I2C2 START: cycles until SI = 72
+N2202   I2STAT (0x08 = START sent) = 0x00000008
+N2203   address 0x2A + W: cycles until SI (9 bits at 100 kHz = 360) = 389
+N2204   I2STAT (0x20 = no ACK, 0x18 = a device answered) = 0x00000020
+N2205   STOP: cycles until STO clears = 102
+N2206   I2STAT after the STOP (0xF8 = idle) = 0x000000F8
+switching to 100 MHz
+
+100 MHz:
+N2101 MR0 = 0: EMR bit 0 read as 1, of 200 reads (about 100 = it toggles every count, 0 or 200 = it does not) = 0
+N2102   the largest TC seen = 0
+N2103   IR bit 0 (MR0 match flag) after the reads = 0
+N2104 MR0 = 1: EMR bit 0 read as 1, of 200 reads at irregular moments (about 100 = it toggles) = 96
+N2105   the largest TC seen = 0
+N2106   IR bit 0 (MR0 match flag) after the reads = 1
+END

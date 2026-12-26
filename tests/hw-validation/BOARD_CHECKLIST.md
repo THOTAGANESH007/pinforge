@@ -208,3 +208,13 @@ Values the model had to guess are marked (estimate). Same rule as above: when th
 - GPDMA: burst overhead 1 per 4 transfers (was 2 + n/8). APB reads: PCLK/8 costs 38 extra (measured at 100 MHz).
 - Phase-dependent lines that flipped (not model errors): test 1 W13 (the PWM pin level frozen by TCR = 2) and L8 (FIFOLVL a cycle before
   the first byte leaves the FIFO).
+
+## Part 5: the last LPC1768 run (hw_validate5.c, 27 Dec 2026)
+- Lines N2001-N2206: ADC (software start, CLKDIV, burst, overrun, hardware start from MAT0.1 rising / falling, MAT0.3, MAT1.0, MAT1.1),
+  DAC P0.26 -> AD0.0 P0.23 with one optional wire, I2C2 START / address / STOP with nobody there, Timer0 at PCLK 100 MHz with MR0 = 0 / 1.
+- Board run: board5_1.txt (the wire was not connected: N2019 = 0, the ADC lines read the open pin). After the changes: board and simulator agree.
+- Model changes: ADC hardware start implemented (START 010-111, EDGE; was "not modelled"); a single ADC conversion takes 8 PCLK more than a
+  burst one; Timer MR0 = 0 with reset on MR0 holds TC at 0 and never matches; I2C START one bit period, STOP two.
+- The fastest square wave from a timer at CCLK 100 MHz is 25 MHz (PCLK = CCLK, MR0 = 1); MR0 = 0 stops the timer (board N2101-N2103).
+- LPC1768 board validation is finished. Not checkable with this board: the RTC (its 32 kHz crystal does not run), CAN (needs a second node;
+  CAN is not simulated either), the ADC against a known voltage (the wire was not connected).

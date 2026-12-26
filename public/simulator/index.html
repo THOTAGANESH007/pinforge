@@ -3277,18 +3277,21 @@ function TimerLpc17(T,c){
  if(c.dma&&T.dmaPut)c.dma.forEach(([l0,l1],k)=>[l0,l1].forEach((ln,m)=>T.dmaPut(ln,{name:'Timer'+k+' match MR'+m,hint:'Set the bit for this line in SC->DMAREQSEL (1 = timer match instead of UART), enable the timer and set MR'+m+' so that it matches (TCR = 1).',
   b:()=>((T.tmr[k].dreq>>m)&1)!=0,s:()=>false,ack(){T.tmr[k].dreq&=~(1<<m)}},1)));
  const sent={};   // last level sent to the host per pin, so that a pin function change can re-send the level
- const emit=(k,n,force)=>{if(!T.host.pwmEdge||!c.mat)return;const lv=(T.tmr[k].emr>>n)&1;
+ const ADCSRC={'0.1':4,'0.3':5,'1.0':6,'1.1':7};   // the match signals that can start the ADC (AD0CR.START)
+ const emit=(k,n,force)=>{if(T.adcStart&&!force){const s=ADCSRC[k+'.'+n];if(s)T.adcStart(s,(T.tmr[k].emr>>n)&1)}if(!T.host.pwmEdge||!c.mat)return;const lv=(T.tmr[k].emr>>n)&1;
   for(const [p,i,f] of c.mat[k][n]){if(T.pinFn(p,i)!=f)continue;const key=p+'.'+i;if(!force&&sent[key]===lv)continue;sent[key]=lv;T.host.pwmEdge(p,i,lv)}};
  // the match output pins, looked up once: a FIOPIN read asks every peripheral about every pin
  const matOf=new Map();if(c.mat)for(let k=0;k<c.mat.length;k++)for(let n=0;n<4;n++)for(const [pp,ii,ff] of c.mat[k][n])if(!matOf.has(pp*128+ii*4+ff))matOf.set(pp*128+ii*4+ff,[k,n]);
  T.afLv.push((p,i,f)=>{const m=matOf.get(p*128+i*4+f);return m?(T.tmr[m[0]].emr>>m[1])&1:null});
  T.matSync=()=>{for(let k=0;k<T.tmr.length;k++)for(let n=0;n<4;n++){if(!c.mat)return;for(const [p,i,f] of c.mat[k][n])if(T.pinFn(p,i)!=f)delete sent[p+'.'+i];emit(k,n)}};
- const match=(k,t)=>{const prev=t.ir;for(let i=0;i<4;i++)if(t.tc===(t.mr[i]>>>0)){if(i<2){t.dreq|=1<<i;if(T.dmaKick)T.dmaKick()}const m=(t.mcr>>(3*i))&7;if(m&1)t.ir|=1<<i;if(m&2)t.rst=true;if(m&4)t.tcr&=~1;
+ const match=(k,t)=>{const prev=t.ir;for(let i=0;i<4;i++)if(t.tc===(t.mr[i]>>>0)&&!(i==0&&(t.mcr&2)&&t.tc===0)){if(i<2){t.dreq|=1<<i;if(T.dmaKick)T.dmaKick()}const m=(t.mcr>>(3*i))&7;if(m&1)t.ir|=1<<i;if(m&2)t.rst=true;if(m&4)t.tcr&=~1;
    const e=(t.emr>>(4+2*i))&3;if(e){const was=(t.emr>>i)&1,now=e==1?0:e==2?1:was^1;if(now!=was){t.emr=(t.emr&~(1<<i))|now<<i;emit(k,i)}}}
   if(t.ir&~prev)T.irq(c.irq[k])};   // edge only: a still-set flag re-pends on exception return (T.level), not while the handler runs
  // TC only changes when the prescaler wraps; a pending reset (MCR.MRnR) is applied on that same boundary, so the period is (MR+1) x (PR+1) PCLK cycles.
  // (To be confirmed on silicon: tests/hw-validation, question H1.)
- const step=(k,t)=>{if(t.pc>=t.pr){t.pc=0;if(t.rst){t.rst=false;t.tc=0}else{const v=t.tc=(t.tc+1)>>>0,m=t.mr;if(v===m[0]>>>0||v===m[1]>>>0||v===m[2]>>>0||v===m[3]>>>0)match(k,t)}}else t.pc++};   // (match() only where TC equals a match register)/* a reset to 0 does not re-trigger a match (confirmed on a real board: MR0 = 0 with reset gives no periodic flags) */
+ // MR0 = 0 with reset on MR0 (MCR bit 1): the counter stays at 0 and MR0 never matches, no flag, no output change (LPC1768 board, 27 Dec 2026, N2101-N2103)
+ const held=t=>(t.mcr&2)&&(t.mr[0]>>>0)===0;
+ const step=(k,t)=>{if(held(t)){t.pc=0;t.tc=0;t.rst=false;return}if(t.pc>=t.pr){t.pc=0;if(t.rst){t.rst=false;t.tc=0}else{const v=t.tc=(t.tc+1)>>>0,m=t.mr;if(v===m[0]>>>0||v===m[1]>>>0||v===m[2]>>>0||v===m[3]>>>0)match(k,t)}}else t.pc++};   // (match() only where TC equals a match register)/* a reset to 0 does not re-trigger a match (confirmed on a real board: MR0 = 0 with reset gives no periodic flags) */
  const cap=LpcCapture(T,{n:c.base.length,st:k=>T.tmr[k],pins:k=>c.cap?c.cap[k]:[],on:k=>((T.pconp()>>c.pbit[k])&1)==1,step:k=>step(k,T.tmr[k]),irq:k=>T.irq(c.irq[k])});
  const ctrCheck=(k,t)=>{const m=t.ctcr&3,n=(t.ctcr>>2)&3;if(!m)return;
   if(n>1)T.diag('tmrctrsel'+k,'Timer'+k+' CTCR bits 3:2 = '+n+' is reserved: use 0 (CAP'+k+'.0) or 1 (CAP'+k+'.1)');
@@ -3522,11 +3525,15 @@ if(c.dma&&T.dmaPut)c.dma.forEach(([tl,rl],k)=>{const u=()=>T.uart[k],dm=()=>c.on
   reset(){T.uart.forEach((u,k)=>Object.assign(u,mk()));outs(MK)},
   level(){for(let k=0;k<T.uart.length;k++){const u=T.uart[k];if(((T.pconp()>>c.pbit[k])&1)&&pending(k,u))T.irq(c.irq[k])}}}}
 /* LPC17xx 12-bit ADC, 8 channels AD0.0-AD0.7 (UM10360 chapter 29).
-   AD0CR: SEL[7:0], CLKDIV[15:8], BURST[16], PDN[21], START[26:24].  One conversion takes 65 ADC clocks, ADC clock = PCLK / (CLKDIV + 1) (13 MHz maximum).
+   AD0CR: SEL[7:0], CLKDIV[15:8], BURST[16], PDN[21], START[26:24].  One conversion takes 65 ADC clocks, ADC clock = PCLK / (CLKDIV + 1) (13 MHz maximum);
+   a single conversion (not burst) 8 PCLK more (measured on a board).
    Modelled: software start (START = 001 written while PDN = 1), burst mode over the selected channels (lowest to highest, repeated), AD0DRn / AD0GDR with DONE and OVERRUN,
    AD0STAT, AD0INTEN (reset 0x100 = global DONE), the ADC interrupt, power gating by PCONP and PCLKSEL0, and the PINSEL check (a pin that is not switched to its AD0.n function reads 0).
    The pin's pull resistor (PINMODE) loads the source: see sample(). An input with nothing connected reads the pull level, or arbitrary values without a pull.
-   Not modelled: hardware start sources (START = 010 to 111: EINT0, CAP0.1, MAT0.1 ...), AD0TRM effects.  The voltage comes from host.analog(channel) as a 12-bit count of 0-3.3 V.
+   Hardware start (START = 010 to 111, AD0CR.EDGE bit 27 picks the rising (0) or falling (1) edge; UM10360 table 532): 010 the P2.10 / EINT0 pin,
+   011 the P1.27 / CAP0.1 pin, 100 MAT0.1, 101 MAT0.3, 110 MAT1.0, 111 MAT1.1. The match signals are the timers' external match outputs (EMR bits:
+   the MAT pin need not be pinned out, so EMR must set / clear / toggle it); the two pins are sampled whenever an input changes. One conversion of
+   the lowest selected channel starts at the edge. Not modelled: AD0TRM effects.  The voltage comes from host.analog(channel) as a 12-bit count of 0-3.3 V.
    cfg: {base, irq, on:quiet=>bool, pbit, div:()=>PCLK divider, pins:[[port,pin,function] per channel]} */
 function AdcLpc17(T,c){
  const a=T.adc={cr:0,inten:0x100,res:new Uint16Array(8),done:new Uint8Array(8),over:new Uint8Array(8),gres:0,gchn:0,gdone:0,gover:0,trm:0,busy:false,gen:0,rep:new Uint16Array(8),ns:0x9E3779B9};
@@ -3551,7 +3558,9 @@ function AdcLpc17(T,c){
   if(a.gdone)a.gover=1;a.gres=a.res[ch];a.gchn=ch;a.gdone=1;
   T.level();
   if(burst()&&pdn()){const n=nextSel(ch);if(n>=0)begin(n)}};
- const begin=ch=>{a.busy=true;const g=++a.gen;T.sched(T.cy+cycles(),()=>{if(a.gen===g)finish(ch)})};
+ // a single conversion (START = 001 or a hardware start) takes 8 PCLK more than one in a burst: LPC1768 board, 27 Dec 2026 (board5_1.txt N2001-N2007:
+ // 318 / 568 cycles at CLKDIV 0 / 1 against 65 ADC clocks = 260 / 520; a burst result every 260)
+ const begin=(ch,extra)=>{a.busy=true;const g=++a.gen;T.sched(T.cy+cycles()+(extra||0),()=>{if(a.gen===g)finish(ch)})};
  // DMA request (GPDMA line c.dma, burst requests only: UM10360 29.6.4): asked while the ADC interrupt flag is set, i.e. a finished conversion nobody has read yet; reading AD0DRn clears it. With the global flag (ADGINTEN = 1, the reset state) a read of a channel register does not clear it and the request stays asserted.
  if(c.dma!=null&&T.dmaPut)T.dmaPut(c.dma,{name:'ADC',hint:'The ADC asks while its interrupt flag is set: clear AD0INTEN.ADGINTEN (bit 8), enable the DONE bit of the one channel in use and start conversions (START = 001 or BURST); reading AD0DRn clears the flag.',
   b:()=>c.on(true)&&adint()!=0,s:()=>false,ack(){if(c.irq!=null&&((T.nvEn[c.irq>>5]>>>(c.irq&31))&1))T.diag('adcdmanvic','The ADC feeds the DMA (request line 4) while its interrupt is enabled in the NVIC: UM10360 29.6.4 says "If the DMA is used, the ADC interrupt must be disabled in the NVIC" (an interrupt handler that reads the result competes with the DMA for it). Call NVIC_DisableIRQ(ADC_IRQn).')}});
@@ -3565,8 +3574,13 @@ function AdcLpc17(T,c){
   else if(start()===1){
    if(!sel()){T.diag('adcsel','AD0CR.SEL is 0: no channel selected, nothing is converted');return}
    if(sel()&(sel()-1))T.diag('adcmulti','Several channels are selected without BURST: in software-controlled mode only one SEL bit may be set, the lowest one is converted');
-   a.gen++;begin(lowest(sel()))}
-  else if(start()>1)T.diag('adcstart','AD0CR.START = '+start()+': hardware start sources (EINT0, CAP0.1, MAT0.x) are not modelled, use 001 (start now) or BURST')};
+   a.gen++;begin(lowest(sel()),8*c.div())}
+  else if(start()>1&&!sel())T.diag('adcsel','AD0CR.SEL is 0: no channel selected, nothing is converted')};
+ // hardware start: src 2-7 as in START, lv the new level of that signal
+ const edgeIn=(src,lv)=>{if(!c.on(true)||!pdn()||burst()||start()!==src||!sel())return;if(lv!==(((a.cr>>27)&1)?0:1))return;a.gen++;begin(lowest(sel()),8*c.div())};
+ const matLv=[0,0,0,0,0,0,0,0];T.adcStart=(src,lv)=>{const l=matLv[src];matLv[src]=lv;if(l!==lv)edgeIn(src,lv)};   // match signals: only a change is an edge (EMR bits are 0 after reset)
+ {const pinSrc=[[2,2,10],[3,1,27]],last=[-1,-1];T.capSamplers=T.capSamplers||[];
+  T.capSamplers.push(()=>{for(let k=0;k<2;k++){const[src,p,i]=pinSrc[k];if(start()!==src){last[k]=-1;continue}const v=T.pinIn(p,i)?1:0,l=last[k];last[k]=v;if(l>=0&&l!==v)edgeIn(src,v)}})}
  return{name:'adc',regions:[[c.base,c.base+0x1000]],
   rd(x){if(!c.on())return 0;const o=x-c.base;
    if(o==0)return a.cr;
@@ -3578,7 +3592,7 @@ function AdcLpc17(T,c){
   wr(x,n,v){if(!c.on())return;const o=x-c.base;
    if(o==0){a.cr=v&0x0F3FFFFF;a.gdone=0;a.gover=0;control();T.level()}
    else if(o==0xC){a.inten=v&0x1FF;T.level()}else if(o==0x34)a.trm=v},
-  reset(){a.cr=0;a.inten=0x100;a.rep.fill(0);a.ns=0x9E3779B9;a.res.fill(0);a.done.fill(0);a.over.fill(0);a.gres=a.gchn=a.gdone=a.gover=0;a.trm=0;a.busy=false;a.gen++},
+  reset(){matLv.fill(0);a.cr=0;a.inten=0x100;a.rep.fill(0);a.ns=0x9E3779B9;a.res.fill(0);a.done.fill(0);a.over.fill(0);a.gres=a.gchn=a.gdone=a.gover=0;a.trm=0;a.busy=false;a.gen++},
   level(){if(c.on(true)&&adint())T.irq(c.irq)}}}
 /* LPC17xx I2C0-2, master mode (UM10360 chapter 19): the classic status-code state machine.
    Software drives it through I2CONSET / I2CONCLR (AA, SI, STO, STA, I2EN) and I2DAT; every step ends with SI = 1 and a status code in I2STAT:
@@ -3586,7 +3600,8 @@ function AdcLpc17(T,c){
      master transmit: 0x18 SLA+W acked, 0x20 SLA+W nacked, 0x28 data acked, 0x30 data nacked, 0x38 arbitration lost
      master receive:  0x40 SLA+R acked, 0x48 SLA+R nacked, 0x50 data received + ACK returned (AA = 1), 0x58 data received + NACK returned (AA = 0)
    Clearing SI starts the next step: STO = stop (then STA = start again), STA = (repeated) start, otherwise the byte in I2DAT is sent / the next byte is received.
-   Bit period = (I2SCLH + I2SCLL) x PCLK divider CPU cycles (plus rise time); START takes half a period, repeated START 1.5, a byte + ACK 9, STOP 1.
+   Bit period = (I2SCLH + I2SCLL) x PCLK divider CPU cycles (plus rise time); START takes one period, repeated START 1.5, a byte + ACK 9, STOP 2
+   (START and STOP measured on an LPC1768 board, 27 Dec 2026: tests/hw-validation/board5_1.txt N2201-N2206).
    Same host interface and physical-layer behaviour as the STM32F1 I2C (see i2c-v1.js): slaves through host.i2c(k, addr | write | read | stop, x, hz), pull-ups / arbitration /
    hang through host.i2cPhy, clock stretching, host.i2cLow (bus held low), host.i2cEv for the waveform and monitor.
    I2DATA_BUFFER (offset 0x2C) holds each byte that has been on the bus (address, sent or received data) once its 9th bit is done.
@@ -3626,11 +3641,11 @@ function I2cLpc17(T,c){
   const stop=()=>{
    if(!I.own){I.con&=~STO;I.go();return}
    const tb=tbc();I.busy=true;ev({ev:'P',c0:T.cy,tb});
-   at(tb,()=>{I.busy=false;I.own=false;I.con&=~STO;I.stat=0xF8;host('stop');T.level();I.go()})};
+   at(2*tb,()=>{I.busy=false;I.own=false;I.con&=~STO;I.stat=0xF8;host('stop');T.level();I.go()})};
   const start=()=>{if(!check())return;
    if(!I.own&&T.host.i2cLow&&T.host.i2cLow(k)){diag('busy'+k,'START waits: the bus is busy because SCL or SDA is held low (shorted to GND, or driven low by another pin)');at(tbc(),()=>I.go());return}   // as the chip: it waits until the bus is free (a STOP), then sends the START by itself
    const rep=I.own,tb=tbc();I.busy=true;ev({ev:rep?'Sr':'S',c0:T.cy,tb});
-   at(rep?tb*1.5:tb/2,()=>{I.own=true;done(rep?0x10:0x08)})};
+   at(rep?tb*1.5:tb,()=>{I.own=true;done(rep?0x10:0x08)})};
   const sendByte=(b,addr)=>{const tb=tbc(),c0=T.cy,p=phy(b,'tx');if(fail(p,b,c0,tb))return;I.busy=true;
    at(9*tb,()=>{const ack=p.f!='garble'&&host(addr?'addr':'write',b)!==false;
     waitFree(()=>stretch(()=>{ev({ev:addr?'addr':'wr',c0,tb,a:b,b,ack});I.buf=b&255;done(addr?((b&1)?(ack?0x40:0x48):(ack?0x18:0x20)):(ack?0x28:0x30))}))})};

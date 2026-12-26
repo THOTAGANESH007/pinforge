@@ -111,7 +111,7 @@ const hex=v=>'0x'+(v>>>0).toString(16);
  {const h=ad('t_adc'),M=h.M;run(M,400000,()=>M.res(7)==1);const r0=M.res(0);
   ok('ADC: reset values (AD0INTEN = 0x100, AD0CR = 0, AD0STAT = 0)',(()=>{const k=boot('t_hdr').M;k.wr(0x400FC0C4,4,k.rd(0x400FC0C4,4)|1<<12);return k.rd(0x4003400C,4)===0x100&&k.rd(0x40034000,4)===0&&k.rd(0x40034030,4)===0})());
   ok('ADC: software conversion of AD0.5 gives the pin level in RESULT[15:4], CHN = 5, DONE = 1',(r0>>>31)===1&&((r0>>24)&7)===5&&((r0>>4)&0xFFF)===3000,hex(r0));
-  ok('ADC: conversion takes 65 ADC clocks = 65 x 4 x 4 = 1040 CPU cycles (CLKDIV = 3, PCLK = CCLK/4)',Math.abs(M.res(4)-1040)<=30,M.res(4));
+  ok('ADC: a single conversion takes 65 ADC clocks + 8 PCLK = 65 x 4 x 4 + 32 = 1072 CPU cycles (CLKDIV = 3, PCLK = CCLK/4; board N2001-N2002)',Math.abs(M.res(4)-1072)<=40,M.res(4));
   ok('ADC: AD0DR5 holds the same result with DONE',M.res(1)>>>31===1&&((M.res(1)>>4)&0xFFF)===3000,hex(M.res(1)));
   ok('ADC: AD0STAT shows DONE5 before AD0DR5 is read and 0 after (reading the register clears DONE)',M.res(2)===0x20&&M.res(3)===0,[hex(M.res(2)),hex(M.res(3))]);
   ok('ADC: a correct setup raises no warnings',h.diag.length===0,h.diag.join('|'))}
@@ -154,7 +154,7 @@ const hex=v=>'0x'+(v>>>0).toString(16);
   const q=boot('t_hdr');q.M.wr(0x400FC0C4,4,q.M.rd(0x400FC0C4,4)|1<<26);q.M.wr(0x400A0010,4,1);q.M.wr(0x400A0014,4,1);q.M.wr(0x400A0000,4,0x60);run(q.M,q.M.cy+2000);ok('I2C: a bit rate above 400 kHz is reported (PCLK 1 MHz / 2 = 500 kHz)',q.iev.some(e=>e.ev=='diag'&&/400 kHz/.test(e.msg)),JSON.stringify(q.iev.slice(0,2)))}
 }
  {const h=boot('t_pllrb'),M=h.M;run(M,2e6,()=>M.res(2)==1);const v=M.res(0);ok('PLL0STAT right after enable+connect in one feed: enable and connect read back as set, lock not yet (real board: 0x03000022)',(v>>>24)===3&&M.res(1)===0,hex(v)+' cclkcfg '+M.res(1))}
- {const h=boot('t_tmr_mr0'),M=h.M;run(M,3e6,()=>M.res(2)==1);ok('Timer0 MR0 = 0 with reset: no periodic match flags (real board), counter keeps counting',M.res(0)<=1&&M.res(1)>100,M.res(0)+' flags, TC '+M.res(1))}
+ {const h=boot('t_tmr_mr0'),M=h.M;run(M,3e6,()=>M.res(2)==1);ok('Timer0 MR0 = 0 with reset: no match flags and the counter stays at 0 (real board: T3, N2101-N2103)',M.res(0)===0&&M.res(1)===0,M.res(0)+' flags, TC '+M.res(1))}
  {const h=boot('t_pwm'),M=h.M;run(M,600000,()=>M.res(3)==1);run(M,M.cy+14000);
   const E=(p,i)=>h.pe.filter(e=>e.p==p&&e.i==i),R=l=>l.filter(e=>e.v==1).map(e=>e.cy),Fl=l=>l.filter(e=>e.v==0).map(e=>e.cy),near=(x,a,t)=>Math.abs(x-a)<=t;
   const r1=R(E(2,0)),f1=Fl(E(2,0));
