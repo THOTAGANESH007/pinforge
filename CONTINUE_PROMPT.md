@@ -305,3 +305,5 @@ Order the user asked for: 1) diagrams, 2) Practice tab + 20 problems on any boar
   MAX31856 1SHOT stays set until the conversion ends; DHT read returns the previous measurement, DHT22 power-up 2 s, "read too often" note;
   DS18B20 scratchpad byte 6 and 07FFh after a failed parasite conversion (genuine-part behaviour); HX711 power-down note; RC522 Crypto1 note.
 - Next: the other 14 group 1 sensors, then groups 2-4.
+- NEXT (27 Dec): the user wants to work on STM32 next. Later, not started: port tests/fw/arduino to the LPC1768 (100 MHz PLL, P0-P2 pins, SSP for SPI, GPIO pin interrupts,
+  SysTick + DWT) and run the same 10 sensors / 80 checks there; fix any LPC-side difference; then the other 14 group 1 sensors.
