@@ -9,7 +9,7 @@
    ADC). Direct mode moves PSIZE items; FIFO mode (DMDIS = 1, always for memory-to-memory) packs and unpacks between PSIZE and MSIZE through a
    4-word FIFO. NDTR counts PSIZE items. HTIF at half, TCIF at 0; CIRC reloads NDTR and the addresses; DBM swaps M0AR / M1AR (CT).
    Memory-to-memory runs on DMA2 only (DMA1 refuses it: reported). A transfer where nothing answers sets TEIF and stops the stream.
-   Arbitration inside a controller: the highest PL, then the lowest stream number; one item every 4 AHB cycles (an estimate). */
+   Arbitration inside a controller: the highest PL, then the lowest stream number; one item every 3 AHB cycles (board-measured, see kick). */
 function DmaF4(T,c){
  const MAP=[   // [controller][channel][stream]: the request name (RM0383 tables 27 and 28; I2S ext and SDIO requests are not modelled)
   [['SPI3_RX','I2C1_TX','SPI3_RX','SPI2_RX','SPI2_TX','SPI3_TX',null,'SPI3_TX'],
@@ -50,19 +50,23 @@ function DmaF4(T,c){
   const fromP=dir!=1,ra=(fromP?d.pa:d.ma)>>>0,wa=(fromP?d.ma:d.pa)>>>0,rs=fromP?ps:ms,ws=fromP?ms:ps;
   const err=a=>{d.flags|=8;d.cr&=~1;diag('dmate'+k+s,nm(k,s)+': a transfer to / from 0x'+a.toString(16)+', where nothing answers: TEIF, and the stream was turned off.');T.level()};
   if(!valid(ra)){err(ra);return}if(!valid(wa)){err(wa);return}
+  let x=0;if(T.ifl&&T.ifl.has(ra)){const c=T.ifl.dma(ra);if(c>1)x=Math.round((c-1)*(c-1)/5.15)}   // a new flash line
   if(ps==ms){T.wr(wa,ws,T.rd(ra,rs)>>>0);stepP(d,fromP,ps,ms,1,1)}
   else if(fromP){const v=T.rd(ra,ps)>>>0;for(let i=0;i<ps;i++)d.fifo.push((v>>>(8*i))&255);stepP(d,1,ps,ms,1,0);
    while(d.fifo.length>=ms){let w=0;for(let i=0;i<ms;i++)w|=d.fifo.shift()<<(8*i);if(!valid(d.ma>>>0)){err(d.ma>>>0);return}T.wr(d.ma>>>0,ms,w>>>0);if(d.cr&0x400)d.ma+=ms}}
   else{while(d.fifo.length<ps){if(!valid(d.ma>>>0)){err(d.ma>>>0);return}const v=T.rd(d.ma>>>0,ms)>>>0;for(let i=0;i<ms;i++)d.fifo.push((v>>>(8*i))&255);if(d.cr&0x400)d.ma+=ms}
    let w=0;for(let i=0;i<ps;i++)w|=d.fifo.shift()<<(8*i);T.wr(d.pa>>>0,ps,w>>>0);stepP(d,0,ps,ms,0,0)}
   if(src&&src!='m2m'&&ev[src])ev[src]--;
-  d.ndt--;if(d.ndt0>1&&d.ndt===Math.floor(d.ndt0/2))d.flags|=0x10;if(d.ndt==0)done(k,s,src);T.level()};
+  d.ndt--;if(d.ndt0>1&&d.ndt===Math.floor(d.ndt0/2))d.flags|=0x10;if(d.ndt==0)done(k,s,src);T.level();return x};
  // address steps: the peripheral address by PSIZE (PINC; PINCOS: 4), the memory address by MSIZE (MINC)
  const stepP=(d,fromP,ps,ms,mem,both)=>{if(d.cr&0x200)d.pa+=(d.cr&0x8000)?4:ps;if(both&&(d.cr&0x400))d.ma+=ms};
  const busy=[false,false];
- const round=k=>{busy[k]=false;if(!on(k))return;let best=-1,bp=-1,src=null;for(let s=0;s<8;s++){const w=want(k,s);if(!w)continue;const p=(D[k][s].cr>>16)&3;if(p>bp){bp=p;best=s;src=w}}
-  if(best<0)return;busy[k]=true;xfer(k,best,src);T.sched(T.cy+4,()=>round(k))};
- const kick=k=>{if(!busy[k]){busy[k]=true;T.sched(T.cy+1,()=>round(k))}};
+ const round=(k,at)=>{busy[k]=false;if(!on(k))return;let best=-1,bp=-1,src=null;for(let s=0;s<8;s++){const w=want(k,s);if(!w)continue;const p=(D[k][s].cr>>16)&3;if(p>bp){bp=p;best=s;src=w}}
+  if(best<0)return;busy[k]=true;const x=xfer(k,best,src)|0;const nx=(at||T.cy)+3+x;T.sched(nx,()=>round(k,nx))};   // on the 3-cycle grid even when the CPU reaches an instruction boundary late
+ // timing (NUCLEO-F411RE board, part 2 D1-D7, R4-R6): one item every 3 AHB cycles, whatever the size or the FIFO bursts, plus about 14 cycles
+ // from enabling the stream to the first item; reading flash costs more for each new 16-byte line with wait states (fitted: W x W / 5.15 cycles,
+ // W = LATENCY + 1: 3 at 3 WS, 12 at 7 WS). The next round is timed from the last one, not from the instruction that happened to run it.
+ const kick=k=>{if(!busy[k]){busy[k]=true;const nx=T.cy+(on(k)&&D[k].some(d=>(d.cr&1)&&dirOf(d)==2)?14:1);T.sched(nx,()=>round(k,nx))}};
  T.dmaKick=()=>{kick(0);kick(1)};
  const rdF=k=>{let lo=0,hi=0;for(let s=0;s<8;s++){const f=D[k][s].flags&0x3D;if(s<4)lo|=flagBit(s,f);else hi|=flagBit(s,f)}return[lo>>>0,hi>>>0]};
  return{name:'dma',regions:BASE.map(b=>[b,b+0x400]),

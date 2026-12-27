@@ -218,3 +218,16 @@ Values the model had to guess are marked (estimate). Same rule as above: when th
 - The fastest square wave from a timer at CCLK 100 MHz is 25 MHz (PCLK = CCLK, MR0 = 1); MR0 = 0 stops the timer (board N2101-N2103).
 - LPC1768 board validation is finished. Not checkable with this board: the RTC (its 32 kHz crystal does not run), CAN (needs a second node;
   CAN is not simulated either), the ADC against a known voltage (the wire was not connected).
+
+## Part 6: GPIO pulls and interrupts, EINT, SSP1, I2C1, UART3, MPU, no wires (hw_validate6.c, 27 Dec 2026)
+- Every signal comes from the chip itself: a pin's own pull-up / pull-down switched by PINMODE, SSP1 in loop-back, UART3 RXD held by its pull.
+- Board run: board6_1.txt. On that board something outside the chip holds P0.15, P0.16, P2.11 and P2.12 high (G1, E1-E14); the runner
+  (run-sim.js) and tests/t_lpc_board6.js give the simulated pins the same loads.
+- Model changes:
+  - GPIO interrupts and EINT see the pin level with its own pull resistor, and an output pin too (E9: an output set high sets IO0IntStatR;
+    E15-E17: a pull-down holds EINT3 low in level mode). Edges are looked for after FIO writes and PINSEL / PINMODE writes.
+  - UART RXD is also read from the pin: a falling edge starts a frame sampled mid-bit; all zeros with a low stop bit is a break
+    (LSR BI + FE, one 0x00 in the FIFO), then the receiver waits for the line to go high (U4, U5).
+- tests/t_lpc_board6.js: 49 lines match. Known, small: S2 / S8 (the first SSP frame at CPSR 2 starts about 20 cycles later on the
+  board, as Z1 / Z2 of the first run), U1 (the phase of the UART bit clock when a byte is written: up to one bit). Board-specific: S14
+  (a part on that board drives MISO1, P0.8).

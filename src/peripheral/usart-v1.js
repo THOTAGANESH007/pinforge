@@ -47,7 +47,7 @@ function UsartV1(T,c){
   const f0=fmt(u),fb=1+wordBits(u)+f0.sb,g=++u.rxGen;
   // idle line: the line stays high for a whole frame after a character (RM0008 27.3.3)
   T.sched(T.cy+Math.max(1,Math.round(fb*bitCy(k))),()=>{if(u.rxGen!==g)return;if(u.cr1&2){if(!(u.cr1&0x800))u.cr1&=~2;return}if(u.idleArm){u.idle=true;u.idleArm=false;T.level()}});
-  if((u.cr2&0x4000)&&fe&&!(ch&0xFF)){u.lbd=true;T.level();return}   // LIN mode: 10+ low bits = a break (LBD)
+  if((u.cr2&0x4000)&&fe&&!(ch&0xFF)){u.lbd=true;T.level()}   // LIN mode: 10+ low bits = a break (LBD); it is also received as 0x00 with FE (NUCLEO-F411RE board part 3 U6)
   if(u.cr1&2){if(!(u.cr1&0x800))return;const d=ch&((1<<f0.n)-1),msb=(d>>(f0.n-1))&1;if(!msb||(d&15)!==(u.cr2&15))return;u.cr1&=~2}   // mute mode: woken by an idle line (WAKE = 0) or by its address mark (WAKE = 1)
   if(u.rxne){u.ore=true;diag('usore'+k,name(k)+' overrun: a character arrived before the previous one was read from DR (SR.ORE is set): it is lost, as on the chip. Read DR as soon as RXNE is set, or use the RXNE interrupt.')}
   else{const f=fmt(u),d=ch&((1<<f.n)-1);let w=d,pe=false;
@@ -68,7 +68,7 @@ function UsartV1(T,c){
     u.tdr=v&0x1FF;if(u.srRead)u.tc=false;u.srRead=false;send(k);T.level();if(T.dmaKick)T.dmaKick();return}
    u.srRead=false;
    if(o==0){if(!(v&0x20))u.rxne=false;if(!(v&0x40))u.tc=false;if(!(v&0x100))u.lbd=false;if(!(v&0x200))u.cts=false;rtsOut(k);T.level()}
-   else if(o==8)u.brr=v&0xFFFF;else if(o==0xC){u.cr1=v&(c.over8?0xBFFF:0x3FFF);if(v&1){const g=u.gen;T.sched(T.cy+Math.max(1,Math.round((2+wordBits(u))*bitCy(k))),()=>{if(u.gen===g)u.cr1&=~1})}T.level();if(T.dmaKick)T.dmaKick()}else if(o==0x10)u.cr2=v&0x7F6F;else if(o==0x14){u.cr3=v&(c.over8?0xFFF:0x7FF);u.ctsLv=-1;ctsSample();rtsOut(k);if(v&0x36)diag('usmode'+k,name(k)+': IrDA and smartcard modes (CR3 IREN / IRLP / NACK / SCEN) are stored but not simulated yet.');if(T.dmaKick)T.dmaKick()}else if(o==0x18)u.gtpr=v&0xFFFF},
+   else if(o==8)u.brr=v&0xFFFF;else if(o==0xC){u.cr1=v&(c.over8?0xBFFF:0x3FFF);if(v&1){const g=u.gen;T.sched(T.cy+Math.max(1,Math.round((2+wordBits(u))*bitCy(k))),()=>{if(u.gen===g){u.cr1&=~1;if((u.cr3&8)&&(u.cr1&0x2004)===0x2004)T.rxByte(k,0,undefined,true)}})}/* a break: in half-duplex the receiver hears it */T.level();if(T.dmaKick)T.dmaKick()}else if(o==0x10)u.cr2=v&0x7F6F;else if(o==0x14){u.cr3=v&(c.over8?0xFFF:0x7FF);u.ctsLv=-1;ctsSample();rtsOut(k);if(v&0x36)diag('usmode'+k,name(k)+': IrDA and smartcard modes (CR3 IREN / IRLP / NACK / SCEN) are stored but not simulated yet.');if(T.dmaKick)T.dmaKick()}else if(o==0x18)u.gtpr=v&0xFFFF},
   reset(){T.us.forEach((u,k)=>{u.gen++;Object.assign(u,fresh(),{gen:u.gen})})},
   level(){for(let i=0;i<T.us.length;i++){const u=T.us[i];if(!(u.cr1&0x2000))continue;
    if(((u.cr1&0x20)&&(u.rxne||u.ore))||((u.cr1&0x80)&&u.tdr<0)||((u.cr1&0x40)&&u.tc)||((u.cr1&0x100)&&u.pe)||((u.cr1&0x10)&&u.idle)||((u.cr2&0x40)&&u.lbd)||((u.cr3&0x400)&&u.cts)||((u.cr3&1)&&(u.cr3&0x40)&&(u.fe||u.ore)))T.irq(c.irq[i])}}}}

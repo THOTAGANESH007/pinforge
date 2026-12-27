@@ -50,7 +50,7 @@ const simNow=()=>M?simT+(M.cy-tickC0)/tickClk:simT;
 let chipTemp=25;   // C: the Blue Pill's die temperature, changed with the "chip temperature" slider (works while running)
 const HOST={
  gpio(p,i,q){const s=S[pn(p,i)];if(!s)return;let m='INPUT',o=q.odr;if(q.mode){if(q.cnf&1){if(q.odr)m='INPUT';else{m='OUTPUT';o=0}}else m='OUTPUT'}else if(q.cnf==2)m=q.odr?'INPUT_PULLUP':'INPUT';
-  s.m=m;s.o=o;s.af=!!(q.mode&&q.cnf>=2);s.od=!!(q.mode&&q.cnf==3);if(s.od){s.m='OUTPUT';s.o=1}s.pd=!q.mode&&q.cnf==2&&!q.odr;if(m!='OUTPUT')s.pw=null;verLvl();laSample(pn(p,i));scSample();devStep(simNow());rdraw()},
+  s.m=m;s.o=o;s.af=!!(q.mode&&q.cnf>=2);s.od=!!(q.mode&&q.cnf==3);if(s.od){s.m='OUTPUT';s.o=1}s.pd=!q.mode&&q.cnf==2&&!q.odr;{const pu=q.pu===1;if(!!s.pu!==pu){s.pu=pu;if(typeof i2cRewire=='function')i2cRewire()}}if(m!='OUTPUT')s.pw=null;verLvl();laSample(pn(p,i));scSample();devStep(simNow());rdraw()},
  pwm(p,i,d){const n=pn(p,i),s=S[n];if(!s)return;s.pw=d;if(d===null){delete PWMON[n];s.pl=null}verLvl();rdraw()},
  pwmEdge(p,i,v){const n=pn(p,i);PWMON[n]=1;if(S[n])S[n].pl=v;laRec(n,simNow(),v);verLvl();devStepPin(simNow(),n)},
  uartTx(k,c,brr,fmt){if(!M||!brr)return;const n=UTX[k],bit=brr/M.sysclk(),t=Math.max(simNow(),txEnd[k]||0),f={...fmtOf(fmt),c},nb=fBits(f);termTx(k,c,t,bit,fmt);if(typeof partUartTx=='function')partUartTx(k,c,t,bit,fmt);if(!S[n]){txEnd[k]=t+nb*bit;return}UARTON[n]=1;laRec(n,Math.max(0,t-bit),1);for(let b=0;b<=nb-f.sb;b++)laRec(n,t+b*bit,fBit(f,b));const dq=LADEC[n]||(LADEC[n]=[]);dq.push([t,t+nb*bit,c,bit]);if(dq.length>6000)dq.splice(0,2000);txEnd[k]=t+nb*bit},   // LADEC: the frames, for the bytes written on the Logic Analyzer   // fmt: the chip's frame format (8N1 if not given)

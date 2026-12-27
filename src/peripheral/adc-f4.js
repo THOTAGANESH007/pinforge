@@ -37,7 +37,9 @@ function AdcF4(T,c){
    else{v=1.21/3.3*4095;r=1e3}}
   else if(ch>15)return 0;
   else{v=T.host.analog?T.host.analog(ch):0;r=T.host.analogR?T.host.analogR(ch):0;const pp=PIN(ch);
-   if(pp&&T.pinMode&&T.pinMode(pp[0],pp[1])!==3)diag('adcpin'+ch,'ADC1: channel '+ch+' (P'+'ABC'[pp[0]]+pp[1]+') is converted while its pin is not in analog mode (GPIOx_MODER 11): the digital input stays connected and loads it.',true)}
+   // a pin not in analog mode is cut off from the ADC: the NUCLEO-F411RE (board part 3 A1-A13) read 20-300 from a pin held at 3.3 V or 0 V
+   // by its pull resistor in input mode, not the pin level; modelled as a weak path to 0 V
+   if(pp&&T.pinMode&&T.pinMode(pp[0],pp[1])!==3){v=0;r=1e6;diag('adcpin'+ch,'ADC1: channel '+ch+' (P'+'ABC'[pp[0]]+pp[1]+') is converted while its pin is not in analog mode (GPIOx_MODER 11): the ADC does not see the pin and reads close to 0 (a NUCLEO-F411RE read 20-300). Set MODER to 11 for an ADC pin.',true)}}
   const ts=smp(ch)/T.adcclk(),tau=((isFinite(r)?r:1e12)+6e3)*4e-12;
   A.vcap=isFinite(r)?v+(A.vcap-v)*Math.exp(-ts/tau):A.vcap;
   return Math.max(0,Math.min(4095,Math.round(A.vcap)))>>(12-bits())};
@@ -53,7 +55,9 @@ function AdcF4(T,c){
   if(!A.stab){T.sched(Math.max(T.cy+1,A.ponCy),()=>{if(A.gen===g)run(job)});diag('adcstab','ADC1: a conversion was started before the ADC finished powering up (tSTAB, 3 us after ADON): it starts once the ADC is ready.',true);return}
   const ch=job.inj?jsq(A.jseq):sq(A.rseq),sc=smp(ch);
   T.sched(T.cy+adcCy(sc),()=>{if(A.gen===g)job.code=sampleCode(ch)});
-  T.sched(T.cy+adcCy(sc+bits()),()=>{if(A.gen!==g)return;A.busy=null;done(job,ch,job.code==null?sampleCode(ch):job.code)})};
+  // EOC comes about 1.5 ADCCLK + 8 HCLK after the end of the conversion (start and flag synchronisation; NUCLEO-F411RE board part 1 A1, A3, R8
+  // and part 2 A1-A7, fitted over prescalers 2, 4 and 8)
+  T.sched(T.cy+adcCy(sc+bits()+1.5)+8,()=>{if(A.gen!==g)return;A.busy=null;done(job,ch,job.code==null?sampleCode(ch):job.code)})};
  const done=(job,ch,code)=>{const left=A.cr2&(1<<11),n=bits();
   if(job.inj){const i=A.jseq,s=code-(A.jofr[i]&0xFFF);A.jdr[i]=left?(s<0?(align(s&((1<<n)-1),1,n)|0x8000):align(s,1,n))&0xFFFF:s&0xFFFF;
    awd(ch,code,1);A.jseq++;const last=A.jseq>=JL();if(last)A.jseq=0;job.left--;

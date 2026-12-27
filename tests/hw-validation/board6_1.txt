@@ -1,0 +1,60 @@
+PINFORGE-LPC1768-VALIDATION 6 (no wires)
+G1 P0.16 input: pull-up reads 1, pull-down 0 (1 = right) = 3
+G2 repeater mode: last driven 1 then released reads, last driven 0 then released reads (1 = kept both) = 0
+G3 repeater mode: the two reads = 0x00000011
+G4 open drain (PINMODE_OD) with the pull-up: released reads 1, low reads 0 (1 = right) = 1
+E1 P0.15 rising (pull-down to pull-up), IO0IntEnR: interrupts = 0
+E2 PINMODE write to the handler [cycles] [note] = 15320094
+E3 falling (IO0IntEnF): interrupts = 0
+E4 both edges, 10 pulses: interrupts = 0
+E5 rising with the interrupt off in the NVIC: IO0IntStatR, IntStatus = 0x00000000
+E6 after IO0IntClr: IO0IntStatR, IntStatus = 0x00000000
+E7 enabled, edge while enabled: IO0IntStatR (bit 15) = 0x00000000
+E8 edge that came while disabled, then enabled: IO0IntStatR (bit 15) = 0x00000000
+E9 P0.17 as an output set high, IO0IntEnR: IO0IntStatR (bit 17) = 0x00020000
+E10 P2.12 falling (port 2, IO2IntEnF), 2 falls: interrupts = 0
+E11 EINT1 rising edge (P2.11 pull-down to pull-up): interrupts = 0
+E12 PINMODE write to the handler [cycles] [note] = 16777107
+E13 EINT2 falling edge (EXTPOLAR 0): interrupts for one pulse = 0
+E14 EINT1 edge mode, NVIC off: EXTINT bit 1 after a clear, after a rising edge = 0x00000000
+E15 EINT3 level mode, active low, pin held low: handler runs again and again (stops at 50) = 50
+E16 EXTINT bit 3 right after a clear, the pin still low = 0x00000008
+E17 pin high, clear: EXTINT bit 3 = 0x00000000
+S1 SSP1 loop-back (LBM) 8 bits: A5, 3C read back = 0x0000A53C
+S2 one frame at CPSR 2: DR write to RNE [cycles] = 58
+S3 one frame at CPSR 8, SCR 3 (125 kHz) [cycles] = 296
+S4 16 bits, CPOL 1 CPHA 1: read back = 0x0000BEEF
+S5 8 frames written at once: SR right after (TFE, TNF, RNE, RFF, BSY) = 0x00000016
+S6 SR when done = 0x00000003
+S7 frames read back in order (of 8) = 8
+S8 8 frames: until not BSY [cycles] = 25
+S9 10 frames, none read: RIS (RORRIS, RTRIS, RXRIS, TXRIS) = 0x0000000D
+S10 frames kept in the FIFO, the last one = 0x00000827
+S11 RIS after ICR = 1 (RORIC) = 0x00000008
+S12 one frame left unread for 2000 cycles: RIS (RTRIS = time-out) = 0x0000000A
+S13 2 frames with the RX / time-out interrupt on: handler runs = 1
+S14 SSP1 master (no loop-back), MISO1 P0.8 pulled up then down: bytes read = 0x00000001
+I1 I2C1 START: status = 0x00000008
+I2 START to SI [cycles] [note] = 35
+I3 address 0x50 write, nobody there: status (0x20 = NACK) = 0x00000020
+I4 address byte to SI [cycles] [note] = 371
+I5 after STOP: I2CONSET, status = 0x000040F8
+I6 STOP done after [cycles] [note] = 56
+U1 UART3 9600 (DLL 26): one byte, THR write to TEMT [cycles] = 4197
+U2 4 bytes into the FIFO at once, to TEMT [cycles] = 16643
+U3 LSR with RXD3 idle (pulled up) = 0x00000060
+U4 RXD3 pulled down for 2.5 frames (break): LSR, RBR, LSR after = 0x00F90060
+U5 RXD3 low for 9 bit times then high: LSR, RBR (0x00 with no error = a byte) = 0x00006100
+M1 MPU TYPE = 0x00000800
+M2 load from a no-access region: CFSR = 0x00000082
+M3 MMFAR = 0x2007C000
+M4 handler (2 = MemManage) = 2
+M5 call into an execute-never region: CFSR = 0x00000001
+M6 unprivileged load from a privileged region: CFSR = 0x00000082
+M7 MMFAR = 0x2007C200
+M8 SVC number seen by the handler = 7
+M9 CONTROL after the SVC = 0
+M10 call to 0x40000000 (execute-never by the memory map): CFSR = 0x00000001
+M11 handler = 2
+M12 call into AHB SRAM 0x2007C100, MPU off: CFSR (0 = it ran) = 0x00000000
+END

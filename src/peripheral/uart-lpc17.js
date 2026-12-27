@@ -95,11 +95,25 @@ if(c.dma&&T.dmaPut)c.dma.forEach(([tl,rl],k)=>{const u=()=>T.uart[k],dm=()=>c.on
   if(u.rx.length>=cap(u)){u.oe=true}else{u.rx.push((ch&255)|(pe?0x100:0)|(fe?0x200:0));if(pe||fe)u.rxfe=true}
   rxChanged(k,u);
   const g=++u.gen,bc=bitCycles(k,u)||1;T.sched(T.cy+4*frameBits(u)*bc,()=>{if(u.gen===g&&u.rx.length&&u.rx.length<trig(u)){u.cti=true;T.level()}});T.level()};
+ // the RXD pin itself (LPC1768 board, part 6 U4 / U5): a falling edge on the pin starts a frame, read from the pin level in the middle of each
+ // bit; all zeros with a low stop bit is a break (BI + FE, one 0x00 character), after which the receiver waits for the line to go high again.
+ // Only pin changes start this (the pin's pull switched, a wire from another pin); bytes from the Serial Monitor or a part come through T.rxByte.
+ const rxPin=k=>{const l=c.rx[k].find(([p,i,f])=>T.pinFn(p,i)===f);return l?[l[0],l[1]]:null};
+ const RXS=c.base.map(()=>({lv:-1,busy:false,brk:false}));
+ const rxBreak=(k,u)=>{if(u.rx.length>=cap(u))u.oe=true;else{u.rx.push(0x600);u.rxfe=true}rxChanged(k,u);T.level()};
+ const rxSample=()=>{for(let k=0;k<c.base.length;k++){const r=RXS[k],pp=rxPin(k);if(!pp||!c.on(k,true)){r.lv=-1;continue}
+   const v=T.pinIn(pp[0],pp[1])?1:0;if(r.lv<0){r.lv=v;continue}if(v===r.lv)continue;r.lv=v;if(v){r.brk=false;continue}
+   const u=T.uart[k];if(r.busy||r.brk||lb(k,u))continue;const bc=bitCycles(k,u);if(!bc)continue;
+   r.busy=true;const n=dbits(u),par=(u.lcr&8)?1:0,t0=T.cy,st={ch:0,p9:0};
+   for(let b=0;b<n+par;b++)T.sched(t0+Math.round((1.5+b)*bc),()=>{const x=T.pinIn(pp[0],pp[1])?1:0;if(b<n)st.ch|=x<<b;else st.p9=x});
+   T.sched(t0+Math.round((1.5+n+par)*bc),()=>{r.busy=false;const stop=T.pinIn(pp[0],pp[1])?1:0;if(T.uart[k]!==u)return;
+    if(!stop&&!st.ch&&(!par||!st.p9)){r.brk=true;rxBreak(k,u)}else rxIn(k,u,st.ch,par?st.p9:undefined,!stop)})}};
+ T.capSamplers=T.capSamplers||[];T.capSamplers.push(rxSample);
  T.rxByte=function(k,ch,p9,fe){const u=T.uart[k];if(!c.on(k,true))return;fdrCheck(k,u);   // fe: the stop bit was low (framing error)
   if(lb(k,u))return;                               // loopback: RXD1 has no effect
   if(!pinOk(c.rx,k)){T.diag('uartrx'+k,'UART'+k+' received a byte but no RXD'+k+' pin is selected in PINSEL (e.g. '+c.rx[k].map(([p,i,f])=>'P'+p+'.'+i+' function '+f).join(' or ')+'): the byte is lost');return}
   rxIn(k,u,ch,p9,fe)};
- const rls=u=>u.oe||(u.rx.length>0&&(u.rx[0]&0x300)!=0);   // receive line status: overrun, or a parity / framing error on the character at the top of the FIFO
+ const rls=u=>u.oe||(u.rx.length>0&&(u.rx[0]&0x700)!=0);   // receive line status: overrun, or a parity / framing error on the character at the top of the FIFO
  // modem status interrupt (Table 301): delta DCD / DSR / trailing-edge RI always; delta CTS unless auto-CTS is on without U1IER bit 7
  const msInt=(k,u)=>isM(k)&&(u.ier&8)&&((u.msr&0xE)||((u.msr&1)&&(!(u.mcr&0x80)||(u.ier&0x80))));
  const pending=(k,u)=>((u.ier&4)&&rls(u))||((u.ier&1)&&(u.rx.length>=trig(u)||u.cti))||((u.ier&2)&&!u.q.length&&!u.thrClr)||msInt(k,u);
@@ -113,8 +127,8 @@ if(c.dma&&T.dmaPut)c.dma.forEach(([tl,rl],k)=>{const u=()=>T.uart[k],dm=()=>c.on
    if(o==4)return dlab?u.dlm:u.ier;
    if(o==8){const v=iir(k,u);if((v&0xF)==2&&!T.peeking){u.thrClr=true;T.level()}return v}
    if(o==0xC)return u.lcr;if(o==0x10)return m?mcrRd(k,u):0;
-   if(o==0x14){const top=u.rx.length?u.rx[0]:0,v=(u.rx.length?1:0)|(u.oe?2:0)|(top&0x100?4:0)|(top&0x200?8:0)|(!u.q.length?0x20:0)|(!u.q.length&&!u.busy?0x40:0)|(u.rxfe?0x80:0);if(T.peeking)return v;
-    u.oe=false;if(top&0x300)u.rx[0]&=0xFF;if(!u.rx.some(e=>e&0x300))u.rxfe=false;T.level();return v}
+   if(o==0x14){const top=u.rx.length?u.rx[0]:0,v=(u.rx.length?1:0)|(u.oe?2:0)|(top&0x100?4:0)|(top&0x200?8:0)|(top&0x400?0x10:0)|(!u.q.length?0x20:0)|(!u.q.length&&!u.busy?0x40:0)|(u.rxfe?0x80:0);if(T.peeking)return v;
+    u.oe=false;if(top&0x700)u.rx[0]&=0xFF;if(!u.rx.some(e=>e&0x700))u.rxfe=false;T.level();return v}
    if(o==0x18){if(!m)return 0;if(T.peeking)return u.ms|u.msr;msUpd(k);const v=u.ms|u.msr;u.msr=0;T.level();return v}
    if(o==0x1C)return u.scr;if(o==0x20)return u.acr;if(o==0x24)return m?0:u.icr;if(o==0x28)return u.fdr;if(o==0x30)return u.ter;
    if(m&&o==0x4C)return u.rsc;if(m&&o==0x50)return u.adr;if(m&&o==0x54)return u.dly;

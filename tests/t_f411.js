@@ -22,7 +22,7 @@ function boot(name){const h={tx:'',diag:[],notes:[],pin:{},an:{0:1000,1:2000,4:3
  ok('reset: GPIOA MODER 0xA8000000 (PA13-15 debug), GPIOB PUPDR 0x100',r(2)==0xA8000000&&r(3)==0x100,hex(r(2))+' '+hex(r(3)));
  ok('PLL from the HSE bypass: 100 MHz, SWS = PLL, APB1 / 2',(r(4)&0x1C0C)==0x1008&&h.M.sysclk()==100e6,hex(r(4))+' '+h.M.sysclk());
  ok('PWR_CSR.VOSRDY with the PLL on',r(5)==0x4000,hex(r(5)));
- ok('PA5 output: BSRR set / reset reads back in IDR',r(6)==0x20&&r(7)==0,r(6)+' '+r(7));
+ ok('PA5 output: an IDR read right after BSRR still shows the old level (board part 3 G3): 0 after the set, 0x20 after the reset',r(6)==0&&r(7)==0x20,r(6)+' '+r(7));
  ok('USART2 (OVER8, 115200 at 50 MHz) sends "Hello F411"',h.tx.startsWith('Hello F411\r\n'),JSON.stringify(h.tx));
  ok('USART2 bit time = 868 CPU cycles (100 MHz / 115200)',Math.abs(h.bc-868)<2,h.bc);
  ok('TIM2 is 32 bits: counts past 0xFFFFFFF0, wraps and sets UIF',r(8)<0x100&&r(9)==1,hex(r(8))+' '+r(9));
@@ -40,7 +40,7 @@ function boot(name){const h={tx:'',diag:[],notes:[],pin:{},an:{0:1000,1:2000,4:3
  ok('RTC alarm A at second 58 through EXTI line 17',r(27)==0x123458&&r(28)==1,hex(r(27))+' '+r(28));
  ok('EXTI13 on PC13: the button press was seen once',r(29)==1,r(29));
  ok('RTC backup register BKP0R',r(30)==0xCAFE,hex(r(30)));
- ok('the time: sector erase 1.1 s, the LSE start 2 s (data sheet), the alarm 2 s more: ~5.1 s',h.t>5.0&&h.t<5.3,h.t);
+ ok('the time: sector erase 1.1 s, the LSE start 0.125 s (the board\'s crystal, part 3 R2), the alarm 2 s more: ~3.2 s',h.t>3.1&&h.t<3.4,h.t);
  ok('no warnings on a correct program',h.diag.length==0,h.diag.join(' | '))}
 {const h=boot('f4_chip_badlat').run(1);ok('100 MHz with LATENCY 0: reported',h.diag.some(m=>/LATENCY = 0/.test(m)&&/3 wait states/.test(m)),h.diag.join(' | '))}
 {const h=boot('f4_chip_nobyp').run(1);ok('HSEON without HSEBYP on the Nucleo: HSERDY never comes, reported',!(h.res(4)&0x20000)&&h.diag.some(m=>/HSEBYP/.test(m)),hex(h.res(4))+' '+h.diag.join(' | '))}

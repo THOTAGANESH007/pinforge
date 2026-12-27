@@ -16,7 +16,7 @@
    here), and T.spiSlaveEnd(k, word, rx, g) puts the received frame in the RX buffer (RXNE, or OVR when RXNE is still set). */
 function SpiF1(T,c){
  const N=c.base.length;
- const fresh=()=>({cr1:0,cr2:0,crcpr:7,txb:null,rxb:0,rxne:0,ovr:0,modf:0,crcerr:0,udr:0,sh:false,txcrc:0,rxcrc:0,crcNext:0,gen:0,srRead:0,sel:false,last:0});
+ const fresh=()=>({cr1:0,cr2:0,crcpr:7,txb:null,rxb:0,rxne:0,ovr:0,modf:0,crcerr:0,udr:0,sh:false,txcrc:0,rxcrc:0,crcNext:0,gen:0,srRead:0,drRead:0,modfSr:0,sel:false,last:0});
  const S=c.base.map(fresh);T.spis=S;
  const on=k=>T.clkOn(c.apb[k],c.bit[k]);
  const diag=(key,m,n)=>{if(T.diag)T.diag(key,m,n)};
@@ -40,15 +40,21 @@ function SpiF1(T,c){
   let out;if(rxOnly(s))out=0;else if(s.crcNext&&s.txb==null){out=s.txcrc;s.crcNext=2}else{if(s.txb==null)return;out=s.txb;s.txb=null}
   const n=bits(s),bc=bitCy(k,s),lsb=s.cr1&0x80,pp=pins(k),cpol=(s.cr1>>1)&1,cpha=s.cr1&1;
   if(s.cr1&0x2000&&s.crcNext!==2)s.txcrc=crcStep(s.txcrc,out,n,s.crcpr);
-  let r;const okPins=pinOk(pp.sck)&&(rxOnly(s)||pinOk(pp.mosi));
+  let r;const okPins=pinOk(pp.sck)&&(rxOnly(s)||pinOk(pp.mosi)),wasSel=s.sel;
   if(!okPins)diag('spipin'+k,nm(k)+' sends, but '+T.pinName(pp.sck)+' (SCK)'+(rxOnly(s)?'':' and '+T.pinName(pp.mosi)+' (MOSI)')+' must be alternate-function push-pull outputs (CRL/CRH nibble 0xB): nothing reaches the pins.');
   else if(T.host.spiXfer)r=T.host.spiXfer(k,{cy:T.cy,cpol,cpha,frf:0,bits:n,bc,out:lsb?rev(out,n):out,cont:s.sel,tx:!rxOnly(s),inPin:(s.cr1&0x8000)?'mosi':'miso'});
   s.sel=true;
-  if(r===undefined){const mp=pp.miso;r=mp&&mp[0]<T.gp.length&&T.pinIn(mp[0],mp[1])?(1<<n)-1:0}else if(lsb)r=rev(r,n);
-  s.sh=true;const g=s.gen,end=T.cy+Math.max(1,Math.round(n*bc)),wasCrc=s.crcNext===2;
-  T.sched(end,()=>{if(s.gen!==g)return;s.sh=false;
+  if(r===undefined){const mp=pp.miso;r=c.f4&&!pinOk(pp.sck)?0:mp&&mp[0]<T.gp.length&&T.pinIn(mp[0],mp[1])?(1<<n)-1:0}else if(lsb)r=rev(r,n);
+  // STM32F411 (NUCLEO-F411RE board, part 3 S2-S22): the first frame after an idle bus starts 16 cycles after the DR write, RXNE comes when
+  // the last bit is sampled (half a bit before the frame ends), and a master whose SCK is on no pin receives 0 (it samples through the SCK pad)
+  const st=T.cy+(c.f4&&!wasSel?16:0),rxAt=c.f4?st+Math.max(1,Math.round((n-0.5)*bc)):0;
+  s.sh=true;const g=s.gen,end=st+Math.max(1,Math.round(n*bc)),wasCrc=s.crcNext===2;
+  const rxDone=()=>{
    if(s.cr1&0x2000){if(wasCrc){if(r!==s.rxcrc)s.crcerr=1;s.crcNext=0;s.cr1&=~0x1000}else s.rxcrc=crcStep(s.rxcrc,r,n,s.crcpr)}
-   if(txOnly(s)){}else if(s.rxne){s.ovr=1;diag('spiovr'+k,nm(k)+': overrun (OVR): a frame came in before the last one was read from DR; it is lost. Read DR after every frame (also when only sending).',true)}else{s.rxb=r;s.rxne=1}
+   if(txOnly(s)){}else if(s.rxne){s.ovr=1;diag('spiovr'+k,nm(k)+': overrun (OVR): a frame came in before the last one was read from DR; it is lost. Read DR after every frame (also when only sending).',true)}else{s.rxb=r;s.rxne=1}};
+  if(rxAt)T.sched(rxAt,()=>{if(s.gen!==g)return;rxDone();T.level();if(T.dmaKick)T.dmaKick()});
+  T.sched(end,()=>{if(s.gen!==g)return;s.sh=false;
+   if(!rxAt)rxDone();
    if(s.txb==null&&!s.crcNext&&!(rxOnly(s)&&(s.cr1&0x40))){s.sel=false;if(T.host.spiEnd)T.host.spiEnd(k,{cy:T.cy})}
    T.level();if(T.dmaKick)T.dmaKick();pump(k)})};
  T.spiSlaveInfo=k=>{const s=S[k];if(!on(k)||!(s.cr1&0x40)||master(s)||!slaveSel(k,s))return null;const bidi=s.cr1&0x8000,oe=s.cr1&0x4000;
@@ -64,11 +70,13 @@ function SpiF1(T,c){
  const kOf=a=>c.base.findIndex(b=>a>=b&&a<b+0x400);
  return{name:'spi',regions:c.base.map(b=>[b,b+0x400]),
   rd(a){const k=kOf(a);if(!on(k))return 0;const s=S[k],o=a-c.base[k];
-   if(o==8){if(!T.peeking)s.srRead=1;return s.rxne|((s.txb==null?1:0)<<1)|(s.udr<<3)|(s.crcerr<<4)|(s.modf<<5)|(s.ovr<<6)|((s.sh||s.txb!=null&&master(s)?1:0)<<7)}
-   if(o==0xC){const v=s.rxb;if(T.peeking)return v;s.rxne=0;if(s.srRead)s.ovr=0;s.srRead=0;T.level();if(T.dmaKick)T.dmaKick();if(rxOnly(s)&&master(s))pump(k);return v}
+   if(o==8){const v=s.rxne|((s.txb==null?1:0)<<1)|(s.udr<<3)|(s.crcerr<<4)|(s.modf<<5)|(s.ovr<<6)|((s.sh||s.txb!=null&&master(s)?1:0)<<7);
+    if(!T.peeking){s.srRead=1;if(s.modf)s.modfSr=1;if(s.drRead&&s.ovr){s.ovr=0;T.level()}s.drRead=0}return v}   // RM0383 / RM0008: OVR clears on a DR read followed by an SR read (board part 3 S9: that SR read still shows OVR)
+   if(o==0xC){const v=s.rxb;if(T.peeking)return v;s.rxne=0;if(s.ovr)s.drRead=1;s.srRead=0;T.level();if(T.dmaKick)T.dmaKick();if(rxOnly(s)&&master(s))pump(k);return v}
    if(!T.peeking)s.srRead=0;return o==0?s.cr1:o==4?s.cr2:o==0x10?s.crcpr:o==0x14?s.rxcrc:o==0x18?s.txcrc:0},
   wr(a,n,v){const k=kOf(a);if(!on(k)){diag('spiclk'+k,nm(k)+' was written while its clock is off: set RCC->'+(c.apb[k]==2?'APB2ENR':'APB1ENR')+' bit '+c.bit[k]+' first.');return}
    const s=S[k],o=a-c.base[k];v>>>=0;s.srRead&&o!=0xC&&(s.srRead=0);
+   if(o==0&&s.modfSr){s.modf=0;s.modfSr=0}   // MODF clears on an SR read (with MODF set) followed by a CR1 write
    if(o==0){const was=s.cr1;if(s.sh&&((v^was)&0xBB))diag('spibr'+k,nm(k)+': BR, CPOL, CPHA or LSBFIRST changed while a frame was being sent (BSY = 1). RM0008 (25.5.1): do not change them during a transfer; wait until BSY = 0.',true);
     if((v&0x2000)&&!(was&0x2000)){s.txcrc=0;s.rxcrc=0}if((was&0x40)&&((v^was)&0x800))diag('dff'+k,nm(k)+': DFF changed while SPE = 1 (RM0008: set DFF only while the SPI is disabled).');
     s.cr1=v&0xFFFF;if(v&0x1000)s.crcNext=1;

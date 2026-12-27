@@ -8,7 +8,10 @@ cp.execFileSync('arm-none-eabi-gcc',['-mcpu=cortex-m3','-mthumb','-Os','-Wall','
 cp.execFileSync('arm-none-eabi-objcopy',['-O','binary',elf,bin]);cp.execFileSync('node',[path.join(tc,'lpc-checksum.js'),bin],{stdio:'ignore'});
 fs.copyFileSync(bin,path.join(__dirname,base+'.bin'));cp.execFileSync('arm-none-eabi-objcopy',['-I','binary','-O','ihex',bin,path.join(__dirname,base+'.hex')]);
 const {LPC1768}=new Function(fs.readFileSync(path.join(root,'public/simulator/index.html'),'utf8').match(/<script>\n([\s\S]*?)<\/script>/)[1]+';return {LPC1768}')();
-let text='';const diag=[];const M=new LPC1768({serial:(k,c)=>{if(k==0)text+=String.fromCharCode(c)},uartTx:()=>{},gpio:()=>{},readPin:(p,i,cnf,odr)=>cnf==2?odr:0,diag:m=>diag.push(m),analogR:()=>Infinity});   // no wiring: every ADC input is an open pin
+// part 6 ran on a board where something outside the chip holds P0.15, P0.16, P2.11 and P2.12 high (board6_1.txt G1: P0.16 reads 1 with its pull-down;
+// E1-E14: no edge from switching their pulls); the simulated pins get the same loads so the outputs can be compared
+const LOADS=part==='6'?{'0.15':1,'0.16':1,'2.11':1,'2.12':1}:{};
+let text='';const diag=[];const M=new LPC1768({serial:(k,c)=>{if(k==0)text+=String.fromCharCode(c)},uartTx:()=>{},gpio:()=>{},readPin:(p,i,cnf,odr)=>(p+'.'+i) in LOADS?LOADS[p+'.'+i]:cnf==2?odr:0,diag:m=>diag.push(m),analogR:()=>Infinity});   // no wiring: every ADC input is an open pin
 M.load(fs.readFileSync(bin));M.reset();
 while(M.cy<1.5e9&&!M.halted&&!/END\r\n$/.test(text))M.step();
 if(M.halted){console.error('halted: '+M.halted);process.exit(1)}

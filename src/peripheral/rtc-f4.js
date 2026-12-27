@@ -14,7 +14,7 @@
 function RtcF4(T,c){
  const R={},BK=new Uint32Array(20);T.rtcBkp=BK;
  const fresh=()=>Object.assign(R,{tr:0,dr:0x2101,cr:0,isr:0x07,prer:0x007F00FF,wutr:0xFFFF,calibr:0,alrm:[0,0],wp:0,wps:0,ssr:0,tafcr:0,alrmss:[0,0],calr:0,shiftr:0,
-  secs:0,wdu:1,frac:0,last:T.cy,initGen:0,wuGen:(R.wuGen||0)+1,secGen:(R.secGen||0)+1});
+  secs:0,wdu:1,frac:0,last:T.cy,initGen:0,lk:0,shTR:0,shDR:0,rsfClr:null,wuGen:(R.wuGen||0)+1,secGen:(R.secGen||0)+1});
  fresh();
  const diag=(k,m,n)=>{if(T.diag)T.diag(k,m,n)};
  const bd=()=>T.rccBd||{};
@@ -54,10 +54,14 @@ function RtcF4(T,c){
  const rtcCy=n=>{const f=clkHz()||32768;return Math.max(1,Math.round(n/f*T.sysclk()))};
  return{name:'rtc',regions:[[0x40002800,0x40002C00]],
   rd(a){const o=a-0x40002800;sync();
-   switch(o){case 0x00:return TR();case 0x04:return DR();case 0x08:return R.cr;
+   const byp=R.cr&0x20;
+   if(!byp&&!(R.isr&0x20)&&R.rsfClr!=null&&!(R.isr&0x80)&&T.cy-R.rsfClr>=rtcCy(2)){R.isr|=0x20;R.rsfClr=null}   // RSF: the shadow copy every 2 RTCCLK
+   switch(o){case 0x00:{if(!byp&&R.lk>=2)return R.shTR;const v=TR();if(!byp&&!T.peeking){R.lk=1;R.shDR=DR()}return v}
+    case 0x04:{if(!byp&&R.lk>=1){const v=R.shDR;if(!T.peeking)R.lk=0;return v}return DR()}
+    case 0x08:return R.cr;
     case 0x0C:return(R.isr|((R.cr&0x100)?0:1)|((R.cr&0x200)?0:2)|((R.cr&0x400)?0:4)|(R.secs||R.dr!==0x2101?0x10:0))>>>0;
     case 0x10:return R.prer;case 0x14:return R.wutr;case 0x18:return R.calibr;case 0x1C:return R.alrm[0]>>>0;case 0x20:return R.alrm[1]>>>0;
-    case 0x28:return R.ssr;case 0x40:return R.tafcr;case 0x44:return R.alrmss[0];case 0x48:return R.alrmss[1];case 0x3C:return R.calr}
+    case 0x28:{if(!byp&&!T.peeking){R.lk=2;R.shTR=TR();R.shDR=DR()}return R.ssr}case 0x40:return R.tafcr;case 0x44:return R.alrmss[0];case 0x48:return R.alrmss[1];case 0x3C:return R.calr}
    if(o>=0x50&&o<0xA0)return BK[(o-0x50)>>2];return 0},
   wr(a,n,v){const o=a-0x40002800;v>>>=0;
    if(T.pwrc&&!(T.pwrc.cr&0x100)){diag('rtcdbp','RTC: a write while PWR_CR.DBP = 0: the backup domain is write-protected after reset, so it is ignored. Enable the PWR clock (RCC->APB1ENR bit 28) and set PWR->CR DBP (bit 8) first.');return}
@@ -72,7 +76,8 @@ function RtcF4(T,c){
      for(let x=0;x<2;x++)if(!(v&(0x100<<x))&&(old&(0x100<<x))){/* ALRxWF comes back at once here */}
      if((old^v)&0x407){R.isr&=~0x400;wuPlan()}if((old^v)&0x300)secPlan();return}
     case 0x0C:{const was=R.isr&0x80;R.isr=(R.isr&~0x80)|(v&0x80);R.isr&=~(~v&0x3F20);   // RSF / ALRAF / ALRBF / WUTF / TSF... cleared by writing 0
-     if((v&0x80)&&!was){const g=++R.initGen;T.sched(T.cy+rtcCy(2),()=>{if(R.initGen===g&&(R.isr&0x80))R.isr|=0x40})}
+     if(!(v&0x20))R.rsfClr=T.cy;
+     if((v&0x80)&&!was){const g=++R.initGen;T.sched(T.cy+rtcCy(4.5),()=>{if(R.initGen===g&&(R.isr&0x80))R.isr|=0x40})}
      else if(!(v&0x80)&&was){R.isr&=~0x60;R.last=T.cy;R.frac=0;const g=++R.initGen;T.sched(T.cy+rtcCy(2),()=>{if(R.initGen===g)R.isr|=0x20});plan()}
      T.level();return}
     case 0x10:if(!(R.isr&0x40)){diag('rtcprer','RTC: PRER was written outside initialisation mode: ignored (RM0383 17.6.5).');return}R.prer=v&0x7F7FFF;return;

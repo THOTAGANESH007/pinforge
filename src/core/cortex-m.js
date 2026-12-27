@@ -79,6 +79,37 @@ T.flashTiming=function(o){const sh=Math.log2(o.line)|0,base=o.base==null?FB:o.ba
  F.entry=(va,pc)=>{const now=T.cy;let rd=now;if(inF(va))rd=get(va>>>sh,now);if(inF(pc))get(pc>>>sh,rd);return 0};
  F.dma=a=>{const l=a>>>sh;if(l===F.dl)return 1;F.dl=l;return o.waits()+1};
  T.ifl=F;return F};
+// The STM32F4 flash interface with the Cortex-M4 fetch unit (fitted to the NUCLEO-F411RE board, part 2 L11-L79, 54 loops: all within 1 cycle).
+// A flash line (16 bytes) takes W = LATENCY + 1 cycles to read, one read at a time. The fetch unit keeps up to 2 words ahead of the instruction it
+// runs and asks for them as soon as it starts it; a line it reads replaces the one line buffer, so a loop that reaches into the next line reads both
+// lines again on every pass. A taken branch empties the fetch queue. At 0 wait states the read overlaps the fetch (no cost). PRFTEN: after each line
+// the next one is read into a separate buffer; a demand read cancels a prefetch that has not finished. ICEN: 64 lines kept, DCEN: 8 data lines.
+// Data reads have their own line buffer (a load from the same line again costs nothing more) and share the flash with the instruction reads.
+T.flashTimingQ=function(o){const base=o.base==null?FB:o.base>>>0,end=o.end==null?(FB+FS)>>>0:o.end>>>0;
+ const F={sh:4,cur:-1,every:true,base,end};const inF=a=>a>=base&&a<end;
+ const lru=(m,l,rd,n)=>{m.delete(l);m.set(l,rd);if(m.size>n)m.delete(m.keys().next().value)};
+ F.reset=()=>{F.buf=-1;F.brd=0;F.pb=-1;F.prd=0;F.busy=0;F.dbusy=0;F.q=[];F.next=-1;F.ic=new Map();F.dc=new Map();F.db=-1;F.dbr=0;F.dl=-1};F.reset();
+ const W=()=>o.waits();
+ const pfetch=(l,t)=>{if(!o.prefetch()||F.pb===l||F.buf===l||!inF(l<<4)||(o.icache()&&F.ic.has(l)))return;const s=Math.max(t,F.busy);F.pb=l;F.prd=s+W();F.busy=F.prd};
+ const lineI=(l,t)=>{const ic=o.icache();if(ic&&F.ic.has(l)){const rd=F.ic.get(l);lru(F.ic,l,rd,64);return rd}
+  if(l===F.buf)return F.brd;
+  if(l===F.pb){F.buf=l;F.brd=F.prd;F.dbusy=Math.max(F.dbusy,F.prd);F.pb=-1;if(ic)lru(F.ic,l,F.brd,64);pfetch(l+1,F.brd);return F.brd}
+  let s=Math.max(t,F.busy);if(F.pb>=0&&F.prd>t){F.pb=-1;s=Math.max(t,F.dbusy)}
+  const rd=s+W();F.busy=F.dbusy=rd;F.buf=l;F.brd=rd;if(ic)lru(F.ic,l,rd,64);pfetch(l+1,rd);return rd};
+ const word=(w,t)=>{const q=F.q;for(let i=0;i<q.length;i+=2)if(q[i]===w)return q[i+1];const rd=lineI(w>>>2,t);q.push(w,rd);return rd};
+ F.go=(pc,size)=>{const now=T.cy;if(!inF(pc)){F.next=-1;F.q.length=0;return 0}
+  if(pc!==F.next)F.q.length=0;const w0=pc>>>2,w1=(pc+size-1)>>>2,D=W()==1?1:0;let need=0;
+  for(let w=w0;w<=w1;w++)need=Math.max(need,word(w,now)-D);const st=need>now?need-now:0;
+  for(let w=w0+1;w<=w0+2;w++)if(inF(w<<2))word(w,now+st);
+  const q=F.q;let k=0;while(k<q.length&&q[k]<w0)k+=2;if(k)q.splice(0,k);F.next=(pc+size)>>>0;return st};
+ F.has=a=>inF(a);
+ F.data=a=>{const now=T.cy,l=a>>>4,dc=o.dcache();let rd;
+  if(dc&&F.dc.has(l)){rd=F.dc.get(l);lru(F.dc,l,rd,8)}else if(l===F.db)rd=F.dbr;
+  else{let s=Math.max(now,F.busy);if(F.pb>=0&&F.prd>now){F.pb=-1;s=Math.max(now,F.dbusy)}rd=s+W();F.busy=F.dbusy=rd;F.db=l;F.dbr=rd;if(dc)lru(F.dc,l,rd,8)}
+  return Math.max(2,rd-now+1)};
+ F.entry=(va,pc)=>{const now=T.cy;let rd=now;if(inF(va))rd=now+F.data(va)-2;F.q.length=0;F.next=-1;if(inF(pc)){word(pc>>>2,rd);F.next=pc}return 0};
+ F.dma=a=>{const l=a>>>4;if(l===F.dl)return 1;F.dl=l;return W()+1};
+ T.ifl=F;return F};
 T.runEv=function(){const q=T.evq;while(q.length&&q[0].at<=T.cy){const e=q.shift();e.f()}};
  // ---- peripherals
  T.periph=[];T.regions=[];T.postHooks=[];T.tickers=[];T.levelers=[];
@@ -219,7 +250,9 @@ T.rdQ=a=>{T.quiet=true;T.qerr=false;let v=0;try{v=T.rd(a,4)}finally{T.quiet=fals
  const unpriv=()=>T.ipsr==0&&(T.control&1)!=0;
  // nothing answers: a peripheral of the chip that is not simulated is reported (and reads 0); the rest of the space is a bus error if the chip says so
  const noPeriph=(a,w,n)=>{for(const u of cfg.unmodelled||[])if(a>=u[0]&&a<u[1]){if(T.diag)T.diag('nomodel'+u[2],u[2]+' (at '+hx8(u[0])+') exists on this chip but PinForge does not simulate it yet: its registers read 0 and writes are ignored.');return 0}
-  if(cfg.periphBusErr&&a<0xE0000000)return T.berr(a,w,n);return 0};
+  if(cfg.periphBusErr&&a<0xE0000000)return T.berr(a,w,n);
+  for(const r of cfg.busErr||[])if(a>=r[0]&&a<r[1])return T.berr(a,w,n);   // address ranges where nothing answers on this chip (STM32F411: no FSMC)
+  return 0};
  // ---- DWT cycle counter (ARMv7-M ARM C1.8; Cortex-M3 TRM): CYCCNT counts core clock cycles while DEMCR.TRCENA (bit 24) and DWT_CTRL.CYCCNTENA
  //      (bit 0) are both 1. While TRCENA is 0 the DWT is powered down: it reads 0 and ignores writes (reported). DWT_CTRL reads NUMCOMP = 4.
  const dwtCnt=()=>{const d=T.dwt;return(d.run?d.val+(T.cy-d.base):d.val)>>>0};
@@ -341,7 +374,7 @@ T.enter=function(exc,ret){if(ret===undefined)ret=T.r[15];
  const f=[T.r[0],T.r[1],T.r[2],T.r[3],T.r[12],T.r[14],ret,(T.xpsr()&~0x200)|(pad<<9)];let stkerr=false;
  for(let i=0;i<8;i++)if(!T.wrQ(fp+i*4,f[i]))stkerr=true;
  if(ext){const U=T.fpu;
-  if(!(U.fpccr&0x40000000)){for(let i=0;i<16;i++)if(!T.wrQ(fp+32+i*4,U.S[i]))stkerr=true;if(!T.wrQ(fp+96,U.fpscr))stkerr=true}   // FPCCR.LSPEN = 0: saved now
+  if(!(U.fpccr&0x40000000)){for(let i=0;i<16;i++)if(!T.wrQ(fp+32+i*4,U.S[i]))stkerr=true;if(!T.wrQ(fp+96,U.fpscr))stkerr=true;if(!T.legacyTiming)T.adv(17)}   // FPCCR.LSPEN = 0: saved now (17 cycles more, NUCLEO-F411RE part 2 X10)
   else{const ep=T.execPrio(),rdy=(e,bit)=>(B.shcsr&(1<<bit))&&ep>T.grp(T.prio(e))?1:0;U.fpcar=(fp+32)>>>0;   // FPCCR: LSPACT, USER, THREAD, HFRDY, MMRDY, BFRDY (UpdateFPCCR)
    U.fpccr=((U.fpccr&~0x17B)|1|(thread&&(T.control&1)?2:0)|(thread?8:0)|(ep>-1?16:0)|(rdy(4,16)<<5)|(rdy(5,17)<<6))>>>0}}   // lazy: space reserved, saved by the handler's first FP instruction (FPCCR.LSPACT)
  T.r[13]=fp|0;T.spOut();
@@ -356,19 +389,28 @@ T.enter=function(exc,ret){if(ret===undefined)ret=T.r[15];
 // ---- exception return: EXC_RETURN loaded into the PC in handler mode (BX, POP / LDM, LDR)
 T.exret=function(er){er>>>=0;const B=T.scb,others=T.act.length-1,ext=FPU&&!(er&0x10),eb=FPU?(er|0x10)>>>0:er,toThread=eb!=0xFFFFFFF1,psp=eb==0xFFFFFFFD;
  if((eb!=0xFFFFFFF1&&eb!=0xFFFFFFF9&&eb!=0xFFFFFFFD)||(!toThread&&others==0)||(toThread&&others>0&&!(B.ccr&1)))T.usage(18,'an exception return with EXC_RETURN '+hx8(er)+' that does not fit the active exceptions');
- T.spOut();const done=T.act.pop();if(done!=2)T.faultmask=0;T.ipsr=0;if(toThread)T.control=(T.control&~2)|(psp?2:0);   // FAULTMASK clears on return from any handler but NMI
+ T.spOut();const done=T.act.pop();if(done!=2)T.faultmask=0;
+ // a write that cleared this handler's interrupt flag as (almost) its last instruction is still in the bus's write buffer when the handler
+ // returns: the line is still up, so the interrupt pends again and the handler runs twice (T.wb, set by the chip; NUCLEO-F411RE part 3 R11 / R13 / P4)
+ if(T.wb&&T.wb.e===done&&T.cy-T.wb.cy<=T.wbLag){const n=done-16;T.nvPend[n>>5]|=1<<(n&31);if(T.wbDbg)T.wbDbg(done,T.cy-T.wb.cy,1)}else if(T.wb&&T.wbDbg&&T.wb.e===done)T.wbDbg(done,T.cy-T.wb.cy,0);T.wb=null;
+ // tail-chaining (Cortex-M4, NUCLEO-F411RE part 2 X13-X16): an exception that is pending and would pre-empt the code we return to is taken at once,
+ // without unstacking and stacking again: the frame stays, the new handler starts 6 cycles later with the same EXC_RETURN
+ if(M4&&!T.legacyTiming&&(T.pend.length||T.nvPend[0]|T.nvPend[1]|T.nvPend[2])){const b=T.best();if(b&&b[0]>=11&&T.grp(b[1])<T.execPrio()){const e=b[0];
+   if(e>=16)T.nvPend[(e-16)>>5]&=~(1<<((e-16)&31));T.ipsr=e;T.act.push(e);unpend(e);T.it=0;T.excl=null;T.r[14]=er|0;T.control&=~4;T.spIn();
+   const v=T.rdQ((B.vtor+e*4)>>>0);T.r[15]=v&~1;T.tbit=v&1;T.lsq=0;const fx=T.ifl?T.ifl.entry((B.vtor+e*4)>>>0,v&~1):0;T.adv(6-T.exretBx+fx);T.level();return}}   // 6 including the returning BX
+ T.ipsr=0;if(toThread)T.control=(T.control&~2)|(psp?2:0);   // FAULTMASK clears on return from any handler but NMI
  let sp=(psp?T.psp:T.msp)>>>0;const f=[];let bad=false;for(let i=0;i<8;i++){f.push(T.rdQ(sp+i*4)|0);if(T.qerr)bad=true}
  if(FPU){const U=T.fpu;if(ext){if(U.fpccr&1)U.fpccr=(U.fpccr&~1)>>>0;   // the handler never used the FPU: S0-S15 still hold the interrupted code's values
-   else{for(let i=0;i<16;i++){U.S[i]=T.rdQ(sp+32+i*4);if(T.qerr)bad=true}U.fpscr=T.rdQ(sp+96)&0xF7C0009F;if(T.qerr)bad=true}}
+   else{for(let i=0;i<16;i++){U.S[i]=T.rdQ(sp+32+i*4);if(T.qerr)bad=true}U.fpscr=T.rdQ(sp+96)&0xF7C0009F;if(T.qerr)bad=true;if(!T.legacyTiming)T.adv(17)}}   // unstacked: 17 cycles more (part 2 X9, X12)
   T.control=(T.control&~4)|(ext?4:0)}   // CONTROL.FPCA = NOT(EXC_RETURN[4])
  sp=(sp+(ext?0x68:32)+((f[7]>>>9)&1?4:0))>>>0;if(psp)T.psp=sp|0;else T.msp=sp|0;
  T.r[0]=f[0];T.r[1]=f[1];T.r[2]=f[2];T.r[3]=f[3];T.r[12]=f[4];T.r[14]=f[5];T.r[15]=f[6]&~1;T.setx(f[7]>>>0);
  if(!toThread&&T.ipsr==0)T.ipsr=T.act.length?T.act[T.act.length-1]:0;   // a frame that does not hold the IPSR it should: keep the mode consistent
- if(toThread)T.ipsr=0;T.spIn();T.excl=null;T.adv(12);T.level();
+ if(toThread)T.ipsr=0;T.spIn();T.excl=null;T.adv(M4&&!T.legacyTiming?7-T.exretBx:12);T.level();   // Cortex-M4: 7 cycles including the BX that returns (measured: NUCLEO-F411RE part 1 E2-E6, part 2 X3-X15)
  if(bad){B.cfsr|=1<<11;T.raise(5)}
  if(toThread&&!T.act.length&&(B.scr&2))T.sleep('wfi')};   // SCR.SLEEPONEXIT: back to sleep instead of to the thread code
 // BX, BLX, POP {pc}, LDR pc, LDM {pc}: interworking branch (bit 0 = Thumb state; 0 means INVSTATE on the next instruction); an EXC_RETURN in handler mode
-T.bx=function(a){if(T.ipsr&&(a>>>0)>=0xF0000000){T.exret(a);return}T.r[15]=a&~1;T.tbit=a&1};
+T.exretBx=0;T.bx=function(a){if(T.ipsr&&(a>>>0)>=0xF0000000){T.exret(a);return}T.r[15]=a&~1;T.tbit=a&1};
 T.bw=function(a){T.r[15]=a&~1};   // ADD / MOV to the PC: a plain branch
 // ---- faults: a configurable fault is taken if it is enabled (SHCSR) and can pre-empt, otherwise it escalates to HardFault (HFSR.FORCED);
 // a fault that cannot pre-empt even as HardFault (in NMI / HardFault, or FAULTMASK) locks the core up. ret: the faulting instruction.
@@ -384,7 +426,7 @@ T.takeFault=function(kind,bits,ret,what,addr){const B=T.scb;
   ': CFSR '+hx8(B.cfsr)+', HFSR '+hx8(B.hfsr)+(bits&(1<<15)?', BFAR '+hx8(B.bfar):'')+(bits&(1<<7)?', MMFAR '+hx8(B.mmfar):'')+'. The program\'s '+(e==3?'HardFault':FNAME[e])+'_Handler runs now, as on a board.');
  unpend(e);T.enter(e,ret)};
 // ---- sleep (WFI / WFE / SLEEPONEXIT); the chip decides the mode (Sleep, Deep-sleep, Power-down...) through T.onSleep
-T.sleep=function(kind){T.sleeping=kind;T.lp=null;if(T.onSleep){const m=T.onSleep();T.lp=m&&m!='sleep'?m:null}};
+T.sleep=function(kind){T.sleeping=kind;T.lp=null;if(T.onSleep){const m=T.onSleep();T.lp=m&&m!='sleep'?m:null}T.stopAt=T.lp=='stop'?T.cy:null};
 const wakes=()=>{const b=T.best();if(b&&T.wakeOk&&!T.wakeOk(b[0]))return false;
  if(T.sleeping=='wfe'&&T.event){T.event=0;return true}
  return!!b&&T.grp(b[1])<T.execPrio(T.sleeping=='wfi')};   // WFI also wakes for an interrupt that PRIMASK holds off (it is then not taken)
@@ -412,7 +454,9 @@ T.step=function(){
  if(T.resetReq){T.reset(T.resetReq);return 1}   // requested inside an instruction (watchdog time-out, SYSRESETREQ): done between instructions
  if(T.locked||T.lp=='dpd'){if(T.lp=='dpd'&&T.dpdWake&&T.dpdWake()){T.reset('dpd');return 1}const c=T.lpSkip&&T.lp?lpStep():IDLE;T.adv(c);return c}
  if(T.pendImp){T.pendImp=false;T.raise(5);if(T.diag)T.diag('impr','BusFault (imprecise): a '+T.fltNote+' got an error response (BFSR.IMPRECISERR). The Cortex-M3 reports a failed write a few instructions later, without the address.')}
- if(T.sleeping){if(!wakes()){const c=T.lpSkip&&T.lp?lpStep():IDLE;T.adv(c);return c}T.sleeping=null;const lp=T.lp;T.lp=null;if(T.onWake)T.onWake(lp)}
+ if(T.sleeping){if(!wakes()){const c=T.lpSkip&&T.lp?lpStep():IDLE;T.adv(c);return c}T.sleeping=null;const lp=T.lp;T.lp=null;if(T.onWake)T.onWake(lp)
+  // STM32 Stop: the core clock is off, so the DWT cycle counter stands still through Stop and the wake-up (NUCLEO-F411RE board part 3 P7: 112 cycles)
+  if(lp=='stop'&&T.stopAt!=null&&T.dwt.run)T.dwt.base+=T.cy-T.stopAt;T.stopAt=null}
  if(T.pend.length||T.nvPend[0]|T.nvPend[1]|T.nvPend[2]){const b=T.best();
   if(b&&T.grp(b[1])<T.execPrio()){const e=b[0];if(e>=16)T.nvPend[(e-16)>>5]&=~(1<<((e-16)&31));
    if(e==5&&!(T.scb.shcsr&(1<<17))){unpend(5);T.takeFault(5,0,T.r[15],'a bus error ('+(T.fltNote||'stacking')+')');return 12}   // a pending BusFault that is not enabled escalates when it comes
@@ -425,7 +469,7 @@ T.step=function(){
  let c=1;
  const big=(h>>11)>=0x1D;let h2=-1;if(big)h2=T.rd(pc+2,2);
  const size=big?4:2,pc4=pc+4;
- if(T.ifl!==null){const sh=T.ifl.sh,L=pc>>>sh;if(L!==T.ifl.cur||((pc+size-1)>>>sh)!==L){const s=T.ifl.go(pc,size);if(s>0)T.adv(s)}}   // flash wait states (chips with a flash timing model)
+ if(T.ifl!==null){const sh=T.ifl.sh,L=pc>>>sh;if(T.ifl.every||L!==T.ifl.cur||((pc+size-1)>>>sh)!==L){const s=T.ifl.go(pc,size);if(s>0)T.adv(s)}}   // flash wait states (chips with a flash timing model)
  if(T.it&0xF){const cc=T.it>>4;let ok=cond(cc);
   const adv=()=>{T.it=(T.it&7)==0?0:((T.it&0xE0)|((T.it<<1)&0x1F))};
   if(!ok){r[15]=pc+size;adv();T.lsq=0;T.adv(1);return 1}
@@ -438,7 +482,7 @@ const run=(h,h2,pc,pc4,size,inIT)=>{T.inExec=true;try{return T.exec(h,h2,pc,pc4,
 // after an instruction: an SVC is taken at once (or escalates to HardFault if it cannot pre-empt)
 const post=()=>{if(T.svcReq){T.svcReq=false;const ret=T.r[15];if(T.grp(T.prio(11))<T.execPrio())T.enter(11,ret);else{T.scb.hfsr|=1<<30;T.takeFault(3,0,ret,'SVC while its priority cannot pre-empt (in a handler of the same or higher priority, or with PRIMASK set)')}}};
 T.exec=function(h,h2,pc,pc4,size,inIT){const r=T.r,S=!inIT;let c=1;r[15]=pc+size;
- const pq=T.lsq,pk=T.lsk,pr=T.lsr;T.lsq=0;
+ const pq=T.lsq,pk=T.lsk,pr=T.lsr;T.lsq=0;T.pq=pq;
  const inRam=a=>a>=RB&&a<RB+RS,ramCode=inRam(pc);
  const rg=n=>n==15?(pc4|0):r[n];
  // cycles of a single LDR / STR (ARM Cortex-M3 / M4 TRM, checked on an LPC1768 board, 27 Dec 2026, N300-N329): neighbouring loads pipeline
@@ -449,7 +493,10 @@ T.exec=function(h,h2,pc,pc4,size,inIT){const r=T.r,S=!inIT;let c=1;r[15]=pc+size
  // a load from the word the store just before it wrote waits one more cycle (the write buffer); code running from the RAM that the access
  // goes to shares it with the instruction fetch: every other store or single-cycle load there costs one more.
  const ramHit=(a,cost)=>{if(ramCode&&inRam(a)){T.rcq^=1;return cost+T.rcq}return cost};
- const lsT=(L,a,dep,rt,ro,wm)=>{if(T.legacyTiming)return 2;const k=a>=0xE0000000?3:(a>=0x10000000&&a<0x1FFF0000)||(a>=0x20000000&&a<0x40000000)?1:0;T.lsq=L?1:2;T.lsk=k;T.lsr=(1<<rt)|(wm||0);
+ const lsT=(L,a,dep,rt,ro,wm)=>{if(T.legacyTiming)return 2;const k=a>=0xE0000000?3:(a>=0x10000000&&a<0x1FFF0000)||(a>=0x20000000&&a<0x40000000)||(T.fastIO&&a>=T.fastIO[0]&&a<T.fastIO[1])?1:0;T.lsq=L?1:2;T.lsk=k;T.lsr=(1<<rt)|(wm||0);
+  // Cortex-M4 on the STM32F411 (board part 2 M9, M10, M31, G1-G4): the AHB1 peripherals (GPIO) answer like SRAM (T.fastIO); a load right after a store
+  // takes 3 in SRAM but pipelines (1) to GPIO; a store right after an SRAM load costs nothing more
+  if(M4&&k==1){if(L){if(pq==2)return inRam(a)&&inRam(T.lsa*4)?3:pk==1?1:2}else if(pq==1&&pk==1&&inRam(a)&&!ro){T.lsa=a>>>2;return 0}}
   if(L){if(k==0&&T.ifl!==null&&T.ifl.has(a))return T.ifl.data(a);if(pq==2&&(a>>>2)===T.lsa)return 3;const c1=k&&pq==1&&pk==k&&!(dep&pr)?1:2;return c1==1?ramHit(a,1):c1}
   T.lsa=a>>>2;return k==0||ro?ramHit(a,2):pq==1&&pk!=k?ramHit(a,2):ramHit(a,1)};
  // a load reads in its data phase, its last cycle: the cycles before it pass first (two SysTick reads in a row differ by 1, board N100)
@@ -457,9 +504,12 @@ T.exec=function(h,h2,pc,pc4,size,inIT){const r=T.r,S=!inIT;let c=1;r[15]=pc+size
  const ldst=(L,n,sg,a,rt,dep,ro)=>{if(L){c=ldT(a,dep,rt);let v=T.rd(a,n);if(sg)v=n==1?sx(v,8):sx(v,16);if(rt==15){T.bx(v|0)}else r[rt]=v|0}else{T.wr(a,n,r[rt]);c=lsT(0,a,dep,rt,ro)}};
  // a taken branch: 1 + P, P = 1 for a branch with an immediate target (board N103, N106), 1 more when the target is a 32-bit instruction that starts
  // in the middle of a word and is not in flash (two fetches; a flash line holds both halves: N904 against N942)
- const brT=t=>{if(T.legacyTiming)return 3;if(!(t&2)||(T.ifl!==null&&T.ifl.has(t)))return 2;T.inExec=false;const w=T.rdQ(t>>>0)&0xF800;T.inExec=true;return w>=0xE800?3:2};   // read like an instruction fetch (no data-access checks)
+ const brT=t=>{if(T.legacyTiming)return 3;
+  if(M4&&inRam(t>>>0)){T.inExec=false;const w=T.rdQ((t&~1)>>>0)&0xF800;T.inExec=true;return w>=0xE800?4:3}   // Cortex-M4 code in SRAM (S-bus): a taken branch costs 1 more, 2 more onto a 32-bit instruction (NUCLEO-F411RE part 2 S1-S4)
+  if(!(t&2)||(!M4&&T.ifl!==null&&T.ifl.has(t)))return 2;   // the Cortex-M4 pays it in flash too (NUCLEO-F411RE part 1 C5, C6: a loop on a mul.w at a halfword address)
+ T.inExec=false;const w=T.rdQ(t>>>0)&0xF800;T.inExec=true;return w>=0xE800?3:2};   // read like an instruction fetch (no data-access checks)
  // a load-multiple from where the store just before it wrote waits for the write buffer (POP right after PUSH: N903, N932)
- const lmT=(a,n)=>!T.legacyTiming&&pq==2&&T.lsa-(a>>>2)>=0&&T.lsa-(a>>>2)<n?1:0;
+ const lmT=(a,n)=>!T.legacyTiming&&!M4&&pq==2&&T.lsa-(a>>>2)>=0&&T.lsa-(a>>>2)<n?1:0;   // not on the Cortex-M4 (board part 2 M19)
  if(!(size==4)){
   const t=h>>11;
   if(t<3){const rd=h&7,rm=(h>>3)&7,im=(h>>6)&31;let v;if(t==0){v=im?shift(r[rm],0,im,T.C):r[rm];if(im&&S)T.C=sc}else if(t==1){v=shift(r[rm],1,im||32,T.C);if(S)T.C=sc}else{v=shift(r[rm],2,im||32,T.C);if(S)T.C=sc}   // inside an IT block the 16-bit shifts leave every flag alone
@@ -470,7 +520,7 @@ T.exec=function(h,h2,pc,pc4,size,inIT){const r=T.r,S=!inIT;let c=1;r[15]=pc+size
    switch(op){case 0:v=a&b;if(S)nz(v);r[rd]=v;break;case 1:v=a^b;if(S)nz(v);r[rd]=v;break;case 2:v=shift(a,0,b&255,T.C);if(S){T.C=sc;nz(v)}r[rd]=v;break;case 3:v=shift(a,1,b&255,T.C);if(S){T.C=sc;nz(v)}r[rd]=v;break;case 4:v=shift(a,2,b&255,T.C);if(S){T.C=sc;nz(v)}r[rd]=v;break;
     case 5:r[rd]=awc(a,b,T.C,S);break;case 6:r[rd]=awc(a,~b,T.C,S);break;case 7:v=shift(a,3,b&255,T.C);if(S){T.C=sc;nz(v)}r[rd]=v;break;case 8:nz(a&b);break;case 9:r[rd]=awc(0,~b,1,S);break;case 10:awc(a,~b,1,true);break;case 11:awc(a,b,0,true);break;
     case 12:v=a|b;if(S)nz(v);r[rd]=v;break;case 13:v=Math.imul(a,b);if(S)nz(v);r[rd]=v;break;case 14:v=a&~b;if(S)nz(v);r[rd]=v;break;default:v=~b;if(S)nz(v);r[rd]=v}return 1}
-  if((h>>10)==0x11){const op=(h>>8)&3,rm=(h>>3)&15;if(op==3){const t2=r[rm];if(h&0x80)r[14]=(pc+2)|1;T.bx(t2);return 3}const rd=(h&7)|((h>>4)&8);
+  if((h>>10)==0x11){const op=(h>>8)&3,rm=(h>>3)&15;if(op==3){const t2=r[rm];if(h&0x80)r[14]=(pc+2)|1;T.exretBx=M4?2:0;T.bx(t2);T.exretBx=0;return M4?2:3}const rd=(h&7)|((h>>4)&8);
    if(op==0){const v=rg(rd)+rg(rm)|0;if(rd==15)T.bw(v);else if(rd==13)T.r[13]=v&~3;else r[rd]=v;return rd==15?3:1}if(op==1){awc(rg(rd),~rg(rm),1,true);return 1}const v=rg(rm);if(rd==15)T.bw(v);else if(rd==13)r[13]=v&~3;else r[rd]=v;return rd==15?3:1}
   if(t==9){const a=((pc4&~3)+((h&255)<<2))>>>0,k=ldT(a,0,(h>>8)&7);r[(h>>8)&7]=T.rd32(a)|0;return k}
   if((h>>12)==5){const o=(h>>9)&7,rm=(h>>6)&7,rn=(h>>3)&7,rt=h&7,a=(r[rn]+r[rm])>>>0,dp=(1<<rn)|(1<<rm);switch(o){case 0:ldst(0,4,0,a,rt,dp,1);break;case 1:ldst(0,2,0,a,rt,dp,1);break;case 2:ldst(0,1,0,a,rt,dp,1);break;case 3:ldst(1,1,1,a,rt,dp);break;case 4:ldst(1,4,0,a,rt,dp);break;case 5:ldst(1,2,0,a,rt,dp);break;case 6:ldst(1,1,0,a,rt,dp);break;default:ldst(1,2,1,a,rt,dp)}return c}
@@ -583,7 +633,7 @@ T.exec=function(h,h2,pc,pc4,size,inIT){const r=T.r,S=!inIT;let c=1;r[15]=pc+size
 const bc=x=>{let n=0;while(x){n+=x&1;x>>=1}return n},bc16=bc;
 // UDIV / SDIV: 2 to 12 cycles, early termination (TRM); fitted on an LPC1768 board (N912: 0xFFFFFFFF / 3 = 12, N913: 7 / 3 = 5): 4 + 1 per 4 bits
 // of quotient length (the divisor's leading zeros minus the dividend's), 2 when the divisor is 0 or larger than the dividend
-const divT=(n,d)=>T.legacyTiming?8:d==0||n<d?2:4+Math.ceil((Math.clz32(d)-Math.clz32(n))/4);
+const divT=(n,d)=>T.legacyTiming?8:d==0?2:M4?(n<d?3:4+Math.ceil((Math.clz32(d)-Math.clz32(n)+1)/4)):n<d?2:4+Math.ceil((Math.clz32(d)-Math.clz32(n))/4);   // Cortex-M4 (NUCLEO-F411RE, part 2 M20-M25): one more for 100/7 and n < d
 // ---- special registers (MRS / MSR, CPS) and hints
 function mrs(sy){switch(sy){case 0:case 1:case 2:case 3:return((T.xpsr()&(DSP?0xF80F0000:0xF8000000))|(sy&1?T.ipsr:0))|0;case 5:case 7:return T.ipsr;case 6:return 0;   // the EPSR reads as 0
  case 8:return T.getSP(0);case 9:return T.getSP(1);case 16:return T.primask;case 17:case 18:return T.basepri;case 19:return T.faultmask;case 20:return T.control&(FPU?7:3)}return 0}

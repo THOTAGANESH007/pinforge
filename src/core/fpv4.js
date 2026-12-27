@@ -16,12 +16,17 @@
    ============================================================================================ */
 function FPv4(T){
  const buf=new ArrayBuffer(128),S=new Uint32Array(buf);
- const U={S,fpscr:0,cpacr:0,fpccr:0xC0000000,fpcar:0,fpdscr:0};
+ const U={S,fpscr:0,cpacr:0,fpccr:0xC0000000,fpcar:0,fpdscr:0,dvB:0,mcB:0,rL:new Float64Array(32),rA:new Float64Array(32)};
+// timing (NUCLEO-F411RE board, part 2 M11-M17, part 1 C10-C14): VDIV / VSQRT run 14 cycles in their own unit while other instructions go on;
+// a second one waits for the unit, and an instruction that reads the result waits until it is ready (15 cycles after the start). VMLA / VFMA take
+// 1 cycle to issue and keep the multiply-add unit 3 cycles. A VMOV to a core register right after the instruction that wrote that S register waits
+// 1 cycle. A VLDR right after a load pipelines (1 cycle). Context: lazy preservation 19 cycles, stacking or unstacking S0-S15 + FPSCR 17 each.
+const fwait=(...t)=>{let m=0;for(const x of t)if(x>m)m=x;const d=m-T.cy;if(d>0)T.adv(d)};
  const cvF=new Float32Array(1),cvU=new Uint32Array(cvF.buffer);
  const IOC=1,DZC=2,OFC=4,UFC=8,IXC=16,IDC=128,DNAN=0x7FC00000,MODE=0x01C00000,TINY=1.1754943508222875e-38;   // MODE: FZ and RMode; TINY: 2^-126
  const f2d=x=>{cvU[0]=x;return cvF[0]},d2f=v=>{cvF[0]=v;return cvU[0]};
  const neg=x=>(x^0x80000000)>>>0,inf=s=>s?0xFF800000:0x7F800000,zero=s=>s?0x80000000:0;
- U.reset=function(){S.fill(0);U.fpscr=0;U.cpacr=0;U.fpccr=0xC0000000;U.fpcar=0;U.fpdscr=0};
+ U.reset=function(){S.fill(0);U.fpscr=0;U.cpacr=0;U.fpccr=0xC0000000;U.fpcar=0;U.fpdscr=0;U.dvB=0;U.mcB=0;U.rL.fill(0);U.rA.fill(0)};
  U.reg=i=>f2d(S[i]);   // for the debugger
  // ---- FPUnpack: type 0 zero, 1 finite non-zero (value m x 2^e), 2 infinity, 3 quiet NaN, 4 signalling NaN. FZ flushes a subnormal input to zero (IDC).
  const unp=x=>{x>>>=0;const s=x>>>31,ex=(x>>>23)&255,fr=x&0x7FFFFF;
@@ -122,7 +127,7 @@ function FPv4(T){
   if(ex==0&&fr==0)return zero(s);
   return d2f((s?-1:1)*(ex?(fr|0x400)*2**(ex-25):fr*2**-24))}
  // ---- ExecuteFPCheck
- const preserve=()=>{const a=U.fpcar>>>0;let ok=true;for(let i=0;i<16;i++)if(!T.wrQ(a+i*4,S[i]))ok=false;if(!T.wrQ(a+64,U.fpscr))ok=false;U.fpccr=(U.fpccr&~1)>>>0;
+ const preserve=()=>{T.adv(19);const a=U.fpcar>>>0;let ok=true;for(let i=0;i<16;i++)if(!T.wrQ(a+i*4,S[i]))ok=false;if(!T.wrQ(a+64,U.fpscr))ok=false;U.fpccr=(U.fpccr&~1)>>>0;
   if(!ok){T.scb.cfsr|=1<<13;T.raise(5)}};   // BFSR.LSPERR: the lazy state preservation got a bus error
  U.check=function(){const a=(U.cpacr>>>20)&3;
   if(a==0||a==2||(a==1&&T.ipsr==0&&(T.control&1)))T.usage(19,'a floating-point instruction while the FPU is off: CPACR (0xE000ED88) bits 20-23 (CP10, CP11) are '+(a==1?'privileged-only and the code is unprivileged':'0')+
@@ -140,7 +145,8 @@ function FPv4(T){
     U.check();if(L){r[rt]=S[m]|0;r[rt2]=S[m+1]|0}else{S[m]=r[rt];S[m+1]=r[rt2]}return 2}
    const d=sz?((D<<4)|Vd)<<1:(Vd<<1)|D;
    if(P&&!W){U.check();const b=rn==15?(pc4&~3):r[rn],a=(Uu?b+i8*4:b-i8*4)>>>0;   // VLDR / VSTR
-    T.alignAll=true;if(L){const lo=T.rd32(a);if(sz){const hi=T.rd32(a+4);S[d+1]=hi}S[d]=lo}else{T.wr(a,4,S[d]);if(sz)T.wr(a+4,4,S[d+1])}T.alignAll=false;return 2}
+    T.alignAll=true;if(L){const lo=T.rd32(a);if(sz){const hi=T.rd32(a+4);S[d+1]=hi}S[d]=lo;U.rL[d]=U.rA[d]=0;if(sz)U.rL[d+1]=U.rA[d+1]=0}else{fwait(U.rL[d],U.rA[d]);T.wr(a,4,S[d]);if(sz)T.wr(a+4,4,S[d+1])}T.alignAll=false;
+    if(L&&!sz){const pq=T.pq;T.lsq=1;T.lsk=(a>=0x20000000&&a<0x40000000)?1:0;T.lsr=0;return pq==1?1:2}return 2}
    const ia=!P&&Uu,db=P&&!Uu&&W;
    if(ia||db){const n=sz?i8>>1:i8;if((sz&&(i8&1))||n==0||d+(sz?2*n:n)>32)und(h,h2);   // VLDM / VSTM (VPUSH, VPOP)
     U.check();const words=sz?2*n:n,base=r[rn]>>>0,a=db?(base-words*4)>>>0:base;T.alignAll=true;
@@ -149,7 +155,7 @@ function FPv4(T){
    und(h,h2)}
   if((h&0xFF00)!=0xEE00)und(h,h2);
   if(h2&0x10){const A=(h>>5)&7,L=(h>>4)&1,C=(h2>>8)&1,rt=(h2>>12)&15;   // transfers between the core and the FPU
-   if(!C&&A==0){const n=((h&15)<<1)|((h2>>7)&1);U.check();if(L)r[rt]=S[n]|0;else S[n]=r[rt];return 1}   // VMOV Rt <-> Sn
+   if(!C&&A==0){const n=((h&15)<<1)|((h2>>7)&1);U.check();if(L){fwait(U.rL[n],U.rA[n]);r[rt]=S[n]|0}else{S[n]=r[rt];U.rL[n]=U.rA[n]=0}return 1}   // VMOV Rt <-> Sn
    if(!C&&A==7){if((h&15)!=1)und(h,h2);U.check();   // VMRS / VMSR (FPSCR); VMRS APSR_nzcv, FPSCR
     if(L){const f=U.fpscr;if(rt==15){T.N=f>>>31;T.Z=(f>>>30)&1;T.C=(f>>>29)&1;T.V=(f>>>28)&1}else r[rt]=f|0}else U.fpscr=(r[rt]&0xF7C0009F)>>>0;return 1}
    if(C&&!(h&0xC0)&&!(h2&0x60)){const i=(((((h2>>7)&1)<<4)|(h&15))<<1)|((h>>5)&1);U.check();if(L)r[rt]=S[i]|0;else S[i]=r[rt];return 1}   // VMOV Rt <-> Dn[x]
@@ -157,20 +163,20 @@ function FPv4(T){
   if(sz)und(h,h2);   // double-precision data processing: not on FPv4-SP
   const D=(h>>6)&1,d=(((h2>>12)&15)<<1)|D,n=((h&15)<<1)|((h2>>7)&1),m=((h2&15)<<1)|((h2>>5)&1),op=(h2>>6)&1,o1=(((h>>7)&1)<<2)|((h>>4)&3);
   switch(o1){
-   case 0:{U.check();const p=arith(2,S[n],S[m]);S[d]=arith(0,S[d],op?neg(p):p);return 3}   // VMLA / VMLS
-   case 1:{U.check();const p=arith(2,S[n],S[m]);S[d]=arith(0,neg(S[d]),op?neg(p):p);return 3}   // VNMLA / VNMLS
-   case 2:{U.check();const p=arith(2,S[n],S[m]);S[d]=op?neg(p):p;return 1}   // VMUL / VNMUL
-   case 3:U.check();S[d]=arith(op,S[n],S[m]);return 1;   // VADD / VSUB
-   case 4:if(op)und(h,h2);U.check();S[d]=arith(3,S[n],S[m]);return 14;   // VDIV
-   case 5:U.check();S[d]=fma(neg(S[d]),op?neg(S[n]):S[n],S[m]);return 3;   // VFNMA / VFNMS
-   case 6:U.check();S[d]=fma(S[d],op?neg(S[n]):S[n],S[m]);return 3;   // VFMA / VFMS
+   case 0:{U.check();fwait(U.mcB,U.rL[d],U.rL[n],U.rL[m]);const p=arith(2,S[n],S[m]);S[d]=arith(0,S[d],op?neg(p):p);U.mcB=T.cy+3;U.rL[d]=U.rA[d]=T.cy+3;return 1}   // VMLA / VMLS
+   case 1:{U.check();fwait(U.mcB,U.rL[d],U.rL[n],U.rL[m]);const p=arith(2,S[n],S[m]);S[d]=arith(0,neg(S[d]),op?neg(p):p);U.mcB=T.cy+3;U.rL[d]=U.rA[d]=T.cy+3;return 1}   // VNMLA / VNMLS
+   case 2:{U.check();fwait(U.rL[n],U.rL[m]);const p=arith(2,S[n],S[m]);S[d]=op?neg(p):p;U.rL[d]=0;U.rA[d]=T.cy+2;return 1}   // VMUL / VNMUL
+   case 3:U.check();fwait(U.rL[n],U.rL[m]);S[d]=arith(op,S[n],S[m]);U.rL[d]=0;U.rA[d]=T.cy+2;return 1;   // VADD / VSUB
+   case 4:if(op)und(h,h2);U.check();fwait(U.dvB,U.rL[n],U.rL[m]);S[d]=arith(3,S[n],S[m]);U.dvB=T.cy+14;U.rL[d]=U.rA[d]=T.cy+15;return 1;   // VDIV
+   case 5:U.check();fwait(U.mcB,U.rL[d],U.rL[n],U.rL[m]);S[d]=fma(neg(S[d]),op?neg(S[n]):S[n],S[m]);U.mcB=T.cy+3;U.rL[d]=U.rA[d]=T.cy+3;return 1;   // VFNMA / VFNMS
+   case 6:U.check();fwait(U.mcB,U.rL[d],U.rL[n],U.rL[m]);S[d]=fma(S[d],op?neg(S[n]):S[n],S[m]);U.mcB=T.cy+3;U.rL[d]=U.rA[d]=T.cy+3;return 1;   // VFMA / VFMS
   }
   if(o1!=7)und(h,h2);
   if(!op){const i8=((h&15)<<4)|(h2&15);U.check();S[d]=((i8>>7)<<31|((((i8>>6)&1)?0x7C:0x80)|((i8>>4)&3))<<23|(i8&15)<<19)>>>0;return 1}   // VMOV immediate (VFPExpandImm)
   const o2=h&15,top=(h2>>7)&1;
   switch(o2){
    case 0:U.check();S[d]=top?S[m]&0x7FFFFFFF:S[m];return 1;   // VMOV register / VABS
-   case 1:U.check();if(top){S[d]=sqrt(S[m]);return 14}S[d]=neg(S[m]);return 1;   // VNEG / VSQRT
+   case 1:U.check();if(top){fwait(U.dvB,U.rL[m]);S[d]=sqrt(S[m]);U.dvB=T.cy+14;U.rL[d]=U.rA[d]=T.cy+15;return 1}S[d]=neg(S[m]);return 1;   // VNEG / VSQRT
    case 2:{U.check();S[d]=h2s(top?S[m]>>>16:S[m]&0xFFFF);return 1}   // VCVTB / VCVTT .F32.F16
    case 3:{U.check();const v=s2h(S[m]);S[d]=top?(S[d]&0xFFFF)|(v<<16):(S[d]&0xFFFF0000)|v;return 1}   // VCVTB / VCVTT .F16.F32
    case 4:U.check();cmp(S[d],S[m],top);return 1;   // VCMP / VCMPE

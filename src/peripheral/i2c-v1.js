@@ -7,7 +7,7 @@
    T.host.i2cHeld(k) for the master, which then waits (clock stretching, NOSTRETCH = 0). 10-bit addressing is not modelled.
    Physical layer: T.host.i2cPhy(k,{hz,bits,dir}) -> {f:'hang'|'arlo'|'garble'}   T.host.i2cRise(k) -> seconds   T.host.i2cLow(k) -> bool
    T.host.i2cStretch(k) -> extra CPU cycles a slave holds SCL low after a byte;  T.host.i2cEv(o) -> waveform / monitor / diagnostics */
-function makeI2C(T,k){
+function makeI2C(T,k,c){c=c||{};
  const SB=1,ADDR=2,BTF=4,RXNE=64,TXE=128,ARLO=0x200,AF=0x400,I={k,ep:0};
  const div=()=>T.pclk1Div();
  I.pclk=()=>T.sysclk()/div();
@@ -50,14 +50,14 @@ function makeI2C(T,k){
    if(I.trise<want)cdiag('trise','TRISE is '+I.trise+', but RM0008 (26.6.9) wants the maximum SCL rise time of the bus in PCLK1 periods + 1: '+want+' here ('+(fm?'300 ns, fast mode':'1000 ns, standard mode')+', FREQ = '+f+' MHz). Too small, and a slow SCL rise makes every clock longer.',true)}
   I.startReq=false;const rep=!!(I.sr2&1),tb=tbc();I.busy=true;I.sr1&=~BTF;
   ev({ev:rep?'Sr':'S',c0:T.cy,tb});
-  at(rep?tb*1.5:tb/2,()=>{I.busy=false;I.sr1|=SB;I.sr2|=3;I.cr1&=~0x100;I.mode='';I.rxIdx=0;T.level()})};
+  at(rep?tb*1.5:tb*(c.startTb||0.5),()=>{I.busy=false;I.sr1|=SB;I.sr2|=3;I.cr1&=~0x100;I.mode='';I.rxIdx=0;T.level()})};
  I.tryStop=()=>{if(!I.stopReq||I.busy||!(I.cr1&1))return;if(!(I.sr2&1)){I.stopReq=false;I.cr1&=~0x200;return}
   if(I.mode=='tx'&&!(I.sr1&TXE))return;
   if(I.mode=='rx'&&I.lastAck)cdiag('rxack','the last byte before the STOP was acknowledged (ACK = 1). A master receiver must answer the last byte with a NACK: clear ACK before that byte arrives (RM0008 26.3.3, EV7_1). After an ACK the slave starts sending another byte, and if its first bit is 0 it holds SDA low and the STOP cannot be made.');
   I.stopReq=false;const tb=tbc();I.busy=true;ev({ev:'P',c0:T.cy,tb});
   at(tb,()=>{I.busy=false;I.sr1&=~(BTF|SB);I.sr2&=~7;I.cr1&=~0x200;I.mode='';I.rxIdx=0;host('stop');I.after()})};
  I.sendAddr=a=>{const tb=tbc(),c0=T.cy,p=phy(a,'tx');if(I.fail(p,a,c0,tb,a))return;I.busy=true;
-  at(9*tb,()=>{const ack=p.f!='garble'&&host('addr',a)!==false,rw=a&1;
+  at((c.addrTb||9)*tb,()=>{const ack=p.f!='garble'&&host('addr',a)!==false,rw=a&1;
    waitFree(()=>stretch(()=>{I.busy=false;ev({ev:'addr',c0,tb,a,ack});
     if(ack){I.sr1|=ADDR;I.mode=rw?'rx':'tx';I.sr2=(I.sr2&~4)|(rw?0:4);if(!rw)I.sr1|=TXE;I.rxIdx=0}else{I.sr1|=AF;I.mode='nak'}
     I.after()}))})};
@@ -109,7 +109,7 @@ function makeI2C(T,k){
 
 /* I2C master module (RM0008 / STM32F1 + F4 "v1" IP). cfg: {base:[...], size, evIrq:[..], erIrq:[..], enabled:k=>bool} */
 function I2CModule(T,c){
- T.i2c=c.base.map((_,k)=>makeI2C(T,k));
+ T.i2c=c.base.map((_,k)=>makeI2C(T,k,c));
  T.i2cOn=c.enabled;
  // DMA requests (CR2.DMAEN, RM0008 26.3.7): TX while TXE in master transmitter mode, RX while RXNE; LAST is stored (the NACK after the last
  // DMA byte is not generated automatically yet: set ACK = 0 yourself before the last byte)

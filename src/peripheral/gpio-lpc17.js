@@ -33,21 +33,24 @@ function GpioLpc17(T,c){
  const fioWr=(p,o,v,lm=0xFFFFFFFF)=>{const m=st.mask[p]|~lm;v&=lm;
   if(o==0)st.dir[p]=((st.dir[p]&~lm)|v)>>>0;else if(o==0x10){st.mask[p]=((st.mask[p]&~lm)|v)>>>0;return}
   else if(o==0x14)st.out[p]=((st.out[p]&m)|(v&~m))>>>0;else if(o==0x18)st.out[p]=(st.out[p]|(v&~m))>>>0;else if(o==0x1C)st.out[p]=(st.out[p]&~(v&~m))>>>0;else return;
-  T.gpioSync(p)};
+  T.gpioSync(p);if(gi.enR[0]|gi.enF[0]|gi.enR[1]|gi.enF[1])scanInt()};
  const lane=(a,n)=>{const o=(a-c.fio)&0x1F,sh=(o&3)*8;return{p:(a-c.fio)>>5,o:o&~3,sh,lm:n==1?0xFF<<sh:n==2?0xFFFF<<sh:0xFFFFFFFF}};
  // ---- edge / level detection, called by the host whenever a pin level may have changed
  const evalEint=()=>{for(let e=0;e<4;e++){const pin=10+e;if(fn(2,pin)!=1){ei.last[e]=-1;continue}
-   const v=T.host.readPin?T.host.readPin(2,pin,2,1):0,bit=1<<e,pol=(ei.pol>>e)&1;
+   const v=T.pinIn(2,pin)?1:0,bit=1<<e,pol=(ei.pol>>e)&1;   // the pin with its own PINMODE pull (board part 6 E15-E17: a pull-down holds EINT3 low)
    if((ei.mode>>e)&1){if(ei.last[e]>=0&&ei.last[e]!=v&&(pol?v:!v))ei.flags|=bit}
    else{if(v==pol)ei.flags|=bit;else ei.flags&=~bit}
    ei.last[e]=v}};
- T.setPin=function(){
+ // GPIO interrupts see a pin's level whatever drives it: the outside, its pull resistor, or the pin itself as an output (LPC1768 board,
+ // part 6 E9: an output pin set high sets IO0IntStatR)
+ const scanInt=()=>{
   for(const[p,k]of[[0,0],[2,1]])for(let i=0;i<32;i++){
-   if(fn(p,i)!=0||((st.dir[p]>>>i)&1)||!(((gi.enR[k]|gi.enF[k])>>>i)&1)){lastIn[p][i]=-1;continue}   // (a pin with no edge enabled is not looked at)
-   const q=T.host.readPin?inQ(p,i):null,v=q?T.host.readPin(p,i,q.cnf,q.odr):0,l=lastIn[p][i];
+   if(fn(p,i)!=0||!(((gi.enR[k]|gi.enF[k])>>>i)&1)){lastIn[p][i]=-1;continue}   // (a pin with no edge enabled is not looked at)
+   const v=T.pinIn(p,i)?1:0,l=lastIn[p][i];
    if(l>=0&&l!=v){if(v&&((gi.enR[k]>>>i)&1))gi.stR[k]|=1<<i;if(!v&&((gi.enF[k]>>>i)&1))gi.stF[k]|=1<<i}
    lastIn[p][i]=v}
   evalEint();T.level()};
+ T.setPin=scanInt;
  T.eintRd=o=>o==0x140?ei.flags:o==0x148?ei.mode:o==0x14C?ei.pol:0;
  T.eintWr=(o,v)=>{if(o==0x140){ei.flags&=~(v&0xF);evalEint()}else if(o==0x148){ei.mode=v&0xF;evalEint()}else if(o==0x14C){ei.pol=v&0xF;evalEint()}T.level()};
  const pcon=()=>(T.pconpOn?T.pconpOn(15,'GPIO / pin connect block / GPIO interrupts'):true);
@@ -63,12 +66,12 @@ function GpioLpc17(T,c){
    if(a>=c.fio&&a<c.fio+0x20*NP){if(pcon()){const L=lane(a,n);fioWr(L.p,L.o,(v<<L.sh)>>>0,L.lm>>>0)}return}
    if(a>=c.pincon){if(!pcon())return;const o=a-c.pincon;
     if(o<0x2C){st.sel[o>>2]=v;T.gpioSync((o>>2)>>1)}else if(o>=0x40&&o<0x68){st.mode[(o-0x40)>>2]=v;T.gpioSync(((o-0x40)>>2)>>1)}else if(o>=0x68&&o<0x7C){st.od[(o-0x68)>>2]=v;T.gpioSync((o-0x68)>>2)}else if(o==0x7C)st.pad=v&15
-    if(o<0x68)T.pinSelChanged&&T.pinSelChanged();return}   // PINSEL or PINMODE: a pin function or pull change can be an edge for a capture input
+    if(o<0x68){T.pinSelChanged&&T.pinSelChanged();scanInt()}return}   // PINSEL or PINMODE: a pin function or pull change can be an edge for a capture input
    if(!pcon())return;const o=a-c.gpioint;
    if(o==0x0C){gi.stR[0]&=~v;gi.stF[0]&=~v}else if(o==0x2C){gi.stR[1]&=~v;gi.stF[1]&=~v}   // IOnIntClr: write 1 to clear
    else if(o==0x10||o==0x14||o==0x30||o==0x34){const k=o>=0x30?1:0,p=k?2:0,was=gi.enR[k]|gi.enF[k];if(o&4)gi.enF[k]=v;else gi.enR[k]=v;
     const nw=(gi.enR[k]|gi.enF[k])&~was;   // an edge enabled now is seen from the level the pin has now
-    if(nw&&T.host.readPin)for(let i=0;i<32;i++)if(((nw>>>i)&1)&&fn(p,i)==0&&!((st.dir[p]>>>i)&1)){const q=inQ(p,i);lastIn[p][i]=T.host.readPin(p,i,q.cnf,q.odr)}}
+    if(nw)for(let i=0;i<32;i++)if(((nw>>>i)&1)&&fn(p,i)==0)lastIn[p][i]=T.pinIn(p,i)?1:0}
    T.level()},
   reset(){for(const k of['sel','mode','od','dir','mask','out'])st[k].fill(0);st.pad=0;gi.enR=[0,0];gi.enF=[0,0];gi.stR=[0,0];gi.stF=[0,0];ei.flags=ei.mode=ei.pol=0;ei.last=[-1,-1,-1,-1];lastIn.forEach(a=>a.fill(-1));shadow.forEach(a=>a.fill(-1))},
   post(){for(let p=0;p<NP;p++)T.gpioSync(p)},

@@ -38,6 +38,9 @@ function pullsOn(g,gr,line){const R=[],rails=x=>railV(g,x);
   if(a==gr){const v=rails(t.id+':2');if(v)R.push([val,v])}else if(b==gr){const v=rails(t.id+':1');if(v)R.push([val,v])}});
  parts.forEach(p=>{const d=I2CD[p.type];if(!d)return;if(d.pull&&D[p.type].i2c&&(p.attrs||{}).pullups!='off'&&g(p.id+':'+line)==gr){const pw=devPower(p);if(pw.v&&pw.gnd)R.push([d.pull,pw.v])}
   if(d.pullPins)for(const [pin,r,v] of d.pullPins(p)||[])if(v>0&&g(p.id+':'+pin)==gr)R.push([r,v])});
+ // the chip's own pull-ups on an I2C pin (STM32F4 PUPDR = 01 on an alternate-function pin, about 40 kOhm): slow, but the bus works
+ // (NUCLEO-F411RE board part 3 I1-I14: with only the internal pull-ups the address phase ends with a clean NACK)
+ for(const n in S){const st=S[n];if(st&&st.pu&&st.af&&g(BID+':'+n)==gr)R.push([40000,3.3])}
  return R}
 const pullComb=R=>{if(!R.length)return null;let a=0,b=0;R.forEach(([r,v])=>{a+=1/r;b+=v/r});return{r:1/a,v:b/a}};
 // is a module powered? Above its operating maximum it still works, with a note; above its absolute maximum (damage.js) it is destroyed for the rest of

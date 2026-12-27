@@ -49,12 +49,15 @@ function GpioF4(T,c){
   if(m==1){if(!o)return[1,0,d];if(d&&u==1)return[0,2,1];return[1,1,d]}
   return[1,o?3:2,0]};
  T.gpioSync=function(p){if(!T.host.gpio||!T.gp[p])return;const g=T.gp[p],sh=T.shadow[p];
-  for(let i=0;i<16;i++){const[mode,cnf,odr]=view(g,i),key=mode|(cnf<<2)|(odr<<4)|32;if(sh[i]!==key){sh[i]=key;T.host.gpio(p,i,{mode,cnf,odr})}}};
+  for(let i=0;i<16;i++){const[mode,cnf,odr]=view(g,i),u=pu(g,i),key=mode|(cnf<<2)|(odr<<4)|32|(u<<6);if(sh[i]!==key){sh[i]=key;T.host.gpio(p,i,{mode,cnf,odr,pu:u})}}};   // pu: PUPDR (1 = pull-up), for an alternate-function pin too
  const ext=(p,i,u)=>T.host.readPin?T.host.readPin(p,i,u?2:1,u==1?1:0):(u==1?1:0);
  T.pinIn=function(p,i){const g=T.gp[p];if(!g)return 0;const m=md(g,i),u=pu(g,i),d=(g.odr>>i)&1;
   if(m==3)return 0;if(m==0)return ext(p,i,u);
   if(m==1){if(!ot(g,i))return d;return d?ext(p,i,u):0}
   const af=T.afLevel?T.afLevel(p,i):null;if(af==null)return ext(p,i,u);return ot(g,i)&&af?ext(p,i,u||1):af};
+ // an output change reaches IDR a little later: a read right after a BSRR / ODR write still sees the old level, the next one the new
+ // (NUCLEO-F411RE board, part 3 G3: of 4 back-to-back reads after BSRR, the first misses the change)
+ const IDRLAG=c.idrLag||0;
  const idr=(p,g)=>{let v=0;for(let i=0;i<16;i++)v|=T.pinIn(p,i)<<i;return v};
  const lockMask=g=>g.lckk?g.lck:0;
  const keep2=m=>{let k=0;for(let i=0;i<16;i++)if((m>>i)&1)k|=3<<(2*i);return k>>>0},keep4=(m,hi)=>{let k=0;for(let i=0;i<8;i++)if((m>>(i+(hi?8:0)))&1)k|=15<<(4*i);return k>>>0};
@@ -72,10 +75,11 @@ function GpioF4(T,c){
  return{name:'gpio',regions:[[c.base,c.base+0x400*NP]],
   rd(a){const p=(a-c.base)>>10,o=(a-c.base)&0x3FF,g=T.gp[p];if(!g)return 0;if(!c.enabled(p)){if(!T.peeking)off(p,'read');return 0}
    const sh=(a&3)*8,w=o&~3;let v=0;
-   switch(w){case 0:v=g.moder;break;case 4:v=g.otyper;break;case 8:v=g.ospeedr;break;case 0xC:v=g.pupdr;break;case 0x10:v=idr(p,g);break;case 0x14:v=g.odr;break;
+   switch(w){case 0:v=g.moder;break;case 4:v=g.otyper;break;case 8:v=g.ospeedr;break;case 0xC:v=g.pupdr;break;case 0x10:v=(g.odrCy!=null&&T.cy-g.odrCy<IDRLAG)?g.idrOld:idr(p,g);break;case 0x14:v=g.odr;break;
     case 0x1C:if(!T.peeking){if(g.seq==3){g.seq=0;g.lckk=1}}v=(g.lckk<<16)|g.lck;break;case 0x20:v=g.afr[0];break;case 0x24:v=g.afr[1];break}
    return(v>>>sh)>>>0},
   wr(a,n,v){const p=(a-c.base)>>10,o=(a-c.base)&0x3FF,g=T.gp[p];if(!g)return;if(!c.enabled(p)){off(p,'written');return}v>>>=0;const w=o&~3;
+   if(w==0x18||w==0x14){g.idrOld=idr(p,g);g.odrCy=T.cy}   // what IDR shows for the next cycles (see IDRLAG)
    if(w==0x18){const sh=(a&3)*8;v=(v<<sh)>>>0;g.odr=((g.odr&~(v>>>16))|(v&0xFFFF))&0xFFFF;T.gpioSync(p);T.fire('gpio',p);return}   // BSRR (a halfword at 0x1A is BRy): BSy has priority
    if(n<4){const sh=(a&3)*8,m=(n==1?0xFF:0xFFFF)<<sh;const cur=this.rd(c.base+(p<<10)+w);v=((cur&~m)|((v<<sh)&m))>>>0}
    const lm=lockMask(g);let cfg=true;

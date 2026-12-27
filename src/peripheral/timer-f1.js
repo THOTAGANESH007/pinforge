@@ -36,10 +36,12 @@ function TimerF1(T,c){
  const sent={};
  // the CPU cycle of the counter step being processed (sync runs once per instruction; the edges get the exact cycle of their step)
  let evCy=null;
- const edgeOut=(p,i,v)=>{if(evCy==null||evCy>=T.cy){T.host.pwmEdge(p,i,v);return}const c=T.cy;T.cy=evCy;try{T.host.pwmEdge(p,i,v)}finally{T.cy=c}};
+ const edgeOut=(p,i,v)=>{const sk=sent[p+'.'+i];if(sk)sk.pin=v;if(c.inLat)T.sched(Math.max(T.cy,(evCy==null?T.cy:evCy)+c.inLat),()=>sample());
+  if(evCy==null||evCy>=T.cy){T.host.pwmEdge(p,i,v);return}const c0=T.cy;T.cy=evCy;try{T.host.pwmEdge(p,i,v)}finally{T.cy=c0}};
  const outPins=k=>T.pinsOf(U[k].pins);
  const mainOn=(k,t)=>!U[k].adv||((t.bdtr>>15)&1);
- const chLevel=(k,ch,neg)=>{const t=tm[k],e=(t.ccer>>(ch*4))&1,ne=U[k].adv&&ch<3?(t.ccer>>(ch*4+2))&1:0,p=(t.ccer>>(ch*4+1))&1,np=(t.ccer>>(ch*4+3))&1;
+ const chLevel=(k,ch,neg)=>{const t=tm[k];if(ccs(t,ch))return null;   // a channel set as an input (CCxS != 0) drives nothing: CCxE then enables the capture
+  const e=(t.ccer>>(ch*4))&1,ne=U[k].adv&&ch<3?(t.ccer>>(ch*4+2))&1:0,p=(t.ccer>>(ch*4+1))&1,np=(t.ccer>>(ch*4+3))&1;
   if(!mainOn(k,t)){const oss=U[k].adv?(t.bdtr>>10)&1:0;if(!oss)return null;return neg?((t.cr2>>(9+ch*2))&1):((t.cr2>>(8+ch*2))&1)}   // MOE = 0: disabled, or idle level (OSSI = 1)
   const r=t.ref[ch];if(!neg){if(!e)return (U[k].adv&&ne&&((t.bdtr>>11)&1))?p:null;if(!ne)return r^p;return r^p}
   if(!ne)return (U[k].adv&&e&&((t.bdtr>>11)&1))?np:null;return (r^1)^np};
@@ -49,7 +51,7 @@ function TimerF1(T,c){
   if(!T.pinAF(pp[0],pp[1])||!on(k)||(T.dbgPin&&T.dbgPin(pp[0],pp[1]))){if(sent[key]&&sent[key].k===k){delete sent[key];if(T.host.pwm)T.host.pwm(pp[0],pp[1],null)}return}
   const lv=chLevel(k,ch,neg),v=lv==null?0:lv,s=sent[key];if(!force&&s&&s.k===k&&s.v===v)return;
   const dtc=U[k].adv&&v&&(chLevel(k,ch,!neg)!=null)?deadCy(k):0;
-  sent[key]={k,ch,neg,v};if(dtc){const g=s?s.g=(s.g||0)+1:1,at=(evCy==null?T.cy:evCy)+dtc;sent[key].g=g;T.sched(at,()=>{const x=sent[key];if(x&&x.g===g&&x.v===v){const e0=evCy;evCy=at;edgeOut(pp[0],pp[1],v);evCy=e0}})}
+  sent[key]={k,ch,neg,v,pin:s&&s.k===k?s.pin:undefined};if(dtc){const g=s?s.g=(s.g||0)+1:1,at=(evCy==null?T.cy:evCy)+dtc;sent[key].g=g;T.sched(at,()=>{const x=sent[key];if(x&&x.g===g&&x.v===v){const e0=evCy;evCy=at;edgeOut(pp[0],pp[1],v);evCy=e0}})}
   else edgeOut(pp[0],pp[1],v)};
  const deadCy=k=>{const d=tm[k].bdtr&0xFF,ckd=[1,2,4,1][(tm[k].cr1>>8)&3],tdts=ckd/T.timclk(U[k].apb);let n;
   if(!(d&0x80))n=d;else if((d&0xC0)==0x80)n=(64+(d&63))*2;else if((d&0xE0)==0xC0)n=(32+(d&31))*8;else n=(32+(d&31))*16;return Math.round(n*tdts*T.sysclk())};
@@ -63,7 +65,9 @@ function TimerF1(T,c){
     if(U[k].adv&&ch<3&&chLevel(k,ch,!neg)!=null&&d>0&&d<1){const per=(cms(t)?2*t.arrA:t.arrA+1)*(t.pscA+1)/T.timclk(U[k].apb),dt=deadCy(k)/T.sysclk();d=Math.max(0,d-dt/per)}}
    T.host.pwm(p[0],p[1],d)}};
  const outAll=(k,force)=>{for(let ch=0;ch<4;ch++){emit(k,ch,0,force);if(U[k].adv&&ch<3)emit(k,ch,1,force)}duties(k)};
- T.afLevel=(p,i)=>{const s=sent[p+'.'+i];if(!s)return null;const lv=chLevel(s.k,s.ch,s.neg);return lv==null?0:lv};
+ // the level a timer drives on a pin: what was last put out there (a dead-time delayed edge counts only once it happened); null when the pin no
+ // longer carries that channel or the channel's output is off (the pin then reads its pull resistor or what is wired to it)
+ T.afLevel=(p,i)=>{const s=sent[p+'.'+i];if(!s)return null;const pp=pinOfCh(s.k,s.ch,s.neg);if(!pp||pp[0]!==p||pp[1]!==i||!on(s.k))return null;const lv=chLevel(s.k,s.ch,s.neg);if(lv==null)return null;return s.pin!=null?s.pin:lv};
  // ---- master mode: TRGO and the events other blocks listen to
  const trgoSet=(k,lv,pulse)=>{const t=tm[k];if(pulse){fireTrgo(k,1);fireTrgo(k,0);return}if(t.trgo!==lv)fireTrgo(k,lv)};
  const fireTrgo=(k,lv)=>{const t=tm[k];t.trgo=lv;if(lv)T.fire('trig',U[k].name+'_TRGO');
@@ -106,7 +110,7 @@ function TimerF1(T,c){
  // prescaled clock: n CK_PSC edges
  const psclk=(k,n,c0)=>{const t=tm[k],pc0=t.pc,d=t.pscA+1,r=t.r;t.pc+=n;if(t.pc>=d){const c=Math.floor(t.pc/d);t.pc-=c*d;advance(k,c,c0==null?null:m=>Math.ceil(c0+(d*m-pc0)/r-1e-9))}};
  const internal=t=>{const s=sms(t);return !(t.smcr&0x4000)&&(s==0||s==4||s==5||s==6)};
- const sync=k=>{const t=tm[k],dc=T.cy-t.lastCy;t.lastCy=T.cy;if(dc>0&&(t.cr1&1)&&on(k)&&internal(t)&&!(sms(t)==5&&!t.gate))psclk(k,dc*t.r,T.cy-dc);plan(k)};
+ const sync=k=>{const t=tm[k];if(T.cy<t.lastCy){plan(k);return}const dc=T.cy-t.lastCy;t.lastCy=T.cy;if(dc>0&&(t.cr1&1)&&on(k)&&internal(t)&&!(sms(t)==5&&!t.gate))psclk(k,dc*t.r,T.cy-dc);plan(k)};
  // the CPU cycle of the next counter step at which something can happen (a compare value, the end of the count): tick() does nothing before it
  const plan=k=>{const t=tm[k];if(!(t.cr1&1)||!internal(t)||(sms(t)==5&&!t.gate)||!t.r||!t.arrA){t.nextCy=Infinity;return}const need=nextEv(t)*(t.pscA+1)-t.pc;t.nextCy=t.lastCy+Math.max(1,Math.ceil(need/t.r-1e-9))};
  T.timSync=k=>sync(k);
@@ -191,11 +195,11 @@ function TimerF1(T,c){
    if(o==0){const was=t.cr1;let nv=v&0x3FF;if(cms(t)&&((nv>>5)&3))nv=(nv&~0x10)|(t.cr1&0x10);   // DIR is read-only in the center-aligned modes
     if(!(was&0x60)&&(nv&0x60)&&(was&1))diag('cms'+k,U[k].name+': CMS was changed from edge-aligned to center-aligned while the counter is enabled (RM0008: not allowed).');
     t.cr1=nv;
-    if(!(nv&0x80))t.arrA=t.arr;if((nv^was)&1){t.lastCy=T.cy;refTrgo(k);if(nv&1){for(let ch=0;ch<4;ch++){const m=ocm(t,ch);if(m==6||m==7)setRef(k,ch,pwmRef(t,ch,t.cnt,cms(t)?t.down:(t.cr1>>4)&1))}}}
+    if(!(nv&0x80))t.arrA=t.arr;if((nv^was)&1){t.lastCy=T.cy+((nv&1)&&c.startLat?c.startLat:0);refTrgo(k);/* c.startLat: a CEN write reaches the counter that much later (F411 board part 3 T14, T20) */if(nv&1){for(let ch=0;ch<4;ch++){const m=ocm(t,ch);if(m==6||m==7)setRef(k,ch,pwmRef(t,ch,t.cnt,cms(t)?t.down:(t.cr1>>4)&1))}}}
     duties(k);T.level();return}
    if(o==4){t.cr2=v&(adv?0x7FFD:0xF8);refTrgo(k);outAll(k);primeTi(k);return}
    if(o==8){const was=t.smcr;t.smcr=v&0xFFF7;if(((was>>4)&7)!=((t.smcr>>4)&7)){t.trgi=0;t.gate=sms(t)==5?0:1}if(sms(t)!=5)t.gate=1;
-    primeTi(k);if(sms(t)==5){const ts=(t.smcr>>4)&7;if(ts<4){const src=idx(U[k].itr[ts]);t.gate=src>=0?tm[src].trgo:0}else if(ts==5)t.gate=t.ti[0]^((t.ccer>>1)&1);else if(ts==6)t.gate=t.ti[1]^((t.ccer>>5)&1)}t.etr=-1;return}
+    primeTi(k);if(sms(t)==5){const ts=(t.smcr>>4)&7;if(ts<4){const src=idx(U[k].itr[ts]);t.gate=src>=0?tm[src].trgo:0}else if(ts==5)t.gate=t.ti[0]^((t.ccer>>1)&1);else if(ts==6)t.gate=t.ti[1]^((t.ccer>>5)&1)}t.etr=-1;etrSample(k);return}   // the ETR level is taken now: the first edge after this write counts (board part 3 T13)
    if(o==0xC){t.dier=v&(adv?0x7FFF:0x5F5F);T.level();return}
    if(o==0x10){t.sr&=v|~(adv?0x1EFF:0x1E5F);if(adv&&bkActive(k))t.sr|=0x80;T.level();return}
    if(o==0x14){if(v&1)reinit(k,'ug');for(let ch=0;ch<4;ch++)if(v&(2<<ch)){if(ccs(t,ch)){capture(k,ch)}else{if(t.sr&(2<<ch)&&0)t.sr|=0x200<<ch;t.sr|=2<<ch;if(t.dier&(0x200<<ch))dreq(k,'_CH'+(ch+1))}}
@@ -219,4 +223,4 @@ function TimerF1(T,c){
     if(m&1)T.irq(q.up);if(m&0x1E)T.irq(q.cc);if(m&0x60)T.irq(q.trg);if(m&0x80)T.irq(q.brk)}},
   unitReset(name){const k=idx(name);if(k<0)return;Object.assign(tm[k],fresh(U[k]));tm[k].r=ratio(k);tm[k].lastCy=T.cy;outAll(k,true);plan(k)},
   resync(){for(let k=0;k<N;k++)outAll(k,true)}};
- function brk(k){const t=tm[k];if(t.bdtr&0x1000){t.bdtr&=~0x8000;outAll(k,true)}}}
+ function brk(k){const t=tm[k];if(t.bdtr&0x1000||c.bgAlways){t.bdtr&=~0x8000;outAll(k,true)}}}

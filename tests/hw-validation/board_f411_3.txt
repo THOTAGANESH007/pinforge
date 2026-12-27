@@ -1,0 +1,211 @@
+PinForge NUCLEO-F411RE validation, part 3 (peripherals, no wires)
+G1 PA6 input: pull-up reads 1, pull-down reads 0 (1 = right) = 1
+G2 PA6 open drain with its pull-up: released reads 1, low reads 0 (1 = right) = 1
+G3 PA6 output set, then 4 reads of IDR back to back (bit n = read n+1 saw it) = 14
+G4 PA6 pull-down switched to pull-up, 4 reads back to back (bit n = read n+1 saw 1) [note] = 0
+G5 PA6 in analog mode reads (IDR) = 0
+G10 BSRR set and reset of PC10 in one write: ODR bit = 1
+G11 GPIOC LCKR after the lock sequence on PC10 = 0x00010400
+G12 PC10 MODER after a write while locked (1 = kept) = 1
+E1 EXTI6 on output PA6, rising: BSRR write to handler [cycles] = 23
+E2 EXTI6 falling: BSRR write to handler [cycles] = 25
+E3 EXTI6 both edges, 10 pulses: interrupts = 20
+E4 EXTI6 rising edge with IMR = 0: PR bit 6 = 0
+E5 EXTI1 software interrupt (SWIER): handler runs, then PR and SWIER bit 1 = 1
+E6 SPI4 (prio 0x40) and SPI5 (prio 0x20) pending together: order (5 = SPI5 in, D = out) = 0x00005D4C
+E7 same priority: order (lower IRQ number first) = 0x00004C5D
+E8 SPI4 handler pends SPI5 (higher): nesting order = 0x000045DC
+E9 BASEPRI 0x30: SPI4 held (order so far), then SPI5 taken, then SPI4 when BASEPRI goes = 0x00005D4C
+E10 NVIC IP[84] after writing 0xFF = 0x000000F0
+E11 SysTick CALIB = 0x40002904
+E12 SysTick on HCLK/8, LOAD 999: 4 periods [cycles] = 32008
+E13 EXTI0 on input PA0, pull-down switched to pull-up: interrupts = 1
+E14 PUPDR write to handler [cycles] [note] = 30
+S1 SPI1 /8, MISO pulled up then down: bytes read = 0x0000FF00
+S2 SPI1 /2, one byte: DR write to RXNE [cycles] = 46
+S3 SPI1 /256, one byte [cycles] = 1945
+S4 SPI1 /8, 16 bits [cycles] = 154
+S5 16-bit frame read with MISO pulled up = 0x0000FFFF
+S6 SPI1 mode 3 /8 one byte [cycles] = 91
+S7 CRC-7 after 01 02 03 (MISO pulled up): TXCRCR, RXCRCR = 0x0048000F
+S8 CRC frame read, SR (CRCERR) = 0x00FF0012
+S9 2 frames received, DR not read: SR (OVR), DR, SR after = 0x0043FF42
+S10 master with SSI = 0: SR (MODF), CR1 after = 0x00220200
+S11 DMA 16 bytes out and in at /4: bytes read 0xFF (of 16) = 16
+S12 DMA start to RX done [cycles] = 543
+S13 bidirectional, transmit only (BIDIOE): SR after 2 bytes (no RXNE) = 0x00000002
+S14 receive-only master (RXONLY) /8: frames in 3000 cycles = 46
+S15 SPI2 alone, MISO PC2 pulled up: byte read = 0x00000000
+S16 SPI2 /8 frame [cycles] = 91
+S17 SPI3 alone, MISO PB4 pulled up: byte read = 0x00000000
+S18 SPI3 /8 frame [cycles] = 91
+S19 SPI4 alone, MISO PA11 pulled up: byte read = 0x00000000
+S20 SPI4 /8 frame [cycles] = 91
+S21 SPI5 alone, MISO PA12 pulled up: byte read = 0x00000000
+S22 SPI5 /8 frame [cycles] = 91
+I1 I2C1 (PB8 / PB9) address 0x50, nobody there: SR1 after it (AF) = 0x00000400
+I2 I2C1 (PB8 / PB9) START to SB [cycles] [note] = 176
+I3 I2C1 (PB8 / PB9) address byte to AF [cycles] [note] = 1361
+I4 I2C1 (PB8 / PB9) SR2 after STOP (BUSY gone) = 0x00000000
+I5 I2C2 (PB10 / PB3) address 0x50, nobody there: SR1 after it (AF) = 0x00000400
+I6 I2C2 (PB10 / PB3) START to SB [cycles] [note] = 176
+I7 I2C2 (PB10 / PB3) address byte to AF [cycles] [note] = 1361
+I8 I2C2 (PB10 / PB3) SR2 after STOP (BUSY gone) = 0x00000000
+I9 I2C3 (PA8 / PB4) address 0x50, nobody there: SR1 after it (AF) = 0x00000400
+I10 I2C3 (PA8 / PB4) START to SB [cycles] [note] = 176
+I11 I2C3 (PA8 / PB4) address byte to AF [cycles] [note] = 1361
+I12 I2C3 (PA8 / PB4) SR2 after STOP (BUSY gone) = 0x00000000
+I13 I2C1 fast mode (CCR 14): SR1 after the address = 0x00000400
+I14 fast mode: START to AF [cycles] [note] = 435
+I15 START with PE = 0: SR1 (nothing happens) = 0x00000000
+U1 USART1 half-duplex 115200: heard H i 5 = 0x00486935
+U2 1 Mbaud: heard 55 AA = 0x000055AA
+U3 OVER8, 2 Mbaud: heard C3 3C = 0x0000C33C
+U4 9 data bits: heard 0x1A5 = 0x000001A5
+U5 even parity: SR (PE, FE, NF, ORE, IDLE), data with the parity bit = 0x00000041
+U6 break sent (SBK) in LIN mode: SR (LBD, RXNE, FE), DR = 0x01F20000
+U7 3 bytes not read: SR (ORE), DR, SR after = 0x00F831C0
+U8 115200: RXNE to IDLE [cycles] = 1395
+U9 RX interrupt, 5 bytes (3 6 9 12 15): count*1000 + sum = 5045
+U10 DMA 16 bytes out and heard back at 1 Mbaud: bytes right = 16
+U11 DMA start to RX done [cycles] = 2613
+U12 USART1 1 Mbaud (normal mode), 10 bytes to TC [cycles] = 1639
+U13 USART1 115200 2 stop bits, 1 byte to TC [cycles] = 1576
+U14 USART6 half-duplex 1 Mbaud: heard C3 = 0x000000C3
+U15 USART6 1 Mbaud, 10 bytes to TC [cycles] = 1630
+T1 TIM3 CH1 PWM (CCR1 250) on PA6, IC2 on the same pin: rising edge at count [cycles] = 27
+T2 falling edge at count [cycles] = 275
+T3 3 captures without reading CCR2: SR (CC2IF, CC2OF) = 0x00000404
+T4 TIM1 CH1 rising (dead time 50, CH1N on) heard by IC2 at count [cycles] = 77
+T5 CH3 rising (no dead time) heard by IC4 at count [cycles] = 25
+T6 difference (the dead time) [cycles] = 52
+T7 encoder mode 3 on PA6 / PA7 moved by their pulls: 12 steps forward: CNT = 12
+T8 then 5 back: CNT, DIR = 0x00000071
+T9 TIM3 gated by PA6 (pulled up for 1000 cycles): CNT [cycles] = 1021
+T10 input filter 1111 (256 cycles): 50-cycle pulse, then 1000-cycle pulse: CC1IF = 0x00000002
+T11 one-pulse mode (delay 100, end 300): rising edge caught at [cycles] = 134
+T12 after the pulse: CR1, CNT = 0x00080000
+T13 TIM2 on its ETR pin PA0 (external clock mode 2), 25 pull-up pulses: CNT = 25
+T14 TIM2 update DMA rewrites ARR 99, 199, 299, 399: start to 4th update [cycles] = 1024
+T15 TIM1 ARR 99 RCR 3: 8 updates [cycles] = 3205
+T16 TIM4 center-aligned 1, ARR 100: 8 updates [cycles] = 811
+T17 TIM9 ARR 999: 8 updates [cycles] = 8011
+T18 TIM10 ARR 999: 8 updates [cycles] = 8011
+T19 TIM11 ARR 999: 8 updates [cycles] = 8011
+T20 TIM5 32-bit from 0xFFFFFFF0 to the wrap [cycles] = 37
+T21 TIM2 clocked by TIM3 updates (ITR2, external clock mode 1): CNT after 10500 cycles = 10
+T22 TIM1 software break (EGR.BG): MOE before, MOE after, BIF = 0x00000101
+T23 TIM1 break pin PA6 (BKIN, active low) pulled down: MOE before, MOE after, BIF, MOE set again = 0x00001011
+A1 IN6 (PA6) with its pull-up: raw [note] = 307
+A2 with its pull-down: raw [note] = 233
+A3 pull-up reads above 4000, pull-down below 100 (3 = both) = 0
+A4 scan IN6 (up), IN7 (down), VREFINT by DMA: right (7 = all three) = 6
+A5 ADC SR after the scan (EOC, STRT) = 0x00000010
+A11 scan result 1 (IN6) [note] = 22
+A12 scan result 2 (IN7) [note] = 20
+A13 scan result 3 (VREFINT) [note] = 1511
+A6 injected IN7 pulled up (JSWSTART): JDR1 above 4000, JEOC (3 = both) = 2
+A7 analog watchdog on IN6: above HTR, below LTR, inside (AWD flags) = 0x00000010
+A8 TIM2 TRGO starts the ADC, 10 updates: conversions = 10
+A9 continuous, results not read: SR (OVR) = 0x00000032
+A10 VBAT channel (VBATE) raw [note] = 1018
+D1 TIM1 update DMA, circular, 2 words to GPIOA BSRR (PA6): TC, HT, EXTI6 rising edges = 0x000A0A0A
+D2 DMA2 memory-to-memory from 0x60000000 (nothing there): LISR, CR.EN = 0x00000800
+Z1 QADD 0x7FFFFFF0 + 0x100: result = 0x7FFFFFFF
+Z2 Q flag after it = 1
+Z3 SSAT #8 of 300 = 127
+Z4 USAT16 #4 of 0x0020FFF0 = 0x000F0000
+Z5 UADD8 80FF0102 + 80010203 = 0x00000305
+Z6 GE bits after it = 12
+Z7 SEL 80FF0102 / 11220203 with those GE bits = 0x80FF0203
+Z8 SMLAD 3*5 + 4*6 + 100 = 139
+Z9 VSQRT(-1): result, FPSCR = 0x7FC00000
+Z10 FPSCR after it = 0x00000001
+Z11 1/0: result = 0x7F800000
+Z12 FPSCR after it = 0x00000002
+Z13 flush-to-zero: denormal * 1 = 0x00000000
+Z14 FPSCR after it = 0x01000080
+Z15 1/3 rounded toward zero = 0x3EAAAAAA
+Z16 1/3 rounded to nearest = 0x3EAAAAAB
+Z17 VCVT 3e9 to int = 0x7FFFFFFF
+Z18 FPSCR after it = 0x00000011
+M1 MPU TYPE = 0x00000800
+M2 load from a no-access region: CFSR = 0x00000082
+M3 MMFAR = 0x20010000
+M4 handler (2 = MemManage) = 2
+M5 call into an execute-never region: CFSR = 0x00000001
+M6 handler (2 = MemManage) = 2
+M7 unprivileged load from a privileged region: CFSR = 0x00000082
+M8 MMFAR = 0x20010200
+M9 SVC number seen by the handler = 5
+M10 CONTROL after the SVC (privileged again) = 0
+M11 call to 0x40000000 (execute-never by the memory map): CFSR = 0x00000001
+M12 handler = 2
+M13 load from 0x60000000 (nothing there): CFSR = 0x00008200
+M14 BFAR = 0x60000000
+M15 handler (3 = BusFault) = 3
+M16 store to 0x60000000: CFSR = 0x00000400
+M17 handler = 3
+M18 same load with BusFault off: HFSR = 0x40000000
+M19 CFSR = 0x00008200
+M20 handler (1 = HardFault) = 1
+M21 load from reserved 0x40007400 (APB1): value = 0x00000000
+M22 CFSR = 0x00000000
+M23 LDRD from an unaligned address: CFSR = 0x01000000
+M24 UDF: CFSR = 0x00010000
+M25 BLX to an even address: CFSR = 0x00020000
+M26 handler (4 = UsageFault) = 4
+F1 FLASH OPTCR = 0x0FFFAAED
+F2 FLASH CR after the keys = 0x00000000
+F3 erase sector 7 (128 KB) [ms] [note] = 0
+F4 SR after = 0x00000000
+F5 erased words read 0xFFFFFFFF (of 64) = 64
+F6 program 1 word [cycles] [note] = 258
+F7 words read back (first) = 0x11223344
+F8 second = 0x55667788
+F9 0x0F0F0F0F programmed over 0xFF00FF00 reads = 0x0F000F00
+F10 SR after = 0x00000000
+F11 halfword write with PSIZE x32: SR = 0x00000040
+F12 read back = 0xFFFFFFFF
+F13 write with PG = 0: SR = 0x000000C0
+F14 CFSR = 0x00000000
+F15 read back = 0xFFFFFFFF
+F16 wrong key, then the right keys: CR = 0x80000000
+F17 CFSR = 0x00000400
+R1 LSE ready (1 = the 32.768 kHz crystal runs) = 1
+R2 LSE start-up [ms] [note] = 125
+R3 INIT to INITF [cycles] [note] = 2185
+R4 TR after setting 12:34:56 = 0x00123400
+R5 DR (Sun 27 Dec 2026) = 0x0026F227
+R6 one RTC second [cycles] [note] = 16078881
+R7 SSR counts down in 1 ms (16000 cycles) [note] = 1
+R8 Mon 28 Feb 2028 23:59:59 + 1 s: TR = 0x00235959
+R9 DR (Tue 29 Feb 2028) = 0x00282228
+R10 backup registers BKP2R-BKP19R read back (of 18) = 18
+R11 wake-up timer (1 s): interrupts = 4
+R12 between two of them [cycles] [note] = 16079578
+R13 alarm A (seconds match, 2 s ahead): interrupts = 2
+R14 set to alarm [ms] [note] = 2001
+R15 WFE: woken by the RTC wake-up event on EXTI line 22 (1), or only by the 3 s guard timer (2) = 1
+P1 TIM2 update interrupt after 10000 counts, awake [cycles] = 10021
+P2 the same while sleeping (WFI) [cycles] = 10022
+P3 WFI to back in main [cycles] = 10041
+P4 Stop mode, woken by the RTC wake-up timer: interrupt ran = 2
+P5 RCC_CFGR after (SWS: HSI) = 0x00000000
+P6 calendar moved on during Stop = 1
+P7 cycles counted in Stop [note] = 112
+W1 IWDG PR / RLR update (PVU, RVU) [cycles] [note] = 32064127
+W2 IWDG (100 ms) refreshed every 50 ms for 300 ms: still running = 1
+W3 RCC_CSR after the IWDG reset [note] = 0x24000000
+W4 IWDGRSTF = 1
+W5 IWDG reset came after [ms] [note] = 94
+W6 WWDGRSTF = 1
+W7 WWDG (WDGTB 3, from 0x7F) early-wakeup interrupt after [cycles] = 2064410
+W8 WWDG reset came after [cycles] [note] = 2097215
+W9 WWDGRSTF after a refresh above the window = 1
+W10 SFTRSTF after NVIC_SystemReset = 1
+P8 PWR_CSR after waking from Standby (SBF, WUF) = 0x00000003
+P9 RCC_CSR after Standby [note] = 0x00000000
+P10 Standby lasted [s] [note] = 2
+P11 backup registers kept through Standby (of 12) = 12
+END

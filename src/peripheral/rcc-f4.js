@@ -5,7 +5,7 @@
              is 1, else at 2 x PCLKx (DCKCFGR.TIMPRE = 1: HCLK while the prescaler is 1, 2 or 4, else 4 x PCLKx) (T.timclk(apb)).
    Limits (reported once each): PLL input 0.95-2.1 MHz (2 MHz recommended), VCO 100-432 MHz, PLLM 2-63, PLLN 50-432; SYSCLK at most 100 MHz,
              and the voltage scale (PWR_CR.VOS, applied while the PLL runs) allows 64 / 84 / 100 MHz (scale 3 / 2 / 1).
-   Oscillators take their data sheet start-up time: HSI 2.2 us, HSE (crystal) 2 ms or (bypass) 1 us, PLL lock 100 us, LSI 15 us, LSE 2 s.
+   Oscillators take their data sheet start-up time: HSI 2.2 us, HSE (crystal) 2 ms or (bypass) 1 us, PLL lock 100 us, LSI 15 us; LSE 125 ms (board).
    A switch (CFGR.SW) happens once the new source is ready (SWS); PLLCFGR can change only while the PLL is off; an oscillator in use stays on.
    CIR: ready flags (while their interrupt is enabled) and the RCC interrupt; CSR: LSI and the reset flags (power-on: BORRSTF PINRSTF PORRSTF;
    an internal reset also sets PINRSTF); BDCR (backup domain, writable only with PWR_CR.DBP = 1): LSE, RTCSEL (set once until BDRST), RTCEN.
@@ -16,7 +16,7 @@
    RTC event, restarts the chip; RAM is lost, CSR.SBF tells it was there). */
 function RccF4(T,c){
  const XT=c.hse||8e6,LSE=c.lse||32768,R={};T.rcc=R;
- const HSI_T=2.2e-6,HSE_T=c.hseBypass?1e-6:2e-3,PLL_T=100e-6,LSI_T=15e-6,LSE_T=2;
+ const HSI_T=2.2e-6,HSE_T=c.hseBypass?1e-6:2e-3,PLL_T=100e-6,LSI_T=15e-6,LSE_T=0.125;   // LSE: 125 ms as the NUCLEO-F411RE's 32.768 kHz crystal started (board part 3 R2; the data sheet's typical value is 2 s)
  const P={cr:0x8000,wuf:0,sbf:0,ewup:0,bre:0};T.pwrc=P;
  let pendFlags=0;
  const fresh=()=>Object.assign(R,{hsion:1,hsirdy:1,hsitrim:16,hsical:0x5D,hseon:0,hsebyp:0,hserdy:0,csson:0,pllon:0,pllrdy:0,i2son:0,i2srdy:0,
@@ -140,8 +140,9 @@ function RccF4(T,c){
     case 0x70:bdWr(v);break;
     case 0x74:if(v&(1<<24))R.csrf=0;if((v&1)&&!R.lsion){R.lsion=1;startLsi()}else if(!(v&1)&&R.lsion)lsiOff();break;
     case 0x80:R.sscgr=v&0xCFFFFFFF;break;case 0x84:R.plli2s=v&0x70007FFF;break;case 0x8C:R.dckcfgr=v&0x01000000;clkChanged();break}},
-  reset(kind){const csr=R.csrf;fresh();if(kind=='por'||kind=='dpd'){Object.assign(P,{cr:0x8000,wuf:0,sbf:kind=='dpd'?1:0,ewup:0,bre:0,vosrdy:0});
-    if(kind=='por'){R.csrf=0x0E000000;Object.assign(bd,{lseon:0,lserdy:0,lsebyp:0,lsemod:0,rtcsel:0,rtcen:0,gen:bd.gen+1})}else R.csrf=(csr|(1<<26))>>>0}
+  // waking from Standby (an RTC event or the WKUP pin): PWR_CSR SBF and WUF set, no new RCC_CSR reset flag (NUCLEO-F411RE board part 3 P8, P9)
+  reset(kind){const csr=R.csrf;fresh();if(kind=='por'||kind=='dpd'){Object.assign(P,{cr:0x8000,wuf:kind=='dpd'?1:0,sbf:kind=='dpd'?1:0,ewup:0,bre:0,vosrdy:0});
+    if(kind=='por'){R.csrf=0x0E000000;Object.assign(bd,{lseon:0,lserdy:0,lsebyp:0,lsemod:0,rtcsel:0,rtcen:0,gen:bd.gen+1})}else R.csrf=csr>>>0}
    else R.csrf=(csr|pendFlags)>>>0;pendFlags=0},
   post(){clkChanged()},
   level(){if(R.cif&0x3F)T.irq(c.irq)}}}

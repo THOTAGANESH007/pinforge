@@ -307,3 +307,35 @@ Order the user asked for: 1) diagrams, 2) Practice tab + 20 problems on any boar
 - Next: the other 14 group 1 sensors, then groups 2-4.
 - NEXT (27 Dec): the user wants to work on STM32 next. Later, not started: port tests/fw/arduino to the LPC1768 (100 MHz PLL, P0-P2 pins, SSP for SPI, GPIO pin interrupts,
   SysTick + DWT) and run the same 10 sensors / 80 checks there; fix any LPC-side difference; then the other 14 group 1 sensors.
+
+## NUCLEO-F411RE board runs (27 Dec 2026)
+- The user flashes the board by copying a .bin to the NODE_F411RE drive and reads USART2 (ST-LINK port) in QCOM at 115200.
+- Tests: tests/hw-validation/nucleo_validate.c (part 1) and nucleo_validate2.c (part 2). Build and run them in the simulator with `node tests/hw-validation/run-sim-f411.js [nucleo_validate2.c]`. Compare a board log with `node tests/hw-validation/compare-f411.js board.txt [expected]`.
+- The board logs are board_f411_1.txt and board_f411_2.txt. tests/t_f411_board.js (in run-all.sh) checks both: 220 lines match, with 17 known differences listed in the file.
+- Simulator changes (Cortex-M4 and F4 only; LPC1768 and Blue Pill unchanged):
+  - Flash fetch model T.flashTimingQ: line reads, prefetch buffer, 64-line I-cache, 8-line D-cache. It was fitted on 54 loops.
+  - M4 cycle rules: UDIV, BX, load/store pairs, branches into RAM, FPU (VDIV/VSQRT in the background, MAC busy time, lazy stacking +19, FP stack/unstack +17).
+  - Exception exit is 7 cycles and tail-chaining is 6.
+  - DMA M2M runs on a 3-cycle grid and starts 14 cycles after enable. ADC EOC comes 8 HCLK later. The CRC reset takes 3 cycles: a DR write inside that window is lost, as on the board.
+- Still different:
+  - 1-cycle drift on flash loops at 3, 5 and 7 wait states;
+  - ADC polling steps;
+  - load-use stall (G4);
+  - flash data reads at 7 WS (R2/R3, about 7%);
+  - Q15/Q25 (17 cycles against 16).
+
+## NUCLEO-F411RE part 3, every peripheral without wires (27 Dec 2026 evening)
+- The user has no jumper wires. Part 3 (`tests/hw-validation/nucleo_validate3.c`) gets its signals from the chip itself (pulls switched by
+  the program, own outputs, half-duplex USART). Run it with `node tests/hw-validation/run-sim-f411.js nucleo_validate3.c`; the board output
+  is `board_f411_3.txt`. The wired version (`nucleo_validate3w.c`, `run-sim-f411-3w.js`, six jumpers) is kept for a later run.
+- At first 50 lines differed; all now agree except chip notes (details in NUCLEO_F411RE_STATUS.md, "Board run, part 3"). tests/t_f411_board.js
+  checks parts 1-3: 398 lines match.
+- Shared-model changes that reach the Blue Pill too:
+  - SPI: OVR clears on DR read then SR read; MODF clears on SR read then CR1 write.
+  - Timers: a channel set as an input drives no pin; afLevel only while the pin carries the channel; ETR primed on SMCR write.
+  - USART: a LIN break is also received as 0x00 with FE.
+- F4-only changes are switched on in src/chip/stm32f411.js:
+  busErr, idrLag, inLat, startLat, bgAlways, SPI f4, I2C startTb / addrTb, lsiGate, T.wbLag, stCalib.
+- LPC1768 part 6 (`hw_validate6.c`, no wires; GPIO interrupts, EINT, SSP1, I2C1, UART3, MPU) ran on the board: `board6_1.txt`.
+  Fixed: GPIO interrupts / EINT read the pin with its pull (and output pins), UART RXD pin-level receiver with break detection.
+  tests/t_lpc_board6.js checks it (49 match; known S2, S8, U1; board-specific S14). Details: BOARD_CHECKLIST.md, "Part 6".
