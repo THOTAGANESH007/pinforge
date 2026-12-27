@@ -65,9 +65,9 @@ let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '
   ev('$("con").textContent=""');
   ck('MAX31865: the power-on registers read 00 00 00 FF FF 00 00 00 except what the program wrote; an invalid address reads FFh',(()=>{const r=JSON.parse(tx([0x03,0,0,0,0]));const q=JSON.parse(tx([0x0A,0]));return r.slice(1).join()==='255,255,0,0'&&q[1]===255})(),tx([0x03,0,0,0,0]));
   tx([0x80,0x00]);setA('rtd1','src','slider');setA('rtd1','temperature','100');setA('rtd1','probe','ok');ev('$("con").textContent=""');
-  tx([0x80,0xB0]);runFor(0.003);tx([0x80,0xB0|0x20]);   // VBIAS on 3 ms before a 1-shot: not settled
+  tx([0x80,0xB0|0x20]);   // VBIAS on and a 1-shot in the same write: the 430 ohm x 100 nF input filter has not settled (10.5 time constants = 0.45 ms)
   runFor(0.06);let r=JSON.parse(tx([0x01,0,0]));const code=((r[1]<<8)|r[2])>>1,R=code*430/32768;
-  ck('  a 1-shot only 3 ms after VBIAS on: a warning, and the result reads low',warned('rtd1','settle')&&R<137,R);
+  ck('  a 1-shot in the same write that switches VBIAS on: a warning, and the result reads a little low (138.39 ohm instead of 138.51)',warned('rtd1','settle')&&R<138.45&&R>138.3,R);
   runFor(0.02);tx([0x80,0xB0|0x20]);runFor(0.03);r=JSON.parse(tx([0x01,0,0]));const c2=((r[1]<<8)|r[2])>>1;
   ck('  a 1-shot takes 52 ms (60 Hz filter): no new result after 30 ms',c2===code,[c2,code]);
   runFor(0.03);r=JSON.parse(tx([0x01,0,0]));const R3=(((r[1]<<8)|r[2])>>1)*430/32768;

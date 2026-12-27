@@ -8,7 +8,7 @@ function CM3(host){
  const T=new CortexM(host,{flashBase:0x08000000,flashSize:0x10000,flashAlias:0,ramBase:0x20000000,ramSize:0x5000,cpuid:0x411FC231,irqCount:43,
   periphRanges:[[0x1FFFF000,0x1FFFF810]],
   unmodelled:[[0x40005C00,0x40006400,'USB'],[0x40006400,0x40006800,'CAN']]});   // system memory: option bytes, flash size, unique ID (flash-f1.js)
- const hk={};T.hook=(n,f)=>{(hk[n]=hk[n]||[]).push(f)};T.fire=(n,...a)=>{const l=hk[n];if(l)for(const f of l)f(...a)};
+ const hk={};T.hook=(n,f)=>{(hk[n]=hk[n]||[]).push(f)};T.fire=(n,...a)=>{const l=hk[n];if(l)for(const f of l)f(...a)};T.hook('clock',()=>T.clkCheck());
  // the chip's notes on mistakes the real STM32 punishes (shown in the Serial Monitor); each once per run. note = true: a hint, shown only to lab checks
  const dg={};T.diag=(key,msg,note)=>{if(dg[key])return;dg[key]=1;if(T.host.diag)T.host.diag(msg,!!note)};
  T.stCalib=9000;   // SysTick CALIB: TENMS = 9000, 1 ms at 9 MHz = the largest HCLK / 8 (RM0008 10.1.1, PM0056 4.5.4: 0x0000 2328)

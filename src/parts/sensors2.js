@@ -197,20 +197,22 @@ function owPull(node){const g=netf(true),gr=g(node);let r=null;
 function dsRom(p){let s=0;for(const ch of p.id+((p.attrs||{}).serial||''))s=(s*131+ch.charCodeAt(0))>>>0;const r=[0x28];for(let i=0;i<6;i++){s=(s*1103515245+12345)>>>0;r.push((s>>>16)&255)}r.push(OW_CRC(r));return r}
 const dsBits=bytes=>{const o=[];for(const b of bytes)for(let i=0;i<8;i++)o.push((b>>i)&1);return o};
 function dsRaw(p,st){const T=clamp(sv(p,'temperature',22.5),-55,125),res=9+((st.cfg>>5)&3),mask=~((1<<(12-res))-1)&0xFFFF;return (Math.round(T*16)&0xFFFF)&mask}
-const dsPad=st=>{const b=[st.temp&255,st.temp>>8,st.th,st.tl,st.cfg|0x1F,0xFF,0x0C,0x10];b.push(OW_CRC(b));return b};
+// byte 6 (reserved in the data sheet): 0Ch after power-up and after a failed conversion, else 10h minus the low 4 bits of the temperature, as genuine
+// Maxim parts do (C. Petrich's study of DS18B20 parts, and the power-up / insufficient-power checks of the DallasTemperature library)
+const dsPad=st=>{const b=[st.temp&255,st.temp>>8,st.th,st.tl,st.cfg|0x1F,0xFF,st.b6==null?0x0C:st.b6,0x10];b.push(OW_CRC(b));return b};
 regSensor('ds18b20',{name:'DS18B20 probe',vmin:3.0,vmax:5.5,vabs:6,evt:1,group:'Sensors',pos:[440,180],
  attrs:{temperature:'22.5'},
- state:()=>({ph:'idle',mlow:0,fAt:0,lo:0,tok:0,tx:[],onTx:null,rxn:0,rxi:0,rxv:0,onRx:null,busy:0,bk:'',pe:0,temp:0x0550,th:0x4B,tl:0x46,cfg:0x7F,ee:[0x4B,0x46,0x7F],alarm:0,pon:null,conv:null}),
+ state:()=>({ph:'idle',mlow:0,fAt:0,lo:0,tok:0,tx:[],onTx:null,rxn:0,rxi:0,rxv:0,onRx:null,busy:0,bk:'',pe:0,temp:0x0550,th:0x4B,tl:0x46,cfg:0x7F,ee:[0x4B,0x46,0x7F],alarm:0,pon:null,conv:null,b6:0x0C}),
  // powered from VDD, or parasite (VDD on GND, DQ pulled up)?
  pwr(p){const f=netf(),pw=devPower(p);if(pw.on)return{on:1};if(netHasGnd(f,p.id+':GND')&&netHasGnd(f,p.id+':VCC')&&owPull(p.id+':DQ'))return{on:1,par:1};return{on:0}},
  tick(p,st,t){if(!M||!run){st.mlow=0;return}const d=I2CD.ds18b20,P=d.pwr(p);
   if(!P.on){if(st.pon!=null){st.pon=null;st.pe++;st.conv=null;st.busy=0;st.ph='idle';st.temp=0x0550}const f=netf();if(!netHasGnd(f,p.id+':VCC')&&!railV(f,p.id+':VCC')&&netHasGnd(f,p.id+':GND'))swarn(st,'vdd',p.id+' (DS18B20): VDD (red) is not connected. Wire it to 3.3 V or 5 V, or to GND for parasite power (then DQ needs its pull-up).');return}
-  if(st.pon==null){st.pon=t;const e=st.ee;st.th=e[0];st.tl=e[1];st.cfg=e[2];st.temp=0x0550}   // power-on: 85 C, the EEPROM copied into the scratchpad
+  if(st.pon==null){st.pon=t;const e=st.ee;st.th=e[0];st.tl=e[1];st.cfg=e[2];st.temp=0x0550;st.b6=0x0C}   // power-on: 85 C, the EEPROM copied into the scratchpad
   const low=owMasterLow(p.id+':DQ');
   if(low&&!st.mlow){st.mlow=1;st.fAt=M.cy;d.slot(p,st)}
   else if(!low&&st.mlow){st.mlow=0;const w=(M.cy-st.fAt)/M.sysclk()*1e6;
    if(st.conv&&st.conv.rel==null){st.conv.rel=M.cy;if(P.par){const cv=st.conv;sAt(10,()=>d.strong(p,st,cv));sAt(Math.max(20,cv.ms*1000-(M.cy-cv.at)/M.sysclk()*1e6-500),()=>d.strong(p,st,cv))}}
-   if(w>=480){if(P.par&&w>960){st.pe++;st.conv=null;st.busy=0;const e=st.ee;st.th=e[0];st.tl=e[1];st.cfg=e[2];st.temp=0x0550;   // note 13: a power-on reset
+   if(w>=480){if(P.par&&w>960){st.pe++;st.conv=null;st.busy=0;const e=st.ee;st.th=e[0];st.tl=e[1];st.cfg=e[2];st.temp=0x0550;st.b6=0x0C;   // note 13: a power-on reset
      swarn(st,'por',p.id+' (DS18B20): with parasite power DQ was held low for '+w.toFixed(0)+' us. Longer than 960 us the probe can run out of power and restart (data sheet, note 13): its scratchpad went back to the power-up values (+85 °C, TH, TL and configuration from the EEPROM). Keep the reset pulse between 480 and 960 us.')}
     d.reset(p,st)}
    else if(w>120){st.tok++;st.ph='idle';st.tx=[];st.rxn=0;swarn(st,'rst',p.id+' (DS18B20): DQ was held low for '+w.toFixed(0)+' us: too long for a time slot (at most 120 us) and too short for a reset (at least 480 us). The probe ignores the bus until a proper reset.')}
@@ -224,7 +226,7 @@ regSensor('ds18b20',{name:'DS18B20 probe',vmin:3.0,vmax:5.5,vabs:6,evt:1,group:'
  strong(p,st,cv){if(st.conv!==cv||cv.bad)return;const f=netf();
   const on=nodes().some(m=>f(m)===f(p.id+':DQ')&&m.startsWith(BID+':')&&(s=>s&&s.m=='OUTPUT'&&!s.od&&s.o==1)(S[base(m.slice(BID.length+1))]));
   if(!on){cv.bad=1;if(cv.copy)swarn(st,'parc',p.id+' (DS18B20): parasite power (VDD on GND) needs a strong pull-up while Copy Scratchpad (48h) writes the EEPROM: drive DQ high (push-pull) within 10 us of the command and keep it high for 10 ms. The pull-up resistor alone cannot supply the write current, so TH, TL and the configuration were not saved.');
-   else swarn(st,'par',p.id+' (DS18B20): parasite power (VDD on GND) needs a strong pull-up during a conversion: drive DQ high (push-pull) within 10 us of the Convert T command and keep it high until the conversion ends. The pull-up resistor alone cannot supply the 1.5 mA, so the reading is wrong.')}},
+   else swarn(st,'par',p.id+' (DS18B20): parasite power (VDD on GND) needs a strong pull-up during a conversion: drive DQ high (push-pull) within 10 us of the Convert T command and keep it high until the conversion ends. The pull-up resistor alone cannot supply the 1.5 mA, so the conversion fails: the probe reports 127.94 °C (07FFh).')}},
  // a falling edge of the master starts a time slot
  slot(p,st){const d=I2CD.ds18b20,tok=st.tok;
   if(st.ph=='presence')return;
@@ -246,7 +248,7 @@ regSensor('ds18b20',{name:'DS18B20 probe',vmin:3.0,vmax:5.5,vabs:6,evt:1,group:'
  fnCmd(p,st,c){const d=I2CD.ds18b20,P=d.pwr(p);
   if(c==0x44){const res=9+((st.cfg>>5)&3),ms=93.75*(1<<(res-9)),pe=st.pe;st.ph='busy';st.bk='conv';st.busy=M.cy+Math.round(ms*1e-3*M.sysclk());st.conv={at:M.cy,rel:null,ms};const conv=st.conv;
    // the alarm compares only bits 11-4 of the temperature (whole degrees, rounded down) with TH and TL (signed bytes): T <= TL or T >= TH
-   sAt(ms*1000,()=>{if(st.pe!==pe)return;const raw=conv.bad?0x0550:dsRaw(p,st);st.temp=raw;const ti=((raw<<16)>>16)>>4,th=(st.th<<24)>>24,tl=(st.tl<<24)>>24;st.alarm=ti>=th||ti<=tl?1:0;if(st.conv===conv)st.conv=null;ver++;rdraw()});return}
+   sAt(ms*1000,()=>{if(st.pe!==pe)return;const raw=conv.bad?0x07FF:dsRaw(p,st);st.temp=raw;st.b6=conv.bad?0x0C:0x10-(raw&15);const ti=((raw<<16)>>16)>>4,th=(st.th<<24)>>24,tl=(st.tl<<24)>>24;st.alarm=ti>=th||ti<=tl?1:0;if(st.conv===conv)st.conv=null;ver++;rdraw()});return}   // a conversion without enough power fails: 07FFh (127.94 °C)
   if(c==0x4E){d.rx(st,8,th=>d.rx(st,8,tl=>d.rx(st,8,cf=>{st.th=th;st.tl=tl;st.cfg=(cf&0x60)|0x1F;st.ph='idle'})));return}
   if(c==0xBE){d.tx(st,dsBits(dsPad(st)),()=>{st.ph='idle'});return}
   if(c==0x48){const vals=[st.th,st.tl,st.cfg],pe=st.pe,cv={at:M.cy,rel:null,ms:10,copy:1};st.conv=cv;st.ph='busy';st.bk='copy';st.busy=M.cy+Math.round(0.010*M.sysclk());   // 10 ms EEPROM write (tWR)
@@ -342,7 +344,7 @@ regSensor('hx711',{name:'HX711 load cell ADC',vmin:2.6,vmax:5.5,evt:1,group:'Sen
     if(h<0.2)swarn(st,'t3',p.id+' (HX711): an SCK pulse was high for only '+h.toFixed(2)+' us; the data sheet needs at least 0.2 us (T3). Slow the pulses down a little.')}st.fall=M.cy}
   if(v){if(st.fall&&us(st.fall)<0.2&&!st.down)swarn(st,'t4',p.id+' (HX711): SCK was low for only '+us(st.fall).toFixed(2)+' us between pulses; the data sheet needs at least 0.2 us (T4).');
    st.rise=M.cy;const r=M.cy;
-   sAt(60,()=>{if(st.sck&&st.rise===r&&!st.down){st.down=1;st.tok++;st.ready=0;st.out=1;st.sh=0;drvDirty();swarn(st,'pd',p.id+' (HX711): SCK stayed high for more than 60 us, so the chip powered down. Keep each SCK pulse short (under 50 us): turn interrupts off while reading.')}});
+   sAt(60,()=>{if(st.sck&&st.rise===r&&!st.down){st.down=1;st.tok++;st.ready=0;st.out=1;st.sh=0;drvDirty();swarn(st,'pd',p.id+' (HX711): SCK stayed high for more than 60 us, so the chip powered down (this is how a power-down is asked for, e.g. power_down() in the HX711 library; SCK low again wakes it, and the first reading comes 400 ms later). If you did not mean it: keep each SCK pulse short (under 50 us) and turn interrupts off while reading.')}});
    if(st.down)return;
    if(!st.ready&&st.sh===0){swarn(st,'nr',p.id+' (HX711): SCK pulses while DOUT is still high (no new data yet): wait until DOUT goes low before reading.');return}
    st.sh++;if(st.sh<=24){st.out=(st.data>>(24-st.sh))&1}else if(st.sh===25){st.out=1;st.ready=0}drvDirty()}
@@ -604,7 +606,7 @@ const rcStopTimer=st=>{if(st.tm){st.tv=rcTval(st);st.tm=null}};
 const rcFrameUs=(nb,last)=>(last&&nb==1&&last<8?9:nb*9+2)*RC_BIT;   // a short frame (7 bits) is 9 bit times with start and end; a byte is 9 bits with its parity
 // one frame from the reader to the tag; returns the tag's answer {b:[bytes], last:bits of the last byte (8 = whole)} or null (no answer)
 function rcPicc(p,st,b,last){const c=rcTag(p,st);if(!c)return null;const nak=k=>{c.s='IDLE';c.auth=null;c.wr=null;return{b:[k],last:4}},ack={b:[0x0A],last:4};
- if(st.crypto&&!c.auth){mwarn(p,st,'cry','MFCrypto1On (Status2Reg bit 3) is still set from an earlier card, so this frame goes out encrypted and the tag cannot read it. Clear the bit after each card (StopCrypto1) before talking to the next one.');return null}
+ if(st.crypto&&!c.auth){mwarn(p,st,'cry','MFCrypto1On (Status2Reg bit 3) is still set, so this frame goes out encrypted and the tag cannot read it: the tag has no session (an earlier tag, or this one fell back to IDLE after a NAK or a failed authentication). Clear the bit (StopCrypto1) before talking to a tag that is not authenticated.');return null}
  if(c.auth&&!st.crypto){c.s='IDLE';c.auth=null;c.wr=null;return null}   // the tag expects encrypted frames: anything else puts it back to IDLE
  if(last===7&&b.length===1){const k=b[0]&0x7F;
   if(k===0x26||k===0x52){if(c.s==='IDLE'||(k===0x52&&c.s==='HALT')){c.halt=c.s==='HALT';c.s='READY';return{b:[0x04,0x00],last:8}}
@@ -749,7 +751,7 @@ const brdPinAt=node=>{const f=netf(),r=f(node);for(const b of BN)if(!/^(GND|3V3|
 // send bytes (8N1 at baud) from part pin 'pin' starting now: the UART on that net receives them (garbled, as a real receiver would, when its rate or format differ),
 // and the logic analyzer shows the frames on the board pin
 function partSerial(p,st,pin,bytes,baud,fmt){if(!M||!bytes.length)return;const nm=p.id+' ('+I2CD[p.type].name+')',node=p.id+':'+pin,u=uartRxAt(node),bp=brdPinAt(node),mf=fmtOf(fmt||'8N1');
- const tb=1/baud,len=fBits(mf)*tb,t0=simNow(),cps=M.sysclk(),c0=M.cy,at=(s,fn)=>(M.schedExt||M.sched)(c0+Math.max(1,Math.round(s*cps)),()=>{if(M)fn()});
+ const tb=1/baud,len=fBits(mf)*tb,t0=simNow(),cps=M.sysclk(),c0=M.cy,at=(s,fn)=>(M.schedRT||M.schedExt||M.sched)(c0+Math.max(1,Math.round(s*cps)),()=>{if(M)fn()});
  if(bp){UARTON[bp]=1;laRec(bp,Math.max(0,t0-tb),1);bytes.forEach((c,i)=>{const s=t0+i*len,f={...mf,c};for(let b=0;b<fBits(mf)-mf.sb+1;b++)laRec(bp,s+b*tb,fBit(f,b))})}
  if(!u){if(bp){const tx=(UTX||[]).indexOf(bp);swarn(st,'rxpin',nm+': its '+pin+' line goes to '+bp+(tx>=0?', which is the board\'s own transmit pin (TX to TX): cross the lines, the module\'s '+pin+' goes to the board\'s RX pin':', which is not a UART receive pin')+(BRD.id==='lpc1768'?' (RXD0 P0.3, RXD1 P0.16 / P2.1, RXD2 P0.11 / P2.9, RXD3 P0.1 / P0.26)':' (USART1 RX PA10, USART2 RX PA3, USART3 RX PB11)')+'. The data does not reach a UART.')}return}
  if(!u.ok){swarn(st,'pinsel'+u.k,nm+': '+u.pin+' is not switched to RXD'+u.k+' (PINSEL function '+u.fn+'), so UART'+u.k+' does not receive what the module sends.');return}
@@ -793,7 +795,7 @@ function gpsSentences(p,st,tb){const A=p.attrs||{},fix=st.fixAt!=null&&tb>=st.fi
   out.push(...gsv('GP',gps),...gsv('GL',glo),`GNGLL,${la},${NS},${lo},${EW},${hms},A,A`)}
  return out.map(nmeaCk).join('')}
 // one output burst a second; the chain re-arms itself at exact CPU cycles so it runs whether or not the program touches any pin
-function gpsArm(p,st,g,tb){if(!M)return;(M.schedExt||M.sched)(M.cy+Math.max(1,Math.round((tb-simNow())*M.sysclk())),()=>{if(!M||st.g!==g)return;
+function gpsArm(p,st,g,tb){if(!M)return;(M.schedRT||M.schedExt||M.sched)(M.cy+Math.max(1,Math.round((tb-simNow())*M.sysclk())),()=>{if(!M||st.g!==g)return;
  if(!devPower(p).on||st.burnt){st.g++;st.on0=null;return}
  const txt=gpsSentences(p,st,tb);st.last=txt;st.fixed=st.fixAt!=null&&tb>=st.fixAt;partSerial(p,st,'TX',[...txt].map(c=>c.charCodeAt(0)),9600);st.bursts=(st.bursts||0)+1;ver++;
  gpsArm(p,st,g,tb+1)})}
@@ -833,7 +835,7 @@ function partUartTx(k,c,t,bit,fmt){const n=(UTX||[])[k];if(!n||!M)return;const f
   if(!baudOk(1/bit,want))swarn(st,'ub'+want,nm+': '+uartName(k)+' sends at '+Math.round(1/bit)+' baud but the module listens at '+want+' baud, so it receives wrong characters. Set '+uartName(k)+' to '+want+' baud.');
   else if(!sameFmt(ff,wf))swarn(st,'uf',nm+': '+uartName(k)+' sends '+fmtName(ff)+' frames but the module expects '+fmtName(wf)+'.');
   R.fr.push({t,bit,c,n:ff.n,par:ff.par,sb:ff.sb,e:t+len});
-  termRun(R,1/want,t+len,(v,fe,pe,pb,ts)=>(M.schedExt||M.sched)(M.cy+Math.max(1,Math.round((ts-simNow())*M.sysclk())),()=>{if(M)d.serIn(p,devOf(p),v,fe||pe)}),wf)}}
+  termRun(R,1/want,t+len,(v,fe,pe,pb,ts)=>(M.schedRT||M.schedExt||M.sched)(M.cy+Math.max(1,Math.round((ts-simNow())*M.sysclk())),()=>{if(M)d.serIn(p,devOf(p),v,fe||pe)}),wf)}}
 
 // ---------- HC-05 Bluetooth module (ZS-040 style board: EN, VCC, GND, TXD, RXD, STATE; on-board regulator 3.6-6 V, 3.3 V logic; the button pulls EN / KEY high)
 // Behaviour from the HC-05 data sheet (CSR BC417, firmware 2.0-20100601) and its AT command set:

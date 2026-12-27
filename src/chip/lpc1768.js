@@ -28,7 +28,7 @@ function LPC1768(host,opt){
  // note = true: a hint that is often fine on purpose (lab checks and tests see it, the page shows only real mistakes)
  const dg={};T.diag=(key,msg,note)=>{if(dg[key])return;dg[key]=1;if(T.host.diag)T.host.diag(msg,!!note)};
  const sc={};const scInit=()=>{for(const k in dg)delete dg[k];if(T.ifl)T.ifl.reset();Object.assign(sc,{oscGen:0,flashcfg:0x303A,conW:0,cfgW:0,con:0,cfg:0,lock:false,gen:0,feed:0,pcon:0,pconp:0x042887DE,cclkcfg:0,usbclk:0,clksrc:0,scs:0,osc:false,pcsel0:0,pcsel1:0,rsid:1,dmareqsel:0,p1conW:0,p1cfgW:0,p1con:0,p1cfg:0,p1lock:false,p1gen:0,p1feed:0,cansleep:0,canwake:0,irctrim:0x97,usbint:0x80000000,clkout:0})};
- const clkUpd=()=>{if(T.clkoutUpd)T.clkoutUpd()};
+ const clkUpd=()=>{if(T.clkoutUpd)T.clkoutUpd();T.clkCheck()};
  scInit();T.sc=sc;
  // ---- clocks
  const src=()=>{const s=sc.clksrc&3;return s==0?4e6:s==1?(sc.scs&0x20?XT:0):32768};
@@ -91,7 +91,8 @@ function LPC1768(host,opt){
     case 0x140:case 0x148:case 0x14C:return T.eintRd(o);case 0x180:return sc.rsid;case 0x1A0:return(sc.scs&0x3F)|(sc.osc?0x40:0);
     case 0x1A8:return sc.pcsel0;case 0x1AC:return sc.pcsel1;case 0x1C4:return sc.dmareqsel;
     case 0x110:return sc.cansleep;case 0x114:return sc.canwake;case 0x1A4:return sc.irctrim;case 0x1C0:return sc.usbint;case 0x1C8:return sc.clkout|((sc.clkout&0x100)?0x200:0)}return 0},
-  wr(a,n,v){const o=a-0x400FC000;
+  wr(a,n,v){this.wr0(a,n,v);T.clkCheck()},   // CCLKCFG, CLKSRCSEL, the PLL feed ... may change the CPU clock
+  wr0(a,n,v){const o=a-0x400FC000;
    if(o==0x08C){v&=255;sc.p1feed=0;if(v==0xAA)sc.feed=1;else{if(v==0x55&&sc.feed)apply();sc.feed=0}return}
    if(o==0x0AC){v&=255;sc.feed=0;if(v==0xAA)sc.p1feed=1;else{if(v==0x55&&sc.p1feed)apply1();sc.p1feed=0}return}
    sc.feed=0;sc.p1feed=0;

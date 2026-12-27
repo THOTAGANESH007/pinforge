@@ -359,7 +359,7 @@ function tfMeas(p,st){const d=Math.max(0,sv(p,'dist',150)),R=(p.attrs||{}).targe
  const amp=Math.min(30000,Math.round(9e7*R/Math.max(1,d)**2));let dist=Math.max(20,Math.round(d));if(amp<c.ath||dist>c.maxd||dist<c.mind)dist=c.dummy;return{dist,amp,T}}
 function tfFrame(p,st){const m=tfMeas(p,st),dv=st.fmt==6?m.dist*10:m.dist,tr=Math.round((m.T+256)*8),b=[0x59,0x59,dv&255,(dv>>8)&255,m.amp&255,m.amp>>8,tr&255,tr>>8];
  let s=0;for(const x of b)s+=x;b.push(s&255);st.last=m;return b}
-function tfArm(p,st,g,at){if(!M)return;(M.schedExt||M.sched)(M.cy+Math.max(1,Math.round((at-simNow())*M.sysclk())),()=>{if(!M||st.g!==g)return;
+function tfArm(p,st,g,at){if(!M)return;(M.schedRT||M.schedExt||M.sched)(M.cy+Math.max(1,Math.round((at-simNow())*M.sysclk())),()=>{if(!M||st.g!==g)return;
  if(!devPower(p).on||st.burnt){st.g++;return}const i2c=tfI2c(p),fps=i2c?st.act.fps:st.ufps;
  if(i2c){if(st.act.en&&st.act.mode==0){st.last=tfMeas(p,st);st.n++;if(!st.rdy){st.rdy=true;drvDirty()}}}
  else if(st.uen&&fps>0){partSerial(p,st,'SCL',tfFrame(p,st),st.baud);st.n++}

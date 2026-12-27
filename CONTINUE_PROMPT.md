@@ -295,3 +295,13 @@ Order the user asked for: 1) diagrams, 2) Practice tab + 20 problems on any boar
 - Round 5 (the last LPC1768 run): hw_validate5.c / board5_1.txt. ADC hardware start implemented (MAT0.1/0.3/1.0/1.1 and the EINT0 / CAP0.1 pins,
   EDGE), single ADC conversion + 8 PCLK, Timer MR0 = 0 with reset holds TC at 0 (no match), I2C START = 1 bit, STOP = 2 bits. tests/t_timing.js
   also checks part 5. The user asked to close LPC with this run: do not ask for more LPC board runs.
+
+## Sensors driven by their real Arduino libraries, group 1 part 1 (27 Dec 2026)
+- tests/fw/arduino: a small Blue Pill Arduino core + 10 libraries copied unmodified (libs/SOURCES.txt), sketches with MODE switches that break
+  them on purpose, build_ard.sh; tests/e2e_sensor_libs.js runs them (in run-all). REPORT.md there lists every scenario and result.
+- Sensors done: DHT11, DHT22, HC-SR04, DS18B20, HX711, IR receiver, IR remote (NEC), RC522, MAX31865, MAX31856.
+- Simulator fixes: part timers keep real time when the CPU clock changes (T.schedRT, T.clkCheck, HOST.clock; all three chips);
+  MAX31865 settling from the board's filter (10.5 x 430 ohm x 100 nF) instead of 10.5 ms (the Adafruit library read 3 % low);
+  MAX31856 1SHOT stays set until the conversion ends; DHT read returns the previous measurement, DHT22 power-up 2 s, "read too often" note;
+  DS18B20 scratchpad byte 6 and 07FFh after a failed parasite conversion (genuine-part behaviour); HX711 power-down note; RC522 Crypto1 note.
+- Next: the other 14 group 1 sensors, then groups 2-4.

@@ -340,8 +340,9 @@ regSpi('max31856',{name:'MAX31856 thermocouple board',vmin:3.0,vmax:5.5,vabs:6.5
   if(s.n++==0){s.adr=w&0x0F;s.wr=!!(w&0x80);if((w&0x70)&&!(w&0x80))mwarn(p,st,'adr','address byte '+hex2(w)+'h: the registers are 00h-0Fh (read) and 80h-8Fh (write).');return}
   const a=s.adr;
   if(s.wr){if(a==0){const was=st.r[0];let v=w;if(v&0x02){st.r[0x0F]=0;v&=~0x02;drvDirty()}
-    if((v&0x40)&&!(v&0x80)){v&=~0x40;const tok=++st.tok,hz50=v&1,n=1<<Math.min(4,(st.r[1]>>4)&7);sAt(((hz50?169:143)+(n-1)*(hz50?40:33.33))*1000,()=>{if(st.tok!==tok)return;tcConvert(p,st)})}
-    st.r[0]=v&~0x40;if((v&0x80)!==(was&0x80)||!(v&0x80))tcSched(p,st,true)}
+    // 1SHOT (normally-off mode): one conversion; the bit reads 1 until the conversion is done, then clears itself (data sheet: CR0 bit 6)
+    if((v&0x40)&&!(v&0x80)){const tok=++st.tok,hz50=v&1,n=1<<Math.min(4,(st.r[1]>>4)&7);sAt(((hz50?169:143)+(n-1)*(hz50?40:33.33))*1000,()=>{if(st.tok!==tok)return;tcConvert(p,st);st.r[0]&=~0x40})}
+    st.r[0]=(v&0x80)?v&~0x40:v;if((v&0x80)!==(was&0x80)||!(v&0x80))tcSched(p,st,true)}
    else if(a<0x0C&&!(a>=0x0A&&!(st.r[0]&0x08)))st.r[a]=w;   // 0Ah-0Bh only while the CJ sensor is off; 0Ch-0Fh read-only
    s.adr=(a+1)&15}
   else{if(a>=0x0C&&a<=0x0E&&st.drdy==0){st.drdy=1;drvDirty()}s.adr=(a+1)&15}},

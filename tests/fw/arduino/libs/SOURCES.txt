@@ -1,0 +1,11 @@
+Third-party Arduino libraries used by tests/e2e_sensor_libs.js, copied unmodified from GitHub on 27 Dec 2026 (repository and commit):
+DHT                adafruit/DHT-sensor-library            f7d6254  (MIT, license.txt)
+OneWire            PaulStoffregen/OneWire                 800f26f  (MIT-style, header of OneWire.cpp)
+DallasTemperature  milesburton/Arduino-Temperature-Control-Library 1d39c2d (LGPL-2.1, LICENSE)
+HX711              bogde/HX711                            be5e3d2  (MIT, LICENSE)
+MFRC522            miguelbalboa/rfid                      8894b3a  (Unlicense)
+Adafruit_MAX31865  adafruit/Adafruit_MAX31865             02dd339  (BSD, header)
+Adafruit_MAX31856  adafruit/Adafruit_MAX31856             2e5358b  (BSD, header)
+Adafruit_BusIO     adafruit/Adafruit_BusIO                3b83642  (MIT, LICENSE): Adafruit_SPIDevice only
+IRremote           Arduino-IRremote/Arduino-IRremote      5bb595b  (MIT, LICENSE): TinyIRReceiver only
+HCSR04             gamegine/HCSR04-ultrasonic-sensor-lib  eb7ddaf  (header)

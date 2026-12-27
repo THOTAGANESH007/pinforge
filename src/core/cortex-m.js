@@ -51,8 +51,15 @@ function CortexM(host,cfg){
  T.fpu=M4&&cfg.fpu!==false?FPv4(T):null;const FPU=!!T.fpu,DSP=M4?CmDSP(T):null;   // Cortex-M4: the FPU (CPACR, FPCCR...) and the DSP instructions
  T.st={ctrl:0,load:0,val:0,flag:0,acc:0};
  T.dwt={demcr:0,ctrl:0,val:0,base:0,run:false};T.itm={ter:0,tpr:0,tcr:0};T.onItm=null;
- T.evq=[];T.sched=function(at,f,ext){const q=T.evq;let i=q.length;while(i>0&&q[i-1].at>at)i--;q.splice(i,0,{at,f,ext:!!ext})};
+ T.evq=[];T.sched=function(at,f,ext,rt){const q=T.evq;let i=q.length;while(i>0&&q[i-1].at>at)i--;q.splice(i,0,{at,f,ext:!!ext,rt:!!rt})};
  T.schedExt=(at,f)=>T.sched(at,f,true);   // for the parts outside the chip: their events survive an internal chip reset
+ // a part with its own clock (a sensor's conversion, a remote's frame...) keeps real time: when the CPU clock changes, the cycle at which its event is due
+ // is moved so the time to it stays the same (T.clkCheck). Events timed by the chip's own clocks (an SPI frame on the chip's bus) use schedExt.
+ T.schedRT=(at,f)=>T.sched(at,f,true,true);
+ T.hz=0;T.clkCheck=function(){const f=T.sysclk?T.sysclk():0;if(!f)return;const o=T.hz;T.hz=f;if(!o||o===f)return;let moved=false;
+  for(const e of T.evq)if(e.rt&&e.at>T.cy){e.at=T.cy+Math.max(1,Math.round((e.at-T.cy)*f/o));moved=true}
+  if(moved)T.evq.sort((a,b)=>a.at-b.at);
+  if(T.host&&T.host.clock)T.host.clock(o,f,T.cy)};   // the host keeps its time line (simNow) right across the change
  // ---- flash timing (wait states, line buffers, prefetch), set up by a chip: T.flashTiming({line: bytes per flash read, bufs() lines kept (instructions
 // and data, the most recently used), ahead: how many cycles before running a line the core's fetch unit asks for it (the next line is prefetched
 // then), waits() CPU clocks per flash read, prefetch() whether the next line is read ahead, base / end (default: the chip's flash)}).
@@ -93,7 +100,8 @@ T.runEv=function(){const q=T.evq;while(q.length&&q[0].at<=T.cy){const e=q.shift(
   T.st={ctrl:0,load:0,val:0,flag:0,acc:0};T.dwt={demcr:0,ctrl:0,val:0,base:0,run:false};T.itm={ter:0,tpr:0,tcr:0};if(por||kind=='dpd'){ramNoise(T.ram,T.ramSeed);T.banks.forEach((b,i)=>ramNoise(b.data,T.ramSeed+i+1))}   // deep power-down cuts the power to RAM too
   T.nvEn=[0,0,0];T.nvPend=[0,0,0];T.evq=por?[]:T.evq.filter(e=>e.ext);
   for(const m of T.periph)if(m.reset)m.reset(kind);
-  for(const f of T.postHooks)f()};
+  for(const f of T.postHooks)f();
+  if(por)T.hz=T.sysclk?T.sysclk():0;else T.clkCheck()};   // an internal reset goes back to the reset clock
  T.load=function(bytes,addr){T.flash.fill(0xFF);for(let i=0;i<bytes.length;i++){const a=(addr==null?FB:addr)+i-FB;if(a>=0&&a<FS)T.flash[a]=bytes[i]}};
  // ---- memory bus
  const rdMem=(m,o,n)=>n==4?(m[o]|m[o+1]<<8|m[o+2]<<16|m[o+3]<<24)>>>0:n==2?m[o]|m[o+1]<<8:m[o];

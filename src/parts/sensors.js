@@ -2,7 +2,8 @@
 // They use the I2CD part framework (attributes, inspector, power check, drawing, pin drive) but have no I2C pins, so D[type].i2c is 0 and the bus code ignores them.
 // Pin changes are scheduled on the emulator's event queue (sAt) at exact CPU cycles: edge timing is cycle-accurate and nothing is polled ("evt" tells bootFw so).
 const usCy=us=>Math.max(1,Math.round(us*1e-6*M.sysclk()));
-function sAt(us,f){if(!M)return;(M.schedExt||M.sched)(M.cy+usCy(us),()=>{f();ver++;if(M.setPin)M.setPin();scSample();rdraw()})}
+// the parts' own timers run in real time: schedRT keeps the delay right if the program changes the CPU clock before it ends
+function sAt(us,f){if(!M)return;(M.schedRT||M.schedExt||M.sched)(M.cy+usCy(us),()=>{f();ver++;if(M.setPin)M.setPin();scSample();rdraw()})}
 // ---- push-button contact bounce. A real button's contact chatters for a few milliseconds when it closes or opens, so a program that counts presses
 // without debouncing counts several per press, as on a board. t.down = what the user does; t.ct = the contact while running (the netlist uses it).
 // attrs.bounce: 'none' = an ideal contact. The pattern is seeded per button and press, so a run repeats exactly.
@@ -60,16 +61,19 @@ function dhtFrame(bytes){const ev=[[30,0],[110,1],[190,0]];let s=190;
  for(let i=0;i<40;i++){const bit=(bytes[i>>3]>>(7-(i&7)))&1;ev.push([s+50,1]);s+=50+(bit?70:26);if(i<39)ev.push([s,0])}
  ev.push([s,0]);ev.push([s+50,1]);return ev}
 function dhtSensor(ty,o){return {name:o.name,vmin:o.vmin,vmax:o.vmax,evt:1,attrs:{temperature:o.t0,humidity:o.h0,pullup:'on'},
- state:()=>({lo:0,mlow:0,lowAt:0,busy:false,pAt:null}),
+ state:()=>({lo:0,mlow:0,lowAt:0,busy:false,pAt:null,meas:null,endAt:-1e9}),
  tick(p,st,t){const pw=devPower(p);if(!pw.on||!M){st.pAt=null;st.mlow=0;st.lo=0;return}
-  if(st.pAt==null)st.pAt=t;
+  if(st.pAt==null){st.pAt=t;st.meas=null;st.endAt=-1e9}
+  if(st.meas==null&&t-st.pAt>=o.pow)st.meas=dhtBytes(ty,p);   // the first measurement, taken at the end of the power-up time
   const low=lvlMcu(p.id+':SDA')===0;
   if(low&&!st.mlow){st.mlow=1;st.lowAt=M.cy}
   else if(!low&&st.mlow){st.mlow=0;if(st.busy)return;const ms=msSince(st,'lowAt');
-   if(t-st.pAt<1){swarn(st,'pow',p.id+' ('+o.name+'): the sensor ignores requests during the first second after power-up: wait at least 1 s before the first read');return}
+   if(t-st.pAt<o.pow){swarn(st,'pow',p.id+' ('+o.name+'): the sensor ignores requests during the first '+(o.pow>1?o.pow+' seconds':'second')+' after power-up: wait at least '+o.pow+' s before the first read');return}
    if(ms<o.minLow){swarn(st,'start',p.id+' ('+o.name+'): the start signal was only '+ms.toFixed(1)+' ms low; the sensor needs at least '+o.minLow+' ms, so it does not answer');return}
-   st.busy=true;const fr=dhtFrame(dhtBytes(ty,p));
-   fr.forEach(([us,lv],i)=>sAt(us,()=>{st.lo=lv===0?1:0;if(i==fr.length-1)st.busy=false}))}},
+   if(t-st.endAt<o.gap)swarn(st,'often',p.id+' ('+o.name+'): read again '+((t-st.endAt)*1e3).toFixed(0)+' ms after the last read; the data sheet asks for at least '+o.gap+' s between reads (a real sensor may send old values or not answer)');
+   // the reply carries the LAST measurement (data sheet); the sensor measures again right after the reply, so a change shows up one read later
+   st.busy=true;const fr=dhtFrame(st.meas||dhtBytes(ty,p));
+   fr.forEach(([us,lv],i)=>sAt(us,()=>{st.lo=lv===0?1:0;if(i==fr.length-1){st.busy=false;st.endAt=simNow();st.meas=dhtBytes(ty,p)}}))}},
  drive:(p,st,pin)=>{if(pin!='SDA'||!devPower(p).on)return null;if(st.lo)return 0;return(p.attrs||{}).pullup=='off'?null:1},
  ins:(p,a,dis,sel)=>numIn(p,'temperature','temperature',o.tmin,o.tmax,o.tstep,o.t0,'°C')+numIn(p,'humidity','humidity',o.hmin,o.hmax,o.hstep,o.h0,'%')+`<span>on-board pull-up</span>${sel('pullup',['on','off'])}<span>${o.info}</span>`,
  svg:(p,pw)=>{const bl=ty=='dht11';return `<rect x="-14" y="-12" width="88" height="112" rx="6" fill="${bl?'#2c80c8':'#e9e9ea'}" stroke="#0007" stroke-width="1.5"/><rect x="-14" y="-12" width="88" height="112" rx="6" fill="url(#sh${p.id})" opacity=".0"/>`
@@ -77,10 +81,10 @@ function dhtSensor(ty,o){return {name:o.name,vmin:o.vmin,vmax:o.vmax,evt:1,attrs
   +`<text x="30" y="92" fill="${bl?'#e6f2fb':'#55575c'}" font-size="9" text-anchor="middle" font-family="monospace" font-weight="700">${ty.toUpperCase()}</text><g${sensDark(pw)}>`
   +['VCC','SDA','NC','GND'].map((n,i)=>`<text x="${i*20}" y="14" fill="${bl?'#e6f2fb':'#55575c'}" font-size="5.5" text-anchor="middle" font-family="monospace">${n=='SDA'?'DATA':n}</text>`).join('')+'</g>'},
  box:[-14,-12,88,112],pins:{VCC:[0,0],SDA:[20,0],NC:[40,0],GND:[60,0]},cat:o.cat,wk:o.wk}}
-regSensor('dht11',dhtSensor('dht11',{name:'DHT11',vmin:3.0,vmax:5.5,t0:'24',h0:'50',tmin:0,tmax:50,tstep:1,hmin:20,hmax:90,hstep:1,minLow:15,cat:'DHT11 temperature + humidity',wk:'board-dht11',
- info:'One wire. The MCU pulls DATA low for at least 18 ms, releases it, and the sensor answers with 40 bits: humidity and temperature (integers), checksum. Needs a pull-up (10 k on the module). 1 s after power-up, 1 s between reads.'}));
-regSensor('dht22',dhtSensor('dht22',{name:'DHT22',vmin:3.3,vmax:6.0,t0:'24.0',h0:'50.0',tmin:-40,tmax:80,tstep:.1,hmin:0,hmax:100,hstep:.1,minLow:.8,cat:'DHT22 temperature + humidity',wk:'wokwi-dht22',
- info:'One wire, like the DHT11 but with 0.1 resolution (16-bit values, sign bit on the temperature) and a start signal of at least 1 ms. 1 s after power-up, 2 s between reads.'}));
+regSensor('dht11',dhtSensor('dht11',{name:'DHT11',vmin:3.0,vmax:5.5,t0:'24',h0:'50',tmin:0,tmax:50,tstep:1,hmin:20,hmax:90,hstep:1,minLow:15,pow:1,gap:1,cat:'DHT11 temperature + humidity',wk:'board-dht11',
+ info:'One wire. The MCU pulls DATA low for at least 18 ms, releases it, and the sensor answers with 40 bits: humidity and temperature (integers), checksum. Needs a pull-up (10 k on the module). 1 s after power-up, 1 s between reads. Each read gives the measurement taken after the read before it, so a change shows up one read later.'}));
+regSensor('dht22',dhtSensor('dht22',{name:'DHT22',vmin:3.3,vmax:6.0,t0:'24.0',h0:'50.0',tmin:-40,tmax:80,tstep:.1,hmin:0,hmax:100,hstep:.1,minLow:.8,pow:2,gap:2,cat:'DHT22 temperature + humidity',wk:'wokwi-dht22',
+ info:'One wire, like the DHT11 but with 0.1 resolution (16-bit values, sign bit on the temperature) and a start signal of at least 1 ms. 2 s after power-up, 2 s between reads. Each read gives the measurement taken after the read before it, so a change shows up one read later.'}));
 
 // ---------- PIR (HC-SR501): OUT goes high when motion is seen and stays high for the hold time; re-triggers extend it; after it falls the sensor is blind for 2.5 s
 regSensor('pir',{name:'PIR motion sensor (HC-SR501)',vmin:4.5,vmax:20,vhigh:3.3,evt:1,   // OUT high = 3.3 V from the module's own regulatorattrs:{hold:'3',warmup:'5'},

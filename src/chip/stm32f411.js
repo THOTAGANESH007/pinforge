@@ -9,7 +9,7 @@ function STM32F411(host,opt){
  const T=new CortexM(host,{flashBase:0x08000000,flashSize:0x80000,flashAlias:0,ramBase:0x20000000,ramSize:0x20000,cpuid:0x410FC241,irqCount:86,mpu:true,
   periphRanges:[[0x1FFF7800,0x1FFF7A30],[0x1FFFC000,0x1FFFC010]],   // system memory: OTP, unique ID, flash size, option bytes (flash-f4.js)
   unmodelled:[[0x40012C00,0x40013000,'SDIO'],[0x40003400,0x40003800,'I2S2ext'],[0x40004000,0x40004400,'I2S3ext'],[0x50000000,0x50040000,'USB OTG FS']]});
- const hk={};T.hook=(n,f)=>{(hk[n]=hk[n]||[]).push(f)};T.fire=(n,...a)=>{const l=hk[n];if(l)for(const f of l)f(...a)};
+ const hk={};T.hook=(n,f)=>{(hk[n]=hk[n]||[]).push(f)};T.fire=(n,...a)=>{const l=hk[n];if(l)for(const f of l)f(...a)};T.hook('clock',()=>T.clkCheck());
  const dg={};T.diag=(key,msg,note)=>{if(dg[key])return;dg[key]=1;if(T.host.diag)T.host.diag(msg,!!note)};
  T.stCalib=12500;   // SysTick CALIB: TENMS = 12500, 1 ms at 12.5 MHz = HCLK / 8 at 100 MHz
  T.chipReset=(bit,kind)=>{if(T.rstFlag)T.rstFlag(kind);if(!T.resetReq)T.resetReq=kind};

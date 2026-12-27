@@ -525,8 +525,15 @@ function CortexM(host,cfg){
  T.fpu=M4&&cfg.fpu!==false?FPv4(T):null;const FPU=!!T.fpu,DSP=M4?CmDSP(T):null;   // Cortex-M4: the FPU (CPACR, FPCCR...) and the DSP instructions
  T.st={ctrl:0,load:0,val:0,flag:0,acc:0};
  T.dwt={demcr:0,ctrl:0,val:0,base:0,run:false};T.itm={ter:0,tpr:0,tcr:0};T.onItm=null;
- T.evq=[];T.sched=function(at,f,ext){const q=T.evq;let i=q.length;while(i>0&&q[i-1].at>at)i--;q.splice(i,0,{at,f,ext:!!ext})};
+ T.evq=[];T.sched=function(at,f,ext,rt){const q=T.evq;let i=q.length;while(i>0&&q[i-1].at>at)i--;q.splice(i,0,{at,f,ext:!!ext,rt:!!rt})};
  T.schedExt=(at,f)=>T.sched(at,f,true);   // for the parts outside the chip: their events survive an internal chip reset
+ // a part with its own clock (a sensor's conversion, a remote's frame...) keeps real time: when the CPU clock changes, the cycle at which its event is due
+ // is moved so the time to it stays the same (T.clkCheck). Events timed by the chip's own clocks (an SPI frame on the chip's bus) use schedExt.
+ T.schedRT=(at,f)=>T.sched(at,f,true,true);
+ T.hz=0;T.clkCheck=function(){const f=T.sysclk?T.sysclk():0;if(!f)return;const o=T.hz;T.hz=f;if(!o||o===f)return;let moved=false;
+  for(const e of T.evq)if(e.rt&&e.at>T.cy){e.at=T.cy+Math.max(1,Math.round((e.at-T.cy)*f/o));moved=true}
+  if(moved)T.evq.sort((a,b)=>a.at-b.at);
+  if(T.host&&T.host.clock)T.host.clock(o,f,T.cy)};   // the host keeps its time line (simNow) right across the change
  // ---- flash timing (wait states, line buffers, prefetch), set up by a chip: T.flashTiming({line: bytes per flash read, bufs() lines kept (instructions
 // and data, the most recently used), ahead: how many cycles before running a line the core's fetch unit asks for it (the next line is prefetched
 // then), waits() CPU clocks per flash read, prefetch() whether the next line is read ahead, base / end (default: the chip's flash)}).
@@ -567,7 +574,8 @@ T.runEv=function(){const q=T.evq;while(q.length&&q[0].at<=T.cy){const e=q.shift(
   T.st={ctrl:0,load:0,val:0,flag:0,acc:0};T.dwt={demcr:0,ctrl:0,val:0,base:0,run:false};T.itm={ter:0,tpr:0,tcr:0};if(por||kind=='dpd'){ramNoise(T.ram,T.ramSeed);T.banks.forEach((b,i)=>ramNoise(b.data,T.ramSeed+i+1))}   // deep power-down cuts the power to RAM too
   T.nvEn=[0,0,0];T.nvPend=[0,0,0];T.evq=por?[]:T.evq.filter(e=>e.ext);
   for(const m of T.periph)if(m.reset)m.reset(kind);
-  for(const f of T.postHooks)f()};
+  for(const f of T.postHooks)f();
+  if(por)T.hz=T.sysclk?T.sysclk():0;else T.clkCheck()};   // an internal reset goes back to the reset clock
  T.load=function(bytes,addr){T.flash.fill(0xFF);for(let i=0;i<bytes.length;i++){const a=(addr==null?FB:addr)+i-FB;if(a>=0&&a<FS)T.flash[a]=bytes[i]}};
  // ---- memory bus
  const rdMem=(m,o,n)=>n==4?(m[o]|m[o+1]<<8|m[o+2]<<16|m[o+3]<<24)>>>0:n==2?m[o]|m[o+1]<<8:m[o];
@@ -2440,7 +2448,7 @@ function CM3(host){
  const T=new CortexM(host,{flashBase:0x08000000,flashSize:0x10000,flashAlias:0,ramBase:0x20000000,ramSize:0x5000,cpuid:0x411FC231,irqCount:43,
   periphRanges:[[0x1FFFF000,0x1FFFF810]],
   unmodelled:[[0x40005C00,0x40006400,'USB'],[0x40006400,0x40006800,'CAN']]});   // system memory: option bytes, flash size, unique ID (flash-f1.js)
- const hk={};T.hook=(n,f)=>{(hk[n]=hk[n]||[]).push(f)};T.fire=(n,...a)=>{const l=hk[n];if(l)for(const f of l)f(...a)};
+ const hk={};T.hook=(n,f)=>{(hk[n]=hk[n]||[]).push(f)};T.fire=(n,...a)=>{const l=hk[n];if(l)for(const f of l)f(...a)};T.hook('clock',()=>T.clkCheck());
  // the chip's notes on mistakes the real STM32 punishes (shown in the Serial Monitor); each once per run. note = true: a hint, shown only to lab checks
  const dg={};T.diag=(key,msg,note)=>{if(dg[key])return;dg[key]=1;if(T.host.diag)T.host.diag(msg,!!note)};
  T.stCalib=9000;   // SysTick CALIB: TENMS = 9000, 1 ms at 9 MHz = the largest HCLK / 8 (RM0008 10.1.1, PM0056 4.5.4: 0x0000 2328)
@@ -3131,7 +3139,7 @@ function STM32F411(host,opt){
  const T=new CortexM(host,{flashBase:0x08000000,flashSize:0x80000,flashAlias:0,ramBase:0x20000000,ramSize:0x20000,cpuid:0x410FC241,irqCount:86,mpu:true,
   periphRanges:[[0x1FFF7800,0x1FFF7A30],[0x1FFFC000,0x1FFFC010]],   // system memory: OTP, unique ID, flash size, option bytes (flash-f4.js)
   unmodelled:[[0x40012C00,0x40013000,'SDIO'],[0x40003400,0x40003800,'I2S2ext'],[0x40004000,0x40004400,'I2S3ext'],[0x50000000,0x50040000,'USB OTG FS']]});
- const hk={};T.hook=(n,f)=>{(hk[n]=hk[n]||[]).push(f)};T.fire=(n,...a)=>{const l=hk[n];if(l)for(const f of l)f(...a)};
+ const hk={};T.hook=(n,f)=>{(hk[n]=hk[n]||[]).push(f)};T.fire=(n,...a)=>{const l=hk[n];if(l)for(const f of l)f(...a)};T.hook('clock',()=>T.clkCheck());
  const dg={};T.diag=(key,msg,note)=>{if(dg[key])return;dg[key]=1;if(T.host.diag)T.host.diag(msg,!!note)};
  T.stCalib=12500;   // SysTick CALIB: TENMS = 12500, 1 ms at 12.5 MHz = HCLK / 8 at 100 MHz
  T.chipReset=(bit,kind)=>{if(T.rstFlag)T.rstFlag(kind);if(!T.resetReq)T.resetReq=kind};
@@ -4202,7 +4210,7 @@ function LPC1768(host,opt){
  // note = true: a hint that is often fine on purpose (lab checks and tests see it, the page shows only real mistakes)
  const dg={};T.diag=(key,msg,note)=>{if(dg[key])return;dg[key]=1;if(T.host.diag)T.host.diag(msg,!!note)};
  const sc={};const scInit=()=>{for(const k in dg)delete dg[k];if(T.ifl)T.ifl.reset();Object.assign(sc,{oscGen:0,flashcfg:0x303A,conW:0,cfgW:0,con:0,cfg:0,lock:false,gen:0,feed:0,pcon:0,pconp:0x042887DE,cclkcfg:0,usbclk:0,clksrc:0,scs:0,osc:false,pcsel0:0,pcsel1:0,rsid:1,dmareqsel:0,p1conW:0,p1cfgW:0,p1con:0,p1cfg:0,p1lock:false,p1gen:0,p1feed:0,cansleep:0,canwake:0,irctrim:0x97,usbint:0x80000000,clkout:0})};
- const clkUpd=()=>{if(T.clkoutUpd)T.clkoutUpd()};
+ const clkUpd=()=>{if(T.clkoutUpd)T.clkoutUpd();T.clkCheck()};
  scInit();T.sc=sc;
  // ---- clocks
  const src=()=>{const s=sc.clksrc&3;return s==0?4e6:s==1?(sc.scs&0x20?XT:0):32768};
@@ -4265,7 +4273,8 @@ function LPC1768(host,opt){
     case 0x140:case 0x148:case 0x14C:return T.eintRd(o);case 0x180:return sc.rsid;case 0x1A0:return(sc.scs&0x3F)|(sc.osc?0x40:0);
     case 0x1A8:return sc.pcsel0;case 0x1AC:return sc.pcsel1;case 0x1C4:return sc.dmareqsel;
     case 0x110:return sc.cansleep;case 0x114:return sc.canwake;case 0x1A4:return sc.irctrim;case 0x1C0:return sc.usbint;case 0x1C8:return sc.clkout|((sc.clkout&0x100)?0x200:0)}return 0},
-  wr(a,n,v){const o=a-0x400FC000;
+  wr(a,n,v){this.wr0(a,n,v);T.clkCheck()},   // CCLKCFG, CLKSRCSEL, the PLL feed ... may change the CPU clock
+  wr0(a,n,v){const o=a-0x400FC000;
    if(o==0x08C){v&=255;sc.p1feed=0;if(v==0xAA)sc.feed=1;else{if(v==0x55&&sc.feed)apply();sc.feed=0}return}
    if(o==0x0AC){v&=255;sc.feed=0;if(v==0xAA)sc.p1feed=1;else{if(v==0x55&&sc.p1feed)apply1();sc.p1feed=0}return}
    sc.feed=0;sc.p1feed=0;
@@ -5459,7 +5468,7 @@ function termSend(text){if(!M)return;const bitC=M.uartBit?M.uartBit(0):0,cps=M.s
  if(!bitC){termNote(uartName(0)+' is not set up to receive (no baud rate / not powered), so the characters are lost.');return}
  const cf=M.uartFmt?fmtOf(M.uartFmt(0)):fmtOf('8N1'),len=fBits(mf)*tb;
  const chipBaud=cps/bitC,fr=[...text].map((ch,i)=>({t:i*len,bit:tb,c:ch.charCodeAt(0)&((1<<mf.n)-1),n:mf.n,par:mf.par,sb:mf.sb,e:(i+1)*len}));
- const at=(s,f)=>(M.schedExt||M.sched)(start+Math.max(1,Math.round(s*cps)),()=>{if(M)f()});
+ const at=(s,f)=>(M.schedRT||M.schedExt||M.sched)(start+Math.max(1,Math.round(s*cps)),()=>{if(M)f()});   // the PC sends in real time
  const bOk=baudOk(chipBaud,MONB),fOk=sameFmt(mf,cf);
  if(bOk&&fOk){fr.forEach(f=>at(f.e,()=>M.rxByte(0,f.c,mf.par!='N'?parBit(f.c,mf.n,mf.par):undefined)));return}
  if(!bOk&&!TERM.warn.rx){TERM.warn.rx=1;termNote(uartName(0)+' listens at '+Math.round(chipBaud)+' baud but the Serial Monitor sends at '+MONB+' baud, so the program receives wrong characters.')}
@@ -5534,11 +5543,12 @@ const HOST={
  analogR(ch){const n=BRD.adcPin(ch);return n?ares(n):Infinity},
  dieTemp(){return chipTemp},          // the chip's temperature in C (Blue Pill: the ADC's temperature sensor, channel 16); set in the bar under the board   // source resistance (ohms) of what drives that ADC pin; Infinity = floating
  aout(){scSample()},                   // an analog output (the DAC) changed: a scope probe on that net records the new level
+ clock(o,f,cy){simT+=(cy-tickC0)/tickClk;tickC0=cy;tickClk=f},   // the CPU clock changed at cycle cy: the time line goes on at the new rate
  serial(){},   // shown through uartTx: the Serial Monitor samples the TX line at its own baud rate (terminal.js)
  diag(m,note){if(note)return;const c=$('con');if(sbuf){c.textContent+=sbuf;sbuf=''}if(c.textContent&&!c.textContent.endsWith('\n'))c.textContent+='\n';log('⚠ '+m)}};   // the chip's notes on mistakes real silicon punishes (and events such as a watchdog reset)
 function fwTick(){if(!M||!run)return;if(DBG.on&&DBG.paused)return;const w0=performance.now(),clk=M.sysclk(),want=clk*0.01;tickC0=M.cy;tickClk=clk;let n=0;btnTick();M.setPin();
  if(DBG.on)dbgLoop(want,w0);else M.runFor(want,8,w0);
- const dc=M.cy-tickC0;simT+=dc/clk;tickC0=M.cy;devStep(simT);spd=spd*.9+0.1*Math.min(1,(dc/clk)/0.01);
+ const dt=(M.cy-tickC0)/tickClk;simT+=dt;tickC0=M.cy;devStep(simT);spd=spd*.9+0.1*Math.min(1,dt/0.01);   // tickClk: the clock since the last change (HOST.clock)
  termPoll(simNow());if(sbuf){const c=$('con');c.textContent+=sbuf;sbuf='';c.scrollTop=1e9}
  if(M.halted){if(!/^✖/.test(M.halted))log('CPU halted: '+M.halted);stopSim();return}
  if(DBG.on&&DBG.paused)dbgShow()}   // a damaged board (damage.js) has already said why
@@ -7405,7 +7415,8 @@ setInterval(()=>{if(!run)return;for(const p of parts)if(p.type=='oled'){const L=
 // They use the I2CD part framework (attributes, inspector, power check, drawing, pin drive) but have no I2C pins, so D[type].i2c is 0 and the bus code ignores them.
 // Pin changes are scheduled on the emulator's event queue (sAt) at exact CPU cycles: edge timing is cycle-accurate and nothing is polled ("evt" tells bootFw so).
 const usCy=us=>Math.max(1,Math.round(us*1e-6*M.sysclk()));
-function sAt(us,f){if(!M)return;(M.schedExt||M.sched)(M.cy+usCy(us),()=>{f();ver++;if(M.setPin)M.setPin();scSample();rdraw()})}
+// the parts' own timers run in real time: schedRT keeps the delay right if the program changes the CPU clock before it ends
+function sAt(us,f){if(!M)return;(M.schedRT||M.schedExt||M.sched)(M.cy+usCy(us),()=>{f();ver++;if(M.setPin)M.setPin();scSample();rdraw()})}
 // ---- push-button contact bounce. A real button's contact chatters for a few milliseconds when it closes or opens, so a program that counts presses
 // without debouncing counts several per press, as on a board. t.down = what the user does; t.ct = the contact while running (the netlist uses it).
 // attrs.bounce: 'none' = an ideal contact. The pattern is seeded per button and press, so a run repeats exactly.
@@ -7463,16 +7474,19 @@ function dhtFrame(bytes){const ev=[[30,0],[110,1],[190,0]];let s=190;
  for(let i=0;i<40;i++){const bit=(bytes[i>>3]>>(7-(i&7)))&1;ev.push([s+50,1]);s+=50+(bit?70:26);if(i<39)ev.push([s,0])}
  ev.push([s,0]);ev.push([s+50,1]);return ev}
 function dhtSensor(ty,o){return {name:o.name,vmin:o.vmin,vmax:o.vmax,evt:1,attrs:{temperature:o.t0,humidity:o.h0,pullup:'on'},
- state:()=>({lo:0,mlow:0,lowAt:0,busy:false,pAt:null}),
+ state:()=>({lo:0,mlow:0,lowAt:0,busy:false,pAt:null,meas:null,endAt:-1e9}),
  tick(p,st,t){const pw=devPower(p);if(!pw.on||!M){st.pAt=null;st.mlow=0;st.lo=0;return}
-  if(st.pAt==null)st.pAt=t;
+  if(st.pAt==null){st.pAt=t;st.meas=null;st.endAt=-1e9}
+  if(st.meas==null&&t-st.pAt>=o.pow)st.meas=dhtBytes(ty,p);   // the first measurement, taken at the end of the power-up time
   const low=lvlMcu(p.id+':SDA')===0;
   if(low&&!st.mlow){st.mlow=1;st.lowAt=M.cy}
   else if(!low&&st.mlow){st.mlow=0;if(st.busy)return;const ms=msSince(st,'lowAt');
-   if(t-st.pAt<1){swarn(st,'pow',p.id+' ('+o.name+'): the sensor ignores requests during the first second after power-up: wait at least 1 s before the first read');return}
+   if(t-st.pAt<o.pow){swarn(st,'pow',p.id+' ('+o.name+'): the sensor ignores requests during the first '+(o.pow>1?o.pow+' seconds':'second')+' after power-up: wait at least '+o.pow+' s before the first read');return}
    if(ms<o.minLow){swarn(st,'start',p.id+' ('+o.name+'): the start signal was only '+ms.toFixed(1)+' ms low; the sensor needs at least '+o.minLow+' ms, so it does not answer');return}
-   st.busy=true;const fr=dhtFrame(dhtBytes(ty,p));
-   fr.forEach(([us,lv],i)=>sAt(us,()=>{st.lo=lv===0?1:0;if(i==fr.length-1)st.busy=false}))}},
+   if(t-st.endAt<o.gap)swarn(st,'often',p.id+' ('+o.name+'): read again '+((t-st.endAt)*1e3).toFixed(0)+' ms after the last read; the data sheet asks for at least '+o.gap+' s between reads (a real sensor may send old values or not answer)');
+   // the reply carries the LAST measurement (data sheet); the sensor measures again right after the reply, so a change shows up one read later
+   st.busy=true;const fr=dhtFrame(st.meas||dhtBytes(ty,p));
+   fr.forEach(([us,lv],i)=>sAt(us,()=>{st.lo=lv===0?1:0;if(i==fr.length-1){st.busy=false;st.endAt=simNow();st.meas=dhtBytes(ty,p)}}))}},
  drive:(p,st,pin)=>{if(pin!='SDA'||!devPower(p).on)return null;if(st.lo)return 0;return(p.attrs||{}).pullup=='off'?null:1},
  ins:(p,a,dis,sel)=>numIn(p,'temperature','temperature',o.tmin,o.tmax,o.tstep,o.t0,'°C')+numIn(p,'humidity','humidity',o.hmin,o.hmax,o.hstep,o.h0,'%')+`<span>on-board pull-up</span>${sel('pullup',['on','off'])}<span>${o.info}</span>`,
  svg:(p,pw)=>{const bl=ty=='dht11';return `<rect x="-14" y="-12" width="88" height="112" rx="6" fill="${bl?'#2c80c8':'#e9e9ea'}" stroke="#0007" stroke-width="1.5"/><rect x="-14" y="-12" width="88" height="112" rx="6" fill="url(#sh${p.id})" opacity=".0"/>`
@@ -7480,10 +7494,10 @@ function dhtSensor(ty,o){return {name:o.name,vmin:o.vmin,vmax:o.vmax,evt:1,attrs
   +`<text x="30" y="92" fill="${bl?'#e6f2fb':'#55575c'}" font-size="9" text-anchor="middle" font-family="monospace" font-weight="700">${ty.toUpperCase()}</text><g${sensDark(pw)}>`
   +['VCC','SDA','NC','GND'].map((n,i)=>`<text x="${i*20}" y="14" fill="${bl?'#e6f2fb':'#55575c'}" font-size="5.5" text-anchor="middle" font-family="monospace">${n=='SDA'?'DATA':n}</text>`).join('')+'</g>'},
  box:[-14,-12,88,112],pins:{VCC:[0,0],SDA:[20,0],NC:[40,0],GND:[60,0]},cat:o.cat,wk:o.wk}}
-regSensor('dht11',dhtSensor('dht11',{name:'DHT11',vmin:3.0,vmax:5.5,t0:'24',h0:'50',tmin:0,tmax:50,tstep:1,hmin:20,hmax:90,hstep:1,minLow:15,cat:'DHT11 temperature + humidity',wk:'board-dht11',
- info:'One wire. The MCU pulls DATA low for at least 18 ms, releases it, and the sensor answers with 40 bits: humidity and temperature (integers), checksum. Needs a pull-up (10 k on the module). 1 s after power-up, 1 s between reads.'}));
-regSensor('dht22',dhtSensor('dht22',{name:'DHT22',vmin:3.3,vmax:6.0,t0:'24.0',h0:'50.0',tmin:-40,tmax:80,tstep:.1,hmin:0,hmax:100,hstep:.1,minLow:.8,cat:'DHT22 temperature + humidity',wk:'wokwi-dht22',
- info:'One wire, like the DHT11 but with 0.1 resolution (16-bit values, sign bit on the temperature) and a start signal of at least 1 ms. 1 s after power-up, 2 s between reads.'}));
+regSensor('dht11',dhtSensor('dht11',{name:'DHT11',vmin:3.0,vmax:5.5,t0:'24',h0:'50',tmin:0,tmax:50,tstep:1,hmin:20,hmax:90,hstep:1,minLow:15,pow:1,gap:1,cat:'DHT11 temperature + humidity',wk:'board-dht11',
+ info:'One wire. The MCU pulls DATA low for at least 18 ms, releases it, and the sensor answers with 40 bits: humidity and temperature (integers), checksum. Needs a pull-up (10 k on the module). 1 s after power-up, 1 s between reads. Each read gives the measurement taken after the read before it, so a change shows up one read later.'}));
+regSensor('dht22',dhtSensor('dht22',{name:'DHT22',vmin:3.3,vmax:6.0,t0:'24.0',h0:'50.0',tmin:-40,tmax:80,tstep:.1,hmin:0,hmax:100,hstep:.1,minLow:.8,pow:2,gap:2,cat:'DHT22 temperature + humidity',wk:'wokwi-dht22',
+ info:'One wire, like the DHT11 but with 0.1 resolution (16-bit values, sign bit on the temperature) and a start signal of at least 1 ms. 2 s after power-up, 2 s between reads. Each read gives the measurement taken after the read before it, so a change shows up one read later.'}));
 
 // ---------- PIR (HC-SR501): OUT goes high when motion is seen and stays high for the hold time; re-triggers extend it; after it falls the sensor is blind for 2.5 s
 regSensor('pir',{name:'PIR motion sensor (HC-SR501)',vmin:4.5,vmax:20,vhigh:3.3,evt:1,   // OUT high = 3.3 V from the module's own regulatorattrs:{hold:'3',warmup:'5'},
@@ -8513,20 +8527,22 @@ function owPull(node){const g=netf(true),gr=g(node);let r=null;
 function dsRom(p){let s=0;for(const ch of p.id+((p.attrs||{}).serial||''))s=(s*131+ch.charCodeAt(0))>>>0;const r=[0x28];for(let i=0;i<6;i++){s=(s*1103515245+12345)>>>0;r.push((s>>>16)&255)}r.push(OW_CRC(r));return r}
 const dsBits=bytes=>{const o=[];for(const b of bytes)for(let i=0;i<8;i++)o.push((b>>i)&1);return o};
 function dsRaw(p,st){const T=clamp(sv(p,'temperature',22.5),-55,125),res=9+((st.cfg>>5)&3),mask=~((1<<(12-res))-1)&0xFFFF;return (Math.round(T*16)&0xFFFF)&mask}
-const dsPad=st=>{const b=[st.temp&255,st.temp>>8,st.th,st.tl,st.cfg|0x1F,0xFF,0x0C,0x10];b.push(OW_CRC(b));return b};
+// byte 6 (reserved in the data sheet): 0Ch after power-up and after a failed conversion, else 10h minus the low 4 bits of the temperature, as genuine
+// Maxim parts do (C. Petrich's study of DS18B20 parts, and the power-up / insufficient-power checks of the DallasTemperature library)
+const dsPad=st=>{const b=[st.temp&255,st.temp>>8,st.th,st.tl,st.cfg|0x1F,0xFF,st.b6==null?0x0C:st.b6,0x10];b.push(OW_CRC(b));return b};
 regSensor('ds18b20',{name:'DS18B20 probe',vmin:3.0,vmax:5.5,vabs:6,evt:1,group:'Sensors',pos:[440,180],
  attrs:{temperature:'22.5'},
- state:()=>({ph:'idle',mlow:0,fAt:0,lo:0,tok:0,tx:[],onTx:null,rxn:0,rxi:0,rxv:0,onRx:null,busy:0,bk:'',pe:0,temp:0x0550,th:0x4B,tl:0x46,cfg:0x7F,ee:[0x4B,0x46,0x7F],alarm:0,pon:null,conv:null}),
+ state:()=>({ph:'idle',mlow:0,fAt:0,lo:0,tok:0,tx:[],onTx:null,rxn:0,rxi:0,rxv:0,onRx:null,busy:0,bk:'',pe:0,temp:0x0550,th:0x4B,tl:0x46,cfg:0x7F,ee:[0x4B,0x46,0x7F],alarm:0,pon:null,conv:null,b6:0x0C}),
  // powered from VDD, or parasite (VDD on GND, DQ pulled up)?
  pwr(p){const f=netf(),pw=devPower(p);if(pw.on)return{on:1};if(netHasGnd(f,p.id+':GND')&&netHasGnd(f,p.id+':VCC')&&owPull(p.id+':DQ'))return{on:1,par:1};return{on:0}},
  tick(p,st,t){if(!M||!run){st.mlow=0;return}const d=I2CD.ds18b20,P=d.pwr(p);
   if(!P.on){if(st.pon!=null){st.pon=null;st.pe++;st.conv=null;st.busy=0;st.ph='idle';st.temp=0x0550}const f=netf();if(!netHasGnd(f,p.id+':VCC')&&!railV(f,p.id+':VCC')&&netHasGnd(f,p.id+':GND'))swarn(st,'vdd',p.id+' (DS18B20): VDD (red) is not connected. Wire it to 3.3 V or 5 V, or to GND for parasite power (then DQ needs its pull-up).');return}
-  if(st.pon==null){st.pon=t;const e=st.ee;st.th=e[0];st.tl=e[1];st.cfg=e[2];st.temp=0x0550}   // power-on: 85 C, the EEPROM copied into the scratchpad
+  if(st.pon==null){st.pon=t;const e=st.ee;st.th=e[0];st.tl=e[1];st.cfg=e[2];st.temp=0x0550;st.b6=0x0C}   // power-on: 85 C, the EEPROM copied into the scratchpad
   const low=owMasterLow(p.id+':DQ');
   if(low&&!st.mlow){st.mlow=1;st.fAt=M.cy;d.slot(p,st)}
   else if(!low&&st.mlow){st.mlow=0;const w=(M.cy-st.fAt)/M.sysclk()*1e6;
    if(st.conv&&st.conv.rel==null){st.conv.rel=M.cy;if(P.par){const cv=st.conv;sAt(10,()=>d.strong(p,st,cv));sAt(Math.max(20,cv.ms*1000-(M.cy-cv.at)/M.sysclk()*1e6-500),()=>d.strong(p,st,cv))}}
-   if(w>=480){if(P.par&&w>960){st.pe++;st.conv=null;st.busy=0;const e=st.ee;st.th=e[0];st.tl=e[1];st.cfg=e[2];st.temp=0x0550;   // note 13: a power-on reset
+   if(w>=480){if(P.par&&w>960){st.pe++;st.conv=null;st.busy=0;const e=st.ee;st.th=e[0];st.tl=e[1];st.cfg=e[2];st.temp=0x0550;st.b6=0x0C;   // note 13: a power-on reset
      swarn(st,'por',p.id+' (DS18B20): with parasite power DQ was held low for '+w.toFixed(0)+' us. Longer than 960 us the probe can run out of power and restart (data sheet, note 13): its scratchpad went back to the power-up values (+85 °C, TH, TL and configuration from the EEPROM). Keep the reset pulse between 480 and 960 us.')}
     d.reset(p,st)}
    else if(w>120){st.tok++;st.ph='idle';st.tx=[];st.rxn=0;swarn(st,'rst',p.id+' (DS18B20): DQ was held low for '+w.toFixed(0)+' us: too long for a time slot (at most 120 us) and too short for a reset (at least 480 us). The probe ignores the bus until a proper reset.')}
@@ -8540,7 +8556,7 @@ regSensor('ds18b20',{name:'DS18B20 probe',vmin:3.0,vmax:5.5,vabs:6,evt:1,group:'
  strong(p,st,cv){if(st.conv!==cv||cv.bad)return;const f=netf();
   const on=nodes().some(m=>f(m)===f(p.id+':DQ')&&m.startsWith(BID+':')&&(s=>s&&s.m=='OUTPUT'&&!s.od&&s.o==1)(S[base(m.slice(BID.length+1))]));
   if(!on){cv.bad=1;if(cv.copy)swarn(st,'parc',p.id+' (DS18B20): parasite power (VDD on GND) needs a strong pull-up while Copy Scratchpad (48h) writes the EEPROM: drive DQ high (push-pull) within 10 us of the command and keep it high for 10 ms. The pull-up resistor alone cannot supply the write current, so TH, TL and the configuration were not saved.');
-   else swarn(st,'par',p.id+' (DS18B20): parasite power (VDD on GND) needs a strong pull-up during a conversion: drive DQ high (push-pull) within 10 us of the Convert T command and keep it high until the conversion ends. The pull-up resistor alone cannot supply the 1.5 mA, so the reading is wrong.')}},
+   else swarn(st,'par',p.id+' (DS18B20): parasite power (VDD on GND) needs a strong pull-up during a conversion: drive DQ high (push-pull) within 10 us of the Convert T command and keep it high until the conversion ends. The pull-up resistor alone cannot supply the 1.5 mA, so the conversion fails: the probe reports 127.94 °C (07FFh).')}},
  // a falling edge of the master starts a time slot
  slot(p,st){const d=I2CD.ds18b20,tok=st.tok;
   if(st.ph=='presence')return;
@@ -8562,7 +8578,7 @@ regSensor('ds18b20',{name:'DS18B20 probe',vmin:3.0,vmax:5.5,vabs:6,evt:1,group:'
  fnCmd(p,st,c){const d=I2CD.ds18b20,P=d.pwr(p);
   if(c==0x44){const res=9+((st.cfg>>5)&3),ms=93.75*(1<<(res-9)),pe=st.pe;st.ph='busy';st.bk='conv';st.busy=M.cy+Math.round(ms*1e-3*M.sysclk());st.conv={at:M.cy,rel:null,ms};const conv=st.conv;
    // the alarm compares only bits 11-4 of the temperature (whole degrees, rounded down) with TH and TL (signed bytes): T <= TL or T >= TH
-   sAt(ms*1000,()=>{if(st.pe!==pe)return;const raw=conv.bad?0x0550:dsRaw(p,st);st.temp=raw;const ti=((raw<<16)>>16)>>4,th=(st.th<<24)>>24,tl=(st.tl<<24)>>24;st.alarm=ti>=th||ti<=tl?1:0;if(st.conv===conv)st.conv=null;ver++;rdraw()});return}
+   sAt(ms*1000,()=>{if(st.pe!==pe)return;const raw=conv.bad?0x07FF:dsRaw(p,st);st.temp=raw;st.b6=conv.bad?0x0C:0x10-(raw&15);const ti=((raw<<16)>>16)>>4,th=(st.th<<24)>>24,tl=(st.tl<<24)>>24;st.alarm=ti>=th||ti<=tl?1:0;if(st.conv===conv)st.conv=null;ver++;rdraw()});return}   // a conversion without enough power fails: 07FFh (127.94 °C)
   if(c==0x4E){d.rx(st,8,th=>d.rx(st,8,tl=>d.rx(st,8,cf=>{st.th=th;st.tl=tl;st.cfg=(cf&0x60)|0x1F;st.ph='idle'})));return}
   if(c==0xBE){d.tx(st,dsBits(dsPad(st)),()=>{st.ph='idle'});return}
   if(c==0x48){const vals=[st.th,st.tl,st.cfg],pe=st.pe,cv={at:M.cy,rel:null,ms:10,copy:1};st.conv=cv;st.ph='busy';st.bk='copy';st.busy=M.cy+Math.round(0.010*M.sysclk());   // 10 ms EEPROM write (tWR)
@@ -8658,7 +8674,7 @@ regSensor('hx711',{name:'HX711 load cell ADC',vmin:2.6,vmax:5.5,evt:1,group:'Sen
     if(h<0.2)swarn(st,'t3',p.id+' (HX711): an SCK pulse was high for only '+h.toFixed(2)+' us; the data sheet needs at least 0.2 us (T3). Slow the pulses down a little.')}st.fall=M.cy}
   if(v){if(st.fall&&us(st.fall)<0.2&&!st.down)swarn(st,'t4',p.id+' (HX711): SCK was low for only '+us(st.fall).toFixed(2)+' us between pulses; the data sheet needs at least 0.2 us (T4).');
    st.rise=M.cy;const r=M.cy;
-   sAt(60,()=>{if(st.sck&&st.rise===r&&!st.down){st.down=1;st.tok++;st.ready=0;st.out=1;st.sh=0;drvDirty();swarn(st,'pd',p.id+' (HX711): SCK stayed high for more than 60 us, so the chip powered down. Keep each SCK pulse short (under 50 us): turn interrupts off while reading.')}});
+   sAt(60,()=>{if(st.sck&&st.rise===r&&!st.down){st.down=1;st.tok++;st.ready=0;st.out=1;st.sh=0;drvDirty();swarn(st,'pd',p.id+' (HX711): SCK stayed high for more than 60 us, so the chip powered down (this is how a power-down is asked for, e.g. power_down() in the HX711 library; SCK low again wakes it, and the first reading comes 400 ms later). If you did not mean it: keep each SCK pulse short (under 50 us) and turn interrupts off while reading.')}});
    if(st.down)return;
    if(!st.ready&&st.sh===0){swarn(st,'nr',p.id+' (HX711): SCK pulses while DOUT is still high (no new data yet): wait until DOUT goes low before reading.');return}
    st.sh++;if(st.sh<=24){st.out=(st.data>>(24-st.sh))&1}else if(st.sh===25){st.out=1;st.ready=0}drvDirty()}
@@ -8920,7 +8936,7 @@ const rcStopTimer=st=>{if(st.tm){st.tv=rcTval(st);st.tm=null}};
 const rcFrameUs=(nb,last)=>(last&&nb==1&&last<8?9:nb*9+2)*RC_BIT;   // a short frame (7 bits) is 9 bit times with start and end; a byte is 9 bits with its parity
 // one frame from the reader to the tag; returns the tag's answer {b:[bytes], last:bits of the last byte (8 = whole)} or null (no answer)
 function rcPicc(p,st,b,last){const c=rcTag(p,st);if(!c)return null;const nak=k=>{c.s='IDLE';c.auth=null;c.wr=null;return{b:[k],last:4}},ack={b:[0x0A],last:4};
- if(st.crypto&&!c.auth){mwarn(p,st,'cry','MFCrypto1On (Status2Reg bit 3) is still set from an earlier card, so this frame goes out encrypted and the tag cannot read it. Clear the bit after each card (StopCrypto1) before talking to the next one.');return null}
+ if(st.crypto&&!c.auth){mwarn(p,st,'cry','MFCrypto1On (Status2Reg bit 3) is still set, so this frame goes out encrypted and the tag cannot read it: the tag has no session (an earlier tag, or this one fell back to IDLE after a NAK or a failed authentication). Clear the bit (StopCrypto1) before talking to a tag that is not authenticated.');return null}
  if(c.auth&&!st.crypto){c.s='IDLE';c.auth=null;c.wr=null;return null}   // the tag expects encrypted frames: anything else puts it back to IDLE
  if(last===7&&b.length===1){const k=b[0]&0x7F;
   if(k===0x26||k===0x52){if(c.s==='IDLE'||(k===0x52&&c.s==='HALT')){c.halt=c.s==='HALT';c.s='READY';return{b:[0x04,0x00],last:8}}
@@ -9065,7 +9081,7 @@ const brdPinAt=node=>{const f=netf(),r=f(node);for(const b of BN)if(!/^(GND|3V3|
 // send bytes (8N1 at baud) from part pin 'pin' starting now: the UART on that net receives them (garbled, as a real receiver would, when its rate or format differ),
 // and the logic analyzer shows the frames on the board pin
 function partSerial(p,st,pin,bytes,baud,fmt){if(!M||!bytes.length)return;const nm=p.id+' ('+I2CD[p.type].name+')',node=p.id+':'+pin,u=uartRxAt(node),bp=brdPinAt(node),mf=fmtOf(fmt||'8N1');
- const tb=1/baud,len=fBits(mf)*tb,t0=simNow(),cps=M.sysclk(),c0=M.cy,at=(s,fn)=>(M.schedExt||M.sched)(c0+Math.max(1,Math.round(s*cps)),()=>{if(M)fn()});
+ const tb=1/baud,len=fBits(mf)*tb,t0=simNow(),cps=M.sysclk(),c0=M.cy,at=(s,fn)=>(M.schedRT||M.schedExt||M.sched)(c0+Math.max(1,Math.round(s*cps)),()=>{if(M)fn()});
  if(bp){UARTON[bp]=1;laRec(bp,Math.max(0,t0-tb),1);bytes.forEach((c,i)=>{const s=t0+i*len,f={...mf,c};for(let b=0;b<fBits(mf)-mf.sb+1;b++)laRec(bp,s+b*tb,fBit(f,b))})}
  if(!u){if(bp){const tx=(UTX||[]).indexOf(bp);swarn(st,'rxpin',nm+': its '+pin+' line goes to '+bp+(tx>=0?', which is the board\'s own transmit pin (TX to TX): cross the lines, the module\'s '+pin+' goes to the board\'s RX pin':', which is not a UART receive pin')+(BRD.id==='lpc1768'?' (RXD0 P0.3, RXD1 P0.16 / P2.1, RXD2 P0.11 / P2.9, RXD3 P0.1 / P0.26)':' (USART1 RX PA10, USART2 RX PA3, USART3 RX PB11)')+'. The data does not reach a UART.')}return}
  if(!u.ok){swarn(st,'pinsel'+u.k,nm+': '+u.pin+' is not switched to RXD'+u.k+' (PINSEL function '+u.fn+'), so UART'+u.k+' does not receive what the module sends.');return}
@@ -9109,7 +9125,7 @@ function gpsSentences(p,st,tb){const A=p.attrs||{},fix=st.fixAt!=null&&tb>=st.fi
   out.push(...gsv('GP',gps),...gsv('GL',glo),`GNGLL,${la},${NS},${lo},${EW},${hms},A,A`)}
  return out.map(nmeaCk).join('')}
 // one output burst a second; the chain re-arms itself at exact CPU cycles so it runs whether or not the program touches any pin
-function gpsArm(p,st,g,tb){if(!M)return;(M.schedExt||M.sched)(M.cy+Math.max(1,Math.round((tb-simNow())*M.sysclk())),()=>{if(!M||st.g!==g)return;
+function gpsArm(p,st,g,tb){if(!M)return;(M.schedRT||M.schedExt||M.sched)(M.cy+Math.max(1,Math.round((tb-simNow())*M.sysclk())),()=>{if(!M||st.g!==g)return;
  if(!devPower(p).on||st.burnt){st.g++;st.on0=null;return}
  const txt=gpsSentences(p,st,tb);st.last=txt;st.fixed=st.fixAt!=null&&tb>=st.fixAt;partSerial(p,st,'TX',[...txt].map(c=>c.charCodeAt(0)),9600);st.bursts=(st.bursts||0)+1;ver++;
  gpsArm(p,st,g,tb+1)})}
@@ -9149,7 +9165,7 @@ function partUartTx(k,c,t,bit,fmt){const n=(UTX||[])[k];if(!n||!M)return;const f
   if(!baudOk(1/bit,want))swarn(st,'ub'+want,nm+': '+uartName(k)+' sends at '+Math.round(1/bit)+' baud but the module listens at '+want+' baud, so it receives wrong characters. Set '+uartName(k)+' to '+want+' baud.');
   else if(!sameFmt(ff,wf))swarn(st,'uf',nm+': '+uartName(k)+' sends '+fmtName(ff)+' frames but the module expects '+fmtName(wf)+'.');
   R.fr.push({t,bit,c,n:ff.n,par:ff.par,sb:ff.sb,e:t+len});
-  termRun(R,1/want,t+len,(v,fe,pe,pb,ts)=>(M.schedExt||M.sched)(M.cy+Math.max(1,Math.round((ts-simNow())*M.sysclk())),()=>{if(M)d.serIn(p,devOf(p),v,fe||pe)}),wf)}}
+  termRun(R,1/want,t+len,(v,fe,pe,pb,ts)=>(M.schedRT||M.schedExt||M.sched)(M.cy+Math.max(1,Math.round((ts-simNow())*M.sysclk())),()=>{if(M)d.serIn(p,devOf(p),v,fe||pe)}),wf)}}
 
 // ---------- HC-05 Bluetooth module (ZS-040 style board: EN, VCC, GND, TXD, RXD, STATE; on-board regulator 3.6-6 V, 3.3 V logic; the button pulls EN / KEY high)
 // Behaviour from the HC-05 data sheet (CSR BC417, firmware 2.0-20100601) and its AT command set:
@@ -9358,19 +9374,22 @@ regSensor('heater',{name:'Cartridge heater 12 V 40 W',vmin:0,vmax:99,group:'Moto
 // The RTD's resistance follows Callendar-Van Dusen; the result is R(RTD) x 2^15 / R(REF).
 // CHECKED 17 Dec 2026 against the MAX31865 data sheet (Maxim 19-6478): VDD 3.0-3.6 V, absolute -0.3 to +4.0 V (the board's regulator: VIN 3-5 V);
 //   register addresses and power-on values as above; auto conversions every 16.7 ms (60 Hz filter) / 20 ms (50 Hz), 1-shot 52 ms / 62.5 ms (the minimum
-//   times; the maximum is about 5 % longer); VBIAS start-up 10 ms max, a 1-shot needs VBIAS settled first; DRDY low when a result is ready, high again
+//   times; the maximum is about 5 % longer); VBIAS start-up 10 ms max (note 4: 10.5 time constants of the input RC network, the maximum worked out
+//   for a 10 k reference and 0.1 uF), a 1-shot needs VBIAS settled first; DRDY low when a result is ready, high again
 //   after the RTD registers are read; multi-byte transfers increment the address while CS stays low, invalid addresses read FFh; fault status D7 result
 //   >= high threshold (open RTD), D6 <= low threshold (short), D5 REFIN- > 0.85 x VBIAS (open, found by a fault-detection cycle); CVD A = 3.90830e-3,
 //   B = -5.775e-7, C = -4.18301e-12 below 0 °C. Assumed: lead resistance 0.1 ohm per lead (a 1 m probe cable), the board's 430 ohm reference is exact,
 //   a fault-detection cycle takes 0.6 ms; the analog front end has no noise. The probe sits in the heater's block when the circuit has a heater.
 const RTD={A:3.9083e-3,B:-5.775e-7,C:-4.18301e-12,R0:100,lead:0.1};
+// the board's filter across the RTD inputs: 100 nF for a PT100 board (the data sheet's application circuit), 10 nF with a PT1000's 4.3 k reference
+const rtdTau=p=>{const rr=sv(p,'rref',430);return rr*(rr<1000?100e-9:10e-9)};
 const ptR=T=>RTD.R0*(1+RTD.A*T+RTD.B*T*T+(T<0?RTD.C*(T-100)*T*T*T:0));
 // the probe's temperature: in the heater's block if there is a heater (src auto), else the value set in the inspector
 function rtdT(p){const a=p.attrs||{};if(a.src!='slider'){const h=parts.find(t=>t.type=='heater');if(h){const s=devOf(h);return s.T==null?sv(h,'ambient',25):s.T}}return sv(p,'temperature',25)}
 function rtdConvert(p,st){const r=st.r,wires=+((p.attrs||{}).wires||3),cfg3=!!(r[0]&0x10),T=rtdT(p);
  let R=ptR(T);if(wires==2||(wires==3&&!cfg3))R+=2*RTD.lead;if(wires==4&&cfg3)R+=RTD.lead;   // what the leads add: nothing when wired and set as 3- or 4-wire
  let code;if((p.attrs||{}).probe=='open')code=0x7FFF;else if((p.attrs||{}).probe=='short')code=0;else code=clamp(Math.round(R*32768/Math.max(1,sv(p,'rref',430))),0,0x7FFF);
- if(st.settle)code=Math.round(code*0.97);   // VBIAS switched on too shortly before a 1-shot: the input filter has not settled (reads low)
+ if(st.settle)code=Math.round(code*st.settle);   // VBIAS switched on too shortly before a 1-shot: the input filter has not settled (reads low)
  const hi=((r[3]<<8)|r[4])>>1,lo=((r[5]<<8)|r[6])>>1;let f=r[7]&0x3C;if(code>=hi)f|=0x80;if(code<=lo)f|=0x40;r[7]=f;
  r[1]=(code>>7)&0xFF;r[2]=((code<<1)&0xFE)|(f?1:0);st.drdy=0;st.convs++;drvDirty()}
 function rtdSched(p,st){const r=st.r,tok=++st.ctok;if(!M)return;
@@ -9391,7 +9410,8 @@ regSpi('max31865',{name:'MAX31865 + PT100',vmin:3.0,vmax:5.5,vabs:6.5,group:'Sen
     if((v&0x0C)==0x04){const tok=++st.ftok;sAt(600,()=>{if(st.ftok!==tok)return;if((p.attrs||{}).probe=='open')st.r[7]|=0x20;st.r[0]&=~0x0C})}   // automatic fault-detection cycle
     if(v&0x20){v&=~0x20;   // 1-shot: one conversion, then the bit reads 0 again
      if(!(v&0x80))mwarn(p,st,'nobias','a 1-shot with VBIAS off (configuration D7 = 0): the RTD gets no current, the result is meaningless. Set VBIAS, wait 10 ms, then start the 1-shot.');
-     else{st.settle=t-st.vbOn<0.0105;if(st.settle)mwarn(p,st,'settle','the 1-shot started '+((t-st.vbOn)*1000).toFixed(1)+' ms after VBIAS was switched on: the data sheet needs it settled first (up to 10 ms), so this result reads low.');
+     else{const tau=rtdTau(p),T=(v&1)?0.0625:0.052,t0=Math.max(0,t-st.vbOn),f=1-tau/T*Math.exp(-t0/tau);st.settle=f<1-1/65536?f:false;
+      if(st.settle)mwarn(p,st,'settle','the 1-shot started '+(t0*1000).toFixed(2)+' ms after VBIAS was switched on, before the input filter settled (data sheet note 4: 10.5 time constants, here '+(10.5*tau*1000).toFixed(2)+' ms for '+sv(p,'rref',430)+' ohm x '+(tau/sv(p,'rref',430)*1e9).toFixed(0)+' nF), so the result reads a little low. Wait after setting VBIAS (10 ms is always enough).');
       const tok=++st.tok,ms=(v&1)?62500:52000;sAt(ms,()=>{if(st.tok!==tok)return;rtdConvert(p,st);st.settle=false})}}
     st.r[0]=v&~0x02;
     const wires=+((p.attrs||{}).wires||3);if(((v&0x10)?3:wires==3?2:wires)!==wires&&(v&0x80))mwarn(p,st,'wires','configuration D4 (3-wire) = '+((v>>4)&1)+' but the probe and the board\'s jumpers are '+wires+'-wire: set D4 = '+(wires==3?1:0)+', or the lead resistance is not cancelled and the reading is off.');
@@ -10453,7 +10473,7 @@ function pmsFrame(p,st,t){const atm=pmsVals(p,st,t).map(Math.round),cf=atm.map(x
  const n=[180*a25+40*a1,52*a25+10*a1,9*a25+2*a1,0.8*a25+0.3*c,0.2*c+0.05*a25,0.1*c].map(x=>clamp(Math.round(x),0,65535));
  const b=[0x42,0x4D,0,28];for(const v of [...cf,...atm,...n,0])b.push(v>>8,v&255);let s=0;for(const x of b)s+=x;b.push((s>>8)&255,s&255);st.last=atm;return b}
 const pmsWork=(p,st)=>devPower(p).on&&!st.burnt&&!st.sleep&&g5pin(p.id+':SET')!==0&&g5pin(p.id+':RESET')!==0;
-function pmsArm(p,st,g,at){if(!M)return;(M.schedExt||M.sched)(M.cy+Math.max(1,Math.round((at-simNow())*M.sysclk())),()=>{if(!M||st.g!==g)return;const t=simNow();
+function pmsArm(p,st,g,at){if(!M)return;(M.schedRT||M.schedExt||M.sched)(M.cy+Math.max(1,Math.round((at-simNow())*M.sysclk())),()=>{if(!M||st.g!==g)return;const t=simNow();
  if(!pmsWork(p,st)){st.g++;return}
  let iv=2.3;if(st.mode=='active'){const prev=st.last?st.last[1]:null,b=pmsFrame(p,st,t),now=st.last[1];partSerial(p,st,'TX',b,9600);st.frames++;
   if(prev!=null&&Math.abs(now-prev)>Math.max(5,0.2*prev))iv=0.8-0.6*Math.min(1,now/500)}   // fast mode: 200-800 ms, shorter at a higher concentration
@@ -11103,7 +11123,7 @@ function tfMeas(p,st){const d=Math.max(0,sv(p,'dist',150)),R=(p.attrs||{}).targe
  const amp=Math.min(30000,Math.round(9e7*R/Math.max(1,d)**2));let dist=Math.max(20,Math.round(d));if(amp<c.ath||dist>c.maxd||dist<c.mind)dist=c.dummy;return{dist,amp,T}}
 function tfFrame(p,st){const m=tfMeas(p,st),dv=st.fmt==6?m.dist*10:m.dist,tr=Math.round((m.T+256)*8),b=[0x59,0x59,dv&255,(dv>>8)&255,m.amp&255,m.amp>>8,tr&255,tr>>8];
  let s=0;for(const x of b)s+=x;b.push(s&255);st.last=m;return b}
-function tfArm(p,st,g,at){if(!M)return;(M.schedExt||M.sched)(M.cy+Math.max(1,Math.round((at-simNow())*M.sysclk())),()=>{if(!M||st.g!==g)return;
+function tfArm(p,st,g,at){if(!M)return;(M.schedRT||M.schedExt||M.sched)(M.cy+Math.max(1,Math.round((at-simNow())*M.sysclk())),()=>{if(!M||st.g!==g)return;
  if(!devPower(p).on||st.burnt){st.g++;return}const i2c=tfI2c(p),fps=i2c?st.act.fps:st.ufps;
  if(i2c){if(st.act.en&&st.act.mode==0){st.last=tfMeas(p,st);st.n++;if(!st.rdy){st.rdy=true;drvDirty()}}}
  else if(st.uen&&fps>0){partSerial(p,st,'SCL',tfFrame(p,st),st.baud);st.n++}
@@ -13499,7 +13519,7 @@ regSensor('ws2812',{name:'WS2812B LED strip',vmin:0,vmax:99,evt:1,group:'LEDs an
   return s+(run&&M&&on?svState(p,70+n*P/2,y0-12,st.frames+' frame'+(st.frames==1?'':'s')):'')},
  box:[-12,-mm6(10)-56,mm6(1000/60)*8+90,mm6(10)+72],pins:{'5V':[0,0],DIN:[20,0],GND:[40,0]},cat:'WS2812B addressable LED strip (60 a metre)',wk:'board-ws2812'});
 // one look at a time for the reset: 51 µs after the last falling edge (again if more bits came meanwhile)
-function wsArm(p,st){if(!M)return;st.pend=true;(M.schedExt||M.sched)(M.cy+usCy(Math.max(1,(st.ft+51e-6-simNow())*1e6)),()=>{st.pend=false;if(!M)return;
+function wsArm(p,st){if(!M)return;st.pend=true;(M.schedRT||M.schedExt||M.sched)(M.cy+usCy(Math.max(1,(st.ft+51e-6-simNow())*1e6)),()=>{st.pend=false;if(!M)return;
  if(st.lv===0&&simNow()-st.ft>=50e-6)wsLatch(p,st,st.ft);else if(st.lv===0&&st.bits.length)wsArm(p,st)})}
 // a reset (low for over 50 µs) shows what came in; the LEDs that got no data keep their colour
 function wsLatch(p,st,at){const b=st.bits;if(!b.length)return;const n=WSN(p);st.bits=[];
@@ -13849,8 +13869,9 @@ regSpi('max31856',{name:'MAX31856 thermocouple board',vmin:3.0,vmax:5.5,vabs:6.5
   if(s.n++==0){s.adr=w&0x0F;s.wr=!!(w&0x80);if((w&0x70)&&!(w&0x80))mwarn(p,st,'adr','address byte '+hex2(w)+'h: the registers are 00h-0Fh (read) and 80h-8Fh (write).');return}
   const a=s.adr;
   if(s.wr){if(a==0){const was=st.r[0];let v=w;if(v&0x02){st.r[0x0F]=0;v&=~0x02;drvDirty()}
-    if((v&0x40)&&!(v&0x80)){v&=~0x40;const tok=++st.tok,hz50=v&1,n=1<<Math.min(4,(st.r[1]>>4)&7);sAt(((hz50?169:143)+(n-1)*(hz50?40:33.33))*1000,()=>{if(st.tok!==tok)return;tcConvert(p,st)})}
-    st.r[0]=v&~0x40;if((v&0x80)!==(was&0x80)||!(v&0x80))tcSched(p,st,true)}
+    // 1SHOT (normally-off mode): one conversion; the bit reads 1 until the conversion is done, then clears itself (data sheet: CR0 bit 6)
+    if((v&0x40)&&!(v&0x80)){const tok=++st.tok,hz50=v&1,n=1<<Math.min(4,(st.r[1]>>4)&7);sAt(((hz50?169:143)+(n-1)*(hz50?40:33.33))*1000,()=>{if(st.tok!==tok)return;tcConvert(p,st);st.r[0]&=~0x40})}
+    st.r[0]=(v&0x80)?v&~0x40:v;if((v&0x80)!==(was&0x80)||!(v&0x80))tcSched(p,st,true)}
    else if(a<0x0C&&!(a>=0x0A&&!(st.r[0]&0x08)))st.r[a]=w;   // 0Ah-0Bh only while the CJ sensor is off; 0Ch-0Fh read-only
    s.adr=(a+1)&15}
   else{if(a>=0x0C&&a<=0x0E&&st.drdy==0){st.drdy=1;drvDirty()}s.adr=(a+1)&15}},

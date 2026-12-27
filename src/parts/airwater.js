@@ -129,7 +129,7 @@ function pmsFrame(p,st,t){const atm=pmsVals(p,st,t).map(Math.round),cf=atm.map(x
  const n=[180*a25+40*a1,52*a25+10*a1,9*a25+2*a1,0.8*a25+0.3*c,0.2*c+0.05*a25,0.1*c].map(x=>clamp(Math.round(x),0,65535));
  const b=[0x42,0x4D,0,28];for(const v of [...cf,...atm,...n,0])b.push(v>>8,v&255);let s=0;for(const x of b)s+=x;b.push((s>>8)&255,s&255);st.last=atm;return b}
 const pmsWork=(p,st)=>devPower(p).on&&!st.burnt&&!st.sleep&&g5pin(p.id+':SET')!==0&&g5pin(p.id+':RESET')!==0;
-function pmsArm(p,st,g,at){if(!M)return;(M.schedExt||M.sched)(M.cy+Math.max(1,Math.round((at-simNow())*M.sysclk())),()=>{if(!M||st.g!==g)return;const t=simNow();
+function pmsArm(p,st,g,at){if(!M)return;(M.schedRT||M.schedExt||M.sched)(M.cy+Math.max(1,Math.round((at-simNow())*M.sysclk())),()=>{if(!M||st.g!==g)return;const t=simNow();
  if(!pmsWork(p,st)){st.g++;return}
  let iv=2.3;if(st.mode=='active'){const prev=st.last?st.last[1]:null,b=pmsFrame(p,st,t),now=st.last[1];partSerial(p,st,'TX',b,9600);st.frames++;
   if(prev!=null&&Math.abs(now-prev)>Math.max(5,0.2*prev))iv=0.8-0.6*Math.min(1,now/500)}   // fast mode: 200-800 ms, shorter at a higher concentration

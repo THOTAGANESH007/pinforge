@@ -110,19 +110,22 @@ regSensor('heater',{name:'Cartridge heater 12 V 40 W',vmin:0,vmax:99,group:'Moto
 // The RTD's resistance follows Callendar-Van Dusen; the result is R(RTD) x 2^15 / R(REF).
 // CHECKED 17 Dec 2026 against the MAX31865 data sheet (Maxim 19-6478): VDD 3.0-3.6 V, absolute -0.3 to +4.0 V (the board's regulator: VIN 3-5 V);
 //   register addresses and power-on values as above; auto conversions every 16.7 ms (60 Hz filter) / 20 ms (50 Hz), 1-shot 52 ms / 62.5 ms (the minimum
-//   times; the maximum is about 5 % longer); VBIAS start-up 10 ms max, a 1-shot needs VBIAS settled first; DRDY low when a result is ready, high again
+//   times; the maximum is about 5 % longer); VBIAS start-up 10 ms max (note 4: 10.5 time constants of the input RC network, the maximum worked out
+//   for a 10 k reference and 0.1 uF), a 1-shot needs VBIAS settled first; DRDY low when a result is ready, high again
 //   after the RTD registers are read; multi-byte transfers increment the address while CS stays low, invalid addresses read FFh; fault status D7 result
 //   >= high threshold (open RTD), D6 <= low threshold (short), D5 REFIN- > 0.85 x VBIAS (open, found by a fault-detection cycle); CVD A = 3.90830e-3,
 //   B = -5.775e-7, C = -4.18301e-12 below 0 °C. Assumed: lead resistance 0.1 ohm per lead (a 1 m probe cable), the board's 430 ohm reference is exact,
 //   a fault-detection cycle takes 0.6 ms; the analog front end has no noise. The probe sits in the heater's block when the circuit has a heater.
 const RTD={A:3.9083e-3,B:-5.775e-7,C:-4.18301e-12,R0:100,lead:0.1};
+// the board's filter across the RTD inputs: 100 nF for a PT100 board (the data sheet's application circuit), 10 nF with a PT1000's 4.3 k reference
+const rtdTau=p=>{const rr=sv(p,'rref',430);return rr*(rr<1000?100e-9:10e-9)};
 const ptR=T=>RTD.R0*(1+RTD.A*T+RTD.B*T*T+(T<0?RTD.C*(T-100)*T*T*T:0));
 // the probe's temperature: in the heater's block if there is a heater (src auto), else the value set in the inspector
 function rtdT(p){const a=p.attrs||{};if(a.src!='slider'){const h=parts.find(t=>t.type=='heater');if(h){const s=devOf(h);return s.T==null?sv(h,'ambient',25):s.T}}return sv(p,'temperature',25)}
 function rtdConvert(p,st){const r=st.r,wires=+((p.attrs||{}).wires||3),cfg3=!!(r[0]&0x10),T=rtdT(p);
  let R=ptR(T);if(wires==2||(wires==3&&!cfg3))R+=2*RTD.lead;if(wires==4&&cfg3)R+=RTD.lead;   // what the leads add: nothing when wired and set as 3- or 4-wire
  let code;if((p.attrs||{}).probe=='open')code=0x7FFF;else if((p.attrs||{}).probe=='short')code=0;else code=clamp(Math.round(R*32768/Math.max(1,sv(p,'rref',430))),0,0x7FFF);
- if(st.settle)code=Math.round(code*0.97);   // VBIAS switched on too shortly before a 1-shot: the input filter has not settled (reads low)
+ if(st.settle)code=Math.round(code*st.settle);   // VBIAS switched on too shortly before a 1-shot: the input filter has not settled (reads low)
  const hi=((r[3]<<8)|r[4])>>1,lo=((r[5]<<8)|r[6])>>1;let f=r[7]&0x3C;if(code>=hi)f|=0x80;if(code<=lo)f|=0x40;r[7]=f;
  r[1]=(code>>7)&0xFF;r[2]=((code<<1)&0xFE)|(f?1:0);st.drdy=0;st.convs++;drvDirty()}
 function rtdSched(p,st){const r=st.r,tok=++st.ctok;if(!M)return;
@@ -143,7 +146,8 @@ regSpi('max31865',{name:'MAX31865 + PT100',vmin:3.0,vmax:5.5,vabs:6.5,group:'Sen
     if((v&0x0C)==0x04){const tok=++st.ftok;sAt(600,()=>{if(st.ftok!==tok)return;if((p.attrs||{}).probe=='open')st.r[7]|=0x20;st.r[0]&=~0x0C})}   // automatic fault-detection cycle
     if(v&0x20){v&=~0x20;   // 1-shot: one conversion, then the bit reads 0 again
      if(!(v&0x80))mwarn(p,st,'nobias','a 1-shot with VBIAS off (configuration D7 = 0): the RTD gets no current, the result is meaningless. Set VBIAS, wait 10 ms, then start the 1-shot.');
-     else{st.settle=t-st.vbOn<0.0105;if(st.settle)mwarn(p,st,'settle','the 1-shot started '+((t-st.vbOn)*1000).toFixed(1)+' ms after VBIAS was switched on: the data sheet needs it settled first (up to 10 ms), so this result reads low.');
+     else{const tau=rtdTau(p),T=(v&1)?0.0625:0.052,t0=Math.max(0,t-st.vbOn),f=1-tau/T*Math.exp(-t0/tau);st.settle=f<1-1/65536?f:false;
+      if(st.settle)mwarn(p,st,'settle','the 1-shot started '+(t0*1000).toFixed(2)+' ms after VBIAS was switched on, before the input filter settled (data sheet note 4: 10.5 time constants, here '+(10.5*tau*1000).toFixed(2)+' ms for '+sv(p,'rref',430)+' ohm x '+(tau/sv(p,'rref',430)*1e9).toFixed(0)+' nF), so the result reads a little low. Wait after setting VBIAS (10 ms is always enough).');
       const tok=++st.tok,ms=(v&1)?62500:52000;sAt(ms,()=>{if(st.tok!==tok)return;rtdConvert(p,st);st.settle=false})}}
     st.r[0]=v&~0x02;
     const wires=+((p.attrs||{}).wires||3);if(((v&0x10)?3:wires==3?2:wires)!==wires&&(v&0x80))mwarn(p,st,'wires','configuration D4 (3-wire) = '+((v>>4)&1)+' but the probe and the board\'s jumpers are '+wires+'-wire: set D4 = '+(wires==3?1:0)+', or the lead resistance is not cancelled and the reading is off.');

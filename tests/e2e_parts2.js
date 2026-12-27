@@ -143,7 +143,7 @@ let fails=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   got '
   ck('two probes on one wire: SEARCH ROM finds both (wired-AND bus), both codes valid',r(14)==2&&r(16)==1&&r(17)==1,[r(14),r(16),r(17)]);
   r=owRun('bp_ow_par',circ([],true),4);
   ck('parasite power (VDD on GND): READ POWER SUPPLY answers 0',r(15)==99&&r(2)==0,r(2));
-  ck('  a conversion with only the 4.7 k resistor reads wrong (85 C) and a note asks for the strong pull-up',r(20)==0x0550&&/needs a strong pull-up during a conversion/.test(con()),r(20).toString(16));
+  ck('  a conversion with only the 4.7 k resistor: the read slots cannot show it (parasite: they read 1 at once), the program reads the power-up 85 C, and a note asks for the strong pull-up (read after 750 ms it is 07FFh: e2e_sensor_libs)',r(20)==0x0550&&/needs a strong pull-up during a conversion/.test(con()),r(20).toString(16));
   ck('  with DQ driven high during the conversion: 22.5625 C',r(21)==0x0169,r(21).toString(16));
   ck('  COPY SCRATCHPAD without the strong pull-up: the EEPROM keeps its old TH (4Bh), and a note says so',r(25)==0x4B&&/while Copy Scratchpad \(48h\) writes the EEPROM/.test(con()),r(25).toString(16));
   ck('  with DQ driven high for the 10 ms: TH 66h is saved and comes back with RECALL E2',r(26)==0x66,r(26).toString(16));

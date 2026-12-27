@@ -55,7 +55,7 @@ function termSend(text){if(!M)return;const bitC=M.uartBit?M.uartBit(0):0,cps=M.s
  if(!bitC){termNote(uartName(0)+' is not set up to receive (no baud rate / not powered), so the characters are lost.');return}
  const cf=M.uartFmt?fmtOf(M.uartFmt(0)):fmtOf('8N1'),len=fBits(mf)*tb;
  const chipBaud=cps/bitC,fr=[...text].map((ch,i)=>({t:i*len,bit:tb,c:ch.charCodeAt(0)&((1<<mf.n)-1),n:mf.n,par:mf.par,sb:mf.sb,e:(i+1)*len}));
- const at=(s,f)=>(M.schedExt||M.sched)(start+Math.max(1,Math.round(s*cps)),()=>{if(M)f()});
+ const at=(s,f)=>(M.schedRT||M.schedExt||M.sched)(start+Math.max(1,Math.round(s*cps)),()=>{if(M)f()});   // the PC sends in real time
  const bOk=baudOk(chipBaud,MONB),fOk=sameFmt(mf,cf);
  if(bOk&&fOk){fr.forEach(f=>at(f.e,()=>M.rxByte(0,f.c,mf.par!='N'?parBit(f.c,mf.n,mf.par):undefined)));return}
  if(!bOk&&!TERM.warn.rx){TERM.warn.rx=1;termNote(uartName(0)+' listens at '+Math.round(chipBaud)+' baud but the Serial Monitor sends at '+MONB+' baud, so the program receives wrong characters.')}

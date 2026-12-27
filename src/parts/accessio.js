@@ -499,7 +499,7 @@ regSensor('ws2812',{name:'WS2812B LED strip',vmin:0,vmax:99,evt:1,group:'LEDs an
   return s+(run&&M&&on?svState(p,70+n*P/2,y0-12,st.frames+' frame'+(st.frames==1?'':'s')):'')},
  box:[-12,-mm6(10)-56,mm6(1000/60)*8+90,mm6(10)+72],pins:{'5V':[0,0],DIN:[20,0],GND:[40,0]},cat:'WS2812B addressable LED strip (60 a metre)',wk:'board-ws2812'});
 // one look at a time for the reset: 51 µs after the last falling edge (again if more bits came meanwhile)
-function wsArm(p,st){if(!M)return;st.pend=true;(M.schedExt||M.sched)(M.cy+usCy(Math.max(1,(st.ft+51e-6-simNow())*1e6)),()=>{st.pend=false;if(!M)return;
+function wsArm(p,st){if(!M)return;st.pend=true;(M.schedRT||M.schedExt||M.sched)(M.cy+usCy(Math.max(1,(st.ft+51e-6-simNow())*1e6)),()=>{st.pend=false;if(!M)return;
  if(st.lv===0&&simNow()-st.ft>=50e-6)wsLatch(p,st,st.ft);else if(st.lv===0&&st.bits.length)wsArm(p,st)})}
 // a reset (low for over 50 µs) shows what came in; the LEDs that got no data keep their colour
 function wsLatch(p,st,at){const b=st.bits;if(!b.length)return;const n=WSN(p);st.bits=[];

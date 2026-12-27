@@ -60,11 +60,12 @@ const HOST={
  analogR(ch){const n=BRD.adcPin(ch);return n?ares(n):Infinity},
  dieTemp(){return chipTemp},          // the chip's temperature in C (Blue Pill: the ADC's temperature sensor, channel 16); set in the bar under the board   // source resistance (ohms) of what drives that ADC pin; Infinity = floating
  aout(){scSample()},                   // an analog output (the DAC) changed: a scope probe on that net records the new level
+ clock(o,f,cy){simT+=(cy-tickC0)/tickClk;tickC0=cy;tickClk=f},   // the CPU clock changed at cycle cy: the time line goes on at the new rate
  serial(){},   // shown through uartTx: the Serial Monitor samples the TX line at its own baud rate (terminal.js)
  diag(m,note){if(note)return;const c=$('con');if(sbuf){c.textContent+=sbuf;sbuf=''}if(c.textContent&&!c.textContent.endsWith('\n'))c.textContent+='\n';log('⚠ '+m)}};   // the chip's notes on mistakes real silicon punishes (and events such as a watchdog reset)
 function fwTick(){if(!M||!run)return;if(DBG.on&&DBG.paused)return;const w0=performance.now(),clk=M.sysclk(),want=clk*0.01;tickC0=M.cy;tickClk=clk;let n=0;btnTick();M.setPin();
  if(DBG.on)dbgLoop(want,w0);else M.runFor(want,8,w0);
- const dc=M.cy-tickC0;simT+=dc/clk;tickC0=M.cy;devStep(simT);spd=spd*.9+0.1*Math.min(1,(dc/clk)/0.01);
+ const dt=(M.cy-tickC0)/tickClk;simT+=dt;tickC0=M.cy;devStep(simT);spd=spd*.9+0.1*Math.min(1,dt/0.01);   // tickClk: the clock since the last change (HOST.clock)
  termPoll(simNow());if(sbuf){const c=$('con');c.textContent+=sbuf;sbuf='';c.scrollTop=1e9}
  if(M.halted){if(!/^✖/.test(M.halted))log('CPU halted: '+M.halted);stopSim();return}
  if(DBG.on&&DBG.paused)dbgShow()}   // a damaged board (damage.js) has already said why

@@ -39,7 +39,9 @@ const dist=T=>{const m=[...con(T).matchAll(/distance = (\d+)\.(\d) cm   \(echo (
  start(T,'dht11_read');upto(T,2.2);let c=con(T);
  ck('DHT11: reads 24 C and 50 % humidity with a valid checksum (start signal, 40 bits, 26 / 70 us timing)',/DHT11: 24 C   50 % humidity/.test(c),c);
  attr(T,'dh1','temperature','37');attr(T,'dh1','humidity','81');upto(T,4.6);
- ck('  new inspector values are read on the next request (37 C, 81 %)',/DHT11: 37 C   81 % humidity/.test(con(T)),con(T).slice(-80));
+ ck('  new inspector values: the read at 3.5 s still gives 24 C (the sensor sends the measurement it took after the read before, data sheet)',/DHT11: 24 C   50 % humidity\r?\nDHT11: 24 C   50 % humidity/.test(con(T))&&!/37 C/.test(con(T)),con(T).slice(-120));
+ upto(T,6.6);
+ ck('  and the next read, at 5.5 s, gives them (37 C, 81 %)',/DHT11: 37 C   81 % humidity/.test(con(T)),con(T).slice(-80));
  T.ev('stopSim()');
  pick(T,'dht11_read');attr(T,'dh1','pullup','off');T.ev('doRun()');T.ev('clearInterval(fwTimer)');upto(T,2.2);
  ck('  a bare sensor without any pull-up cannot raise the line: the program reports DATA stays low',/stays low/.test(con(T))&&!/DHT11: \d/.test(con(T)),con(T).slice(-90));
