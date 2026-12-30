@@ -13,11 +13,13 @@ const PK_CATS=[
  {id:'comms',label:'Communication',icon:'M12 20v-5 M8.5 11.5a5 5 0 0 1 7 0 M5.5 8.5a9 9 0 0 1 13 0 M11 15a1 1 0 1 0 2 0a1 1 0 1 0-2 0'},
  {id:'power',label:'Power',icon:'M13 2L4 14h7l-1 8 9-12h-7z'},
  {id:'passive',label:'Passive parts',icon:'M2 12h4l2-4 3 8 3-8 3 8 2-4h3'},
- {id:'instruments',label:'Instruments',icon:'M3 4h18v16H3z M6 14l3-5 3 7 3-5 3 3'}];
+ {id:'instruments',label:'Instruments',icon:'M3 4h18v16H3z M6 14l3-5 3 7 3-5 3 3'},
+ {id:'machines',label:'Machines and systems',icon:'M5 21V3h14v18 M9 7h6v8H9z M12 15v6 M9 3v4 M15 3v4'}];
 // where a CAT group lands when its part has no line below
 const PK_GROUP={'Output':'lights','Input':'inputs','Buttons and inputs':'inputs','Display':'displays','Sensors':'sensors','I²C devices':'chips','SPI devices':'chips',
- 'Motors and actuators':'motors','Communication':'comms','Power':'power','Passive':'passive','Instrument':'instruments'};
-const PK_ROWS=`inputs||btn|Pushbutton|Momentary push switch|GPIO|
+ 'Motors and actuators':'motors','Communication':'comms','Power':'power','Passive':'passive','Instrument':'instruments','Machines':'machines'};
+const PK_ROWS=`machines||lift|Lift (elevator)|Building, shaft, car and hoist drum, 2-8 floors|Mechanical||Moved by a motor part; floor switches, call buttons and a door servo work it
+inputs||btn|Pushbutton|Momentary push switch|GPIO|
 inputs||sw|Slide switch|On/off slide switch|GPIO|
 inputs||pot|Potentiometer|Turn knob, variable voltage|Analog|3.3–5 V
 inputs||kp|Keypad 4×4|16-key matrix keypad|GPIO|

@@ -4,7 +4,8 @@
 //    LPC1768, the silkscreen blue on the white NUCLEO) and in the page's text colour on the canvas, each with a thin halo of what is
 //    behind it. A board with BRD.print shows what the real board prints there instead (user, 25 Dec 2026: as on the real board): the
 //    NUCLEO's Arduino headers read SCK/D13, A0, +3V3 ...; its Morpho headers print nothing (the real board doesn't).
-//    The board's own tiny printed names are hidden meanwhile (#cv.pn-on .pn-art). Where they go, board by board, without touching another
+//    The board's own tiny printed names are hidden meanwhile (#cv.pn-on .pn-art). A board with BRD.ownPrint (the LPC1768; user, 27 Dec 2026:
+//    the big names on it looked awkward) keeps its own print and gets none of these names: only the pin under the mouse shows its tag. Where they go, board by board, without touching another
 //    name or a pin:
 //      * a column of pins with nothing on its inner side (the Blue Pill's): on the inner side, where the board prints them, clear of the
 //        wires, which leave the other way;
@@ -89,7 +90,9 @@ function ptHot(t0,s){const b=BN.find(q=>BID+':'+q.id==t0.n),chip=b&&/^P[A-Z]?\d/
  return`<g class="pt-on"><rect x="${r2(x0)}" y="${r2(y0)}" width="${r2(hh)}" height="${r2(w)}" rx="${r2(F*.28)}"/><text x="${r2(cx)}" y="${r2(cy)}" font-size="${r2(F)}" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 ${r2(cx)} ${r2(cy)})">${ptEsc(t.text)}</text></g>`}
 function ptDraw(){const g=$('cvt');if(!g)return;const s=ptScale();let h='';
  // the board's tags (#cvl, under the parts): drawn again only when the zoom, the board or the pin under the mouse changed
- const l=$('cvl');if(l){const lk=BID+'|'+BN.length+'|'+s.toFixed(4);if(!PT.lay||PT.lay.k!==lk)PT.lay={k:lk,L:ptBoardLayout(s)};const L=PT.lay.L,show=L.F*s>=6,key=BID+'|'+BN.length+'|'+L.F.toFixed(3)+'|'+(show?'1':'0')+'|'+(PT.hover||'');
+ const l=$('cvl'),own=BRD&&BRD.ownPrint;   // a board that keeps its own print (the LPC1768, user 27 Dec 2026): no plain names over it, only the tag of the pin under the mouse
+ if(l&&own){if(l.firstChild)l.innerHTML='';cv.classList.remove('pn-on');PT.lay=null;PT.key=''}
+ else if(l){const lk=BID+'|'+BN.length+'|'+s.toFixed(4);if(!PT.lay||PT.lay.k!==lk)PT.lay={k:lk,L:ptBoardLayout(s)};const L=PT.lay.L,show=L.F*s>=6,key=BID+'|'+BN.length+'|'+L.F.toFixed(3)+'|'+(show?'1':'0')+'|'+(PT.hover||'');
   if(PT.key!==key||(show&&!l.firstChild)){PT.key=key;l.innerHTML=show?ptBoardSvg(L):''}
   cv.classList.toggle('pn-on',show);
   const ht=PT.hover&&PT.hover.startsWith(BID+':')&&L.tags.find(t=>t.n==PT.hover);if(ht)h+=ptHot(ht,s)}

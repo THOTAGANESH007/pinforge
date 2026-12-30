@@ -379,8 +379,9 @@ regSensor('enc600',{name:'Incremental encoder 600 P/R',vmin:4.75,vmax:24,vabs:30
 //   125 V AC with silver contacts, hinge lever, snap action). Assumed: the contacts bounce for about 1.5 ms when they close (NC opens first, NO closes
 //   0.6 ms later), it operates when the carriage is at its set position and releases 0.3 mm later; the lever can be pushed 2 mm further (overtravel).
 //   Its carriage moves with the DC motor through a lead screw (8 mm a turn) when there is a DC motor in the circuit.
-const lsMot=p=>(p.attrs||{}).src!='hand'?pFirst('dcmotor'):null;
-function lsDist(p){const m=lsMot(p);if(!m)return null;const s=devOf(m);motAdvance(m,s,devNow());const tr=(s.deg||0)/360*sv(p,'lead',8);
+const lsMot=p=>!['hand','lift'].includes((p.attrs||{}).src)?pFirst('dcmotor'):null;
+function lsDist(p){const a=p.attrs||{};if(a.src=='lift'){const d=liftFloorDist(a.lift||'',+(a.floor||0));return d==null?null:d-1.5}   // a lift floor switch: pressed while the car's cam is within 1.5 mm of its floor (lift.js)
+ const m=lsMot(p);if(!m)return null;const s=devOf(m);motAdvance(m,s,devNow());const tr=(s.deg||0)/360*sv(p,'lead',8);
  return sv(p,'dist',30)+((p.attrs||{}).side=='fwd'?-tr:tr)}   // mm between the carriage and the lever's operating point
 function lsSet(p,st,down){if(st.prs===down)return;st.prs=down;const t0=!!M&&run;
  if(!t0){st.nc=!down;st.no=down;ver++;rdraw();return}
@@ -397,7 +398,8 @@ regSensor('limitsw',{name:'Limit switch (lever)',vmin:0,vmax:99,group:'Buttons a
  act(p,st,a){if(a=='press'){st.hand=true}else if(a=='up:press'||a=='release'){st.hand=false}else if(a=='toggle')st.hand=!st.hand;else return;
   const d=lsDist(p);lsSet(p,st,st.hand||(d!=null&&d<=0))},
  moving:(p,st)=>{const m=lsMot(p);return !!m&&Math.abs(devOf(m).rpm||0)>0.05},
- ins:p=>`<button data-sact="toggle" class="tb" style="padding:4px 10px">Press / let go</button><span>carriage</span>${svSel(p,'src',[['auto','moved by the DC motor (when there is one)'],['hand','only by hand (the button, or the lever)']],'auto')}`
+ ins:p=>`<button data-sact="toggle" class="tb" style="padding:4px 10px">Press / let go</button><span>carriage</span>${svSel(p,'src',[['auto','moved by the DC motor (when there is one)'],['hand','only by hand (the button, or the lever)'],['lift','pressed by a lift car at a floor']],'auto')}`
+  +((p.attrs||{}).src=='lift'?`<span>lift</span>${svSel(p,'lift',[['','the first lift'],...parts.filter(q=>q.type=='lift').map(q=>[q.id,q.id])],'')}<span>floor</span>${svSel(p,'floor',[0,1,2,3,4,5,6,7].map(k=>[String(k),k?'floor '+k:'ground floor (G)']),'0')}`:'')
   +numIn(p,'dist','carriage distance at the start',-2,500,0.5,30,'mm')+`<span>it comes closer while the motor turns</span>${svSel(p,'side',[['rev','backwards (a home switch)'],['fwd','forwards (an end switch)']],'rev')}`+numIn(p,'lead','lead screw',1,50,0.5,8,'mm a turn')
   +`<span>C (common), NO (closed while pressed), NC (closed at rest). End stop: C to GND, NC to a pin with its pull-up on: LOW while running, HIGH at the end or when a wire breaks. The contacts bounce for about 1.5 ms: debounce, or act on the first edge and ignore the rest. Rated 1 A at 125 V AC.</span>`,
  svg:(p)=>{const st=devOf(p),id=p.id,d=st.d!=null&&run&&M?st.d:(lsMot(p)?sv(p,'dist',30):null),pr=st.prs;
@@ -411,7 +413,7 @@ regSensor('limitsw',{name:'Limit switch (lever)',vmin:0,vmax:99,group:'Buttons a
    +`<rect x="30" y="${-63+(pr?3:0)}" width="9" height="8" rx="1.5" fill="#d8262a"/>`
    +`<g transform="rotate(${ang.toFixed(1)} -8 -58)"><path d="M-8 -60h72" stroke="#7d858d" stroke-width="3.2" stroke-linecap="round"/><path d="M-8 -60.8h72" stroke="#e6e9ec" stroke-width="1.2" stroke-linecap="round"/></g>`;
   // the carriage with its ramp (cam), on its rail, moving towards the lever
-  if(d!=null){const x0=64+Math.max(-2,cx)*1.6,yb=-64+Math.min(4,Math.max(0,(2-d)))*1.6;
+  if(d!=null&&(p.attrs||{}).src!='lift'){const x0=64+Math.max(-2,cx)*1.6,yb=-64+Math.min(4,Math.max(0,(2-d)))*1.6;
    s+=`<path d="M62 -104h${Math.max(60,cx*1.6+120)}" stroke="#8a929b" stroke-width="3"/>`
     +`<path d="M${x0.toFixed(1)} ${(yb-16).toFixed(1)}l-10 10v6h60v-30h-50z" fill="#f0b429" stroke="#a87710"/><rect x="${(x0+8).toFixed(1)}" y="${(yb-38).toFixed(1)}" width="30" height="10" rx="2" fill="#5a6068"/>`
     +(d>60?svTag(x0+60,yb-20,d.toFixed(0)+' mm','start'):'')}

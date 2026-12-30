@@ -1,4 +1,4 @@
-// Board pin names on the circuit (pin-tags.js): every board pin's name as plain text, readable at 100 % zoom, no name touching another
+// Board pin names on the circuit (pin-tags.js): every board pin's name as plain text (not on the LPC1768, which keeps its own print: user, 27 Dec 2026), readable at 100 % zoom, no name touching another
 // name or a pin; the NUCLEO shows what the real board prints (the Arduino headers' silkscreen: SCK/D13, A0, +3V3 ..., in its blue and
 // font; nothing beside the Morpho headers); the board's own tiny print is hidden meanwhile; the pin under the mouse grows a highlighted
 // 12 px tag (a printed name adds the chip's pin: "SCK/D13 · PA5"); the white NUCLEO board has a clear edge on the light canvas.
@@ -10,6 +10,9 @@ let fails=0,P=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   g
  const SC={bluepill:[0.825,0.67],lpc1768:[1.269,1.03],nucleo:[0.594,0.483]},MIN={bluepill:10,lpc1768:10,nucleo:8};
  for(const b of ['bluepill','lpc1768','nucleo']){
   T.ev(`setBoard("${b}")`);T.ev('draw()');
+  if(J('!!BRD.ownPrint')){   // the LPC1768 keeps its own print (user, 27 Dec 2026: the big names on it looked awkward); only the pin under the mouse gets a tag
+   ck(`${b}: no plain names over the board, its own print shown as before (no #cvl names, .pn-art visible)`,J('document.querySelectorAll("#cvl > text").length')==0&&!J('cv.classList.contains("pn-on")')&&J('document.querySelectorAll(".pn-art").length')>0&&J('[...document.querySelectorAll(".pn-art")].every(e=>getComputedStyle(e).display!="none")'));
+   continue}
   const n=J('BN.length'),want=J('BN.filter(p=>BRD.print?BRD.print(p.id):true).length'),shown=J('[...document.querySelectorAll("#cvl > text")].map(t=>t.textContent)');
   ck(`${b}: ${want} pin names shown${want<n?` (the ${n-want} on headers the real board leaves unnamed: none)`:''}, plain text (no boxes), always (no click needed)`,shown.length==want&&J('document.querySelectorAll("#cvl rect").length')==0,shown.length);
   ck(`  the board's own tiny printed names are hidden meanwhile`,J('cv.classList.contains("pn-on")')&&J('document.querySelectorAll(".pn-art").length')>0&&J('[...document.querySelectorAll(".pn-art")].every(e=>getComputedStyle(e).display=="none")'));
@@ -56,8 +59,10 @@ let fails=0,P=0;const ck=(n,c,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':'   g
  // contrast and colours
  const bg=J('$("cvb").innerHTML');
  ck('the white NUCLEO board has a clear dark edge and a shadow (it stood out too little on the light canvas)',/stroke="#5f6b75" stroke-width="3.5" filter="url\(#nu-sh\)"/.test(bg)&&/<feDropShadow[^>]*flood-opacity=".42"/i.test(bg));
- {const html=T.ev('document.documentElement.outerHTML');T.ev('setBoard("lpc1768");draw()');
-  const l=J('[...document.querySelectorAll("#cvl > text")].map(t=>[t.textContent,t.getAttribute("class")||t.getAttribute("fill")])');
-  ck('the LPC1768: its outer rows\' names above and below the board in the theme\'s text colour, its inner rows\' in white on the board; the lit tag in the accent colour',/#cvl \.pn-out\{fill:var\(--tx\);stroke:var\(--cvbg\)\}/.test(html)&&/#cvt \.pt-on rect\{fill:var\(--ac\)/.test(html)&&l.some(x=>x[0]=='P0.0'&&x[1]=='pn-out')&&l.some(x=>x[0]=='P0.20'&&x[1]=='#f6fbf8'),JSON.stringify(l.slice(0,4)))}
+ {T.ev('setBoard("lpc1768");draw()');
+  mv('#cvd .pin[data-n="lpc1768:P0.0"]','pointermove');
+  ck('the LPC1768: the mouse over P0.0 lights a 12 px "P0.0" tag and a ring; still no plain names over the board',lit()=='P0.0'&&J('!!document.querySelector("#cvt .pt-ring")')&&Math.abs(J('+document.querySelector("#cvt .pt-on text").getAttribute("font-size")')*J('ptScale()')-12)<.01&&J('document.querySelectorAll("#cvl > text").length')==0,lit());
+  mv(null,'pointerleave');
+  ck('  the mouse leaves: nothing lit, the board\'s own print still shown',J('document.querySelectorAll("#cvt .pt-on").length')==0&&J('[...document.querySelectorAll(".pn-art")].every(e=>getComputedStyle(e).display!="none")'))}
  ck('no page errors',T.errs.length==0,T.errs.join('\n'));
  console.log(`${P} passed, ${fails} failed`);process.exit(fails?1:0)})();

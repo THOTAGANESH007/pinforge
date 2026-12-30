@@ -991,8 +991,7 @@ prDefine('pr-flash-log',BOTH,b=>{const lpc=b==='lpc1768',cs=lpc?'P0.16':'PA4',de
  hints:['If the record reads back as a mix of the old and the new text, the sector was not erased: programming ANDs the new bits into the old ones.','If the erase or the program does nothing at all, look for the Write Enable just before it: the chip forgets it after every erase and program.','Do not wait a fixed time for the erase: read the status register until BUSY is 0. Erase times differ from chip to chip.'],
  expect:'JEDEC EF 40 16\n'+PR_FL_REC+'\nverify ok',
  circuit:{parts:[{id:'fl1',type:'w25q',x:lpc?250:600,y:lpc?420:300,attrs:{model:'W25Q32'}}],
-  wires:[['fl1:VCC',lpc?'lpc1768:3V3.1':'bluepill:3V3.2','red'],['fl1:GND',PRB[b].gnd,'black'],['fl1:WP',lpc?'lpc1768:3V3.1':'bluepill:3V3.2','red'],['fl1:HOLD',lpc?'lpc1768:3V3.1':'bluepill:3V3.2','red'],
-   ['fl1:CLK',b+':'+(lpc?'P0.15':'PA5'),'yellow'],['fl1:DO',b+':'+(lpc?'P0.17':'PA6'),'purple'],['fl1:DI',b+':'+(lpc?'P0.18':'PA7'),'green'],['fl1:CS',b+':'+cs,'blue']]},
+  wires:[['fl1:VCC',lpc?'lpc1768:3V3.1':'bluepill:3V3.2','red'],['fl1:GND',PRB[b].gnd,'black'],['fl1:CLK',b+':'+(lpc?'P0.15':'PA5'),'yellow'],['fl1:DO',b+':'+(lpc?'P0.17':'PA6'),'purple'],['fl1:DI',b+':'+(lpc?'P0.18':'PA7'),'green'],['fl1:CS',b+':'+cs,'blue']]},
  run:{tmax:0.4,spi:()=>[prFlash(0,cs)]},
  starter:PR_FL_STARTER[b],
  checks:[

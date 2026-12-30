@@ -339,3 +339,14 @@ Order the user asked for: 1) diagrams, 2) Practice tab + 20 problems on any boar
 - LPC1768 part 6 (`hw_validate6.c`, no wires; GPIO interrupts, EINT, SSP1, I2C1, UART3, MPU) ran on the board: `board6_1.txt`.
   Fixed: GPIO interrupts / EINT read the pin with its pull (and output pins), UART RXD pin-level receiver with break detection.
   tests/t_lpc_board6.js checks it (49 match; known S2, S8, U1; board-specific S14). Details: BOARD_CHECKLIST.md, "Part 6".
+
+## Part artwork redo and the lift system (29-30 Dec 2026)
+- Part artwork: `src/parts/art-redo.js` replaces the drawings the user rejected as flat or unlike the real part (DHT11/22, button, switch,
+  74HC595, MCP3008, logic analyser, scopes, LDR, PIR, both TFTs, LCD1602, HC-SR04, MAX7219 8x8, BME280, BH1750, ULN2003 LEDs, IRLZ44N, LED,
+  RGB LED, buzzer, pH probe, SD card module, W25Q32 module). Kept as they were: the pot, IR remote, 5 V supply, and every part drawn from the
+  user's own photos. Same size as before, no maker logos. W25Q32 now has 6 pins (WP/HOLD tied high on the module), the SD module 6.
+- Machine blocks: `src/parts/lift.js`, the Lift (2-8 floors). No pins; real parts work it (hoist motor: NEMA 17, 28BYJ-48, JGB37, DC motor;
+  floor switches = limit switch set to "pressed by a lift car"; call buttons; a servo works the door). Blocks draw under the wires (draw.js).
+  Example `lift_4floor` (Blue Pill) on the Community page; tests/e2e_lift.js.
+- Still to do, each separately: pin-moving parts (LCD I2C, 4-digit 7-seg, MAX7219 8-digit and 4x8x8, DS3231, DS1307, AT24C, ACS712);
+  previews of the other systems (greenhouse, ventilation, fire/gas, entry gate, solar, line robot, traffic junction, drone stand).

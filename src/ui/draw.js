@@ -16,19 +16,22 @@ function partSvg(t,f){const a=t.attrs||{};let h='';
 let DRAWN=null;
 function draw(){ver++;const f=netf();let h='<g data-board>'+boardSvg()+'</g>',cnts={};const ins=[];   // the group lets the circuit view measure the board (view-adjust.js)
  wires.forEach(w=>{cnts[w[0]]=(cnts[w[0]]||0)+1;cnts[w[1]]=(cnts[w[1]]||0)+1});
+ const under=t=>!!(D[t.type]&&D[t.type].under),ord=parts.some(under)?[...parts.filter(under),...parts.filter(t=>!under(t))]:parts;   // machine blocks (the lift) first
+ const partG=t=>{const d=D[t.type],s=sel&&sel.k=='p'&&sel.id==t.id,bx=d.boxOf?d.boxOf(t):d.box;   // one part: its group, its label, a damage tag
+  const dv=DV[t.id],bad=dv&&dv.burnt;
+  const inner=`<rect x="${bx[0]}" y="${bx[1]}" width="${bx[2]}" height="${bx[3]}" fill="transparent"${s?' stroke="#3ddc97" stroke-dasharray="4 3" rx="4"':''}/>${partSvg(t,f)}`;ins.push(inner.split('<!--~-->'));
+  let h=`<g data-p="${t.id}" transform="translate(${t.x},${t.y}) rotate(${(t.rot||0)*90})" style="cursor:${locked()?'default':'move'}"${bad?' opacity=".6"':''}>\u0000</g>`;
+  const c=rotv([bx[0]+bx[2]/2,bx[1]+bx[3]/2],t.rot),ex=(t.rot%2?bx[3]:bx[2])/2,ey=(t.rot%2?bx[2]:bx[3])/2;
+  h+=`<text x="${t.x+c[0]}" y="${d.lblb?t.y+c[1]+ey+13:t.y+c[1]-ey-5}" class="plbl" fill="#8fa0b5" font-size="9" text-anchor="middle" font-family="monospace">${t.id}${t.type=='res'?' '+(t.attrs.value||220)+'Ω':''}</text>`;
+  if(bad)h+=dmgTag(t.x+c[0],t.y+c[1],dv.why);return h}
+ ord.filter(under).forEach(t=>h+=partG(t));   // machine blocks under the wires: the wires to parts on them stay visible
  const WR=wireRoutes();let hs='';
  wires.forEach((w,i)=>{const r=WR[i];if(!r)return;const d=pathOf(r.pts),s=sel&&sel.k=='w'&&sel.i==i;if(s)h+=`<path class="wsel" d="${d}" stroke="#fff" stroke-width="8" fill="none" opacity=".3" stroke-linejoin="round"/>`;
   h+=`<path data-w="${i}" d="${d}" stroke="${COL[w[2]]||w[2]||'#2ecc71'}" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" style="cursor:pointer"/>`;
   if(r.bad)h+=`<path class="wbad" d="${d}" stroke="#ff3b3b" stroke-width="3" stroke-dasharray="5 6" fill="none" pointer-events="none"/>`;   // lies on top of another wire (wiring.js)
   if(s&&!locked())wHandles(r).forEach(q=>hs+=`<rect data-h="${i}:${q.k}" x="${q.x-5}" y="${q.y-5}" width="10" height="10" rx="2" fill="#fff" stroke="#2f6fed" stroke-width="2" style="cursor:${q.ax?'ns':'ew'}-resize"/>`)});
  h+='<g id="cvl" pointer-events="none" aria-hidden="true"></g>';   // the board's pin names (pin-tags.js): over the wires, under the parts
- parts.forEach(t=>{const d=D[t.type],s=sel&&sel.k=='p'&&sel.id==t.id,bx=d.box;
-  const dv=DV[t.id],bad=dv&&dv.burnt;
-  const inner=`<rect x="${bx[0]}" y="${bx[1]}" width="${bx[2]}" height="${bx[3]}" fill="transparent"${s?' stroke="#3ddc97" stroke-dasharray="4 3" rx="4"':''}/>${partSvg(t,f)}`;ins.push(inner.split('<!--~-->'));
-  h+=`<g data-p="${t.id}" transform="translate(${t.x},${t.y}) rotate(${(t.rot||0)*90})" style="cursor:${locked()?'default':'move'}"${bad?' opacity=".6"':''}>\u0000</g>`;
-  const c=rotv([bx[0]+bx[2]/2,bx[1]+bx[3]/2],t.rot),ex=(t.rot%2?bx[3]:bx[2])/2,ey=(t.rot%2?bx[2]:bx[3])/2;
-  h+=`<text x="${t.x+c[0]}" y="${d.lblb?t.y+c[1]+ey+13:t.y+c[1]-ey-5}" class="plbl" fill="#8fa0b5" font-size="9" text-anchor="middle" font-family="monospace">${t.id}${t.type=='res'?' '+(t.attrs.value||220)+'Ω':''}</text>`;
-  if(bad)h+=dmgTag(t.x+c[0],t.y+c[1],dv.why)});   // a damaged part: red tag in its middle, the reason on hover
+ ord.filter(t=>!under(t)).forEach(t=>h+=partG(t));
  if(BDMG){const a=BRD.dmgAt||[120,16];h+=dmgTag(a[0],a[1],BDMG.msg,'✖ board damaged')}
  const all=BN.map(b=>[BID+':'+b.id,b.x,b.y,b.tip||b.l]);parts.forEach(t=>Object.keys(D[t.type].pins).forEach(k=>{const p=pinGeo(t.id+':'+k).p;all.push([t.id+':'+k,p[0],p[1],k])}));
  h+=hs;   // segment handles of the selected wire, above the parts
@@ -38,12 +41,12 @@ function draw(){ver++;const f=netf();let h='<g data-board>'+boardSvg()+'</g>',cn
  if(L&&L.el===cv&&L.h===h&&L.ins.length===ins.length&&cv.childNodes.length===L.n&&L.g.every(g=>g&&g.isConnected)){part1=true;
   for(let i=0;i<ins.length;i++){const a=ins[i],b=L.ins[i],g=L.g[i];if(a.length!==b.length||g.children.length!==a.length){g.innerHTML=a.map(c=>'<g>'+c+'</g>').join('');continue}
    for(let k=0;k<a.length;k++)if(a[k]!==b[k])g.children[k].innerHTML=a[k]}}   // a part's drawing in layers split by <!--~-->: only the layers that changed
- if(!part1){let k=0;cv.innerHTML=h.replace(/\u0000/g,()=>ins[k++].map(c=>'<g>'+c+'</g>').join(''));const gs=cv.querySelectorAll(':scope > g[data-p]');DRAWN={el:cv,h,ins,g:parts.map((t,i)=>gs[i]&&gs[i].getAttribute('data-p')===t.id?gs[i]:null),n:cv.childNodes.length}}
+ if(!part1){let k=0;cv.innerHTML=h.replace(/\u0000/g,()=>ins[k++].map(c=>'<g>'+c+'</g>').join(''));const gs=cv.querySelectorAll(':scope > g[data-p]');DRAWN={el:cv,h,ins,g:ord.map((t,i)=>gs[i]&&gs[i].getAttribute('data-p')===t.id?gs[i]:null),n:cv.childNodes.length}}
  else DRAWN.ins=ins;
  POSTDRAW.forEach(f=>f());bar();wHint();if(fileTab=='json'&&!skipJson)setCode(JSON.stringify(toDiagram(),null,2));skipJson=false;laSample();scSample()}
 const POSTDRAW=[];   // functions run right after the scene has been rebuilt (parts that paint a <canvas> do it here, synchronously, so nothing blinks)
 function rdraw(){if(!rq)rq=requestAnimationFrame(()=>{rq=0;draw()})}
-function applyCircuit(c){parts=c.parts.map(p=>({rot:0,val:2048,pos:0,kdown:[],down:false,attrs:{},...p,attrs:{...(p.attrs||{})}}));/* own copy of the attributes: edits must not leak back into the example */wires=c.wires.map(w=>{const n=w.slice(0,3);if(w.pts)n.pts=w.pts.map(p=>p.slice());return n});pendPts=[];pendN=[];sel=null;pend=null;devReset();draw()}
+function applyCircuit(c){parts=c.parts.map(p=>({rot:0,val:2048,pos:0,kdown:[],down:false,attrs:{},...p,attrs:{...(p.attrs||{})}}));/* own copy of the attributes: edits must not leak back into the example */wires=c.wires.filter(w=>[w[0],w[1]].every(e=>{const i=String(e).lastIndexOf(':'),t=parts.find(q=>q.id==String(e).slice(0,i));return !t||!D[t.type]||!!D[t.type].pins[String(e).slice(i+1)]}))/* a wire to a pin the part no longer has (the W25Q module's WP / HOLD, 30 Dec 2026) is dropped */.map(w=>{const n=w.slice(0,3);if(w.pts)n.pts=w.pts.map(p=>p.slice());else if(Array.isArray(w[3]))n.pts=w[3].map(p=>p.slice());/* an example's wire may carry its bend points as a 4th item, as saved projects do */return n});pendPts=[];pendN=[];sel=null;pend=null;devReset();draw()}
 function toDiagram(){return{version:1,author:'PinForge',editor:'wokwi',parts:[{type:BRD.diagType,id:BID,top:0,left:0,attrs:{}}].concat(parts.map(t=>({type:D[t.type].t,id:t.id,top:t.y,left:t.x,...(t.rot?{rotate:t.rot*90}:{}),attrs:{...(t.attrs||{})}}))),connections:wires.map((w,i)=>[w[0],w[1],w[2]||'green',w.pts&&w.pts.length?wToWokwi(wireRoute(w,i)):[]]),serialMonitor:{display:'terminal'}}}
 function applyDiagram(d){const T=Object.fromEntries(Object.entries(D).map(([k,v])=>[v.t,k]));const np=[];
  (d.parts||[]).forEach(q=>{const k=T[q.type];if(k&&partOk(k))np.push({id:q.id,type:k,x:snap(q.left||0),y:snap(q.top||0),rot:(((q.rotate||0)/90|0)%4+4)%4,attrs:q.attrs||{},val:2048,down:false})});

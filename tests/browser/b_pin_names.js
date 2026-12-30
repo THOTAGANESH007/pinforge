@@ -1,5 +1,5 @@
 // Pin names on the circuit (pin-tags.js) in real Chrome, on all three boards, light and dark, wide windows and a phone:
-// every board pin's name always shown as plain text (user, 24-25 Dec 2026), readable at 100 % zoom, never touching, the board's own tiny
+// every board pin's name always shown as plain text (user, 24-25 Dec 2026; the LPC1768 keeps its own print instead, 27 Dec 2026), readable at 100 % zoom, never touching, the board's own tiny
 // print hidden; the NUCLEO as the real board prints it (Arduino silkscreen; nothing beside the Morpho headers); the pin under the mouse grows a highlighted 12 px tag (a part's pin shows its name the same way); a big tag on the pin the pointer is held down on (gone when it moves or lets go); a tag beside every
 // pin of the selected part. Tags stay readable whatever the zoom and never catch the pointer. Not part of run-all.sh.
 // Run:  npm i --no-save playwright-core && node tests/browser/b_pin_names.js   (CHROME=/path/to/chrome if it is not /usr/bin/google-chrome)
@@ -9,7 +9,7 @@ let pass=0,fail=0;const ck=(n,c,d)=>{if(c){pass++;console.log('PASS',n)}else{fai
  async function open(W,H,theme,board,phone){const ctx=await b.newContext(phone?{viewport:{width:W,height:H},hasTouch:true,isMobile:true}:{viewport:{width:W,height:H}});const pg=await ctx.newPage();const errs=[];pg.on('pageerror',e=>errs.push(e.message));
   await pg.addInitScript(t=>{try{localStorage.setItem('pf-theme',t)}catch(e){}},theme);await pg.goto(URL);await pg.waitForTimeout(700);
   await pg.evaluate(bd=>{if(BRD.id!==bd)setBoard(bd);setView('circuit');parts=[];wires=[];cnt=0;
-   const L=bd=='bluepill'?[['hcsr04',300,40],['btn',600,40],['lcd',300,300]]:bd=='nucleo'?[['hcsr04',760,60],['btn',1000,60],['lcd',760,420]]:[['hcsr04',560,60],['btn',820,60],['lcd',560,480]];for(const [t,x,y] of L)addPart(t,[x,y]);sel=null;draw();czFit()},board);
+   const L=bd=='bluepill'?[['hcsr04',300,40],['btn',600,40],['lcd',300,300]]:bd=='nucleo'?[['hcsr04',760,160],['btn',1000,60],['lcd',760,300]]:[['hcsr04',560,60],['btn',820,60],['lcd',560,480]];for(const [t,x,y] of L)addPart(t,[x,y]);sel=null;draw();czFit()},board);
   await pg.waitForTimeout(200);return{ctx,pg,errs}}
  const pinAt=(pg,n)=>pg.evaluate(n=>{const r=document.querySelector(`#cvd rect.pin[data-n="${n}"]`).getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]},n);
  // what the tag layers show: big tags (texts), the selected part's tags (texts), lit tags (texts), the board's tags (count, smallest
@@ -28,9 +28,9 @@ let pass=0,fail=0;const ck=(n,c,d)=>{if(c){pass++;console.log('PASS',n)}else{fai
   for(let i=2;i<=8;i++)for(let j=2;j<=8;j++){const x=r.left+r.width*i/10,y=r.top+r.height*j/10,e=document.elementFromPoint(x,y);if(!e||(e.dataset&&Object.keys(e.dataset).length))continue;
    const d=Math.min(...pins.map(p=>Math.hypot(p.left+p.width/2-x,p.top+p.height/2-y)));if(d>bd){bd=d;best=[x,y]}}return best});
  for(const [W,H,theme,board,fs100] of [[1366,768,'light','bluepill',8],[1536,864,'dark','lpc1768',10],[1536,864,'light','nucleo',7.4]]){console.log(`--- ${W}x${H} ${theme} ${board}`);
-  const {ctx,pg,errs}=await open(W,H,theme,board);const shownNow=()=>pg.evaluate(()=>ptShown(ptBoardLayout(ptScale())).length);let nb=await shownNow();
+  const {ctx,pg,errs}=await open(W,H,theme,board);const shownNow=()=>pg.evaluate(()=>ptShown(ptBoardLayout(ptScale())).length);let nb=board=='lpc1768'?0:await shownNow();   // the LPC1768 shows its own print: no names drawn beside its pins
   let t=await tags(pg);
-  ck(`nothing selected or pointed at: ${nb} board pin names shown (${board=='nucleo'?'the Arduino headers\' print; none beside the Morpho headers':'all'}), none touching, at least ${fs100} px at 100 %, the board's own print hidden; no other tags; the layers never catch the pointer`,t.nb==nb&&nb==(await pg.evaluate(()=>BN.length))-(board=='nucleo'?76:0)&&t.overB==0&&t.fsB>=fs100-.05&&t.art==0&&t.hi.length==0&&t.all.length==0&&t.on.length==0&&t.pe=='none'&&t.peB=='none'&&t.title==0,{nb:t.nb,over:t.overB,fs:t.fsB,art:t.art,hi:t.hi,all:t.all,on:t.on});
+  ck(`nothing selected or pointed at: ${nb} board pin names shown (${board=='nucleo'?'the Arduino headers\' print; none beside the Morpho headers':'all'}), none touching, at least ${fs100} px at 100 %, the board's own print hidden; no other tags; the layers never catch the pointer`,(board=='lpc1768'?t.nb==0&&nb==0&&t.art>0:t.nb==nb&&nb==(await pg.evaluate(()=>BN.length))-(board=='nucleo'?76:0)&&t.overB==0&&t.fsB>=fs100-.05&&t.art==0)&&t.hi.length==0&&t.all.length==0&&t.on.length==0&&t.pe=='none'&&t.peB=='none'&&t.title==0,{nb:t.nb,over:t.overB,fs:t.fsB,art:t.art,hi:t.hi,all:t.all,on:t.on});
   // the mouse over a pin: its name lights up (a part's pin shows its name), a ring marks the pin; pressing shows the big tag; moving or letting go hides it
   let [x,y]=await pinAt(pg,'hcsr041:TRIG');await pg.mouse.move(x,y);await pg.waitForTimeout(80);t=await tags(pg);
   ck('the mouse resting on HC-SR04 TRIG: its name "TRIG", lit, and a ring round the pin',t.on.join()=='TRIG'&&t.ring==1&&t.hi.length==0,t);
@@ -45,7 +45,7 @@ let pass=0,fail=0;const ck=(n,c,d)=>{if(c){pass++;console.log('PASS',n)}else{fai
   // a board pin: the mouse over it lights its name; held, its name and what it can do
   const bp=board=='bluepill'?['PA9','PA9',/^PA9 \| GPIO, USART1_TX/]:board=='nucleo'?['PA5.2','SCK/D13 · PA5',/^PA5 \| D13 · GPIO.*SPI1_SCK/]:['P0.0','P0.0',/^P0\.0 \| GPIO \/ RD1/];[x,y]=await pinAt(pg,board+':'+bp[0]);
   await pg.mouse.move(x,y);await pg.waitForTimeout(80);t=await tags(pg);
-  ck(`the mouse over the board's ${bp[1]}: that one name grows into a highlighted tag, with a ring round the pin`,t.on.length==1&&t.on[0]==bp[1]&&t.ring==1&&t.nb==nb-1,t);
+  ck(`the mouse over the board's ${bp[1]}: that one name grows into a highlighted tag, with a ring round the pin`,t.on.length==1&&t.on[0]==bp[1]&&t.ring==1&&t.nb==Math.max(0,nb-1),t);
   await pg.mouse.down();await pg.waitForTimeout(60);t=await tags(pg);
   ck(`held on the board's ${bp[1]}: its name and its jobs`,t.hi.length==1&&bp[2].test(t.hi[0]),t);
   await pg.mouse.up();await pg.waitForTimeout(60);t=await tags(pg);ck('let go: the big tag goes',t.hi.length==0,t);await pg.evaluate(()=>{if(pend)wCancel()});
@@ -61,7 +61,7 @@ let pass=0,fail=0;const ck=(n,c,d)=>{if(c){pass++;console.log('PASS',n)}else{fai
   await pg.evaluate(()=>{sel={k:'p',id:'hcsr041'};draw()});const under=await pg.evaluate(()=>{const g=document.querySelector('#cvt > g:not(.pt-hi) rect').getBoundingClientRect();const e=document.elementFromPoint(g.left+g.width/2,g.top+g.height/2);return e&&e.closest('#cvt')?'tag':'below'});
   ck('a tag lets the pointer through to what is under it',under=='below',under);
   await pg.mouse.click(3,130);await pg.waitForTimeout(60);t=await tags(pg);ck('a click on an empty spot: the part is deselected and its tags go; the board names stay',t.all.length==0&&t.nb==nb,t);
-  await pg.evaluate(()=>czZoom(2));await pg.waitForTimeout(60);t=await tags(pg);ck('zoomed in 2x: the board names are 10 px, none touching',Math.abs(t.fsB-10)<.6&&t.overB==0&&t.nb==await shownNow(),{fs:t.fsB,over:t.overB});
+  await pg.evaluate(()=>czZoom(2));await pg.waitForTimeout(60);t=await tags(pg);if(board!='lpc1768')ck('zoomed in 2x: the board names are 10 px, none touching',Math.abs(t.fsB-10)<.6&&t.overB==0&&t.nb==await shownNow(),{fs:t.fsB,over:t.overB});
   if(board=='nucleo'){await pg.evaluate(()=>czZoom(2));await pg.waitForTimeout(60);t=await tags(pg);ck('zoomed in 4x: still nothing beside the Morpho headers (as on the real board), the Arduino names 10 px',t.nb==32&&Math.abs(t.fsB-10)<.6&&t.overB==0,{n:t.nb,fs:t.fsB,over:t.overB});await pg.evaluate(()=>czZoom(0.5))}
   await pg.evaluate(()=>czZoom(0.2));await pg.waitForTimeout(60);t=await tags(pg);ck('zoomed far out (50 %): the names are left out once they would be under 6 px',t.fsB==0||t.fsB>=6,{fs:t.fsB,n:t.nb});
   await pg.evaluate(()=>{czFit()});await pg.waitForTimeout(60);
