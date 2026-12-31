@@ -54,7 +54,7 @@ function ledNets(){if(LEDNV===ver&&LEDN)return LEDN;const g=netf(true),N={},net=
    else{const s=S[l];if(s&&s.m=='OUTPUT'&&!s.od){const v=(PWMON[l]&&s.pl!=null)?s.pl:s.pw!=null?(s.pw>0?1:0):s.o;if(v)net(r).src.push([3.3,RGPIO]);else net(r).snk.push(RGPIO)}}
    continue}
   const i=m.lastIndexOf(':'),t=part(m.slice(0,i)),pin=m.slice(i+1);if(!t)continue;
-  if(t.type=='res'){net(r).res.push([t.id+':'+(pin=='1'?'2':'1'),Math.max(1,+(t.attrs||{}).value||220)]);continue}
+  if(RESP[t.type]){net(r).res.push([t.id+':'+(pin=='1'?'2':'1'),resOhm(t)]);continue}
   if(t.type=='pot'&&pin=='SIG'){const v=potV(t),x=(t.val??2048)/4095;if(v!=null)net(r).soft.push({v,r:10000*x*(1-x)+1,who:t.id+' (potentiometer)',pot:1});continue}
   const d=I2CD[t.type];if(!d)continue;
   if(d.vout){const x=d.vout(t,pin);if(x!=null){if(x>0.5)net(r).src.push([x,0.5]);else net(r).snk.push(0.5)}continue}
@@ -70,12 +70,12 @@ function ledNets(){if(LEDNV===ver&&LEDN)return LEDN;const g=netf(true),N={},net=
 let RISK=null;
 function riskScan(){if(RISK)return RISK;const P={},f=x=>{P[x]=P[x]||x;while(P[x]!==x){P[x]=P[P[x]]||P[x];x=P[x]}return x},u=(a,b)=>{P[f(a)]=f(b)};
  wires.forEach(w=>u(w[0],w[1]));BN.forEach(b=>{if(['GND','3V3','5V'].includes(b.l))u(BID+':'+b.id,BID+':'+b.l)});
- const close={btn:['1.l','1.r','2.l','2.r'],sw:['1','2','3'],kp:['R1','R2','R3','R4','C1','C2','C3','C4'],relay:['COM','NO','NC']};
+ const close={btn:['1.l','1.r','2.l','2.r'],sw:['1','2','3'],kp:['R1','R2','R3','R4','C1','C2','C3','C4'],kp3:['R1','R2','R3','R4','C1','C2','C3'],joy:['SW','GND'],relay:['COM','NO','NC']};
  parts.forEach(t=>{const c=close[t.type];if(c)c.forEach(k=>u(t.id+':'+c[0],t.id+':'+k))});
  const S0={},R0={},add=(m,o)=>(S0[f(m)]||(S0[f(m)]=[])).push(o);
  BN.forEach(b=>{if(b.l=='5V')add(BID+':'+b.id,{v:5,r:0,brd5:1})});
  for(const t of parts){const d=I2CD[t.type],ps=Object.keys(D[t.type].pins);
-  if(t.type=='res'){const v=Math.max(1,+(t.attrs||{}).value||220);(R0[f(t.id+':1')]||(R0[f(t.id+':1')]=[])).push([t.id+':2',v]);(R0[f(t.id+':2')]||(R0[f(t.id+':2')]=[])).push([t.id+':1',v]);continue}
+  if(RESP[t.type]){const v=t.type=='fsr'?FSR_RMIN:resOhm(t);(R0[f(t.id+':1')]||(R0[f(t.id+':1')]=[])).push([t.id+':2',v]);(R0[f(t.id+':2')]||(R0[f(t.id+':2')]=[])).push([t.id+':1',v]);continue}
   const vcc=D[t.type].pins.VCC?railV(netf(),t.id+':VCC'):0;   // a pot or a module output goes as high as the part's supply
   if(t.type=='pot'){if(vcc>3.6)add(t.id+':SIG',{v:vcc,r:0,soft:1});continue}
   if(!d)continue;

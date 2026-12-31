@@ -56,7 +56,13 @@ ${extras}
 </header>
 ${HEADER_FIT_JS}`;
 }
+// the address the site is reached at, for search engines and link previews (set PF_SITE_URL when the domain is bought)
+const SITE_URL = (process.env.PF_SITE_URL || 'https://pinforge-ywtt.onrender.com').replace(/\/+$/, '');
+const SITE_DESC = 'Learn embedded systems in your browser: a simulator that runs real ARM firmware on the LPC1768, STM32 Blue Pill and NUCLEO-F411RE, with courses, practice problems and community projects.';
+const NOINDEX = /^(admin|videos|signin)\//;   // pages search engines need not list
 function page(out, { title, css, bg, body, data, desc }) {
+  desc = desc || SITE_DESC;
+  const url = SITE_URL + '/' + out.replace(/index\.html$/, '');
   const pageCss = fluid(css.map(c => read('css/' + c + '.css')).join('\n')) + (bg ? `\nhtml,body{background:${bg}}` : '');
   body = body.replace(/style="([^"]*)"/g, (m, st) => 'style="' + fluid(st) + '"');
   // a table wider than the screen scrolls sideways in its own box (its words stay whole)
@@ -67,7 +73,15 @@ function page(out, { title, css, bg, body, data, desc }) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
-${desc ? `<meta name="description" content="${esc(desc)}">\n` : ''}${THEME_JS}
+<meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${esc(url)}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PinForge">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="${esc(url)}">
+<meta name="twitter:card" content="summary">
+${NOINDEX.test(out) ? '<meta name="robots" content="noindex">\n' : ''}${THEME_JS}
 ${FONTS}
 <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/site.css">
@@ -493,7 +507,7 @@ function staticPage(name, out) {
   const src = read('pages/' + name + '.html').replace('{{homeCourses}}', () => homeCourseCards()).replace('{{examples}}', () => exampleCards()).replace('{{partnames}}', () => `<script type="application/json" id="pf-partnames">${JSON.stringify(partNames()).replace(/</g, '\\u003c')}</script>`).replace(/\{\{header:(\w*):(\w+)\}\}/, (m, a, v) => siteHeader(a, v)).replace('{{footer}}', () => FOOTER);
   const meta = k => (src.match(new RegExp(`<!-- ${k}: (.*?) -->`)) || [])[1];
   const body = src.replace(/<!--.*?-->\n/g, '');
-  page(out, { title: meta('title'), css: meta('css').split(',').map(x => x.trim()), bg: meta('bg'), body, data: null });
+  page(out, { title: meta('title'), css: meta('css').split(',').map(x => x.trim()), bg: meta('bg'), body, data: null, desc: meta('desc') });
 }
 // the simulator's own example list (src/ui/examples-data.js): id, title, board, circuit
 function examplesIndex() {
@@ -621,6 +635,13 @@ function build() {
   // lab solutions: the simulator shows one after every check of that lab passes
   const SOL = path.join(ROOT, 'src', 'problems'), so = path.join(PUB, 'solutions'); fs.mkdirSync(so, { recursive: true });
   for (const f of fs.readdirSync(SOL)) if (f.endsWith('.c')) { fs.copyFileSync(path.join(SOL, f), path.join(so, f)); written.push('solutions/' + f); }
+  // for search engines: every page worth listing, and what to leave alone
+  const pages = written.filter(f => f.endsWith('index.html') && !NOINDEX.test(f)).map(f => SITE_URL + '/' + f.replace(/index\.html$/, ''));
+  pages.push(SITE_URL + '/simulator/');
+  fs.writeFileSync(path.join(PUB, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    [...new Set(pages)].sort().map(u => `<url><loc>${esc(u)}</loc></url>`).join('\n') + '\n</urlset>\n');
+  fs.writeFileSync(path.join(PUB, 'robots.txt'), `User-agent: *\nDisallow: /admin/\nDisallow: /api/\nDisallow: /solutions/\nDisallow: /lessons/\n\nSitemap: ${SITE_URL}/sitemap.xml\n`);
+  written.push('sitemap.xml', 'robots.txt');
   return written;
 }
 if (require.main === module) { setData({}); const w = build(); console.log('site: ' + w.length + ' files written to ' + path.relative(ROOT, PUB) + '/'); }

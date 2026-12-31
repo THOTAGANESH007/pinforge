@@ -4,7 +4,7 @@ const UI=(()=>{try{const v=JSON.parse(localStorage.getItem('pf.ui')||'{}');retur
 function uiSave(){try{localStorage.setItem('pf.ui',JSON.stringify(UI))}catch(e){}}
 const uiClamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 // canvases (logic analyzer, scope) are drawn for their size: redraw them once the dragging pauses
-function relayout(){clearTimeout(relayout.t);relayout.t=setTimeout(()=>{try{laDraw()}catch(e){}try{if(dockT=='scope')scDraw(true)}catch(e){}},40)}
+function relayout(){clearTimeout(relayout.t);relayout.t=setTimeout(()=>{try{laDraw()}catch(e){}try{if(dkOn('scope'))scDraw(true)}catch(e){}},40)}
 // a drag handle: down(e) returns the start state, move(e, state) applies, the end saves
 function uiGrip(g,down,move,reset,key){let st=null;
  g.addEventListener('pointerdown',e=>{if(e.button>0)return;st=down(e);g.classList.add('on');try{g.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()});

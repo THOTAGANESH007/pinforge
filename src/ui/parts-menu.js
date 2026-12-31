@@ -2,10 +2,9 @@
 // Wide windows: a dialog with the categories on the left, a card with a picture for every part in the middle and the chosen part on the right
 // (Add to circuit, double-click a card, Enter, or drag a card onto the circuit). Narrow windows (phones, under 900 px): a bottom sheet with three
 // screens: types -> a list -> one part, a round + on every row. The dialog stays open after an add, so several parts go in one visit.
-// Ready parts are the ones in CAT (src/parts/*); the rest of the catalogue (parts-catalog.js) shows as "coming soon". The pictures are the
+// Ready parts are the ones in CAT (src/parts/*); the planned lines of the catalogue (parts-catalog.js, no type yet) are not shown (1 Jan 2027). The pictures are the
 // simulator's own drawings (partSvg), made once per page, so a card always looks like the part on the circuit.
-const AP={on:false,wide:true,cat:null,q:'',iface:'any',sel:'',added:'',scr:'home',from:'home',sub:'all',soon:true,drag:null,toastT:0};
-try{AP.soon=localStorage.getItem('pf-parts-soon')!=='0'}catch(e){}
+const AP={on:false,wide:true,cat:null,q:'',iface:'any',sel:'',added:'',scr:'home',from:'home',sub:'all',drag:null,toastT:0};
 const AP_W=900,AP_START=['led','btn','oled','hcsr04','servo'],apPic={};let apAll=null;
 const apRoot=document.createElement('div');apRoot.id='addp';apRoot.hidden=true;document.body.appendChild(apRoot);
 const apE=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
@@ -15,7 +14,7 @@ const AP_I={find:'M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0 M21 21l-5-5',x:'M6 6l12 12
 // ---- the catalogue: PK_ROWS + every CAT part without a row
 function apParts(){if(apAll)return apAll;const used=new Set(),cm={};PK_CATS.forEach(c=>cm[c.id]=c);
  apAll=PK_ROWS.trim().split('\n').map((l,i)=>{const f=l.split('|'),ty=f[2]&&D[f[2]]?f[2]:'';if(ty)used.add(ty);
-  return{key:ty||'soon'+i,cat:f[0],sub:f[1]||'',ty,name:f[3],what:f[4],ifaces:f[5]?f[5].split('+'):[],volts:f[6]||'',conn:f[7]||'',c:cm[f[0]]}});
+  return{key:ty||'soon'+i,cat:f[0],sub:f[1]||'',ty,name:f[3],what:f[4],ifaces:f[5]?f[5].split('+'):[],volts:f[6]||'',conn:f[7]||'',c:cm[f[0]]}}).filter(p=>p.ty);
  CAT.forEach(c=>{if(used.has(c[0])||!D[c[0]])return;const k=PK_GROUP[c[2]]||'chips',d=D[c[0]];
   apAll.push({key:c[0],cat:k,sub:k=='sensors'?'Other sensors':'',ty:c[0],name:c[1],what:c[2],ifaces:d.i2c?['I²C']:d.spi?['SPI']:['GPIO'],volts:'',conn:'',c:cm[k]})});
  apAll.forEach(p=>{p.ready=!!p.ty;p.long=p.ty?(CAT.find(c=>c[0]==p.ty)||[])[1]||'':''});return apAll}
@@ -67,7 +66,7 @@ function apToast(m){const t=$('apToast');if(!t)return;t.innerHTML=`${apIco(AP_I.
 function apBuild(){apRoot.className=AP.wide?'ap-w':'ap-n';apRoot.innerHTML=AP.wide?apShellW():apShellN();const q=$('apQ');if(q)q.value=AP.q;apDraw()}
 function apDraw(){if(!AP.on)return;apKeep(()=>AP.wide?apDrawW():apDrawN())}
 // redrawing replaces the buttons: the focus goes back to the same button (same data-…), else to the dialog itself, so the keys keep working
-function apKeep(fn){const a=document.activeElement;let s=null;if(a&&a!==document.body&&apRoot.contains(a)&&a.id!='apQ'){const k=['cat','chip','key','tile','sub','open','add','soon','back','close'].find(k=>k in a.dataset);if(k)s=`[data-${k}="${CSS.escape(a.dataset[k])}"]`}
+function apKeep(fn){const a=document.activeElement;let s=null;if(a&&a!==document.body&&apRoot.contains(a)&&a.id!='apQ'){const k=['cat','chip','key','tile','sub','open','add','back','close'].find(k=>k in a.dataset);if(k)s=`[data-${k}="${CSS.escape(a.dataset[k])}"]`}
  fn();if(!AP.on)return;const now=document.activeElement;if(now&&now!==document.body&&apRoot.contains(now))return;const el=s&&apRoot.querySelector(s);
  if(el)el.focus({preventScroll:true});else{const d=apRoot.querySelector('.ap-dlg,.ap-sheet');if(d)d.focus({preventScroll:true})}}
 function menu(){if(AP.on)apDraw()}   // the board changed (board-switch.js): what can be added may change
@@ -78,23 +77,23 @@ function apShellW(){return`<section class="ap-dlg" role="dialog" aria-modal="tru
 <div class="ap-bd"><nav class="ap-rail" id="apRail" aria-label="Part categories"></nav><div class="ap-main"><div class="ap-chips" id="apChips"></div><div class="ap-list" id="apList"></div></div><aside class="ap-side" id="apSide" aria-label="Selected part"></aside></div>
 <div class="ap-ft"><span class="ap-ok" id="apOk" role="status"></span><span class="ap-keys"><kbd>Esc</kbd> close · <kbd>↑</kbd> <kbd>↓</kbd> move · <kbd>Enter</kbd> add the part</span></div></section>`}
 function apListW(){const all=apParts(),q=AP.q.trim();let list=q?all.filter(p=>apMatch(p,q)):AP.cat=='recent'?apRecentParts():all.filter(p=>AP.cat=='all'||p.cat==AP.cat);
- if(AP.iface!='any')list=list.filter(p=>p.ifaces.includes(AP.iface));if(!AP.soon)list=list.filter(p=>p.ready);let g;
+ if(AP.iface!='any')list=list.filter(p=>p.ifaces.includes(AP.iface));let g;
  if(q||AP.cat=='all')g=PK_CATS.map(c=>({t:c.label,items:list.filter(p=>p.cat==c.id)}));
  else if(AP.cat=='recent')g=[{t:apRecent().length?'Your last parts':'Good first parts',items:list}];
  else if(AP.cat=='sensors'){const s=[];list.forEach(p=>{if(!s.includes(p.sub))s.push(p.sub)});g=s.map(x=>({t:x||'Other sensors',items:list.filter(p=>p.sub==x)}))}
- else g=[{t:'Ready to use',items:list.filter(p=>p.ready)},{t:'Coming soon',items:list.filter(p=>!p.ready)}];
+ else g=[{t:'Ready to use',items:list}];
  return{list,groups:g.filter(x=>x.items.length)}}
 const apN=n=>n+(n==1?' part':' parts');
 function apDrawW(){const all=apParts(),q=AP.q.trim(),{list,groups}=apListW();
  if(list.length&&!list.some(p=>p.key==AP.sel))AP.sel=(list.find(p=>p.ready&&partOk(p.ty))||list[0]).key;
- $('apCount').textContent=`${all.length} parts · ${all.filter(p=>p.ready).length} ready to use`;
+ $('apCount').textContent=apN(all.length);
  const row=(id,label,n,icon,pc)=>`<button class="ap-rl" data-cat="${id}" aria-current="${!q&&AP.cat==id}"><span class="ap-ic" data-pc="${pc}">${apIco(icon)}</span><span class="ap-rlt">${label}</span><span class="ap-n">${n}</span></button>`;
  $('apRail').innerHTML=row('recent','Recently used',apRecentParts().length,AP_I.recent,'all')+row('all','All parts',all.length,AP_I.all,'all')+'<div class="ap-sep"></div><div class="ap-lab">Categories</div>'
   +PK_CATS.map(c=>row(c.id,c.label,all.filter(p=>p.cat==c.id).length,c.icon,c.id)).join('');
  $('apChips').innerHTML='<span class="ap-cb">Connects by</span>'+[['any','Any'],['GPIO','GPIO'],['Analog','Analog'],['PWM','PWM'],['I²C','I²C'],['SPI','SPI'],['UART','UART'],['1-Wire','1-Wire']]
   .map(c=>`<button class="ap-chip" data-chip="${c[0]}" aria-pressed="${AP.iface==c[0]}">${c[1]}</button>`).join('');
  const head=q?'Results for “'+apE(q)+'”':AP.cat=='recent'?'Recently used':AP.cat=='all'?'All parts':PK_CATS.find(c=>c.id==AP.cat).label;
- let h=`<div class="ap-h2row"><h2 id="apHead">${head}</h2><span class="ap-hc">${apN(list.length)}</span><button class="ap-sw" data-soon aria-pressed="${AP.soon}"><i><b></b></i>Show coming soon</button></div>`;
+ let h=`<div class="ap-h2row"><h2 id="apHead">${head}</h2><span class="ap-hc">${apN(list.length)}</span></div>`;
  if(!groups.length)h+=`<div class="ap-empty"><b>No parts match</b><span>Try another word, or clear the filters.</span><button data-reset>Clear search and filters</button></div>`;
  groups.forEach(g=>{h+=`<div class="ap-grp"><div class="ap-gh"><h3>${apE(g.t)}</h3><span>${apN(g.items.length)}</span></div><div class="ap-grid">`+g.items.map(apCard).join('')+'</div></div>'});
  $('apList').innerHTML=h;apSideW()}
@@ -125,10 +124,10 @@ function apListN(){const all=apParts(),q=AP.q.trim();let list=AP.scr=='home'?all
 function apDrawN(){const all=apParts(),scr=AP.scr,q=AP.q.trim(),cat=PK_CATS.find(c=>c.id==AP.cat),cl=AP.cat=='all'||!cat?'All parts':cat.label,p=apBy(AP.sel)||all[0];
  const inCat=all.filter(x=>AP.cat=='all'||x.cat==AP.cat);
  $('apHd').className='ap-shd'+(scr=='home'?'':' ap-shd2');
- $('apHd').innerHTML=scr=='home'?`<div class="ap-tt"><h1 id="apT">Add a part</h1><div class="ap-sub">${all.length} parts · ${all.filter(x=>x.ready).length} ready to use</div></div><button class="ap-rx" data-close aria-label="Close">${apIco(AP_I.x,18)}</button>`
-  :`<button class="ap-bk" data-back aria-label="Back">${apIco(AP_I.back,22,2.2)}</button><div class="ap-tt"><h1 id="apT">${apE(scr=='detail'?p.c.label:cl)}</h1><div class="ap-sub">${scr=='detail'?apE(p.sub||(p.ready?'Ready to use':'Coming soon')):inCat.length+' parts · '+inCat.filter(x=>x.ready).length+' ready'}</div></div><button class="ap-rx" data-close aria-label="Close">${apIco(AP_I.x,18)}</button>`;
+ $('apHd').innerHTML=scr=='home'?`<div class="ap-tt"><h1 id="apT">Add a part</h1><div class="ap-sub">${apN(all.length)}</div></div><button class="ap-rx" data-close aria-label="Close">${apIco(AP_I.x,18)}</button>`
+  :`<button class="ap-bk" data-back aria-label="Back">${apIco(AP_I.back,22,2.2)}</button><div class="ap-tt"><h1 id="apT">${apE(scr=='detail'?p.c.label:cl)}</h1><div class="ap-sub">${scr=='detail'?apE(p.sub||'Ready to use'):apN(inCat.length)}</div></div><button class="ap-rx" data-close aria-label="Close">${apIco(AP_I.x,18)}</button>`;
  $('apS').hidden=scr=='detail';$('apQ').placeholder=scr=='list'?'Search '+cl.toLowerCase():'Search: temperature, I²C, motor…';
- const cd=[['all','All'],['ready','Ready now']];if(scr=='list'&&AP.cat=='sensors')all.forEach(x=>{if(x.cat=='sensors'&&x.sub&&!cd.some(c=>c[0]==x.sub))cd.push([x.sub,x.sub])});
+ const cd=[['all','All']];if(scr=='list'&&AP.cat=='sensors')all.forEach(x=>{if(x.cat=='sensors'&&x.sub&&!cd.some(c=>c[0]==x.sub))cd.push([x.sub,x.sub])});
  $('apChips').hidden=scr!='list';$('apChips').innerHTML=scr=='list'?cd.map(c=>`<button class="ap-chip" data-sub="${apE(c[0])}" aria-pressed="${AP.sub==c[0]}">${apE(c[1])}</button>`).join(''):'';
  let h='';
  if(scr=='home'&&!q){h=`<div class="ap-home"><h2>${apRecent().length?'Recently used':'Good first parts'}</h2><div class="ap-rec">`+apRecentParts().map(x=>`<button class="ap-rc" data-open="${x.key}"><span>${apImg(x)}</span>${apE(x.name.replace(/\s*\(.*\)$/,''))}</button>`).join('')
@@ -157,13 +156,12 @@ addEventListener('pointerup',e=>{const d=AP.drag;if(!d||e.pointerId!==d.id)retur
 addEventListener('pointercancel',e=>{if(AP.drag&&e.pointerId===AP.drag.id)apDragStop()});
 // ---- events
 apRoot.addEventListener('click',e=>{if(e.target===apRoot){apClose();return}
- const b=e.target.closest('[data-close],[data-cat],[data-chip],[data-soon],[data-reset],[data-key],[data-add],[data-open],[data-tile],[data-sub],[data-back]');if(!b||b.disabled)return;const ds=b.dataset;
+ const b=e.target.closest('[data-close],[data-cat],[data-chip],[data-reset],[data-key],[data-add],[data-open],[data-tile],[data-sub],[data-back]');if(!b||b.disabled)return;const ds=b.dataset;
  if('close' in ds)apClose();
  else if('add' in ds)apAdd(ds.add);
  else if('cat' in ds){AP.cat=ds.cat;AP.q='';$('apQ').value='';AP.added='';apDraw();$('apList').scrollTop=0}
  else if('chip' in ds){AP.iface=ds.chip;apDraw()}
- else if('soon' in ds){AP.soon=!AP.soon;try{localStorage.setItem('pf-parts-soon',AP.soon?'1':'0')}catch(_){}apDraw()}
- else if('reset' in ds){AP.q='';$('apQ').value='';AP.iface='any';AP.soon=true;try{localStorage.setItem('pf-parts-soon','1')}catch(_){}apDraw()}
+ else if('reset' in ds){AP.q='';$('apQ').value='';AP.iface='any';apDraw()}
  else if('key' in ds)apPick(ds.key);
  else if('open' in ds){AP.from=AP.scr;AP.sel=ds.open;AP.scr='detail';apDraw()}
  else if('tile' in ds){AP.cat=ds.tile;AP.scr='list';AP.sub='all';AP.q='';$('apQ').value='';apDraw()}

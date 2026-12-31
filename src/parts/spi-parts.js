@@ -147,7 +147,7 @@ mxReg('max7219m4','MAX7219 4 x 8x8 matrix (FC-16)','mat',4,'MAX7219 4 x 8x8 matr
 // the value is not changed). AGND and DGND (pin GND) must both be grounded and VREF connected; a chip powered with CS low only starts after CS has been high once.
 // Analog inputs come from any analog part (pot, LDR, NTC ...) or a digital level (0 V / the rail). Not modelled: the droop itself, source impedance, input leakage, the 200 ksps limit, INL / DNL.
 const mcFresh=()=>({n:0,st:-1,cfg:0,code:0});
-function mcV(p,n){const f=netf(),nd=p.id+':CH'+n,o=sense(f,nd);if(o.an!=null)return o.an/4095*3.3;if(o.hi){const r=railV(f,nd);return r>0?r:3.3}return 0}
+function mcV(p,n){const f=netf(),nd=p.id+':CH'+n,o=sense(f,nd);if(o.wv!=null)return Math.max(0,o.wv);if(o.an!=null)return o.an/4095*3.3;if(o.hi){const r=railV(f,nd);return r>0?r:3.3}return 0}
 function mcCode(p,st,cfg){const f=netf(),vr=railV(f,p.id+':VREF');
  if(!netHasGnd(f,p.id+':AGND')){swarn(st,'agnd',p.id+' (MCP3008): AGND is not connected to ground, the conversion has no reference and reads 0. Connect AGND and GND (DGND)');return 0}
  if(!vr){swarn(st,'vref',p.id+' (MCP3008): VREF is not connected to a supply (3.3 V or 5 V), the conversion reads 0 (code = 1024 x Vin / VREF)');return 0}
@@ -313,7 +313,8 @@ regSpi('sdcard',{name:'SD card (SPI mode)',vmin:2.7,vmax:3.6,attrs:{type:'SDHC 4
 // Not modelled: reading back (RDDID, RAMRD), the colour look-up table (RGBSET), partial / idle mode, scrolling, tearing line, gamma, the write cycle beyond the clock limit (15 MHz ST7735 = 66 ns, 10 MHz ILI9341 = 100 ns).
 const TFTM={tft7735:{name:'ST7735 1.8" TFT 128x160',w:128,h:160,hz:15e6,sc:1,cat:'ST7735 1.8" TFT 128x160 (SPI)',colmod0:0x06,tRst:0.12,tSlp:0.12,f12:true},tft9341:{name:'ILI9341 2.8" TFT 240x320',w:240,h:320,hz:10e6,sc:.6,cat:'ILI9341 2.8" TFT 240x320 (SPI)',colmod0:0x66,tRst:0.005,tSlp:0.005,f12:false,ili:true}};
 const TFTP={0x2A:4,0x2B:4,0x36:1,0x3A:1};
-const TFTK=new Set([0x00,0x01,0x04,0x10,0x11,0x12,0x13,0x20,0x21,0x26,0x28,0x29,0x2A,0x2B,0x2C,0x30,0x34,0x35,0x36,0x37,0x38,0x39,0x3A,0x3C,0x51,0x53,0x55,0xB1,0xB2,0xB3,0xB4,0xB5,0xB6,0xB7,0xC0,0xC1,0xC2,0xC3,0xC4,0xC5,0xC7,0xCB,0xCF,0xE0,0xE1,0xE8,0xEA,0xED,0xF2,0xF6,0xF7,0xFC,0xFD]);
+const TFTK=new Set([0x00,0x01,0x04,0x10,0x11,0x12,0x13,0x20,0x21,0x26,0x28,0x29,0x2A,0x2B,0x2C,0x30,0x34,0x35,0x36,0x37,0x38,0x39,0x3A,0x3C,0x51,0x53,0x55,0xB1,0xB2,0xB3,0xB4,0xB5,0xB6,0xB7,0xC0,0xC1,0xC2,0xC3,0xC4,0xC5,0xC7,0xCB,0xCF,0xE0,0xE1,0xE8,0xEA,0xED,0xF2,0xF6,0xF7,0xFC,0xFD,
+ 0xB0,0xBA,0xBB,0xC6,0xCA,0xD0,0xD2,0xE4,0xE7,0xE9,0xEC]);   // the last line: ST7789 set-up commands (RAM control, VCOM, frame rate, power control, gate control; parameters skipped)
 // hw = power-on or RST pin (MADCTL and COLMOD back to their defaults); SWRESET keeps both (data sheet default tables: "S/W Reset: No Change")
 function tftReset(st,m,hw){if(hw){st.mad=0;st.colmod=m.colmod0}const mv=st.mad&0x20;st.xs=0;st.xe=(mv?m.h:m.w)-1;st.ys=0;st.ye=(mv?m.w:m.h)-1;st.inv=false;st.on=false;st.sleep=true;st.cmd=-1;st.pb=[];st.cx=0;st.cy=0}
 function tftPut(st,m,c){const mv=st.mad&0x20,dw=mv?m.h:m.w,dh=mv?m.w:m.h;
@@ -326,10 +327,10 @@ function tftByte(p,st,m,b,dc,now){
   if(!TFTK.has(b)){swarn(st,'cmd'+b,p.id+' ('+m.name+'): command 0x'+b.toString(16).toUpperCase().padStart(2,'0')+' is not modelled and is ignored (its parameters are skipped)');return}
   const busy=(t,why)=>{st.busyFrom=now;st.busyUntil=now+t;st.busyWhy=why};
   switch(b){
-   case 0x01:tftReset(st,m,false);st.tRst=now;busy(m.tRst,'SWRESET');break;
-   case 0x10:if(m.ili&&st.tSlp!=null&&now-st.tSlp<0.12){swarn(st,'slpin',p.id+' ('+m.name+'): SLPIN only '+tftMs(now-st.tSlp)+' ms after SLPOUT; the ILI9341 needs 120 ms between them, the command is ignored');return}
+   case 0x01:st.rstAw=!st.sleep;tftReset(st,m,false);st.tRst=now;busy(m.tRst,'SWRESET');break;
+   case 0x10:if((m.ili||m.slp120)&&st.tSlp!=null&&now-st.tSlp<0.12){swarn(st,'slpin',p.id+' ('+m.name+'): SLPIN only '+tftMs(now-st.tSlp)+' ms after SLPOUT; the data sheet needs 120 ms between them, the command is ignored');return}
     if(!st.sleep){st.sleep=true;busy(m.tSlp,'SLPIN')}break;
-   case 0x11:{const r=Math.max(st.tRst!=null?st.tRst:-1,st.tHw!=null?st.tHw:-1);if(r>=0&&now-r<0.12){swarn(st,'slp120',p.id+' ('+m.name+'): SLPOUT only '+tftMs(now-r)+' ms after a reset; the data sheet does not allow SLPOUT within 120 ms of a reset, the command is ignored');return}
+   case 0x11:{const r=Math.max(st.tRst!=null?st.tRst:-1,st.tHw!=null?st.tHw:-1);if(r>=0&&now-r<0.12&&(!m.rstAwake||st.rstAw)){swarn(st,'slp120',p.id+' ('+m.name+'): SLPOUT only '+tftMs(now-r)+' ms after a reset; the data sheet does not allow SLPOUT within 120 ms of a reset, the command is ignored');return}
     if(st.sleep){st.sleep=false;st.tSlp=now;busy(m.tSlp,'SLPOUT')}break}
    case 0x20:st.inv=false;break;case 0x21:st.inv=true;break;
    case 0x28:st.on=false;break;
@@ -350,7 +351,7 @@ function tftByte(p,st,m,b,dc,now){
 const PNGT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 const pngCrc=(b,s,e)=>{let c=0xFFFFFFFF;for(let i=s;i<e;i++)c=PNGT[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
 // the framebuffer as a PNG (RGB, stored deflate blocks, no compression: needs no library), returned base64
-function tftPng(st,m,bl){const W=m.w,H=m.h,rl=(3*W+1)*H,nb=Math.ceil(rl/65535),zl=2+rl+5*nb+4,tot=8+25+12+zl+12,b=new Uint8Array(tot),dv=new DataView(b.buffer),bgr=st.mad&8,inv=st.inv,k=bl?1:.18;
+function tftPng(st,m,bl){const W=m.w,H=m.vh||m.h,rl=(3*W+1)*H,nb=Math.ceil(rl/65535),zl=2+rl+5*nb+4,tot=8+25+12+zl+12,b=new Uint8Array(tot),dv=new DataView(b.buffer),bgr=st.mad&8,inv=st.inv!==!!m.pinv,k=bl?1:.18;
  b.set([137,80,78,71,13,10,26,10],0);
  dv.setUint32(8,13);b.set([73,72,68,82],12);dv.setUint32(16,W);dv.setUint32(20,H);b[24]=8;b[25]=2;dv.setUint32(29,pngCrc(b,12,29));
  dv.setUint32(33,zl);b.set([73,68,65,84],37);let o=41;b[o++]=0x78;b[o++]=0x01;
@@ -371,11 +372,12 @@ function tftCanvasOk(){if(TFTCV===undefined){try{const c=document.createElement(
 function tftDue(st,now){const idle=typeof run==='undefined'||!run;return !st.shownK||idle||now-st.tAct>0.001||(st.defer||0)>=6}
 const TFT5=Array.from({length:32},(_,i)=>(i<<3)|(i>>2)),TFT6=Array.from({length:64},(_,i)=>(i<<2)|(i>>4));
 // framebuffer -> RGBA of the shown picture (BGR order, inversion and a dark backlight applied), one Uint32 per pixel
-function tftRgba(st,m,bl){const n=m.w*m.h;if(!st.rgba||st.rgba.length!==n)st.rgba=new Uint32Array(n);const o=st.rgba,fb=st.fb,bgr=st.mad&8,inv=st.inv,k=bl?1:.18;
+// m.vh: the panel shows only the first vh rows of the controller's memory (ST7789: 240 of 320); m.pinv: an IPS panel that shows the memory inverted unless INVON (21h) is sent
+function tftRgba(st,m,bl){const n=m.w*(m.vh||m.h);if(!st.rgba||st.rgba.length!==n)st.rgba=new Uint32Array(n);const o=st.rgba,fb=st.fb,bgr=st.mad&8,inv=st.inv!==!!m.pinv,k=bl?1:.18;
  for(let i=0;i<n;i++){const c=fb[i];let r=TFT5[(c>>11)&31],g=TFT6[(c>>5)&63],b=TFT5[c&31];if(bgr){const t=r;r=b;b=t}if(inv){r=255-r;g=255-g;b=255-b}if(k!==1){r=r*k|0;g=g*k|0;b=b*k|0}o[i]=0xFF000000|(b<<16)|(g<<8)|r}}
 POSTDRAW.push(()=>{if(!tftCanvasOk())return;   // never allowed to throw: a broken canvas must not stop the page from redrawing
  document.querySelectorAll('#cvd canvas[data-tft]').forEach(cv=>{try{const p=part(cv.getAttribute('data-tft')),m=p&&TFTM[p.type],st=p&&devOf(p);if(!m||!st.rgba)return;
-  const cx=cv.getContext('2d'),d8=new Uint8ClampedArray(st.rgba.buffer),id=typeof ImageData==='function'?new ImageData(d8,m.w,m.h):cx.createImageData(m.w,m.h);
+  const cx=cv.getContext('2d'),d8=new Uint8ClampedArray(st.rgba.buffer),vh=m.vh||m.h,id=typeof ImageData==='function'?new ImageData(d8,m.w,vh):cx.createImageData(m.w,vh);
   if(id){if(id.data&&id.data!==d8)id.data.set(d8);cx.putImageData(id,0,0)}}catch(e){}})});
 function tftReg(ty,m){const SW=Math.round(m.w*m.sc),SH=Math.round(m.h*m.sc),BW=Math.max(150,SW+16);
  regSpi(ty,{name:m.name,vmin:2.7,vmax:3.6,attrs:{board:'bare 3.3 V'},group:'SPI devices',

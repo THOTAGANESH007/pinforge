@@ -23,7 +23,7 @@ function g6src(node){const f=netf(),c=G6LV.get(node);if(c&&c.f===f)return c.s;co
  for(const m of mem){if(m.startsWith(me))continue;
   if(m.startsWith(BID+':')){if(src){ok=false;break}const b=base(m.slice(BID.length+1));src=b;continue}
   const i=m.lastIndexOf(':'),t=part(m.slice(0,i)),d=t&&I2CD[t.type];
-  if(!t||t.type=='res'||t.type=='btn'||t.type=='sw'||t.type=='pot'||t.type=='kp'||!d||d.drive||d.rail||d.vout||d.avolt||d.analog||d.links){ok=false;break}}
+  if(!t||RESP[t.type]||t.type=='btn'||t.type=='sw'||t.type=='pot'||t.type=='kp'||!d||d.drive||d.rail||d.vout||d.avolt||d.analog||d.links){ok=false;break}}
  const r=ok?src:null;G6LV.set(node,{f,s:r});return r}
 function g6lv(node){const l=g6src(node);if(l){if(l=='GND')return 0;if(l=='3V3'||l=='5V')return 1;const s=S[l];if(s&&s.m=='OUTPUT'&&!s.od)return((PWMON[l]&&s.pl!=null)?s.pl:s.pw!=null?(s.pw>0?1:0):s.o)?1:0}return lvl(node)}
 // the same as a voltage (a board pin: 3.3 V or 0); anything else: netVolt

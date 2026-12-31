@@ -1,6 +1,7 @@
 // ---------- the parts library's catalogue (used by parts-menu.js): every part PinForge has or plans, in the order the library shows them.
 // One line a part:  category | sub-group | type | name | what it does | connects by (+ between) | supply | how it connects (only when "connects by" is empty)
-// type = the part's id in CAT (src/parts/*): a part with a type is ready to use; a line without one is planned and shows as "coming soon".
+// type = the part's id in CAT (src/parts/*): a part with a type is ready to use; a line without one is a planned part and is not shown (1 Jan 2027:
+// the user asked to show no "coming soon" parts; the lines stay as the to-do list).
 // A part in CAT that has no line here still shows (in the category its CAT group points to), so a new part never goes missing from the library.
 const PK_CATS=[
  {id:'inputs',label:'Buttons and inputs',icon:'M4 4h16v16H4z M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0'},
@@ -24,21 +25,21 @@ inputs||sw|Slide switch|On/off slide switch|GPIO|
 inputs||pot|Potentiometer|Turn knob, variable voltage|Analog|3.3–5 V
 inputs||kp|Keypad 4×4|16-key matrix keypad|GPIO|
 inputs||ec11|Rotary encoder (EC11)|Endless knob with a push|GPIO|3.3–5 V
-inputs|||Keypad 4×3|12-key phone keypad|GPIO|
-inputs|||Joystick (2-axis)|Two pots and a button|Analog+GPIO|3.3–5 V
+inputs||kp3|Keypad 4×3|12-key phone keypad|GPIO|
+inputs||joy|Joystick (2-axis)|Two pots and a button|Analog+GPIO|3.3–5 V
 inputs|||Toggle switch|Panel on/off switch|GPIO|
 inputs||dip8|DIP switch (8-way)|Eight setting switches, click to flip|GPIO|
 inputs||limitsw|Limit switch (lever)|End stop for machines, C / NO / NC|GPIO|
 inputs||estop|Emergency stop button|Latching red stop button, 1 NO + 1 NC|GPIO|
-inputs|||MPR121 touch controller|12 capacitive touch pads|I²C|3.3 V
+inputs||mpr121|MPR121 touch controller|12 capacitive touch pads|I²C|3.3 V
 lights||led|LED|Single light, any colour|GPIO+PWM|
 lights||rgb|RGB LED|Mix any colour with PWM|PWM|
 lights||bar|LED bar graph|Ten LEDs in a row|GPIO|
 lights||buzz|Buzzer|Beeps and tones|GPIO+PWM|3.3–5 V
 lights||ws2812|WS2812B LED strip|Addressable colour LEDs, 60 a metre|GPIO|5 V
-lights|||APA102 LED strip|Addressable LEDs on SPI|SPI|5 V
+lights||apa102|APA102 LED strip|Addressable LEDs on SPI|SPI|5 V
 lights|||Speaker + PAM8403 amp|Plays sound from PWM or DAC|PWM+Analog|5 V
-lights|||Traffic light module|Red, amber and green LEDs|GPIO|3.3–5 V
+lights||traffic|Traffic light module|Red, amber and green LEDs|GPIO|3.3–5 V
 lights|||IR transmitter LED|Sends remote-control codes|PWM|
 lights||tower|Tower light 24 V|Red, amber, green and a buzzer|GPIO|24 V
 displays||lcd|LCD 16×2 (HD44780)|Two lines of text|GPIO|5 V
@@ -53,10 +54,10 @@ displays||max7219m1|MAX7219 8×8 matrix|64-dot LED matrix|SPI|5 V
 displays||max7219m4|MAX7219 4× 8×8 matrix|Scrolling text panel|SPI|5 V
 displays||lcd2004|LCD 20×4 (HD44780)|Four lines of 20 characters|GPIO|5 V
 displays||lcd2004i2c|LCD 20×4 with I²C backpack|Four lines of text on two wires|I²C|5 V
-displays|||TM1637 4-digit display|Clock display on two wires|GPIO|3.3–5 V
-displays|||SH1106 OLED 1.3"|Larger graphic OLED|I²C|3.3–5 V
+displays||tm1637|TM1637 4-digit display|Clock display on two wires|GPIO|3.3–5 V
+displays||sh1106|SH1106 OLED 1.3"|Larger graphic OLED|I²C|3.3–5 V
 displays|||SSD1351 colour OLED|128×128 colour OLED|SPI|3.3 V
-displays|||ST7789 1.54" IPS|240×240 colour screen|SPI|3.3 V
+displays||tft7789|ST7789 1.54" IPS|240×240 colour screen|SPI|3.3 V
 displays|||ILI9488 3.5" TFT|320×480 colour screen|SPI|3.3 V
 displays|||E-paper 2.9" (SSD1680)|Keeps its image without power|SPI|3.3 V
 displays|||ST7920 graphic LCD|128×64 dot LCD|SPI|5 V
@@ -67,8 +68,8 @@ sensors|Temperature and humidity|ntc|NTC thermistor module|Analog temperature|An
 sensors|Temperature and humidity|bme280|BME280|Temperature, humidity, pressure|I²C|3.3 V
 sensors|Temperature and humidity|bmp280|BMP280|Temperature and air pressure|I²C|3.3 V
 sensors|Temperature and humidity|ds18b20|DS18B20|Waterproof temperature probe|1-Wire|3.0–5.5 V
-sensors|Temperature and humidity||SHT31|Precise humidity sensor|I²C|3.3 V
-sensors|Temperature and humidity||LM35|Analog temperature chip|Analog|4–30 V
+sensors|Temperature and humidity|sht31|SHT31|Precise humidity sensor|I²C|3.3 V
+sensors|Temperature and humidity|lm35|LM35|Analog temperature chip|Analog|4–30 V
 sensors|Temperature and humidity|max31865|MAX31865 + PT100|Industrial RTD probe|SPI|3.3–5 V
 sensors|Temperature and humidity|max31856|MAX31856 thermocouple + type K probe|Furnaces and ovens, -200 to 1372 °C|SPI|3.3–5 V
 sensors|Light and colour|ldr|LDR module|Light level, analog and digital|Analog+GPIO|3.3–5 V
@@ -81,14 +82,14 @@ sensors|Distance and motion|irobst|IR obstacle sensor (FC-51)|Sees an object a f
 sensors|Distance and motion|e18d80nk|Photoelectric switch E18-D80NK|Sees objects up to 80 cm, NPN|GPIO|5 V
 sensors|Distance and motion|lj12a3|Inductive sensor LJ12A3|Sees metal within 4 mm, NPN|GPIO|6–36 V
 sensors|Distance and motion||VL53L0X|Laser distance, up to 2 m|I²C|3.3 V
-sensors|Distance and motion||Sharp GP2Y0A21|IR distance, 10–80 cm|Analog|5 V
+sensors|Distance and motion|gp2y0a21|Sharp GP2Y0A21|IR distance, 10–80 cm|Analog|5 V
 sensors|Distance and motion||JSN-SR04T|Waterproof ultrasonic distance|GPIO|5 V
 sensors|Distance and motion|tfluna|TF-Luna LiDAR|Laser distance, 0.2–8 m|UART+I²C|5 V
 sensors|Distance and motion|reedmod|Reed switch module|Door sensor: notices a magnet|GPIO|3.3–5 V
 sensors|Position and orientation|mpu6050|MPU-6050|Accelerometer and gyro|I²C|3.3–5 V
 sensors|Position and orientation|adxl345|ADXL345|3-axis accelerometer, vibration|I²C+SPI|3.3–5 V
 sensors|Position and orientation||BNO055|Absolute orientation|I²C|3.3 V
-sensors|Position and orientation||QMC5883L|Compass|I²C|3.3 V
+sensors|Position and orientation|qmc5883l|QMC5883L|Compass|I²C|3.3 V
 sensors|Position and orientation|as5600|AS5600 magnetic angle sensor|Shaft angle, 12 bits|I²C+Analog|3.3 V
 sensors|Position and orientation|a3144|A3144 hall switch (KY-003)|Notices a magnet: a pulse a turn|GPIO|4.5–24 V
 sensors|Position and orientation|slotopt|Slotted optical speed sensor|Counts the slots of a disc|GPIO|3.3–5 V
@@ -111,7 +112,7 @@ sensors|Current and power|dinmeter|DIN-rail energy meter (S0)|Energy pulses, 100
 sensors|Current and power|zcd|AC zero-cross detector|Mains zero crossings, 12 V and 5 V out|GPIO+Analog|90–264 V AC
 sensors|Force and pressure|hx711|HX711 load-cell amplifier|Reads a load cell, 24-bit|GPIO|2.6–5.5 V
 sensors|Force and pressure|loadcell|Load cell (50 kg)|Strain-gauge weight sensor|||Wires to an HX711
-sensors|Force and pressure||FSR 402|Force-sensing resistor|Analog|
+sensors|Force and pressure|fsr|FSR 402|Force-sensing resistor|Analog|
 sensors|Force and pressure|ptx420|Pressure transmitter 0–10 bar|Industrial 4–20 mA output|4–20 mA|12–30 V
 sensors|Force and pressure||Pressure transducer|0–1.2 MPa, 0.5–4.5 V out|Analog|5 V
 sensors|Liquid|yfs201|YF-S201 flow sensor|Water flow pulses|GPIO|5–24 V
@@ -135,7 +136,7 @@ motors||vibmotor|Vibration motor module|Buzzing motor|PWM|3.3–5 V
 motors||a4988|A4988 stepper driver|Steps a motor on STEP and DIR|GPIO|8–35 V motor
 motors||tmc2209|TMC2209 stepper driver|Silent stepper driver, STEP / DIR and UART|GPIO+UART|5–29 V motor
 motors||nema17|NEMA 17 stepper motor|1.8° a step, 1.7 A|||Wires to a stepper driver
-motors|||DRV8825|Stepper driver, 1/32 step|GPIO|8–45 V
+motors||drv8825|DRV8825|Stepper driver, 1/32 step|GPIO|8–45 V
 motors||tb6612|TB6612FNG|Dual DC motor driver, 1.2 A a channel|GPIO+PWM|2.7–5.5 V
 motors||bts7960|BTS7960 motor driver (IBT-2)|43 A H-bridge with current sense|PWM|6–27 V motor
 motors||jgb37|JGB37-520 encoder motor|12 V gear motor with A/B encoder|Power+Timer|12 V
@@ -164,7 +165,7 @@ memory|||PCF8563 RTC|Low-power clock|I²C|3.3 V
 chips||hc595|74HC595 shift register|8 more outputs|SPI|3.3–5 V
 chips||mcp3008|MCP3008 ADC|8 more analog inputs|SPI|3.3–5 V
 chips||hc165|74HC165 shift register|8 more inputs|SPI|2–6 V
-chips|||PCF8574 I/O expander|8 pins on I²C|I²C|3.3–5 V
+chips||pcf8574|PCF8574 I/O expander|8 pins on I²C|I²C|3.3–5 V
 chips||mcp23017|MCP23017 I/O expander|16 more pins on I²C, with interrupts|I²C|1.8–5.5 V
 chips||ads1115|ADS1115 ADC|16-bit analog inputs|I²C|2–5.5 V
 chips||rx420|4–20 mA receiver (ADS1115)|Reads a 4–20 mA loop on I²C|I²C|5 V

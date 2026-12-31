@@ -3,7 +3,7 @@ function dmaName(p){const s=M.dmaSrc[p],e=p>=8?(s&&s[(M.sc.dmareqsel>>(p-8))&1])
 function dmaWhere(a,pl){const h=x=>'0x'+(x>>>0).toString(16).toUpperCase().padStart(8,'0'),r=a>>>0;
  const k=r<0x80000?'flash':r>=0x10000000&&r<0x10008000?'RAM':r>=0x2007C000&&r<0x20084000?'AHB SRAM':r>=0x2009C000&&r<0x2009C0A0?'FIO (GPIO)':r>=0x40000000&&r<0x50000000?'APB peripheral':r>=0x50000000&&r<0x60000000?'AHB peripheral':'(nothing there)';
  return h(r)+' '+k+(pl>=0?'  ['+dmaName(pl)+' request]':'')}
-function dmaDraw(){if(dockT!='dma')return;const el=$('dmamon');if(!el)return;
+function dmaDraw(){if(!dkOn('dma'))return;const el=$('dmamon');if(!el)return;
  if(!M||BRD.id!='lpc1768'){el.textContent=BRD.id=='lpc1768'?'Not running. Press Run to see the DMA controller.':'The GPDMA controller belongs to the LPC1768 board.';return}
  const g=M.dma,sc=M.sc,pw=((sc.pconp>>29)&1)!=0,nv=(M.nvEn[0]>>>26)&1;let t='GPDMA   power (PCONP[29]) '+(pw?'on':'OFF: registers read 0')+'   controller (DMACConfig.E) '+(g.en?'on':'OFF: no channel transfers')+'   NVIC IRQ 26 '+(nv?'enabled':'disabled')+'\n';
  const hx8=v=>'0x'+(v>>>0).toString(16).padStart(2,'0');

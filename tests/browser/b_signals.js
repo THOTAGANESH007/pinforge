@@ -57,7 +57,7 @@ let fails = 0; const ck = (n, c, x) => { console.log((c ? 'PASS ' : 'FAIL ') + n
     // the debugger: same menu, same readings with Like Run
     await pg.click('#bStop'); await pg.waitForTimeout(300);
     await pg.click('#bDebug'); await pg.waitForFunction(() => DBG.on && DBG.paused && FW.dbg, null, { timeout: 60000 });
-    await pg.click('#dbOpt button[data-opt="Os"]'); await pg.waitForFunction(() => DBG.on && DBG.paused && FW.opt === 'Os', null, { timeout: 60000 });
+    await pg.click('.dm[data-m="debug"]'); await pg.click('.dmd .dmi:has-text("Like Run (-Os)")'); await pg.waitForFunction(() => DBG.on && DBG.paused && FW.opt === 'Os', null, { timeout: 60000 });
     await pg.keyboard.press('F5'); await pg.waitForFunction(() => simT > 0.5, null, { timeout: 60000 });
     ck('Debug: the Signals button is there too', await pg.isVisible('#sgBtn'));
     await pg.click('#sgBtn'); await pg.waitForTimeout(200);

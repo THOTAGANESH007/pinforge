@@ -43,7 +43,7 @@ function build(board,opt){const d=fs.mkdtempSync(path.join(os.tmpdir(),'pfdbg-')
  step('F11',{shiftKey:true});s=step('F10');ck('Step out, then F10: line 35, t = 126',s.fn==='main'&&s.line===35&&frameVars(0).t==='126',JSON.stringify(s)+JSON.stringify(frameVars(0)));
  s=step('F11');ck('F11 on a line whose calls have no source (the float library): it runs them and stops on the next line (37)',s.fn==='main'&&s.line===37,JSON.stringify(s));
  // ---- Watch
- ev('DBG.tab="w1";document.querySelector(\'#drtabs .tb[data-dr="w1"]\').click()');
+ ev('document.querySelector(\'#dwt2 .dwtab[data-w="w1"]\').click()');
  const w=['recs[1].gain','recs[0].name','recs[2].p.x','recs[0].mode','recs[0].flag','recs[0].st','op','&recs[2]','*&recs[1].id','ticks','f + s * 2','recs[1].name[1]','zzz','greeting'];
  const got={};for(const e of w)got[e]=watch(e);
  ck('Watch: recs[1].gain = 63 (t * 0.5 was stored)',got['recs[1].gain']==='63',got['recs[1].gain']);
@@ -64,14 +64,14 @@ function build(board,opt){const d=fs.mkdtempSync(path.join(os.tmpdir(),'pfdbg-')
  ev('srcBpToggle(25)');s=step('F5');
  ck('A breakpoint in the SysTick interrupt handler (line 25): stops there in Handler mode',s.fn==='SysTick_Handler'&&s.line===25&&s.ipsr===15,JSON.stringify(s));
  ck('  Call Stack: SysTick_Handler, the interrupt entry, then main (where it was interrupted)',stack().join(' ')==='SysTick_Handler <irq> main Reset_Handler',stack());
- ev('document.querySelector(\'#drtabs .tb[data-dr="stack"]\').click()');ck('  the window marks the interrupt entry',/interrupt entry/.test(ev('$("stackList").textContent')));
+ ev('document.querySelector(\'#dwt2 .dwtab[data-w="stack"]\').click()');ck('  the window marks the interrupt entry',/interrupt entry/.test(ev('$("stackList").textContent')));
  ev('srcBpToggle(25)');s=step('F11',{shiftKey:true});ck('Step out of the handler: back in main (Thread mode)',s.ipsr===0&&s.fn==='main',JSON.stringify(s));
  // ---- step by instruction, disassembly, symbols
  ev('$("dbStepBy").querySelector(\'[data-sb="inst"]\').click()');const pc0=st().pc;s=step('F11');
  ck('Step by: Instruction: F11 goes one instruction',J('DBG.stepBy')==='inst'&&s.pc!==pc0&&Math.abs(s.pc-pc0)<=4||J('DBG.stepBy')==='inst'&&s.p,JSON.stringify(s));
  ev('$("code").dispatchEvent(new Event("focus"))');ck('  clicking in the code switches back to C line',J('DBG.stepBy')==='line');
  const dis=ev('$("disList").innerHTML');ck('the Disassembly shows the C lines above their instructions and function names (mixed view)',/class="dsrc"/.test(dis)&&/class="dlab"/.test(dis));
- ev('document.querySelector(\'#drtabs .tb[data-dr="sym"]\').click()');const sym=ev('$("symList").textContent');
+ ev('dmOpen("view");[...document.querySelectorAll(".dmd .dmi")].find(b=>b.textContent.includes("Symbols Window")).click()');const sym=ev('$("symList").textContent');
  ck('Symbols: functions with their address and source line, and the global variables',/fact0x[0-9A-F]{8}\d+functionmain\.c:13/.test(sym)&&/recs0x20000000\d+struct rec \[3\]/.test(sym)&&/ticks0x2000/.test(sym),sym.slice(0,500));
  ev('const q=$("symQ");q.value="su";q.dispatchEvent(new Event("input",{bubbles:true}))');ck('  the filter keeps the matching names (sum_x)',/sum_x/.test(ev('$("symList").textContent'))&&!/fact/.test(ev('$("symList").textContent')));
  ck('the Breakpoints window names a line breakpoint by line and function',/line 32 · main\+\d+/.test(ev('$("bpList").textContent')),ev('$("bpList").textContent'));

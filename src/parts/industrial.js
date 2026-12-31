@@ -26,7 +26,7 @@ function netLevel(node){const g=netf(true),r=g(node),dir=netVolt(node);
   else{const i=m.lastIndexOf(':'),t=part(m.slice(0,i)),d=t&&I2CD[t.type],pin=m.slice(i+1);if(d&&d.vout){const x=d.vout(t,pin);if(x!=null)direct={v:x,src:t.id}}else if(d&&d.rail){const x=d.rail(t,pin);if(x>0)direct={v:x,src:t.id}}}
   if(direct&&!direct.gpio)break}
  if(direct)return direct;
- let a=0,b=0;for(const t of parts){if(t.type!='res')continue;const R=Math.max(1,+(t.attrs||{}).value||220),e1=g(t.id+':1'),e2=g(t.id+':2');
+ let a=0,b=0;for(const t of parts){if(!RESP[t.type])continue;const R=resOhm(t),e1=g(t.id+':1'),e2=g(t.id+':2');
   const other=e1===r?t.id+':2':e2===r?t.id+':1':null;if(!other)continue;const v=netVolt(other);if(!v)continue;a+=1/R;b+=v.v/R}
  return a?{v:b/a,weak:1}:null}
 

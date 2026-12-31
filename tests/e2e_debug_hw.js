@@ -11,6 +11,7 @@ function build(file,board,opt){const d=fs.mkdtempSync(path.join(os.tmpdir(),'pfh
  const b=fs.readFileSync(path.join(d,'main.elf'));fs.rmSync(d,{recursive:true,force:true});return b}
 (async()=>{
  const T=await load();const ev=s=>T.ev(s),J=s=>JSON.parse(T.ev('JSON.stringify('+s+')'));
+ const menu=(...path)=>ev(`(()=>{dmOpen(${JSON.stringify(path[0])});for(const t of ${JSON.stringify(path.slice(1))}){const P=[...document.querySelectorAll('.dmd')].pop();const b=P&&[...P.querySelectorAll('.dmi')].find(x=>x.querySelector('.lb').textContent===t);if(!b){dmClose();return 'no item '+t}b.click()}return 'ok'})()`);
  T.w.PF_SVD={stm32f103:JSON.parse(fs.readFileSync(path.join(SVD,'stm32f103.json'),'utf8')),lpc1768:JSON.parse(fs.readFileSync(path.join(SVD,'lpc1768.json'),'utf8'))};
  // ---------- 1. reads without side effects
  // every register the SVD lists, and every word of the System Control Space; a run with these reads after every few hundred cycles must equal a run without
@@ -35,7 +36,7 @@ function build(file,board,opt){const d=fs.mkdtempSync(path.join(os.tmpdir(),'pfh
 
  // ---------- 2. the windows, on the heater example (Blue Pill): no compile server here, so the prebuilt program, debugged by instruction
  ev('loadExample(EXS.findIndex(e=>e.id=="heater_pid"))');await ev('dbgStart()');ev('dbgCont()');for(let i=0;i<40;i++)ev('fwTick()');ev('dbgBreak()');
- ev('document.querySelector(\'#hwtabs .tb[data-hw="per"]\').click()');
+ ev('document.querySelector(\'#hwtabs .dwtab[data-hw="per"]\').click()');
  const use=J('[...document.querySelectorAll("#hwBody button[data-per]")].map(b=>b.dataset.per)');
  ck('Peripherals: the ones in use (clock on, registers set): TIM2, GPIOA, GPIOB, SPI1, USART1, RCC',['TIM2','GPIOA','GPIOB','SPI1','USART1','RCC'].every(n=>use.includes(n))&&!use.includes('I2C1')&&!use.includes('ADC2'),use);
  ck('  the first one is shown: TIM2 with its registers and addresses',/TIM2 General purpose timer · base 0x40000000/.test(ev('$("hwBody").textContent'))&&/CR10x40000000/.test(ev('$("hwBody").textContent')));
@@ -49,20 +50,23 @@ function build(file,board,opt){const d=fs.mkdtempSync(path.join(os.tmpdir(),'pfh
  ev('document.querySelector(\'#hwBody button[data-per="USART1"]\').click()');ck('Clicking USART1 shows its registers (SR, DR, BRR...)',/USART1 Universal synchronous asynchronous receiver transmitter/.test(ev('$("hwBody").textContent'))&&/BRR0x40013808/.test(ev('$("hwBody").textContent')));
  ev('const s=$("hwAll");s.value="I2C1";s.dispatchEvent(new Event("change",{bubbles:true}))');ck('The list of all peripherals opens one that is not in use (I2C1: its clock is off, says so)',/I2C1 .*its clock is off/.test(ev('$("hwBody").textContent')));
  // Core
- ev('document.querySelector(\'#hwtabs .tb[data-hw="core"]\').click()');const core=ev('$("hwBody").textContent');
- ck('Core: SysTick counting with its period, the interrupts table, no fault',/SysTick/.test(core)&&/one period = 1 ms at 8 MHz/.test(core)&&/No fault/.test(core),core.slice(0,300));
+ ev('document.querySelector(\'#hwtabs .dwtab[data-hw="nvic"]\').click()');const core=ev('$("hwBody").textContent');
+ ck('NVIC: the interrupts table with SysTick in it',/Interrupts/.test(core)&&/SysTick/.test(core),core.slice(0,300));
+ menu('per','System Tick Timer');const stk=ev('$("hwBody").textContent');ck('Peripherals > System Tick Timer: counting, one period = 1 ms (8000 clocks at 8 MHz), its registers',ev('HW.tab')==='systick'&&/one period = 1 ms \(8000 clocks at 8 MHz\)/.test(stk)&&/CTRL0xE000E010/.test(stk)&&/LOAD0xE000E0140x00001F3F/.test(stk),stk.slice(0,300));
+ menu('per','Fault Reports');ck('Peripherals > Fault Reports: no fault, CFSR and HFSR read 0',/No fault/.test(ev('$("hwBody").textContent'))&&/CFSR0xE000ED280x00000000/.test(ev('$("hwBody").textContent')));
+ ev('document.querySelector(\'#hwtabs .dwtab[data-hw="nvic"]\').click()');
  ev('document.getElementById("hwAllIrq").click()');ck('  "show all" lists every interrupt with its name (TIM2 (28), USART1 (37))',/TIM2 \(28\)/.test(ev('$("hwBody").textContent'))&&/USART1 \(37\)/.test(ev('$("hwBody").textContent')));
  ev('document.querySelector(\'#hwBody input[data-ion="45"]\').click()');ck('  ticking "On" for TIM3 (29) enables it in the NVIC (ISER)',(J('M.nvEn[0]')>>>29&1)===1);
  ev('document.querySelector(\'#hwBody input[data-ion="45"]\').click()');ck('  and unticking disables it (ICER)',(J('M.nvEn[0]')>>>29&1)===0);
  // Memory
- ev('document.querySelector(\'#drtabs .tb[data-dr="m0"]\').click()');let mem=ev('$("memList").textContent');
- ck('Memory 1: RAM from 0x20000000, 16 bytes a row with their text',/200000000x20000000|0x20000000/.test(mem)&&J('document.querySelectorAll("#memList .mc").length')===64*16,mem.slice(0,200));
- const b0=J('M.peek(0x20000000,1)');T.w.prompt=()=>'0x5A';ev(`document.querySelector('#memList .mc[data-ma="${0x20000000}"]').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`);
- ck('Double-clicking a byte changes RAM (0x5A at 0x20000000)',J('M.peek(0x20000000,1)')===0x5A&&J('document.querySelector(\'#memList .mc[data-ma="536870912"]\').textContent')==='5A');
- ev('const i=document.querySelector("#memList .memAddr");i.value="0x40013800";i.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))');ev('const f=document.querySelector("#memList .memFmt");f.value="w32";f.dispatchEvent(new Event("change",{bubbles:true}))');
- ck('Address 0x40013800 as 32-bit words: USART1 registers (SR first; BRR at +8 = '+J('M.peek(0x40013808)')+')',J(`document.querySelector('#memList .mc[data-ma="${0x40013808}"]').textContent`)===J('M.peek(0x40013808)').toString(16).toUpperCase().padStart(8,'0'));
- ev('const i=document.querySelector("#memList .memAddr");i.value="0x60000000";i.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))');ck('Where nothing answers (0x60000000) it shows ??',/\?\?\?\?\?\?\?\?/.test(ev('$("memList").textContent')));
- ev('$("memPlus").click()');ev('$("memPlus").click()');ev('$("memPlus").click()');ck('The + opens Memory 2, 3 and 4, then hides (at most 4)',J('[...document.querySelectorAll(\'#drtabs .tb[data-dr^="m"]\')].map(b=>b.textContent)').join()==='Memory 1,Memory 2,Memory 3,Memory 4'&&ev('$("memPlus").style.display')==='none');
+ ev('document.querySelector(\'#dwt2 .dwtab[data-w="m0"]\').click()');let mem=ev('$("memList0").textContent');
+ ck('Memory 1: RAM from 0x20000000, 16 bytes a row with their text',/200000000x20000000|0x20000000/.test(mem)&&J('document.querySelectorAll("#memList0 .mc").length')===64*16,mem.slice(0,200));
+ const b0=J('M.peek(0x20000000,1)');T.w.prompt=()=>'0x5A';ev(`document.querySelector('#memList0 .mc[data-ma="${0x20000000}"]').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`);
+ ck('Double-clicking a byte changes RAM (0x5A at 0x20000000)',J('M.peek(0x20000000,1)')===0x5A&&J('document.querySelector(\'#memList0 .mc[data-ma="536870912"]\').textContent')==='5A');
+ ev('const i=document.querySelector("#memList0 .memAddr");i.value="0x40013800";i.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))');ev('const f=document.querySelector("#memList0 .memFmt");f.value="w32";f.dispatchEvent(new Event("change",{bubbles:true}))');
+ ck('Address 0x40013800 as 32-bit words: USART1 registers (SR first; BRR at +8 = '+J('M.peek(0x40013808)')+')',J(`document.querySelector('#memList0 .mc[data-ma="${0x40013808}"]').textContent`)===J('M.peek(0x40013808)').toString(16).toUpperCase().padStart(8,'0'));
+ ev('const i=document.querySelector("#memList0 .memAddr");i.value="0x60000000";i.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))');ck('Where nothing answers (0x60000000) it shows ??',/\?\?\?\?\?\?\?\?/.test(ev('$("memList0").textContent')));
+ menu('view','Memory Windows','Memory 2');menu('view','Memory Windows','Memory 3');menu('view','Memory Windows','Memory 4');ck('View > Memory Windows opens Memory 2, 3 and 4, each its own window (Memory 4 shown)',J('[...document.querySelectorAll(\'#dwt2 .dwtab[data-w^="m"]\')].map(b=>b.title.split(" · ")[0])').join()==='Memory 1,Memory 2,Memory 3,Memory 4'&&ev('dwVis("m3")')&&J('document.querySelectorAll("#memList3 .mc").length')===64*16);
  ev('dbgStop()');
 
  // ---------- 3. a fault stops the program and the Core window says why, with the source line (Blue Pill and LPC1768)
@@ -70,7 +74,7 @@ function build(file,board,opt){const d=fs.mkdtempSync(path.join(os.tmpdir(),'pfh
   ev('setFw({name:"main.c",bytes:parseFw(new Uint8Array(window.__elf)),src:window.__src,dirty:false,dbg:DWF.parse(new Uint8Array(window.__elf)),opt:"O0"});showFile("c")');await ev('dbgStart()');
   for(let i=0;i<50&&!ev('DBG.paused');i++)ev('fwTick()');ev('dbgCont()');for(let i=0;i<50&&!ev('DBG.paused');i++)ev('fwTick()');
   const why=ev('DBG.why');ck(board+': the fault stops the program: "'+why+'"',ev('DBG.paused')&&/^HardFault: /.test(why)&&J('M.ipsr')===3,why);
-  const c=ev('$("hwBody").textContent');ck(board+': the Core window opens and explains it: HardFault from a UsageFault that is not enabled, ARM state (INVSTATE), the place',ev('HW.tab')==='core'&&/HardFault \(from a UsageFault that is not enabled\)/.test(c)&&/INVSTATE/.test(c)&&/FORCED/.test(c),c.slice(0,600));
+  const c=ev('$("hwBody").textContent');ck(board+': the Core window opens and explains it: HardFault from a UsageFault that is not enabled, ARM state (INVSTATE), the place',ev('HW.tab')==='fault'&&/HardFault \(from a UsageFault that is not enabled\)/.test(c)&&/INVSTATE/.test(c)&&/FORCED/.test(c),c.slice(0,600));
   const stk=J('(SRC.stack||[]).map(F=>F.marker?"<irq>":F.name).join(" ")');// (HardFault_Handler is the startup's weak alias of Default_Handler: one address, two names)
   ck(board+': the call stack shows the fault handler, the interrupt entry, then helper < main < Reset_Handler',/^(Default_Handler|HardFault_Handler) <irq> helper main Reset_Handler$/.test(stk),stk);
   ev('dbgStop()')}

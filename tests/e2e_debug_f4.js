@@ -45,7 +45,7 @@ function build(opt){const d=fs.mkdtempSync(path.join(os.tmpdir(),'pfdbg4-'));fs.
  ev(`dbgBpToggle(${fl})`);s=step('F5');
  const v=frameVars(0);
  ck('-Os: a breakpoint at scale(): x and k are read from the FPU registers S0 / S1 (DWARF registers 64 / 65): x = 1, k = 1.5',s.fn==='scale'&&v.x==='1'&&v.k==='1.5',JSON.stringify(s)+JSON.stringify(v));
- ev('dockT="regs"');ev('regsDraw()');const regs=ev('$("regs").textContent');
+ ev('$("p-regs").classList.add("a");dockT="regs"');ev('regsDraw()');ev('$("p-regs").classList.remove("a")');const regs=ev('$("regs").textContent');
  ck('  the CPU Registers tab shows the FPU registers, S0 = 1 and S1 = 1.5',/S0\s+1\b/.test(regs)&&/S1\s+1\.5\b/.test(regs),regs.slice(regs.indexOf('S0')-40,regs.indexOf('S0')+120));
  ev('dbgStop()');
  ck('no page errors',T.errs.length==0,T.errs.join('\n'));

@@ -2,7 +2,7 @@
 /* PinForge server: serves the simulator and compiles C for the STM32F103 (Blue Pill), the LPC1768 and the STM32F411RE (NUCLEO-F411RE: Cortex-M4F, hard float) with arm-none-eabi-gcc
    ({target: "stm32f103" | "lpc1768" | "stm32f411"}).
    One npm dependency: pg, for the admin's database (admin/). Compiling untrusted code: see validate() and the README security notes. */
-const http = require('http'), fs = require('fs'), fsp = require('fs/promises'), path = require('path'), os = require('os');
+const http = require('http'), fs = require('fs'), fsp = require('fs/promises'), path = require('path'), os = require('os'), crypto = require('crypto');
 const { execFile } = require('child_process');
 
 const PORT = +process.env.PORT || 3000;
@@ -11,7 +11,7 @@ const OPEN_COMPILE = process.env.PF_OPEN_COMPILE === '1';   // tests and your ow
 const PUB = path.join(__dirname, 'public'), TC = path.join(__dirname, 'toolchain');
 const TMO = +process.env.COMPILE_TIMEOUT || 40000;
 const MAX_SRC = 32 * 1024, MAX_BUSY = 2, RATE = +process.env.RATE || 20; // compiles per minute per IP
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.c': 'text/plain; charset=utf-8' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.c': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
 const ASM_OK = new Set(['wfi', 'wfe', 'nop', 'sev', 'cpsid i', 'cpsie i', 'dmb', 'dsb', 'isb', 'bkpt', 'bkpt 0', 'svc 0', 'svc #0',
   // the CMSIS core helpers in toolchain/lpc17xx.h (__get_PRIMASK, __set_CONTROL, __LDREXW...): one instruction each, registers only
   'cpsid f', 'cpsie f', 'clrex', 'nop.w', 'mrs %0, primask', 'msr primask, %0', 'mrs %0, basepri', 'msr basepri, %0', 'msr basepri_max, %0', 'mrs %0, faultmask',
@@ -206,7 +206,10 @@ const server = http.createServer(async (req, res) => {
       }
     }
     if (!data) { res.writeHead(404); return res.end('Not found'); }
-    const head = { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' };
+    // a page the browser already has is not sent again: 'no-cache' makes it ask, the ETag lets it get a short 304 instead of the file
+    const tag = 'W/"' + crypto.createHash('sha1').update(data).digest('base64').slice(0, 16) + '"';
+    const head = { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', ETag: tag };
+    if (!isAdmin && req.headers['if-none-match'] === tag) { delete head['Content-Type']; res.writeHead(304, head); return res.end(); }
     if (isAdmin) Object.assign(head, { 'Cache-Control': 'no-store', 'Content-Security-Policy': ADMIN_CSP, 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' });
     res.writeHead(200, head); res.end(data);
   } catch (e) { try { send(res, 500, { ok: false, log: 'error: server error.' }); } catch (_) {} }

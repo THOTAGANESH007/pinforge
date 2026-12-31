@@ -37,7 +37,7 @@ const con=T=>T.ev('$("con").textContent');
  T.ev('part("btn1").down=false;ver++');upto(T,3.4);T.ev('part("btn1").down=true;ver++');upto(T,3.7);
  ck('  a second press counts again',/count = 2/.test(con(T)));
  ck('  the logic analyzer records the UART0 TXD pin (P0.2) and the LED pin',(J(T,'LA["P0.2"]||[]').length>20)&&(J(T,'LA["P2.0"]||[]').length>=3),JSON.stringify([J(T,'(LA["P0.2"]||[]).length'),J(T,'(LA["P2.0"]||[]).length')]));
- T.ev('dockT="regs"');T.ev('regsDraw()');const regs=T.ev('$("regs").textContent');
+ T.ev('setDock("regs")');T.ev('regsDraw()');const regs=T.ev('$("regs").textContent');
  ck('  the CPU Registers tab shows LPC state (PCONP, PLL0STAT, FIO ports, timers, UARTs)',/PCONP 0x042887de/.test(regs)&&/FIO2/.test(regs)&&/TIMER0/.test(regs)&&/UART0/.test(regs),regs.slice(0,200));
  T.ev('stopSim()');
  // ---- interrupts

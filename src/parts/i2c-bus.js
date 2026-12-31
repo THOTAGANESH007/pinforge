@@ -78,7 +78,8 @@ function i2cChipSlaves(k){if(!M||!M.i2c)return[];const f=netf(),P=i2cPairs(k),ou
  for(let k2=0;k2<M.i2c.length;k2++){if(k2===k||!M.i2c[k2].slv)continue;const p2=i2cPins(k2);if(!p2||!p2.every(n=>S[n]&&S[n].af))continue;
   if(P.some(q=>f(BID+':'+p2[0])===q.c&&f(BID+':'+p2[1])===q.d))out.push(k2)}return out}
 // a slave of the chip holds SCL low (ADDR set, a received byte not read yet, nothing to send yet): the master waits
-HOST.i2cHeld=k=>{const l=I2CSEL[k];return !!(l&&M&&M.i2c&&l.some(s=>s.chip!=null&&M.i2c[s.chip].held()))};
+// a part can stretch the clock too (d.held: the SHT31 in its clock-stretching single-shot mode holds SCL low until the measurement is done)
+HOST.i2cHeld=k=>{const l=I2CSEL[k];return !!(l&&M&&l.some(s=>s.chip!=null?!!(M.i2c&&M.i2c[s.chip].held()):!!(s.p&&I2CD[s.p.type]&&I2CD[s.p.type].held&&I2CD[s.p.type].held(s.p,devOf(s.p),simNow()))))};
 // slave side
 HOST.i2c=function(k,op,x,hz){
  const stopAll=rs=>{const l=I2CSEL[k];I2CSEL[k]=null;if(l)l.forEach(s=>{if(s.chip!=null){M.i2c[s.chip].slv('stop',rs?1:0);return}const d=I2CD[s.p.type];if(d.stop)d.stop(s.p,devOf(s.p),simNow(),s.sub)})};
@@ -121,7 +122,7 @@ function i2cMonText(){const dg=I2CDGL.map(e=>e.t.toFixed(6).padStart(10)+' s  âš
  if(!I2CLOG.length)return head+(run?'No I2C traffic yet.':'Run a program that uses I2C1/I2C2 (PB6/PB7, PB8/PB9 remapped, or PB10/PB11).');
  return head+I2CLOG.slice(-120).map(e=>{const hx=e.bytes.map(b=>hex2(b[0])+(b[1]?'':'!'));const body=hx.length>16?hx.slice(0,14).join(' ')+' â€¦ ('+hx.length+' bytes)':hx.join(' ');
   return e.t.toFixed(6).padStart(10)+' s  I2C'+(e.k+BRD.i2c0)+'  '+(e.rep?'Sr ':'S  ')+(e.addr===null?'      ':'0x'+hex2(e.addr)+(e.rw?' R ':' W '))+(e.addr===null?'':(e.arlo?'ARLO':e.ack?'ACK ':'NACK'))+'  '+body+(e.done?'  P':'')}).join('\n')}
-let i2cMonLast='';function i2cMonDraw(){if(dockT!='i2c')return;const el=$('i2cmon'),t=i2cMonText();if(t!==i2cMonLast){i2cMonLast=t;el.textContent=t;const p=$('p-i2c');p.scrollTop=p.scrollHeight}}
+let i2cMonLast='';function i2cMonDraw(){if(!dkOn('i2c'))return;const el=$('i2cmon'),t=i2cMonText();if(t!==i2cMonLast){i2cMonLast=t;el.textContent=t;const p=$('p-i2c');p.scrollTop=p.scrollHeight}}
 // pin driven by a part (interrupt outputs): used by sense() / netCache()
 let drvBusy=false;
 function drvOf(m){if(drvBusy)return null;const i=m.indexOf(':'),id=m.slice(0,i);if(id==BID)return null;const t=part(id),d=t&&I2CD[t.type];if(!d||!d.drive)return null;drvBusy=true;try{return d.drive(t,devOf(t),m.slice(i+1),devNow())}finally{drvBusy=false}}

@@ -9,6 +9,7 @@ function build(file,board,opt){const d=fs.mkdtempSync(path.join(os.tmpdir(),'pfx
  const b=fs.readFileSync(path.join(d,'main.elf'));fs.rmSync(d,{recursive:true,force:true});return b}
 (async()=>{
  const T=await load();const ev=s=>T.ev(s),J=s=>JSON.parse(T.ev('JSON.stringify('+s+')'));
+ const menu=(...path)=>ev(`(()=>{dmOpen(${JSON.stringify(path[0])});for(const t of ${JSON.stringify(path.slice(1))}){const P=[...document.querySelectorAll('.dmd')].pop();const b=P&&[...P.querySelectorAll('.dmi')].find(x=>x.querySelector('.lb').textContent===t);if(!b){dmClose();return 'no item '+t}b.click()}return 'ok'})()`);
  const until=()=>{for(let i=0;i<800&&!ev('DBG.paused');i++)ev('fwTick()')};
  const st=()=>J('{p:DBG.paused,why:DBG.why,line:(()=>{const r=srcLineAt(M.r[15]>>>0);return r?r.line:null})(),fn:(FW.dbg.funcAt(M.r[15]>>>0)||{}).name}');
  const watch=e=>J(`(()=>{try{const S=SRC.stack||[],F=DBG.paused?S[DBG.frame]:null;return srcExpr(${JSON.stringify(e)},F&&!F.marker?F:null).value}catch(x){return '<'+x.message+'>'}})()`);
@@ -19,7 +20,7 @@ function build(file,board,opt){const d=fs.mkdtempSync(path.join(os.tmpdir(),'pfx
 
  // ---------- conditions, hit counts, watchpoints (Blue Pill)
  start(DEMO,'bluepill','O0');
- ck('Debug opens the Command window, which says the session started',ev('dockT')==='cmd'&&/Debug session started · STM32F103C8 · main\.c/.test(ev('$("cmdOut").textContent')));
+ ck('Debug opens the Command window, which says the session started',ev('dwVis("cmd")')&&/Debug session started · STM32F103C8 · main\.c/.test(ev('$("cmdOut").textContent')));
  let b=J('dbgBpNew("14","n == 2",1).id');ev('dbgShow()');ev('dbgCont()');until();
  ck('A breakpoint on line 14 that stops only when n == 2: it stops in fact(2), with 1 hit counted',st().line===14&&watch('n')==='2'&&J(`DBG.bps.find(x=>x.id==${b}).hits`)===1,JSON.stringify(st())+watch('n'));
  ck('  the Breakpoints window shows the condition',new RegExp('line 14.*n == 2').test(ev('$("bpList").textContent')));
@@ -60,15 +61,15 @@ function build(file,board,opt){const d=fs.mkdtempSync(path.join(os.tmpdir(),'pfx
  ck('HELP lists the commands',/BS where/.test(cmd('HELP')));
  // ---------- run on, then the trace, the performance analyzer, coverage, the Logic Analyzer variable
  ev('dbgCont()');for(let i=0;i<60;i++)ev('fwTick()');ev('dbgBreak()');
- ev('document.querySelector(\'#dMoreMenu button[data-dm="trace"]\').click()');ev('const s=$("trN");s.value="10000";s.dispatchEvent(new Event("change",{bubbles:true}))');const tr=ev('$("p-trace").textContent');
- ck('More ▾ → Instruction trace: the last instructions with cycle, address, instruction and place, and the interrupt entries',/SysTick entered/.test(tr)&&/0x08000[0-9A-F]{3}/.test(tr)&&J('document.querySelectorAll("#p-trace tr[data-tpc]").length')>=9000&&/main\.c:\d+/.test(tr),tr.slice(0,300));
- ck('  the More button says which window is open',/Instruction trace/.test(ev('$("dMore").textContent'))&&ev('$("dMore").classList.contains("a")'));
+ menu('view','Trace','Instruction Trace');ev('const s=$("trN");s.value="10000";s.dispatchEvent(new Event("change",{bubbles:true}))');const tr=ev('$("p-trace").textContent');
+ ck('View > Trace > Instruction Trace: the last instructions with cycle, address, instruction and place, and the interrupt entries',/SysTick entered/.test(tr)&&/0x08000[0-9A-F]{3}/.test(tr)&&J('document.querySelectorAll("#p-trace tr[data-tpc]").length')>=9000&&/main\.c:\d+/.test(tr),tr.slice(0,300));
+ ck('  it opens as a tab of the first group, shown, ticked in the View menu',ev('dwVis("trace")&&DW.G.g1.includes("trace")')&&ev('!!document.querySelector(\'#dwt1 .dwtab.a[data-w="trace"]\')')&&J('dwMenu("view").find(i=>i.t=="Trace").sub()[0].on')===true);
  ev('document.querySelector("#p-trace tr[data-tpc]").click()');ck('  clicking an instruction selects it in the Disassembly',J('DBG.sel')===J('+document.querySelector("#p-trace tr[data-tpc]").dataset.tpc'));
- ev('document.querySelector(\'#dMoreMenu button[data-dm="perf"]\').click()');const pf=ev('$("p-perf").textContent');
- const calls=J('(()=>{const C=DX.col;const o={};C.funcs.forEach((f,i)=>o[f.name]=C.fc[i]);return o})()');
+ menu('view','Analysis Windows','Performance Analyzer');const pf=ev('$("p-perf").textContent');
+ const calls=J('(()=>{const C=DX.col;const o={};C.funcs.forEach(f=>o[f.name]=dxCnt(f.lo));return o})()');
  ck('Performance analyzer: time per function; fact called 5 times, sum_x and add once each; SysTick_Handler many times',calls.fact===5&&calls.sum_x===1&&calls.add===1&&calls.SysTick_Handler>=3&&/main/.test(pf)&&/ms/.test(pf),JSON.stringify(calls));
- ev('$("perfReset").click()');ck('  Reset clears it',J('DX.col.ft.every(x=>x===0)&&DX.col.fc.every(x=>x===0)'));
- ev('document.querySelector(\'#dMoreMenu button[data-dm="cov"]\').click()');const cv=ev('$("p-cov").textContent');
+ ev('$("perfReset").click()');ck('  Reset clears it',J('DX.col.pt.every(x=>x===0)&&DX.col.cnt.every(x=>x===0)'));
+ menu('view','Analysis Windows','Code Coverage');const cv=ev('$("p-cov").textContent');
  const fs1=J('(()=>{const f=DX.col.funcs.find(f=>f.name=="fact");return dxCovStats(f)})()'),sx=J('(()=>{const f=DX.col.funcs.find(f=>f.name=="sum_x");return dxCovStats(f)})()');
  ck('Code coverage: fact ran completely and its branch went both ways; so did sum_x\'s loop',fs1.run===fs1.n&&fs1.br>=1&&fs1.both===fs1.br&&sx.run===sx.n&&sx.both===sx.br,JSON.stringify([fs1,sx]));
  ck('  the window lists the functions with instructions run and branches',/fact.*100 %/.test(cv)&&/both ways/.test(cv),cv.slice(0,300));

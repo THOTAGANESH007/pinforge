@@ -15,16 +15,16 @@ const PORT=3400+Math.floor(Math.random()*300);
   await pg.click('#bDebug');await pg.waitForFunction(()=>DBG.on&&DBG.paused&&FW.dbg,null,{timeout:20000});
   const st=()=>pg.evaluate(()=>({why:DBG.why,line:(srcLineAt(M.r[15]>>>0)||{}).line,fn:(FW.dbg.funcAt(M.r[15]>>>0)||{}).name,status:$('dbgSt').textContent}));
   let s=await st();ck(tag+': Debug builds with debug information and runs to main()',s.fn==='main'&&/Run to main/.test(s.why),JSON.stringify(s));
-  ck(tag+': the debug build is -O0 by default ("All variables" chosen)',await pg.evaluate(()=>FW.opt==='O0'&&$('dbOpt').querySelector('.a').dataset.opt==='O0'&&/-O0/.test($('blog').textContent)));
+  ck(tag+': the debug build is -O0 by default ("All variables" chosen)',await pg.evaluate(()=>FW.opt==='O0'&&dwMenu('debug').find(i=>i.t=='All variables (-O0)').on===true&&/-O0/.test($('blog').textContent)));
   await pg.locator('#gut .gl').nth(line-1).click();await pg.keyboard.press('F5');await pg.waitForFunction(()=>DBG.paused,null,{timeout:20000});s=await st();
   ck(tag+': margin click on line '+line+' then F5: stops there',s.line===line,JSON.stringify(s));
   await pg.keyboard.press('F10');await pg.waitForFunction(()=>DBG.paused);await pg.keyboard.press('F10');await pg.waitForFunction(()=>DBG.paused);s=await st();
   ck(tag+': F10 twice: two lines further, still in main',s.fn==='main'&&s.line>line,JSON.stringify(s));
-  await pg.click('#drtabs .tb[data-dr="w1"]');for(const e of ['ms','integ','duty','t * 10','e']){await pg.fill('#w1List input.wadd',e);await pg.press('#w1List input.wadd','Enter')}
+  await pg.click('#dwt2 .dwtab[data-w="w1"]');for(const e of ['ms','integ','duty','t * 10','e']){await pg.fill('#w1List input.wadd',e);await pg.press('#w1List input.wadd','Enter')}
   const wt=await pg.evaluate(()=>$('w1List').innerText);console.log(wt.split('\n').slice(0,8).join(' / '));ck(tag+': Watch 1 shows ms, integ, duty, t * 10, e',/ms\t\d+/.test(wt)&&/integ\t/.test(wt)&&/t \* 10\t/.test(wt),wt);
   await pg.screenshot({path:`/tmp/shots/src-${tag}-watch.png`});
   ck(tag+': at -O0 integ and duty have values (not optimized out)',/integ\t-?\d/.test(wt)&&/duty\t\d/.test(wt),wt);
-  await pg.click('#drtabs .tb[data-dr="stack"]');
+  await pg.click('#dwt2 .dwtab[data-w="stack"]');
   // hover over "integ" in the editor
   const pos=await pg.evaluate(l=>{const ta=$('code'),r=ta.getBoundingClientRect(),cs=getComputedStyle(ta),lh=parseFloat(cs.lineHeight),cw=srcCharW(cs);const line=ta.value.split('\n')[l-1];const c=line.indexOf('integ');srcReveal(l);
    return{x:r.left+12+(c+2)*cw-ta.scrollLeft,y:r.top+12+(l-1)*lh-ta.scrollTop+lh/2}},line+1);
@@ -35,9 +35,9 @@ const PORT=3400+Math.floor(Math.random()*300);
   const stk=await pg.evaluate(()=>SRC.stack.map(F=>F.marker?'<irq>':F.name).join(' < '));
   ck(tag+': a breakpoint inside rtd_temp (inlined into main): the call stack is rtd_temp < main < Reset_Handler',/^rtd_temp < main < Reset_Handler/.test(stk),stk+' '+JSON.stringify(s));
   await pg.screenshot({path:`/tmp/shots/src-${tag}-stack.png`});
-  await pg.click('#dbOpt button[data-opt="Os"]');await pg.waitForFunction(()=>DBG.on&&DBG.paused&&FW.opt==='Os',null,{timeout:20000});
+  await pg.click('.dm[data-m="debug"]');await pg.click('.dmd .dmi:has-text("Like Run (-Os)")');await pg.waitForFunction(()=>DBG.on&&DBG.paused&&FW.opt==='Os',null,{timeout:20000});
   ck(tag+': "Like Run" rebuilds at -Os and starts again at main(), the line breakpoints kept',await pg.evaluate(()=>DBG.bps.filter(b=>b.line).length===2&&/Run to main/.test(DBG.why)));
-  await pg.click('#dbOpt button[data-opt="O0"]');await pg.waitForFunction(()=>DBG.on&&DBG.paused&&FW.opt==='O0',null,{timeout:20000});
+  await pg.click('.dm[data-m="debug"]');await pg.click('.dmd .dmi:has-text("All variables (-O0)")');await pg.waitForFunction(()=>DBG.on&&DBG.paused&&FW.opt==='O0',null,{timeout:20000});
   await pg.click('#dbStop');await pg.click('#bRun');await pg.waitForFunction(()=>run&&FW.opt==='Os',null,{timeout:20000});
   ck(tag+': after debugging, Run builds the normal -Os program again and runs it',await pg.evaluate(()=>run&&!DBG.on&&FW.opt==='Os'));
   if(tag==='bp')await pg.evaluate(()=>{stopSim()});

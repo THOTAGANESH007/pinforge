@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /api/
+Disallow: /solutions/
+Disallow: /lessons/
+
+Sitemap: https://pinforge-ywtt.onrender.com/sitemap.xml

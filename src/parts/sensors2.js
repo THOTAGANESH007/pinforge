@@ -509,8 +509,10 @@ regSensor('a4988',{name:'A4988 stepper driver',vmin:0,vmax:99,evt:1,group:'Motor
 // Coil A goes to one driver output pair (1A / 1B), coil B to the other (2A / 2B); a wire of each coil swapped reverses it, a coil split across the pairs only shakes.
 // How fast it can follow (no data sheet curve; typical figures for this size at 12 V, about 1 A): from standstill about 1000 full steps a second (5 turns a second);
 // ramped up, about 3000 at 12 V (more with a higher supply: the coils' back-voltage limits it). Too fast, or too little current, and it stalls (misses steps).
-function nemaWiring(p){const f=netf(),drv=parts.find(q=>I2CD[q.type]&&I2CD[q.type].stepDrv&&['1A','1B','2A','2B'].some(n=>['A+','A-','B+','B-'].some(m=>f(q.id+':'+n)===f(p.id+':'+m))));if(!drv)return null;
- const at=m=>['1A','1B','2A','2B'].find(n=>f(drv.id+':'+n)===f(p.id+':'+m))||null;const a1=at('A+'),a2=at('A-'),b1=at('B+'),b2=at('B-');
+// a driver names its coil outputs 1A / 1B / 2A / 2B, or gives its own names in coilPins (the DRV8825 carrier: A1 / A2 / B1 / B2)
+const nemaPin=(q,n)=>(I2CD[q.type].coilPins||{})[n]||n;
+function nemaWiring(p){const f=netf(),drv=parts.find(q=>I2CD[q.type]&&I2CD[q.type].stepDrv&&['1A','1B','2A','2B'].some(n=>['A+','A-','B+','B-'].some(m=>f(q.id+':'+nemaPin(q,n))===f(p.id+':'+m))));if(!drv)return null;
+ const at=m=>['1A','1B','2A','2B'].find(n=>f(drv.id+':'+nemaPin(drv,n))===f(p.id+':'+m))||null;const a1=at('A+'),a2=at('A-'),b1=at('B+'),b2=at('B-');
  if(!a1||!a2||!b1||!b2)return{drv,bad:'open'};const pa=a1[0],pb=b1[0];
  if(pa!==a2[0]||pb!==b2[0]||pa===pb)return{drv,bad:'split'};
  const sa=a1[1]=='A'?1:-1,sb=b1[1]=='A'?1:-1,swap=pa=='2'?-1:1;return{drv,sign:sa*sb*swap}}
@@ -529,7 +531,7 @@ regSensor('nema17',{name:'NEMA 17 stepper motor',vmin:0,vmax:99,evt:1,group:'Mot
    if(!live){st.lt=null;continue}   // outputs off (EN high, no VMOT, too hot) or wiring wrong: the shaft does not follow
    if(st.stall){if(te-st.lt>0.02)nemaSettle(st,E1);else{st.lt=te;continue}}
    const fs=Math.abs(d)/16,dr=Math.sign(d);
-   if(pin==0){st.stall=1;st.lt=te;mwarn(p,st,'weak','only '+I.toFixed(2)+' A a coil (Vref '+sv(w.drv,'vref',0.6)+' V): too little torque, the motor does not turn. Raise Vref (Itrip = Vref / 0.8).');continue}
+   if(pin==0){st.stall=1;st.lt=te;mwarn(p,st,'weak','only '+I.toFixed(2)+' A a coil (Vref '+sv(w.drv,'vref',0.6)+' V): too little torque, the motor does not turn. Raise Vref ('+(I2CD[w.drv.type].ifml||'Itrip = Vref / 0.8')+').');continue}
    if(st.lt==null||te-st.lt>0.02){st.h=[[te,0,0]];st.dr=dr;st.lt=te;st.pos+=d*sg;continue}   // from standstill the first step always follows
    if(dr!==st.dr){st.h=[[st.lt,0,0]];st.dr=dr}   // a reversal is a new start: it must be within the pull-in rate
    const h=st.h,F=h[h.length-1][1]+fs;let j=h.length-1;while(j>0&&F-h[j][1]<1)j--;

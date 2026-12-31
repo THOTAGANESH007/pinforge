@@ -18,13 +18,13 @@ let pass=0,fail=0;const ck=(n,c,d)=>{if(c){pass++;console.log('PASS',n)}else{fai
   const all=await pg.evaluate(()=>{document.querySelector('#addp [data-cat=all]').click();const cs=[...document.querySelectorAll('#apList .ap-cd')],ty=cs.filter(c=>c.dataset.ty).map(c=>c.dataset.ty),cat=CAT.filter(c=>partOk(c[0])).map(c=>c[0]);
    return{n:cs.length,cat:cat.length,dup:ty.filter((t,i)=>ty.indexOf(t)!=i),miss:cat.filter(t=>!ty.includes(t)),extra:ty.filter(t=>!cat.includes(t)),count:$('apCount').textContent,soon:cs.filter(c=>!c.dataset.ty).length,soonBadge:document.querySelectorAll('#apList .ap-cd:not([data-ty]) .ap-soon').length}});
   ck(`All parts: each of the ${all.cat} simulator parts is a ready card, exactly once`,!all.dup.length&&!all.miss.length&&!all.extra.length,all);
-  ck('the header counts them: "N parts · M ready to use"',all.count==`${all.n} parts · ${all.cat} ready to use`,all.count);
-  ck('the planned parts show too, each marked Soon',all.soon>50&&all.soonBadge==all.soon,all);
+  ck('the header counts them: "N parts"',all.count==`${all.n} parts`,all.count);
+  ck('no planned ("coming soon") parts are shown (1 Jan 2027)',all.soon===0&&all.soonBadge===0&&all.n==all.cat,all);
   const pics=await pg.evaluate(async()=>{const im=[...document.querySelectorAll('#apList .ap-cd[data-ty] .ap-pic img')];await Promise.all(im.map(i=>i.decode().catch(()=>0)));return{n:im.length,bad:im.filter(i=>!i.naturalWidth).map(i=>i.closest('.ap-cd').dataset.ty)}});
   ck('every ready card shows the part\'s picture (drawn by the simulator)',pics.n==all.cat&&!pics.bad.length,pics);
   const cats=await pg.evaluate(()=>PK_CATS.map(c=>{document.querySelector(`#addp [data-cat=${c.id}]`).click();const n=+document.querySelector(`#addp [data-cat=${c.id}] .ap-n`).textContent,cs=[...document.querySelectorAll('#apList .ap-cd')];
    return[c.id,n,cs.length,cs.every(x=>apBy(x.dataset.key).cat==c.id),$('apHead').textContent==c.label,document.querySelector(`#addp [data-cat=${c.id}]`).getAttribute('aria-current')]}));
-  ck('each of the 11 categories shows only its own parts, as many as its count, and is marked as the current one',cats.length==11&&cats.every(x=>x[1]==x[2]&&x[3]&&x[4]&&x[5]=='true'&&x[1]>0),cats.filter(x=>!(x[1]==x[2]&&x[3]&&x[4])));
+  ck('each of the 12 categories (Machines since 30 Dec 2026) shows only its own parts, as many as its count, and is marked as the current one',cats.length==12&&cats.every(x=>x[1]==x[2]&&x[3]&&x[4]&&x[5]=='true'&&x[1]>0),cats.filter(x=>!(x[1]==x[2]&&x[3]&&x[4])));
   // search (from All parts)
   await pg.click('#addp [data-cat=all]');await pg.fill('#apQ','tft');await pg.waitForTimeout(60);let k=await keys(pg);const hd=await pg.textContent('#apHead');
   ck('search "tft": the two TFT screens (and the planned 3.5" one), under "Results for “tft”"',k.includes('tft7735')&&k.includes('tft9341')&&k.length<=3&&hd=='Results for “tft”',{k,hd});
@@ -37,10 +37,6 @@ let pass=0,fail=0;const ck=(n,c,d)=>{if(c){pass++;console.log('PASS',n)}else{fai
   ck('Connects by SPI: only SPI parts (TFTs, SD card, W25Q, RC522 …)',k.length>8&&spi&&k.includes('rc522')&&k.includes('sdcard'),k.length);
   await pg.click('#addp [data-chip="1-Wire"]');await pg.waitForTimeout(60);k=await keys(pg);ck('Connects by 1-Wire: the DS18B20',k.length==1&&k[0]=='ds18b20',k);
   await pg.click('#addp [data-chip="any"]');
-  // the coming-soon switch
-  await pg.click('#addp [data-soon]');await pg.waitForTimeout(60);const off=await pg.evaluate(()=>[document.querySelectorAll('#apList .ap-soon').length,document.querySelectorAll('#apList .ap-cd').length,localStorage.getItem('pf-parts-soon')]);
-  ck('"Show coming soon" off: only the ready parts, and it is remembered',off[0]==0&&off[1]==all.cat&&off[2]=='0',off);
-  await pg.click('#addp [data-soon]');await pg.waitForTimeout(60);
   // pick and add
   await pg.click('#addp [data-cat=sensors]');await pg.click('#apList .ap-cd[data-key=hcsr04]');await pg.waitForTimeout(60);
   const sd=await pg.evaluate(()=>({h:document.querySelector('#apSide h2').textContent,pr:document.querySelector('#apList .ap-cd[data-key=hcsr04]').getAttribute('aria-pressed'),dl:document.querySelector('#apSide .ap-dl').textContent,img:!!document.querySelector('#apSide .ap-big img')}));
@@ -50,9 +46,9 @@ let pass=0,fail=0;const ck=(n,c,d)=>{if(c){pass++;console.log('PASS',n)}else{fai
   ck('Add to circuit adds it and selects it; the dialog stays open and says so',a.n==n0+1&&a.ty=='hcsr04'&&a.sel&&a.open&&/HC-SR04 added to the circuit/.test(a.ok),a);
   await pg.dblclick('#apList .ap-cd[data-key=dht22]');await pg.waitForTimeout(60);a=await pg.evaluate(()=>[parts.length,parts[parts.length-1].type]);
   ck('a double-click on a card adds it too',a[0]==n0+2&&a[1]=='dht22',a);
-  await pg.click('#apList .ap-cd[data-key=soon'+await pg.evaluate(()=>apParts().findIndex(p=>p.name=='SHT31'))+']');await pg.waitForTimeout(60);
-  const sh=await pg.evaluate(()=>({add:!!document.querySelector('#apSide [data-add]'),box:(document.querySelector('#apSide .ap-sbox')||{}).textContent,st:document.querySelector('#apSide .ap-st0').textContent}));
-  ck('a planned part (SHT31): "Coming soon", nothing to add',!sh.add&&sh.box=='Coming soon'&&sh.st=='Coming soon',sh);
+  await pg.click('#apList .ap-cd[data-key=sht31]');await pg.waitForTimeout(60);
+  const sh=await pg.evaluate(()=>({add:!!document.querySelector('#apSide [data-add]'),box:!!document.querySelector('#apSide .ap-sbox')}));
+  ck('SHT31 (a coming-soon part until 1 Jan 2027) is ready now: it can be added',sh.add&&!sh.box,sh);
   // keyboard
   await pg.click('#addp [data-cat=all]');await pg.click('#apList .ap-cd[data-key=btn]');await pg.focus('#apQ');await pg.keyboard.press('ArrowDown');await pg.waitForTimeout(60);
   const kb=await pg.evaluate(()=>{const r=k=>document.querySelector(`#apList .ap-cd[data-key="${k}"]`).getBoundingClientRect();return{sel:AP.sel,a:r('btn'),b:r(AP.sel)}});
@@ -108,20 +104,18 @@ let pass=0,fail=0;const ck=(n,c,d)=>{if(c){pass++;console.log('PASS',n)}else{fai
  {const {ctx,pg}=await open(1366,768,'light','bluepill');await pg.click('#plus');await pg.waitForTimeout(150);
   const r=await pg.evaluate(()=>{document.querySelector('#addp [data-cat=all]').click();
    const pins=t=>{AP.sel=apParts().find(p=>p.ty==t).key;apSideW();return[...document.querySelectorAll('#apSide .ap-pl span')].map(s=>s.textContent).join(' ')};
-   return{cardPins:document.querySelectorAll('#apList .ap-pins').length,lcd:pins('lcd'),hc:pins('hcsr04'),btn:pins('btn'),soon:(()=>{AP.sel=apParts().find(p=>!p.ready).key;apSideW();return document.querySelectorAll('#apSide .ap-pl').length})()}});
-  ck('the cards carry no pin line; the details list every pin (LCD: all 16, HC-SR04: VCC TRIG ECHO GND, Pushbutton: 1 2), none for a coming-soon part',
+   return{cardPins:document.querySelectorAll('#apList .ap-pins').length,lcd:pins('lcd'),hc:pins('hcsr04'),btn:pins('btn'),soon:apParts().filter(p=>!p.ready).length}});
+  ck('the cards carry no pin line; the details list every pin (LCD: all 16, HC-SR04: VCC TRIG ECHO GND, Pushbutton: 1 2), and no coming-soon parts are left',
    r.cardPins===0&&r.lcd=='VSS VDD V0 RS RW E D0 D1 D2 D3 D4 D5 D6 D7 A K'&&r.hc=='VCC TRIG ECHO GND'&&r.btn=='1 2'&&r.soon===0,r);await ctx.close()}
  // ================= narrow windows: the bottom sheet
  for(const [W,H,theme,board] of [[390,844,'light','bluepill'],[768,1024,'dark','lpc1768']]){console.log(`--- sheet ${W}x${H} ${theme} ${board}`);
   const {ctx,pg,errs}=await open(W,H,theme,board);await pg.evaluate(()=>setView('circuit'));await pg.waitForTimeout(100);
   await pg.click('#plus');await pg.waitForTimeout(200);
   const s=await pg.evaluate(()=>{const r=document.querySelector('#addp .ap-sheet').getBoundingClientRect();return{n:$('addp').classList.contains('ap-n'),t:r.top,b:r.bottom,H:innerHeight,tiles:document.querySelectorAll('#addp .ap-tile').length,rec:[...document.querySelectorAll('#addp .ap-rc')].map(x=>x.dataset.open),h:document.querySelector('#addp h1').textContent,pics:[...document.querySelectorAll('#addp .ap-rc img')].every(i=>i.complete&&i.naturalWidth>0)}});
-  ck('+ opens the bottom sheet: Add a part, good first parts with pictures, 12 type tiles',s.n&&s.t>0&&Math.abs(s.b-s.H)<1&&s.tiles==12&&s.rec.join()=='led,btn,oled,hcsr04,servo'&&s.pics&&s.h=='Add a part',s);
+  ck('+ opens the bottom sheet: Add a part, good first parts with pictures, 13 type tiles',s.n&&s.t>0&&Math.abs(s.b-s.H)<1&&s.tiles==13&&s.rec.join()=='led,btn,oled,hcsr04,servo'&&s.pics&&s.h=='Add a part',s);
   await pg.click('#addp [data-tile=sensors]');await pg.waitForTimeout(80);
   const l=await pg.evaluate(()=>({h:document.querySelector('#addp h1').textContent,rows:document.querySelectorAll('#addp .ap-row').length,n:apParts().filter(p=>p.cat=='sensors').length,chips:[...document.querySelectorAll('#addp .ap-pchips .ap-chip')].map(c=>c.textContent)}));
-  ck('a tile opens its list: Sensors, every sensor as a row, chips All / Ready now / the sensor groups',l.h=='Sensors'&&l.rows==l.n&&l.chips[0]=='All'&&l.chips[1]=='Ready now'&&l.chips.includes('Distance and motion'),l);
-  await pg.click('#addp [data-sub=ready]');await pg.waitForTimeout(60);const rd=await pg.evaluate(()=>[document.querySelectorAll('#addp .ap-row').length,document.querySelectorAll('#addp .ap-row .ap-soon').length,apParts().filter(p=>p.cat=='sensors'&&p.ready).length]);
-  ck('"Ready now": only the ready sensors',rd[0]==rd[2]&&rd[1]==0,rd);
+  ck('a tile opens its list: Sensors, every sensor as a row, chips All / the sensor groups (no "Ready now": every part is ready)',l.h=='Sensors'&&l.rows==l.n&&l.chips[0]=='All'&&!l.chips.includes('Ready now')&&l.chips.includes('Distance and motion'),l);
   let n0=await pg.evaluate(()=>parts.length);const first=await pg.getAttribute('#addp .ap-row .ap-plus','data-add');await pg.click('#addp .ap-row .ap-plus');await pg.waitForTimeout(80);
   let a=await pg.evaluate(()=>({n:parts.length,ty:parts[parts.length-1].type,open:!$('addp').hidden,toast:!$('apToast').hidden&&$('apToast').textContent}));
   ck('the round + on a row adds the part; the sheet stays open and a note says it was added',a.n==n0+1&&a.ty==first&&a.open&&/added to the circuit/.test(a.toast),a);
@@ -132,7 +126,7 @@ let pass=0,fail=0;const ck=(n,c,d)=>{if(c){pass++;console.log('PASS',n)}else{fai
   ck('Add to circuit on the part screen adds it',a[0]==n0+1&&a[1]=='hcsr04',a);
   await pg.click('#addp [data-back]');await pg.waitForTimeout(60);const b1=await pg.evaluate(()=>[document.querySelector('#addp h1').textContent,document.querySelectorAll('#addp .ap-row').length]);
   await pg.click('#addp [data-back]');await pg.waitForTimeout(60);const b2=await pg.evaluate(()=>[document.querySelector('#addp h1').textContent,document.querySelectorAll('#addp .ap-tile').length,document.querySelector('#addp .ap-rc').dataset.open,document.querySelector('#addp .ap-home h2').textContent]);
-  ck('Back: part -> list -> types; the last added part now leads "Recently used"',b1[0]=='Sensors'&&b1[1]>0&&b2[0]=='Add a part'&&b2[1]==12&&b2[2]=='hcsr04'&&b2[3]=='Recently used',{b1,b2});
+  ck('Back: part -> list -> types; the last added part now leads "Recently used"',b1[0]=='Sensors'&&b1[1]>0&&b2[0]=='Add a part'&&b2[1]==13&&b2[2]=='hcsr04'&&b2[3]=='Recently used',{b1,b2});
   await pg.fill('#apQ','relay');await pg.waitForTimeout(60);const sr=await pg.evaluate(()=>[...document.querySelectorAll('#addp [data-open]')].map(x=>x.dataset.open));
   ck('search on the first screen lists matching parts',sr.includes('relay')&&sr.length<=4,sr);await pg.fill('#apQ','');
   await pg.click('#addp [data-tile=displays]');await pg.keyboard.press('Escape');await pg.waitForTimeout(60);const e1=await pg.evaluate(()=>!$('addp').hidden&&document.querySelector('#addp h1').textContent);

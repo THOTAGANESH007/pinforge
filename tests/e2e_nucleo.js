@@ -51,7 +51,7 @@ const ptr=(T,type,sel)=>T.ev(`(()=>{const el=${sel?`document.querySelector('${se
  const n0=(con(T).match(/Hello from the NUCLEO/g)||[]).length;
  ptr(T,'pointerdown','[data-nb="B2"]');upto(T,2.3);ptr(T,'pointerup');upto(T,2.5);
  ck('B2 RESET restarts the chip: the banner prints again and RCC_CSR shows the pin reset (PINRSTF)',(con(T).match(/Hello from the NUCLEO/g)||[]).length==n0+1&&((T.ev('M.peek(0x40023874)')>>>26)&1)==1,con(T).slice(-160));
- T.ev('dockT="regs"');T.ev('regsDraw()');const regs=T.ev('$("regs").textContent');
+ T.ev('setDock("regs")');T.ev('regsDraw()');const regs=T.ev('$("regs").textContent');
  ck('the Registers tab shows the F411 view: GPIOA, RCC, FLASH ACR, USART2 and the FPU registers',/GPIOA/.test(regs)&&/RCC/.test(regs)&&/ACR/.test(regs)&&/USART2/.test(regs)&&/S0/.test(regs),regs.slice(0,200));
  T.ev('stopSim()');
  // a blank project from the website (New project -> NUCLEO-F411RE)

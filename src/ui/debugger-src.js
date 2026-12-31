@@ -49,7 +49,7 @@ function srcMarks(){const g=$('gut');if(!g)return;const on=DBG.on&&srcHas();cons
  if(on&&DBG.paused){const S=SRC.stack||[];const F0=S.find(x=>!x.marker);if(F0&&F0.file===srcFile())cur=F0.line;const Fs=S[DBG.frame];if(Fs&&Fs!==F0&&!Fs.marker&&Fs.file===srcFile())frm=Fs.line}
  const cv=on&&SRC.covShow&&typeof dxCovLines=='function'?dxCovLines():null;
  let h='';for(let i=1;i<=n;i++){const c=[];if(bl.has(i))c.push(bl.get(i)?'bp':'bp off');if(cv&&cv.has(i))c.push('cv'+cv.get(i));if(i===cur)c.push('cur');if(i===frm)c.push('frm');h+=(c.length?'<span class="gl '+c.join(' ')+'">':'<span class="gl">')+i+'</span>\n'}
- g.innerHTML=h;const band=$('curBand');if(band){if(cur||frm){const lh=parseFloat(getComputedStyle($('code')).lineHeight)||20;band.style.display='block';band.classList.toggle('frm',!cur||frm!=null&&DBG.frame>0);
+ g.innerHTML=h;dxProfMargin(n);const band=$('curBand');if(band){if(cur||frm){const lh=parseFloat(getComputedStyle($('code')).lineHeight)||20;band.style.display='block';band.classList.toggle('frm',!cur||frm!=null&&DBG.frame>0);
   const L=DBG.frame>0&&frm?frm:cur;band.style.top=(12+(L-1)*lh-$('code').scrollTop)+'px';band.style.height=lh+'px';band.dataset.l=L}else band.style.display='none'}}
 function srcReveal(line){const ta=$('code'),lh=parseFloat(getComputedStyle(ta).lineHeight)||20,y=12+(line-1)*lh;if(y<ta.scrollTop+lh||y>ta.scrollTop+ta.clientHeight-2*lh)ta.scrollTop=Math.max(0,y-ta.clientHeight/3);$('gut').scrollTop=$('hl').scrollTop=ta.scrollTop}
 // ---- C expressions for the Watch windows and the hover: names (locals of the shown frame, then globals, then functions), numbers, R0..R15/SP/LR/PC,
@@ -125,23 +125,21 @@ function srcShow(){const on=DBG.on;if(!on){srcMarks();return}
  if(DBG.paused){if(DBG._pc!==(M.r[15]>>>0)||DBG._cy!==M.cy){DBG._pc=M.r[15]>>>0;DBG._cy=M.cy;DBG.frame=0;SRC.open.add('f0');SRC.prevVals=SRC.vals}
   SRC.vals=new Map();SRC.stack=srcStack();if(DBG.frame>=SRC.stack.length||(SRC.stack[DBG.frame]||{}).marker)DBG.frame=0}
  else SRC.stack=[];
- const t=DBG.tab;if(t==='stack')$('stackList').innerHTML=srcStackHtml();else if(t==='w1'||t==='w2')$('w'+t[1]+'List').innerHTML=srcWatchHtml(t);else if(t==='sym'&&!$('symList').dataset.done){$('symList').innerHTML=srcSymHtml();$('symList').dataset.done='1'}
+ if(dwVis('stack'))$('stackList').innerHTML=srcStackHtml();for(const w of['w1','w2'])if(dwVis(w))$(w+'List').innerHTML=srcWatchHtml(w);if(dwVis('sym')&&!$('symList').dataset.done){$('symList').innerHTML=srcSymHtml();$('symList').dataset.done='1'}
  srcMarks();if(DBG.paused&&srcHas()){const F=SRC.stack[DBG.frame];if(F&&!F.marker&&F.file===srcFile()&&F.line)srcReveal(F.line)}
- const so=$('dbOpt');if(so)so.querySelectorAll('button').forEach(b=>{b.classList.toggle('a',b.dataset.opt===DBG.opt);b.disabled=!(FW&&FW.src!=null&&CAN)});
  const sb=$('dbStepBy');if(sb){sb.querySelectorAll('button').forEach(b=>b.classList.toggle('a',b.dataset.sb===DBG.stepBy));sb.querySelector('[data-sb="line"]').disabled=!srcHas()}
  const F0=(SRC.stack||[]).find(x=>!x.marker);
  if(DBG.paused&&F0&&F0.name&&srcD()){const where=F0.file===srcFile()&&F0.line?'line '+F0.line+' in '+F0.name:F0.name+' (no source)';$('dbgSt').textContent='Paused · '+DBG.why+' · '+where}}
 function srcStart(){SRC.open=new Set(['f0']);SRC.prevVals=new Map();SRC.vals=new Map();DBG.frame=0;$('symList').dataset.done='';DBG.stepBy=srcHas()?'line':'inst';srcBpRebind();dbgBpIndex()}
 // ---- the controls
-$('drtabs').addEventListener('click',e=>{const b=e.target.closest('.tb[data-dr]');if(b){DBG.tab=b.dataset.dr;if(DBG.tab==='sym')$('symList').dataset.done='';srcShow()}});
 function srcTreeClick(e){const tw=e.target.closest('.tw');const tr=e.target.closest('tr[data-p]');if(!tr)return;const p=tr.dataset.p;
  if(tr.dataset.f!=null&&!tw){DBG.frame=+tr.dataset.f;SRC.open.add(p);srcShow();return}
  if(tw||tr.classList.contains('fr')){if(SRC.open.has(p))SRC.open.delete(p);else SRC.open.add(p);srcShow()}
  document.querySelectorAll('.vt tr.pick').forEach(x=>x.classList.remove('pick'));tr.classList.add('pick')}
 ['stackList','w1List','w2List'].forEach(id=>{const el=$(id);el.addEventListener('click',srcTreeClick);el.addEventListener('dblclick',e=>{const td=e.target.closest('td.vv[data-ed]');if(td)srcEdit(td.closest('tr'));else{const tr=e.target.closest('tr[data-w]');if(tr&&e.target.closest('td.vn'))srcWatchEdit(tr)}});
  el.addEventListener('keydown',e=>{const tr=el.querySelector('tr.pick[data-w]');if(e.target.matches('input.wadd')){if(e.key==='Enter'&&e.target.value.trim()){SRC.watch[e.target.dataset.wn].push(e.target.value.trim());srcShow();const i=$(e.target.dataset.wn+'List').querySelector('input.wadd');if(i)i.focus()}return}
-  if(tr&&(e.key==='Delete'||e.key==='Backspace')){const w=DBG.tab;SRC.watch[w].splice(+tr.dataset.w,1);srcShow()}});el.tabIndex=0});
-function srcWatchEdit(tr){const w=DBG.tab,i=+tr.dataset.w;const v=prompt('Watch expression:',SRC.watch[w][i]);if(v==null)return;if(v.trim())SRC.watch[w][i]=v.trim();else SRC.watch[w].splice(i,1);srcShow()}
+  if(tr&&(e.key==='Delete'||e.key==='Backspace')){const w=id.slice(0,2);if(SRC.watch[w]){SRC.watch[w].splice(+tr.dataset.w,1);srcShow()}}});el.tabIndex=0});
+function srcWatchEdit(tr){const L=tr.closest('#w1List,#w2List');if(!L)return;const w=L.id.slice(0,2),i=+tr.dataset.w;const v=prompt('Watch expression:',SRC.watch[w][i]);if(v==null)return;if(v.trim())SRC.watch[w][i]=v.trim();else SRC.watch[w].splice(i,1);srcShow()}
 // change a value: RAM through the memory, a register of the current frame through the core
 function srcFindNode(path){const parts=path.split('/');const S=SRC.stack||[];const D=srcD();let n=null;const ctx=srcCtx();
  if(/^f\d+$/.test(parts[0])){const F=S[+parts[0].slice(1)];if(!F||!F.fn)return null;ctx.regs=F.regs;const v=D.frameVars(F.look,F.k).find(x=>x.name===parts[1]);if(!v)return null;n=D.varNode(v,F,ctx);parts.splice(0,2)}
@@ -164,9 +162,9 @@ $('gut').addEventListener('click',e=>{if(!DBG.on||!srcHas())return;const s=e.tar
 $('code').addEventListener('focus',()=>{SRC.focus='src';if(DBG.on&&srcHas()&&DBG.stepBy!=='line'){DBG.stepBy='line';srcShow()}});
 $('disList').addEventListener('mousedown',()=>{SRC.focus='dis';if(DBG.on&&DBG.stepBy!=='inst'){DBG.stepBy='inst';srcShow()}});
 $('code').addEventListener('scroll',()=>{if(DBG.on)srcMarks()});
-// the debug build: changing it rebuilds and starts again (breakpoints on lines stay)
-$('dbOpt').addEventListener('click',e=>{const b=e.target.closest('button[data-opt]');if(!b||b.disabled||b.dataset.opt===DBG.opt)return;DBG.opt=b.dataset.opt;try{localStorage.setItem('pf-dbg-opt',DBG.opt)}catch(x){}
- if(DBG.on){const keep=DBG.bps;dbgEnd();stopSim();DBG.bps=keep;dbgStart()}else srcShow()});
+// the debug build (Debug menu): changing it rebuilds and starts again (breakpoints on lines stay)
+function srcSetOpt(o){if(o===DBG.opt||!(FW&&FW.src!=null&&CAN))return;DBG.opt=o;try{localStorage.setItem('pf-dbg-opt',DBG.opt)}catch(x){}
+ if(DBG.on){const keep=DBG.bps;dbgEnd();stopSim();DBG.bps=keep;dbgStart()}else srcShow()}
 $('dbStepBy').addEventListener('click',e=>{const b=e.target.closest('button[data-sb]');if(b&&!b.disabled){DBG.stepBy=b.dataset.sb;srcShow()}});
 // hover: the value of the name (or a.b / p->c / a[2] chain) under the mouse, in the shown frame
 $('code').addEventListener('mousemove',e=>{if(!DBG.on||!DBG.paused||!srcHas()){srcTip(null);return}clearTimeout(SRC.tipT);const x=e.clientX,y=e.clientY;SRC.tipT=setTimeout(()=>srcHover(x,y),250)});
@@ -182,4 +180,5 @@ function srcCharW(cs){const k=cs.font;if(SRC.cwK===k)return SRC.cw;const c=docum
 function srcTip(t,x,y){let d=$('dbgTip');if(!t){if(d)d.style.display='none';return}if(!d){d=document.createElement('div');d.id='dbgTip';d.className='dbgtip';document.body.appendChild(d)}
  d.textContent=t;d.style.display='block';d.style.left=Math.min(x+12,innerWidth-d.offsetWidth-8)+'px';d.style.top=(y+16)+'px'}
 // while running, the Watch windows follow the globals 5 times a second (Keil's periodic window update)
-setInterval(()=>{if(DBG.on&&!DBG.paused&&run&&(DBG.tab==='w1'||DBG.tab==='w2')&&srcD()){SRC.prevVals=SRC.vals;SRC.vals=new Map();const el=$('w'+DBG.tab[1]+'List');if(!el.contains(document.activeElement))el.innerHTML=srcWatchHtml(DBG.tab)}},200);
+setInterval(()=>{if(!(DBG.on&&!DBG.paused&&run&&DW.pwu&&srcD()))return;const ws=['w1','w2'].filter(dwVis);if(!ws.length)return;SRC.prevVals=SRC.vals;SRC.vals=new Map();
+ for(const w of ws){const el=$(w+'List');if(!el.contains(document.activeElement))el.innerHTML=srcWatchHtml(w)}},200);

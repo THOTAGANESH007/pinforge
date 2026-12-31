@@ -4,7 +4,7 @@
 // it runs dbgLoop, which checks the breakpoints before each instruction and the stepping goal (DBG.until) after it.
 // Stage 2 (debugger-src.js): the C source level, from the build's debug information (FW.dbg): line breakpoints and steps, call stack, locals, watches.
 let dbgOpt0='O0';try{dbgOpt0=localStorage.getItem('pf-dbg-opt')==='Os'?'Os':'O0'}catch(e){}
-const DBG={opt:dbgOpt0,on:false,paused:false,why:'',bps:[],bpm:null,bpr:new Set(),skip:false,until:null,prev:null,view:0,cur:null,sel:null,nid:1,tab:'stack',stepBy:'line',ui:0,frame:0};
+const DBG={opt:dbgOpt0,on:false,paused:false,why:'',bps:[],bpm:null,bpr:new Set(),skip:false,until:null,prev:null,view:0,cur:null,sel:null,nid:1,stepBy:'line',ui:0,frame:0};
 // ---- reading memory for the windows: flash, its alias, RAM and the RAM banks only (never the bus: a peripheral read has side effects)
 function dbgPeek8(a){if(!M)return null;a>>>=0;const c=M.cfg;let o=(a-c.flashBase)>>>0;if(o<M.flash.length)return M.flash[o];
  if(c.flashAlias!=null){o=(a-c.flashAlias)>>>0;if(o<M.flash.length)return M.flash[o]}
@@ -27,11 +27,11 @@ function dbgLoop(want,w0){let n=0;const u=DBG.until;
  while(M.cy-tickC0<want&&!M.halted){const pc=M.r[15]>>>0;
   if(!DBG.skip&&!M.sleeping&&!M.locked&&dbgBpAt(pc)){const b=DBG.bps.find(x=>x.on&&bpAs(x).includes(pc));if(b&&dbgBpTest(b)){dbgPause('Breakpoint '+b.id+(b.line?' at line '+b.line:' at '+dbgWhere(pc)));return}}
   DBG.skip=false;
-  const lvl=M.act.length,k=u&&u.kind=='out'&&lvl==u.lvl?dbgKind(pc):null,lc=u&&u.kind=='line'&&lvl==u.lvl&&!u.ret?dbgKind(pc):null,c=M.step();
-  if(DX.col)dxCollect(pc,c,lvl);
+  const lvl=M.act.length,k=u&&u.kind=='out'&&lvl==u.lvl?dbgKind(pc):null,lc=u&&u.kind=='line'&&lvl==u.lvl&&!u.ret?dbgKind(pc):null,cy0=M.cy,s0=DX.col?simNow():0,aw=!M.sleeping&&!M.locked,it0=M.it;M.step();
+  if(DX.col)dxCollect(pc,cy0,s0,lvl,aw,it0);
   if(DBG.wpHit){const h=DBG.wpHit;DBG.wpHit=null;if(dbgBpTest(h.b)){const D=srcD();dbgPause('Watchpoint '+h.b.id+': '+h.b.expr+' '+(h.w?'written':'read')+' by the instruction at '+dbgWhere(pc));return}}
   // a fault stops the program where the fault handler starts (the Core window says why), as a fault breakpoint does in an IDE
-  if(M.lastFault&&M.lastFault!==DBG.fault){const F=DBG.fault=M.lastFault;HW.tab='core';dbgPause((F.lockup?'Lockup':F.e===3?'HardFault':HW_EXC[F.e]||'Fault')+': '+F.what+' at '+dbgWhere(F.ret));return}
+  if(M.lastFault&&M.lastFault!==DBG.fault){const F=DBG.fault=M.lastFault;dwSvShow('fault');dbgPause((F.lockup?'Lockup':F.e===3?'HardFault':HW_EXC[F.e]||'Fault')+': '+F.what+' at '+dbgWhere(F.ret));return}
   if(u){const awake=!M.sleeping&&!M.locked;
    if(u.kind=='inst'&&awake){dbgPause('Step');return}
    if(u.kind=='addr'&&awake&&(M.r[15]>>>0)===u.addr&&dbgSP()>=u.sp&&M.act.length<=u.lvl){dbgPause(u.why);return}
@@ -48,14 +48,14 @@ async function dbgStart(o){if(DBG.on||building)return;if(run)stopSim();if(!FW||!
  if(FW.src!=null&&CAN&&(FW.dirty||!FW.dbg||(FW.opt||'Os')!==DBG.opt)){const f0=FW;await doBuild(DBG.opt);if(FW!==f0||DBG.on||!FW.bytes)return;if(FW.dirty){setDock('build');return}}
  if(FW.dirty){blog('Source changed since the last build — press Build first.',false);setDock('build');chips();return}
  DBG.on=true;DBG.paused=true;DBG.fault=null;DBG.why='Reset: stopped at the first instruction';DBG.until=null;DBG.skip=false;DBG.prev=null;DBG.view=0;DBG.cur=null;DBG.bps.forEach(b=>b.hits=0);
- bootFw();if(!run){DBG.on=false;return}srcStart();dxStart();setDock(dockT=='logic'||dockT=='scope'?dockT:'cmd');   // a signal screen that is open stays open
+ bootFw();if(!run){DBG.on=false;return}srcStart();dxStart();dwEnter(dockT=='logic'||dockT=='scope'?dockT:null);   // the windows as they were last time (debugger-ui.js); a signal screen that is open stays open
  document.body.classList.add('dbg');$('code').readOnly=true;
  // with the C source, the program first runs to main() (Keil's "Run to main()"); without it, it stays on the first instruction
- const mf=!(o&&o.reset)&&srcHas()?FW.dbg.funcs.find(f=>f.name==='main'):null,ma=mf?srcPostPrologue(mf):null;
+ const mf=!(o&&o.reset)&&dbgToMain&&srcHas()?FW.dbg.funcs.find(f=>f.name==='main'):null,ma=mf?srcPostPrologue(mf):null;   // (Debug Settings: Run to main())
  log('Debugging '+FW.name+': '+(ma!=null?'running to main().':'paused at reset.')+' F5 runs, F10 / F11 step.'+(srcHas()?' Click the code margin for a breakpoint.':FW.src!=null?' No debug information in this build: steps go by instruction.':''));
  if(ma!=null)dbgGo({kind:'addrs',set:new Set([ma]),why:'Run to main()'});else dbgShow()}
 function dbgEnd(){if(!DBG.on)return;DBG.on=false;DBG.paused=false;DBG.until=null;document.body.classList.remove('dbg');
- if(['cmd','itm'].includes(dockT))setDock('serial');   // tabs that only the debugger has
+ dwLeave();   // the bottom panel shows one tab again
  $('code').readOnly=!codeEditable();srcMarks();srcTip(null)}
 function dbgGo(until){if(!DBG.on||!run)return;DBG.until=until||null;DBG.paused=false;DBG.skip=true;DBG.prev=dbgSnap();fwTick();dbgShow()}
 function dbgCont(){dbgGo(null)}
@@ -70,7 +70,8 @@ function dbgStop(){if(!DBG.on)return;stopSim();log('Debugging stopped.')}
 function dbgWhere(a){const D=FW&&FW.dbg;if(D){const f=D.funcAt(a)||D.symAt(a);if(f){const lo=f.lo!=null?f.lo:f.a;return f.name+(a>lo?'+'+(a-lo):'')}}return hx8(a)}
 // ---- the registers: Keil's grouping
 function dbgSnap(){if(!M)return null;const r=[...M.r].map(x=>x>>>0),useP=M.ipsr==0&&(M.control&2)!=0;
- return{r,xpsr:M.xpsr(),msp:(useP?M.msp:M.r[13])>>>0,psp:(useP?M.r[13]:M.psp)>>>0,primask:M.primask,basepri:M.basepri,faultmask:M.faultmask,control:M.control,ipsr:M.ipsr}}
+ return{r,xpsr:M.xpsr(),msp:(useP?M.msp:M.r[13])>>>0,psp:(useP?M.r[13]:M.psp)>>>0,primask:M.primask,basepri:M.basepri,faultmask:M.faultmask,control:M.control,ipsr:M.ipsr,s:M.fpu?[...M.fpu.S].map(x=>x>>>0):null,fpscr:M.fpu?M.fpu.fpscr>>>0:0}}
+const f32=v=>{const f=new DataView(new Uint32Array([v>>>0]).buffer).getFloat32(0,true);return isNaN(f)?'nan':!isFinite(f)?(f<0?'-inf':'inf'):String(parseFloat(f.toPrecision(7)))};
 const RNAME=['R0','R1','R2','R3','R4','R5','R6','R7','R8','R9','R10','R11','R12','R13 (SP)','R14 (LR)','R15 (PC)'];
 function dbgRegsHtml(){const s=dbgSnap(),p=DBG.prev||s,ch=(a,b)=>a!==b?' chg':'',row=(k,lab,v,pv,hex)=>'<div class="rg" data-r="'+k+'"><span>'+lab+'</span><span class="v'+ch(v,pv)+'">'+(hex===false?v:hx8(v))+'</span></div>';
  let h='<div class="rgh">▾ Core</div>';for(let i=0;i<16;i++)h+=row(i,RNAME[i],s.r[i],p.r[i]);
@@ -81,12 +82,15 @@ function dbgRegsHtml(){const s=dbgSnap(),p=DBG.prev||s,ch=(a,b)=>a!==b?' chg':''
  const mode=s.ipsr?'Handler':'Thread',priv=s.ipsr||!(s.control&1)?'Privileged':'Unprivileged';
  h+='<div class="rgh">▾ Internal</div><div class="rg"><span>Mode</span><span class="v">'+mode+'</span></div><div class="rg"><span>Privilege</span><span class="v">'+priv+'</span></div><div class="rg"><span>Stack</span><span class="v">'+(s.ipsr==0&&(s.control&2)?'PSP':'MSP')+'</span></div>'
   +'<div class="rg"><span>States</span><span class="v">'+M.cy.toLocaleString('en-US').replace(/,/g,' ')+'</span></div><div class="rg"><span>Sec</span><span class="v">'+simNow().toFixed(8)+'</span></div>';
- return h+'<p class="rgn">Blue: changed by the last step. Double-click a value to change it.</p>'}
+ // the Cortex-M4F's FPU (NUCLEO-F411RE): S0-S31 as floats (the bits on hover), FPSCR
+ if(s.s){h+='<div class="rgh">▾ FPU</div>';for(let i=0;i<32;i++){const v=s.s[i],pv=p.s?p.s[i]:v;h+='<div class="rg" data-r="'+(64+i)+'" title="'+hx8(v)+'"><span>S'+i+'</span><span class="v'+ch(v,pv)+'">'+f32(v)+'</span></div>'}h+=row('fpscr','FPSCR',s.fpscr,p.fpscr)}
+ return h+'<p class="rgn">Green: changed by the last step. Double-click a value to change it.</p>'}
 function dbgSetReg(k,v){if(!M)return;v>>>=0;const useP=M.ipsr==0&&(M.control&2)!=0;
  if((typeof k=='number'||/^\d+$/.test(k))&&+k>=64&&+k<96){if(M.fpu)M.fpu.S[+k-64]=v}   // S0-S31 (DWARF numbers 64-95)
  else if(typeof k=='number'||/^\d+$/.test(k)){const i=+k;if(i==15){M.r[15]=v&~1}else M.r[i]=v|0;if(i==13){if(useP)M.psp=v;else M.msp=v}}
  else if(k=='xpsr'){M.N=v>>>31;M.Z=(v>>>30)&1;M.C=(v>>>29)&1;M.V=(v>>>28)&1;M.Q=(v>>>27)&1}
  else if(k=='msp'){M.msp=v;if(!useP)M.r[13]=v|0}else if(k=='psp'){M.psp=v;if(useP)M.r[13]=v|0}
+ else if(k=='fpscr'){if(M.fpu)M.fpu.fpscr=(v&0xF7C0009F)>>>0}
  else if(k=='primask')M.primask=v&1;else if(k=='faultmask')M.faultmask=v&1;else if(k=='basepri')M.basepri=v&0xFF;else if(k=='control')M.control=v&3;
  ver++;dbgShow()}
 // ---- the Disassembly window: a sweep that starts on a known instruction boundary and passes through the PC
@@ -102,7 +106,8 @@ function dbgDisHtml(){const pc=M.r[15]>>>0,rows=34;
   if(D){const f=D.funcAt(d.a);if(f&&f.lo===d.a)h+='<div class="dlab">'+escH(f.name)+':</div>';if(SL){const r=D.lineAt(d.a);if(r&&r.file===sf&&r.a===d.a&&r.line!==lastL){lastL=r.line;h+='<div class="dsrc"><span class="ln">'+r.line+':</span>'+escH((SL[r.line-1]||'').trim())+'</div>'}}}
   if(d.lit&&d.target!=null){const v=dbgPeek32(d.target);if(v!=null)cm='; = '+hx8(v)}else if(d.branch&&d.target!=null&&dbgWhere(d.target)!==hx8(d.target))cm='; '+dbgWhere(d.target);
   const cvc=SRC.covShow&&DX.col?(((d.a-DX.col.FB)>>>1)<DX.col.cov.length?(DX.col.cov[(d.a-DX.col.FB)>>>1]?' cvx':' cvo'):''):'';
-  h+='<div class="dr'+(cur?' cur':'')+(sel?' sel':'')+cvc+'" data-a="'+d.a+'"><span class="bpg" title="Click: breakpoint on this instruction">'+(bp?'<i class="bpd'+(bp.on?'':' off')+'"></i>':'')+'</span><span class="ar">'+(cur?'➜':'')+'</span>'
+  const pf=DX.prof&&DX.col?(()=>{const o=((d.a>>>0)-DX.col.FB)>>>1,n=o<DX.col.cnt.length?DX.col.cnt[o]:0,t=n?DX.col.pt[o]:0;return'<span class="pft">'+(n||t?dxFmtT(t):'')+'</span><span class="pfn">'+(n?n.toLocaleString('en'):'')+'</span>'})():'';
+  h+='<div class="dr'+(cur?' cur':'')+(sel?' sel':'')+cvc+'" data-a="'+d.a+'"><span class="bpg" title="Click: breakpoint on this instruction">'+(bp?'<i class="bpd'+(bp.on?'':' off')+'"></i>':'')+'</span>'+pf+'<span class="ar">'+(cur?'➜':'')+'</span>'
    +'<span class="ad">'+hx8(d.a)+'</span><span class="hx">'+d.hex+'</span><span class="mn">'+d.mn+'</span><span class="op">'+escH(d.ops)+'</span><span class="cm">'+escH(cm)+'</span></div>'}
  return h}
 const escH=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -111,28 +116,26 @@ function dbgBpHtml(){return dbgBpTable()}// (debugger-x.js: conditions, hit coun
 function dbgShow(){if(!DBG.on||!M)return;const p=DBG.paused;
  $('dbgSt').textContent=p?'Paused · '+DBG.why:'Running…';$('dbgSt').classList.toggle('run',!p);
  $('dbgT').textContent='t = '+simNow().toFixed(6)+' s · '+M.cy.toLocaleString('en-US').replace(/,/g,' ')+' cycles';
- $('dbCont').disabled=p===false;$('dbPause').disabled=p;['dbInto','dbOver','dbOut','dbCur'].forEach(i=>$(i).disabled=!p);
+ $('dbCont').disabled=p===false;$('dbPause').disabled=p;['dbInto','dbOver','dbOut','dbCur','dbNext'].forEach(i=>$(i).disabled=!p);
  $('regsDbg').innerHTML=dbgRegsHtml();
  $('disList').innerHTML=p?dbgDisHtml():'<p class="dbe">Running. Press Pause (F5) or wait for a breakpoint.</p>';
  if(p){const c=$('disList').querySelector('.dr.cur');if(c){const l=$('disList');if(c.offsetTop<l.scrollTop+40||c.offsetTop>l.scrollTop+l.clientHeight-80)l.scrollTop=Math.max(0,c.offsetTop-l.clientHeight/3)}}
- $('bpList').innerHTML=dbgBpHtml();$('stRun').textContent=p?'Paused (debug)':'Running (debug)';srcShow();hwShow();if(p)draw()}
-// live values while the program runs (Keil's periodic window update): 5 times a second
-setInterval(()=>{if(DBG.on&&!DBG.paused&&run){$('regsDbg').innerHTML=dbgRegsHtml();$('dbgT').textContent='t = '+simNow().toFixed(6)+' s · '+M.cy.toLocaleString('en-US').replace(/,/g,' ')+' cycles'}},200);
+ $('bpList').innerHTML=dbgBpHtml();$('stRun').textContent=p?'Paused (debug)':'Running (debug)';srcShow();hwShow();dwStatus();if(p)draw()}
+// live values while the program runs (Keil's Periodic Window Update, View menu): 5 times a second; the time always
+setInterval(()=>{if(DBG.on&&!DBG.paused&&run){if(DW.pwu)$('regsDbg').innerHTML=dbgRegsHtml();$('dbgT').textContent='t = '+simNow().toFixed(6)+' s · '+M.cy.toLocaleString('en-US').replace(/,/g,' ')+' cycles'}},200);
 // ---- wiring the controls
 $('bDebug').onclick=()=>{if(DBG.on)return;dbgStart()};
 // every button and key is also written in the Command window as Keil's command
 const dbgUi=(cmd,f)=>()=>{if(DBG.on&&(cmd==='STOP'||DBG.paused||cmd==='BREAK'))dxCmdLog(cmd);f()};
 const uiCont=dbgUi('G',dbgCont),uiBreak=dbgUi('BREAK',dbgBreak),uiInto=dbgUi('T',dbgStepInto),uiOver=dbgUi('P',dbgStepOver),uiOut=dbgUi('O',dbgStepOut),uiCur=dbgUi('G (to the cursor)',()=>srcRunToCursor());
 $('dbCont').onclick=uiCont;$('dbPause').onclick=uiBreak;$('dbInto').onclick=uiInto;$('dbOver').onclick=uiOver;$('dbOut').onclick=uiOut;
-$('dbCur').onclick=uiCur;$('dbReset').onclick=dbgUi('RESET',dbgReset);$('dbStop').onclick=dbgStop;
+const uiReset=dbgUi('RESET',dbgReset);$('dbCur').onclick=uiCur;$('dbReset').onclick=uiReset;$('dbStop').onclick=dbgStop;
 $('disList').addEventListener('click',e=>{const r=e.target.closest('.dr');if(!r)return;const a=+r.dataset.a;if(e.target.closest('.bpg')){dbgBpToggle(a);return}DBG.sel=a;dbgShow()});
 $('disList').addEventListener('dblclick',e=>{const r=e.target.closest('.dr');if(r&&!e.target.closest('.bpg'))dbgBpToggle(+r.dataset.a)});
 $('regsDbg').addEventListener('dblclick',e=>{const r=e.target.closest('.rg[data-r]');if(!r||!DBG.paused)return;const k=r.dataset.r,cur=r.querySelector('.v').textContent;const v=prompt('New value for '+r.firstChild.textContent+' (hex 0x… or decimal):',cur);
- if(v==null)return;const n=/^0x/i.test(v.trim())?parseInt(v.trim(),16):parseInt(v.trim(),10);if(isNaN(n)){log('Not a number: '+v);return}dbgSetReg(k,n)});
+ if(v==null)return;let n;if(+k>=64&&+k<96&&!/^0x/i.test(v.trim())){const f=parseFloat(v);if(isNaN(f)&&!/^-?(nan|inf)/i.test(v.trim())){log('Not a number: '+v);return}const b=new DataView(new ArrayBuffer(4));b.setFloat32(0,/^-?inf/i.test(v.trim())?(v.trim()[0]=='-'?-Infinity:Infinity):isNaN(f)?NaN:f,true);n=b.getUint32(0,true)}   // an S register takes a float (or 0x… bits)
+ else n=/^0x/i.test(v.trim())?parseInt(v.trim(),16):parseInt(v.trim(),10);if(isNaN(n)){log('Not a number: '+v);return}dbgSetReg(k,n)});
 $('bpList').addEventListener('change',e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;const b=DBG.bps.find(x=>x.id==tr.dataset.id);if(b&&e.target.matches('[data-bpon]')){b.on=e.target.checked;dbgBpIndex();dbgShow()}});
 $('bpList').addEventListener('click',e=>{const a=e.target.closest('[data-bpa]');if(a){if(a.dataset.bpa=='kill')DBG.bps=[];else DBG.bps.forEach(b=>b.on=false);dbgBpIndex();dbgShow();return}
  const d=e.target.closest('[data-bpdel]');if(d){const id=+d.closest('tr').dataset.id;DBG.bps=DBG.bps.filter(b=>b.id!==id);dbgBpIndex();dbgShow()}});
-document.querySelectorAll('#drtabs .tb[data-dr]').forEach(b=>b.onclick=()=>{DBG.tab=b.dataset.dr;document.querySelectorAll('#drtabs .tb[data-dr]').forEach(x=>x.classList.toggle('a',x===b));document.querySelectorAll('#drp .dpane').forEach(p=>p.classList.toggle('a',p.id=='dr-'+DBG.tab))});
-addEventListener('keydown',e=>{if(!DBG.on)return;const k=e.key;let f=null;
- if(k=='F5')f=DBG.paused?uiCont:uiBreak;else if(k=='F10'&&(e.ctrlKey||e.metaKey))f=uiCur;else if(k=='F10')f=uiOver;else if(k=='F11'&&e.shiftKey)f=uiOut;else if(k=='F11')f=uiInto;else if(k=='F9')f=()=>{if(SRC.focus==='src'&&srcHas()){const ta=$('code');srcBpToggle(ta.value.slice(0,ta.selectionStart).split('\n').length)}else if(DBG.sel!=null)dbgBpToggle(DBG.sel)};
- if(f){e.preventDefault();f()}});
+// (the keys: debugger-ui.js)

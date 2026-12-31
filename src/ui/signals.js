@@ -16,7 +16,7 @@ function sgItems(){const it=[],ch=laChannels(),pr=probes();
  if(!sc.some(q=>q.type=='cro'))it.push({k:'cro',t:'CRO',d:'Analog-style screen, 2 channels and X-Y mode.',s:'Not on the circuit yet: add one with + Add a part',on:false});
  return it}
 let sgFrom=null;
-function sgMenuOpen(btn){const m=$('sgMenu');if(!m.hidden&&sgFrom===btn){sgMenuClose();return}sgFrom=btn;const cur=dockT=='logic'?'la':dockT=='scope'&&scCur()?scCur().id:null;
+function sgMenuOpen(btn){const m=$('sgMenu');if(!m.hidden&&sgFrom===btn){sgMenuClose();return}sgFrom=btn;const cur=dkOn('logic')?'la':dkOn('scope')&&scCur()?scCur().id:null;
  m.innerHTML='<span class="sgh">Show signals</span>'+sgItems().map(i=>`<button type="button" role="menuitem" data-sgk="${i.k}"${i.id?` data-sgid="${i.id}"`:''}${i.on?'':' aria-disabled="true"'} class="${(i.k=='la'&&cur=='la')||(i.id&&i.id==cur)?'cur':''}${i.on?'':' off'}"><span class="ic ${i.k}">${SG_ICON[i.k]}</span><span class="tx"><b>${escH(i.t)}</b><span class="d">${i.d}</span><span class="s">${escH(i.s)}</span></span></button>`).join('')
   +`<span class="f">${DBG.on?'The same menu is in the simulator (Run).':'The same menu is in the debugger.'}</span>`;
  m.hidden=false;btn.setAttribute('aria-expanded','true');
@@ -34,5 +34,5 @@ document.querySelectorAll('[data-sgpick]').forEach(b=>b.onclick=()=>sgMenuOpen(b
 // full screen and close
 function sgFull(on){$('dock').classList.toggle('full',on);document.querySelectorAll('[data-sgfull]').forEach(b=>{b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',on?'Leave full screen':'Full screen')});setTimeout(()=>{laDraw();scDraw(true)},30)}
 document.querySelectorAll('[data-sgfull]').forEach(b=>b.onclick=()=>sgFull(!$('dock').classList.contains('full')));
-document.querySelectorAll('[data-sgx]').forEach(b=>b.onclick=()=>{sgFull(false);setDock(sgPrev&&sgPrev!='logic'&&sgPrev!='scope'?sgPrev:'serial')});
+document.querySelectorAll('[data-sgx]').forEach(b=>b.onclick=()=>{sgFull(false);if(dwOn){dwSigClose();return}setDock(sgPrev&&sgPrev!='logic'&&sgPrev!='scope'?sgPrev:'serial')});
 addEventListener('keydown',e=>{if(e.key=='Escape'&&$('dock').classList.contains('full')&&$('sgMenu').hidden){sgFull(false)}});

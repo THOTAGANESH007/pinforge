@@ -66,7 +66,7 @@ function laRead(cx,a,t0,t1){const last=a.length?a[a.length-1][1]:null;
  return{b:last==null?'–':last==1?'HIGH':last==0?'LOW':'floating',s:n>1?(n-1)+' changes in view':'steady'}}
 // tick step for a window, about 6 to 11 ticks
 function laStep(win,want){const raw=win/(want||8),pow=Math.pow(10,Math.floor(Math.log10(raw)));return[1,2,5,10].map(m=>m*pow).find(v=>v>=raw)}
-function laDraw(){if(dockT!='logic'||$('dock').classList.contains('min'))return;const c=$('la');if(!c)return;const W=c.clientWidth,H=c.clientHeight;if(!W||!H)return;const dpr=devicePixelRatio||1;if(c.width!=W*dpr||c.height!=H*dpr){c.width=W*dpr;c.height=H*dpr}const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);const PL=laPal();
+function laDraw(){if(!dkOn('logic'))return;const c=$('la');if(!c)return;const W=c.clientWidth,H=c.clientHeight;if(!W||!H)return;const dpr=devicePixelRatio||1;if(c.width!=W*dpr||c.height!=H*dpr){c.width=W*dpr;c.height=H*dpr}const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);const PL=laPal();
  x.fillStyle=PL.bg;x.fillRect(0,0,W,H);
  const ch=laChannels(),win=laWin,live=run?simNow():simT;if(!laHold)laFroz=live;const t1=laHold?laFroz:live,t0=Math.max(0,t1-win);
  $('laWinV').textContent=fmtSpan(win);const hasP=probes().length>0;

@@ -166,7 +166,7 @@ function scCards(p){const n=scN(p),a=p.attrs,cro=p.type=='cro';let h='';
  return h}
 function scFoot(p){const n=scN(p),a=p.attrs,opts=[...Array(n).keys()].filter(k=>scWired(p,k)).map(k=>[k+1,'CH'+(k+1)+' ('+scWhere1(p,k).pin+')']);
  return `<b>Keep the picture still:</b> start each sweep when <select data-k="tsrc" aria-label="Trigger channel">${scSelO(opts.length?opts:[[1,'CH1']],sv(p,'tsrc',1))}</select> goes <select data-k="tslope" aria-label="Trigger direction">${scSelO([['rise','up'],['fall','down']],a.tslope||'rise')}</select> past <input data-k="tlev" type="number" step="0.05" value="${sv(p,'tlev',1.5)}" aria-label="Trigger level in volts"> V<span class="sp"></span><span class="sgtip" id="scTip">${a.cur=='1'?'Drag on the screen to place A and B.':'Point at the screen to read the volts · mouse wheel zooms'}</span>`}
-function scDraw(force){if(dockT!='scope'||$('dock').classList.contains('min'))return;const now=performance.now();if(!force&&now-scLast<45)return;scLast=now;
+function scDraw(force){if(!dkOn('scope'))return;const now=performance.now();if(!force&&now-scLast<45)return;scLast=now;
  const p=scCur(),c=$('scope'),box=$('scBody'),cur=$('scCtl');if(!c)return;
  const sig=p?p.id+p.type+[...Array(scN(p)).keys()].map(k=>(scWired(p,k)?1:0)+(p.attrs['e'+(k+1)]!='0'?'e':'')+sv(p,'v'+(k+1),1)).join()+wires.length:'';
  if(cur.dataset.sig!==sig){cur.dataset.sig=sig;cur.innerHTML=p?scCtl(p):'';$('scCards').innerHTML=p?scCards(p):'';$('scFoot').innerHTML=p?scFoot(p):'';
